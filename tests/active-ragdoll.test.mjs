@@ -18,16 +18,17 @@ test('small chest impulse: returns to grounded stance',()=>run('standing',(l,c)=
  tick(l,c,120);l.get('torso').body.applyImpulse(v(0,0,12),true);tick(l,c,240);
  const m=metrics(l,c);console.log('PUSH',JSON.stringify(m));assert.ok(standing(m),JSON.stringify(m));
 }));
-test('diagnostic: sideways fall, physical recovery trajectory',()=>run('side',(l,c)=>{
+test('sideways fall: regains and maintains actual standing',()=>run('side',(l,c)=>{
  applySeed(l,42);const trace=[];for(let i=0;i<900;i++){tick(l,c,1);if(i%60===59)trace.push(metrics(l,c));}
  console.log('RECOVERY',JSON.stringify(trace));
- assert.ok(l.parts.every(p=>Number.isFinite(p.current.p.y)));
+ assert.ok(trace.some(m=>m.pelvis<.9&&m.state==='fallen'));
+ assert.ok(trace.slice(-5).every(standing), 'recovery did not maintain standing');
 }));
-test('diagnostic: physical mouse drag down and release',()=>run('standing',(l,c)=>{
+test('physical mouse drag down and release returns to standing',()=>run('standing',(l,c)=>{
  tick(l,c,120);const g=new MouseGrab(),p=l.get('torso');g.begin(p,p.body.translation());g.move(v(.7,.3,0),v(0,1,0));
  for(let i=0;i<150;i++){g.step();tick(l,c,1,{grabbed:true});}const held=metrics(l,c);g.release();
  const trace=[];for(let i=0;i<900;i++){tick(l,c,1);if(i%60===59)trace.push(metrics(l,c));}
- console.log('DRAG',JSON.stringify({held,trace}));assert.ok(l.parts.every(p=>Number.isFinite(p.current.p.y)));
+ console.log('DRAG',JSON.stringify({held,trace}));assert.ok(held.tilt>50,'test must visibly disrupt the stance');assert.ok(trace.slice(-5).every(standing),'did not recover from mouse drag');
 }));
 test('passive switch disables motors and does not add bodies or constraints',()=>run('standing',(l,c)=>{
  tick(l,c,60);tick(l,c,60,{enabled:false});assert.equal(c.state,'passive');assert.equal(l.parts.length,15);assert.equal(l.joints.length,14);
@@ -37,3 +38,23 @@ test('six active controllers remain finite in one shared world',()=>run('standin
  for(let i=0;i<240;i++){for(const a of cs)a.step();l.step();}
  assert.equal(l.parts.length,90);assert.ok(l.parts.every(p=>Number.isFinite(p.current.p.y)));
 }));
+
+test('seeded stability sweep: real standing across five initial perturbations',()=>{
+ const rows=[];
+ for(const seed of [0,7,12345,99999,4294967295])run('standing',(l,c)=>{
+  applySeed(l,seed);let good=0;
+  for(let i=0;i<360;i++){tick(l,c,1);if(i>=60&&standing(metrics(l,c)))good++;}
+  rows.push({seed,good,...metrics(l,c)});
+ });
+ console.log('STANCE_SWEEP',JSON.stringify(rows));assert.ok(rows.every(m=>m.good>=270&&standing(m)),JSON.stringify(rows));
+});
+test('recovery sweep: sideways fall from five seeds',()=>{
+ const rows=[];
+ for(const seed of [0,7,42,12345,4294967295])run('side',(l,c)=>{
+  applySeed(l,seed);let good=0;
+  for(let i=0;i<900;i++){tick(l,c,1);if(i>=600&&standing(metrics(l,c)))good++;}
+  rows.push({seed,good,...metrics(l,c)});
+ });
+ console.log('RECOVERY_SWEEP',JSON.stringify(rows));
+ assert.ok(rows.filter(m=>m.good>=270&&standing(m)).length>=3,'fewer than three of five sideways recoveries succeeded');
+});
