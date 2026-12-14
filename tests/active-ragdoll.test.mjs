@@ -75,3 +75,10 @@ test('nearby dummies turn their heads toward each other',()=>run('standing',(l,c
  for(let i=0;i<300;i++){c.step();other.step();l.step();}
  const a=l.get('head',0).body.rotation(),b=l.get('head',1).body.rotation();console.log('GAZE',a.y,b.y);assert.ok(a.y>.12&&b.y<-.12);
 }));
+
+test('walking prototype moves toward a ground goal with alternating foot lift',()=>run('standing',(l,c)=>{
+ tick(l,c,120);const start=l.get('pelvis').body.translation();const goal=v(start.x,0,start.z+3);
+ let lifts=[0,0],best=3;
+ for(let i=0;i<900;i++){tick(l,c,1,{goal});const p=l.get('pelvis').body.translation();best=Math.min(best,Math.hypot(goal.x-p.x,goal.z-p.z));for(let j=0;j<2;j++)lifts[j]=Math.max(lifts[j],l.get(j?'right foot':'left foot').body.translation().y);}
+ const p=l.get('pelvis').body.translation();console.log('WALK',JSON.stringify({start,final:p,best,lifts,...metrics(l,c)}));assert.ok(best<1.6,'must approach goal');assert.ok(lifts.every(h=>h>.20),'both feet must lift');
+}));

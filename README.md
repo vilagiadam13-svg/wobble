@@ -10,3 +10,6 @@ The first controller oscillated and did not demonstrate actual standing. This re
 
 ## v0.3.2
 Grabbed limb chains yield to mouse manipulation and held feet are removed from the balance support set. Idle head/arm/wrist motors, nearby-dummy gaze, contact-gated hand assistance during recovery. Compact XP-style controls with browser-local preferences; physical scene state is not persisted. No walking or combat yet.
+
+## v0.3.3 — target walking lab
+Place a ground marker with Place goal; all active units approach it with spaced destinations. Experimental contact-gated assisted gait with alternating swing legs and solver motors; no teleportation. Grab, Camera and Place goal modes work with pointer/touch, and Camera mode allows native OrbitControls pinch gestures. Preferences retained, goals reset with the scene.

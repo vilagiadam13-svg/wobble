@@ -3,7 +3,7 @@ import {add,inv,mul,rotate,sub,v,type Connection,type Part,type RagdollLab,type 
 
 export type BalanceState='passive'|'balancing'|'fallen'|'recovering';
 type Phase='stand'|'tuck'|'rise';
-type Options={enabled?:boolean;recoveryEnabled?:boolean;strength?:number;grabbed?:boolean;grabbedPart?:Part|null;idle?:boolean};
+type Options={enabled?:boolean;recoveryEnabled?:boolean;strength?:number;grabbed?:boolean;grabbedPart?:Part|null;idle?:boolean;goal?:V|null};
 type MotorBinding={jointConfigureMotorPosition:(h:number,axis:number,pos:number,stiffness:number,damping:number)=>void;jointConfigureMotorModel:(h:number,axis:number,model:number)=>void};
 type Motor={joint:Connection;role:string;raw:MotorBinding;axes:number[];kp:number;kd:number;lastTargets:number[];lastGain:number;yieldGain:number};
 const PROFILES:Record<string,[number,number]>={
@@ -26,7 +26,7 @@ export class ActiveRagdollController{
  readonly unit:number;
  state:BalanceState='balancing';strength=1;supportCount=0;
  private lab:RagdollLab;private pelvis:Part;private torso:Part;private feet:Part[];private hands:Part[];private members:Part[];
- private motors:Motor[];private downTime=0;private phaseTime=0;private stableTime=0;private lastGain=-1;private age=0;private idleWeight=0;private gaze=0;private gazePitch=0;private held:Part|null=null;handSupportCount=0;private idleEnabled=true;
+ private motors:Motor[];private downTime=0;private phaseTime=0;private stableTime=0;private lastGain=-1;private age=0;private idleWeight=0;private gaze=0;private gazePitch=0;private held:Part|null=null;handSupportCount=0;private idleEnabled=true;walking=false;private gait=0;private walkWeight=0;private swingIndex=-1;private heading=0;private walkSpeed=0;
  constructor(lab:RagdollLab,unitIndex=0){
   this.lab=lab;this.unit=unitIndex;
   this.pelvis=lab.get('pelvis',unitIndex);this.torso=lab.get('torso',unitIndex);
@@ -45,7 +45,7 @@ export class ActiveRagdollController{
  }
  get label(){return this.state==='passive'?'Passive':this.state==='fallen'?'Down':this.state==='recovering'?'Trying to stand':this.supportCount?'Balancing':'Airborne';}
  get tiltDegrees(){return Math.acos(clamp(Math.min(up(this.pelvis).y,up(this.torso).y),-1,1))*180/Math.PI;}
- reset(){this.state='balancing';this.downTime=this.phaseTime=this.stableTime=0;this.supportCount=0;}
+ reset(){this.state='balancing';this.downTime=this.phaseTime=this.stableTime=0;this.supportCount=0;this.walking=false;this.gait=0;this.walkWeight=0;this.swingIndex=-1;}
  private contact(p:Part){
   const g=this.lab.ground;if(!g)return false;
   let grounded=false;
@@ -82,6 +82,8 @@ export class ActiveRagdollController{
    if(Math.abs(m.yieldGain-targetGain)<.002)m.yieldGain=targetGain;
    let angle=(POSE[phase][m.role]??0)*(1-blend)+(POSE.stand[m.role]??0)*blend,yaw=0,roll=0;
    const w=phase==='stand'?this.idleWeight:0;
+   const gaitWeight=phase==='stand'?this.walkWeight:0;
+   const swingLeg=this.swingIndex===(side<0?0:1);
    const swing=Math.sin(time*1.33+side*1.4),slow=Math.sin(time*.53+side*2);
    if(m.role==='neck'){angle=this.gazePitch*w;yaw=this.gaze*w;roll=.045*slow*w;}
    if(m.role==='shoulder'){
@@ -92,6 +94,13 @@ export class ActiveRagdollController{
    }
    if(m.role==='elbow')angle-=w*(.10+.085*swing+.04*slow);
    if(m.role==='wrist')angle+=w*(.095*Math.sin(time*1.8+side)+.035*slow);
+   if(gaitWeight>.001){
+    const cycle=(this.gait%1)*2%1,arc=Math.sin(Math.PI*cycle);
+    if(m.role==='hip')angle+=gaitWeight*(swingLeg?-.31*arc:.065);
+    if(m.role==='knee')angle+=gaitWeight*(swingLeg?.65*arc:0);
+    if(m.role==='ankle')angle-=gaitWeight*(swingLeg?.15*arc:0);
+    if(m.role==='shoulder')angle+=gaitWeight*(swingLeg?.24:-.16)*arc;
+   }
    const g=gain*m.yieldGain;
    const targets=[angle,yaw,roll];
    if(m.lastTargets.length&&targets.every((t,i)=>Math.abs(t-m.lastTargets[i])<.0015)&&Math.abs(g-m.lastGain)<.003)continue;
@@ -132,7 +141,7 @@ export class ActiveRagdollController{
   if(this.state==='passive')this.reset();
   this.lastGain=strength;
   const heldChain=this.chain(this.held),legHeld=heldChain.endsWith(' leg');
-  const feet=this.feet.filter(f=>this.contact(f)&&this.chain(f)!==heldChain);this.supportCount=feet.length;this.handSupportCount=0;
+  let feet=this.feet.filter(f=>this.contact(f)&&this.chain(f)!==heldChain);this.supportCount=feet.length;this.handSupportCount=0;
   const pelvis=this.pelvis.body.translation(),torso=this.torso.body.translation();
   const upright=Math.min(up(this.pelvis).y,up(this.torso).y);
   const down=pelvis.y<.69||(torso.y<1.10&&upright<.55);
@@ -158,8 +167,26 @@ export class ActiveRagdollController{
    else if(this.phaseTime>7){this.state='fallen';this.phaseTime=0;this.pose('stand',.12*strength);return;}
   }
   const com=this.com(),gravity=Math.max(0,this.lab.gravity);
+  const goal=options.goal,delta=goal?sub(goal,pelvis):v(0,0,0),distance=Math.hypot(delta.x,delta.z);
+  const canWalk=!!goal&&!grabbed&&!recovering&&this.state==='balancing'&&pelvis.y>.85&&upright>.73&&gravity>.1;
+  this.walking=canWalk&&distance>(this.walking?.65:.85);
+  const forward=rotate(v(0,0,1),this.pelvis.body.rotation());
+  let yawError=0;
+  if(this.walking){
+   this.heading=Math.atan2(delta.x,delta.z);yawError=Math.atan2(Math.sin(this.heading-Math.atan2(forward.x,forward.z)),Math.cos(this.heading-Math.atan2(forward.x,forward.z)));
+  }
+  const moving=this.walking&&Math.abs(yawError)<.8;
+  this.walkSpeed=moving?Math.min(.8,Math.max(.15,(distance-.5)*.8)):0;
+  this.walkWeight+=( (this.walking?1:0)-this.walkWeight)*.08;
+  if(this.walking){
+   this.gait+=FIXED_DT*1.05;
+   const phase=this.gait%1,local=(phase*2)%1;
+   this.swingIndex=local>.12&&local<.84?(phase<.5?0:1):-1;
+   if(this.swingIndex>=0&&feet.length>1)feet=feet.filter(f=>f!==this.feet[this.swingIndex]);
+  }else{this.swingIndex=-1;}
+  if(!this.walking&&this.walkWeight<.002){this.walkWeight=0;this.gait=0;}
   const handContacts=recovering?this.hands.filter(p=>this.contact(p)&&this.chain(p)!==heldChain):[];
-  const idleTarget=this.idleEnabled&&!recovering&&!grabbed&&stable?1:0;this.idleWeight+=(idleTarget-this.idleWeight)*.045;
+  const idleTarget=this.idleEnabled&&!recovering&&!grabbed&&stable?(this.walking?.35:1):0;this.idleWeight+=(idleTarget-this.idleWeight)*.045;
   if(this.idleEnabled)this.updateGaze();
   const anyGround=feet.length>0||handContacts.length>0||(recovering&&this.members.some(p=>this.contact(p)));
   const crouching=recovering&&this.phaseTime<.85;
@@ -168,7 +195,20 @@ export class ActiveRagdollController{
   if(!anyGround||gravity<.1)return;
   const centre=feet.length?this.midpoint(feet):handContacts.length?this.midpoint(handContacts):com.p;
   const offset=sub(com.p,centre);
-  const target=normalized(v(clamp(-offset.x*.7-com.velocity.x*.18,-.22,.22),1,clamp(-offset.z*.7-com.velocity.z*.18,-.22,.22)));
+  const direction=v(Math.sin(this.heading),0,Math.cos(this.heading));
+  const target=normalized(v(clamp(-offset.x*.7-com.velocity.x*.18+direction.x*this.walkSpeed*.12,-.22,.22),1,clamp(-offset.z*.7-com.velocity.z*.18+direction.z*this.walkSpeed*.12,-.22,.22)));
+  if(this.walking&&feet.length){
+   // Ground-gated turning assist, capped angular impulse; no transform writes.
+   for(const p of [this.pelvis,this.torso])p.body.applyTorqueImpulse(v(0,clamp(yawError*65-p.body.angvel().y*13,-55,55)*strength*FIXED_DT,0),true);
+   if(this.swingIndex>=0){
+    const foot=this.feet[this.swingIndex],phase=(this.gait%1)*2%1,arc=Math.sin(Math.PI*phase);
+    const lateral=rotate(v(this.swingIndex===0?-.18:.18,0,0),this.pelvis.body.rotation());
+    const wanted=add(v(pelvis.x,.12+arc*.16,pelvis.z),add(lateral,mul(direction,this.walkSpeed>.01?-.10+.43*phase:.06)));
+    const err=sub(wanted,foot.body.translation()),vel=foot.body.linvel();
+    const force=bound(v(err.x*180-vel.x*15,err.y*240-vel.y*16,err.z*180-vel.z*15),115*strength);
+    this.support(foot,[this.pelvis],force,115*strength);
+   }
+  }
   // Correcting torso/pelvis orientation is intentionally a bounded external *angular*
   // assist for this game prototype, gated on floor contact; no aerial auto-uprighting.
   const brace=legHeld?.52:1;
@@ -176,9 +216,9 @@ export class ActiveRagdollController{
   this.align(this.torso,target,240*brace,20*brace,160*strength*brace);
   if(feet.length){
    const p=this.pelvis.body.linvel(),dx=centre.x-pelvis.x,dz=centre.z-.05-pelvis.z;
-   const targetHeight=crouching?.72:recovering?(.86+.35*blend):1.20;
+   const targetHeight=crouching?.72:recovering?(.86+.35*blend):this.walking?1.13:1.20;
    const lift=clamp(com.mass*(gravity+24*(targetHeight-pelvis.y)-7*p.y),0,com.mass*gravity*1.65*strength);
-   const lateral=bound(v(com.mass*(10*dx-4*p.x),0,com.mass*(10*dz-4*p.z)),com.mass*gravity*.30*strength);
+   const lateral=bound(v(com.mass*(10*dx-4*p.x+direction.x*this.walkSpeed*8),0,com.mass*(10*dz-4*p.z+direction.z*this.walkSpeed*8)),com.mass*gravity*.30*strength);
    this.support(this.pelvis,feet,mul(v(lateral.x,lift,lateral.z),legHeld?.64:1),com.mass*gravity*1.8*strength);
   }
   if(recovering&&handContacts.length){
