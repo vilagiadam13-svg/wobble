@@ -7,3 +7,6 @@ The Ragdoll Lab now includes an experimental active controller: capped PD torque
 
 ## v0.3.1 — grounded balance correction
 The first controller oscillated and did not demonstrate actual standing. This replacement runs native damped joint motors in Rapier's solver instead of per-frame explicit torque PD for individual joints. A grounded stance preset starts on the floor, without the passive drop's initial shove. Contact-gated gameplay assistance applies bounded upright angular impulses and paired leg/hand support impulses (equal and opposite linear impulses, real floor reaction). This is an assisted procedural controller, not an anatomically pure muscle simulation. Native motors have finite gains but the pinned JavaScript API does not expose a hard motor-force limit. Tests now assert real pelvis/torso height, inclination, foot contacts, anchor integrity and sustained recovery rather than only state transitions. Recovery from arbitrary poses remains experimental.
+
+## v0.3.2
+Grabbed limb chains yield to mouse manipulation and held feet are removed from the balance support set. Idle head/arm/wrist motors, nearby-dummy gaze, contact-gated hand assistance during recovery. Compact XP-style controls with browser-local preferences; physical scene state is not persisted. No walking or combat yet.

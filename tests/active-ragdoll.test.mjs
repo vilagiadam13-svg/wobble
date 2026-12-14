@@ -58,3 +58,20 @@ test('recovery sweep: sideways fall from five seeds',()=>{
  console.log('RECOVERY_SWEEP',JSON.stringify(rows));
  assert.ok(rows.filter(m=>m.good>=270&&standing(m)).length>=3,'fewer than three of five sideways recoveries succeeded');
 });
+
+test('grounded feet yield to physical mouse grab and can lift off ground',()=>run('standing',(l,c)=>{
+ tick(l,c,180);const p=l.get('left foot'),g=new MouseGrab(),start=p.body.translation();
+ g.begin(p,start);g.move(v(start.x-.35,start.y+.65,start.z+.15));
+ let height=0;for(let i=0;i<120;i++){g.step();tick(l,c,1,{grabbedPart:p});height=Math.max(height,p.body.translation().y-start.y);}
+ g.release();console.log('FOOT_LIFT',height);assert.ok(height>.25,'foot must lift substantially');
+}));
+test('idle head and arms physically change relative orientation',()=>run('standing',(l,c)=>{
+ const samples=[];for(let i=0;i<720;i++){tick(l,c,1);if(i%30===0&&i>120)samples.push(['head','left hand','right hand'].map(n=>l.get(n).body.rotation()));}
+ const range=k=>Math.max(...samples.map(s=>s[k].y))-Math.min(...samples.map(s=>s[k].y));
+ console.log('IDLE',JSON.stringify({head:range(0),left:range(1),right:range(2)}));assert.ok(range(0)>.08);assert.ok(samples.some(s=>Math.abs(s[1].x-samples[0][1].x)>.03));
+}));
+test('nearby dummies turn their heads toward each other',()=>run('standing',(l,c)=>{
+ l.addDummy('standing');const other=new ActiveRagdollController(l,1);
+ for(let i=0;i<300;i++){c.step();other.step();l.step();}
+ const a=l.get('head',0).body.rotation(),b=l.get('head',1).body.rotation();console.log('GAZE',a.y,b.y);assert.ok(a.y>.12&&b.y<-.12);
+}));
