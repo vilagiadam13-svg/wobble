@@ -20,7 +20,7 @@ export const parts:PartDef[]=[
 {name:'pelvis',form:'box',at:v(0,1.22,0),size:v(.54,.28,.32),mass:12,color:0x42627f},
 {name:'torso',form:'box',at:v(0,1.64,0),size:v(.57,.57,.30),mass:23,color:0x5d91be},
 {name:'head',form:'ball',at:v(0,2.23,0),size:v(.50,.50,.50),mass:7,color:0xecc17a}];
-export const joints:JointDef[]=[{name:'spine',parent:'pelvis',child:'torso',at:v(0,1.36,0),limits:[rad(-25),rad(25)]},{name:'neck',parent:'torso',child:'head',at:v(0,2,0)}];
+export const joints:JointDef[]=[{name:'spine',parent:'pelvis',child:'torso',at:v(0,1.36,0),limits:[rad(-25),rad(25)]},{name:'neck',parent:'torso',child:'head',at:v(0,2.23,0)}];
 for(const side of ['left','right']){
  const s=side==='left'?-1:1,x=.39*s,leg=.16*s,c=side==='left'?0x65b6a0:0xd9866d;
  const p=(name:string,form:Form,at:V,size:V,mass:number)=>parts.push({name:side+' '+name,form,at,size,mass,color:c});

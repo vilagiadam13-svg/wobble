@@ -118,7 +118,7 @@ export class ActiveRagdollController{
     if(m.role==='wrist')angle+=gaitWeight*.08*armSwing;
    }
    const swingGain=gaitWeight>.1&&swingLeg&&/^(hip|knee|ankle)$/.test(m.role)? .42:1;
-   const g=gain*m.yieldGain*swingGain*(m.role==='neck'&&this.walking?0:1);
+   const g=gain*m.yieldGain*swingGain*(m.role==='neck'&&this.walking?4:1);
    const targets=[angle,yaw,roll];
    if(m.lastTargets.length&&targets.every((t,i)=>Math.abs(t-m.lastTargets[i])<.0015)&&Math.abs(g-m.lastGain)<.003)continue;
    for(const axis of m.axes)m.raw.jointConfigureMotorPosition(m.joint.joint.handle,axis,targets[axis-3],m.kp*g,m.kd*Math.sqrt(g));
@@ -136,9 +136,8 @@ export class ActiveRagdollController{
   let error=add(cross(forward,desired),cross(headUp,desiredUp));
   if(norm(error)<.01&&forward.x*desired.x+forward.y*desired.y+forward.z*desired.z<-.8)error=v(0,1,0);
   const omega=sub(h.body.angvel(),this.torso.body.angvel());
-  const torque=bound(sub(mul(error,58),mul(omega,6.8)),65*strength);
-  const neckOffset=rotate(v(0,.23,0),q),gravityTorque=cross(neckOffset,v(0,-this.lab.gravity*h.body.mass(),0));
-  const impulse=mul(bound(sub(torque,gravityTorque),70*strength),FIXED_DT);
+  const torque=bound(sub(mul(error,24),mul(omega,3.8)),30*strength);
+  const impulse=mul(torque,FIXED_DT);
   h.body.applyTorqueImpulse(impulse,true);this.torso.body.applyTorqueImpulse(mul(impulse,-1),true);
  }
  private com(){
