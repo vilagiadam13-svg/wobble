@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import {FIXED_DT} from './clock.ts';
 export type V={x:number;y:number;z:number};export type Q=V&{w:number};
-export type Pose={p:V;q:Q};export type DropPose='upright'|'side';export type Form='box'|'ball'|'capsule';
+export type Pose={p:V;q:Q};export type DropPose='upright'|'side'|'standing';export type Form='box'|'ball'|'capsule';
 export type PartDef={name:string;form:Form;at:V;size:V;mass:number;color:number};
 export type JointDef={name:string;parent:string;child:string;at:V;limits?:[number,number]};
 export const v=(x:number,y:number,z:number):V=>({x,y,z});
@@ -40,15 +40,15 @@ export function relativeHeadAngle(h:Part,t:Part){return 2*Math.acos(Math.min(1,M
 function neckElasticity(h:Part,t:Part){if(h.body.isSleeping()&&t.body.isSleeping())return;const q=mulQ(inv(t.body.rotation()),h.body.rotation()),n=Math.hypot(q.x,q.y,q.z),sign=q.w<0?-1:1,angle=2*Math.atan2(n,Math.abs(q.w));const error=rotate(n>1e-8?v(q.x*sign*angle/n,q.y*sign*angle/n,q.z*sign*angle/n):v(0,0,0),t.body.rotation()),speed=sub(h.body.angvel(),t.body.angvel());const torque=add(mul(error,-5),mul(speed,-.9));const k=FIXED_DT*Math.min(1,12/Math.max(1e-8,Math.hypot(torque.x,torque.y,torque.z)));h.body.applyTorqueImpulse(mul(torque,k),false);t.body.applyTorqueImpulse(mul(torque,-k),false);}
 export const MAX_DUMMIES=6;
 export class RagdollLab{
- world:RAPIER.World;parts:Part[]=[];joints:Connection[]=[];necks:Connection[]=[];units:Map<string,Part>[]=[];gravity=9.81;iterations=4;currentGap=0;peakGap=0;
+ world:RAPIER.World;ground:RAPIER.Collider|null=null;parts:Part[]=[];joints:Connection[]=[];necks:Connection[]=[];units:Map<string,Part>[]=[];gravity=9.81;iterations=4;currentGap=0;peakGap=0;
  constructor(){this.world=this.makeWorld();}
  private makeWorld(){const w=new RAPIER.World(v(0,-this.gravity,0));w.timestep=FIXED_DT;w.numSolverIterations=this.iterations;return w;}
  get dummyCount(){return this.units.length;}
- reset(mode:DropPose='upright'){this.world.free();this.world=this.makeWorld();this.parts=[];this.joints=[];this.necks=[];this.units=[];this.currentGap=0;this.peakGap=0;const g=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.5,0));this.world.createCollider(RAPIER.ColliderDesc.cuboid(12,.5,12).setFriction(.85),g);this.spawn(mode,0,0);}
- addDummy(){if(this.dummyCount>=MAX_DUMMIES)return null;const i=this.dummyCount;const x=(i%2?1:-1)*Math.ceil(i/2)*1.8;return this.spawn('upright',x,0);}
+ reset(mode:DropPose='upright'){this.world.free();this.world=this.makeWorld();this.parts=[];this.joints=[];this.necks=[];this.units=[];this.currentGap=0;this.peakGap=0;const g=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.5,0));this.ground=this.world.createCollider(RAPIER.ColliderDesc.cuboid(12,.5,12).setFriction(.85),g);this.spawn(mode,0,0);}
+ addDummy(mode:DropPose='upright'){if(this.dummyCount>=MAX_DUMMIES)return null;const i=this.dummyCount;const x=(i%2?1:-1)*Math.ceil(i/2)*1.8;return this.spawn(mode,x,0);}
  private spawn(mode:DropPose,x:number,z:number){
   const unit=this.units.length, map=new Map<string,Part>();this.units.push(map);
-  const a=mode==='side'?rad(75):0,q:Q={x:0,y:0,z:Math.sin(a/2),w:Math.cos(a/2)},center=v(0,1.22,0),target=v(x,mode==='side'?2.5:1.55,z);
+  const a=mode==='side'?rad(75):0,q:Q={x:0,y:0,z:Math.sin(a/2),w:Math.cos(a/2)},center=v(0,1.22,0),target=v(x,mode==='side'?2.5:mode==='standing'?1.23:1.55,z);
   for(const def of parts){const p=add(target,rotate(sub(def.at,center),q));const b=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setLinearDamping(.08).setAngularDamping(.28).setAdditionalSolverIterations(4));if(def.name==='head')b.enableCcd(true);const s=def.size,desc=def.form==='ball'?RAPIER.ColliderDesc.ball(s.x/2):def.form==='capsule'?RAPIER.ColliderDesc.capsule((s.y-s.x)/2,s.x/2):RAPIER.ColliderDesc.cuboid(s.x/2,s.y/2,s.z/2);const collider=this.world.createCollider(desc.setMass(def.mass).setFriction(def.name.endsWith('foot')?.85:.55).setRestitution(.03),b);const pose=snapshot(b),part={def,body:b,collider,previous:pose,current:pose,unit};this.parts.push(part);map.set(def.name,part);}
   for(const def of joints){const a=map.get(def.parent)!,b=map.get(def.child)!,la=sub(def.at,a.def.at),lb=sub(def.at,b.def.at),desc=def.limits?RAPIER.JointData.revolute(la,lb,v(1,0,0)):RAPIER.JointData.spherical(la,lb),joint=this.world.createImpulseJoint(desc,a.body,b.body,true);joint.setContactsEnabled(adjacentContacts(def.name));if(def.limits)(joint as RAPIER.RevoluteImpulseJoint).setLimits(...def.limits);const c={def,a,b,la,lb,joint};this.joints.push(c);if(def.name==='neck'){setNeck(joint);this.necks.push(c);}}
   if(mode==='upright'){const p=map.get('torso')!;p.body.applyImpulse(v(0,0,p.def.mass*.65),true);}this.measure();return unit;

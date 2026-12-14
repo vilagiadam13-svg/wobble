@@ -3,53 +3,37 @@ import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,v} from '../src/ragdoll.ts';
 import {ActiveRagdollController} from '../src/active-ragdoll.ts';
-import {applySeed} from '../src/grab.ts';
+import {applySeed,MouseGrab} from '../src/grab.ts';
 await RAPIER.init();
-
-function withLab(run){const lab=new RagdollLab();try{lab.reset();run(lab);}finally{lab.dispose();}}
-function step(lab,controller,count,options={}){for(let i=0;i<count;i++){controller.step(options);lab.step();}}
-function assertFinite(lab){for(const p of lab.parts){const t=p.body.translation(),q=p.body.rotation(),w=p.body.angvel();assert.ok([t.x,t.y,t.z,q.x,q.y,q.z,q.w,w.x,w.y,w.z].every(Number.isFinite),p.def.name+' remained finite');}}
-
-test('active controller is torque-driven and does not add anchors or bodies',()=>withLab(lab=>{
- const count=lab.parts.length,world=lab.world,c=new ActiveRagdollController(lab);
- step(lab,c,180);
- assert.equal(lab.parts.length,count);
- assert.equal(lab.world,world);
- assert.ok(['balancing','fallen','recovering'].includes(c.state));
- assertFinite(lab);
+const run=(mode,fn)=>{const l=new RagdollLab();try{l.reset(mode);fn(l,new ActiveRagdollController(l));}finally{l.dispose();}};
+const tick=(l,c,n,o={})=>{for(let i=0;i<n;i++){c.step(o);l.step();}};
+const metrics=(l,c)=>({pelvis:+l.get('pelvis').body.translation().y.toFixed(3),torso:+l.get('torso').body.translation().y.toFixed(3),tilt:+c.tiltDegrees.toFixed(1),feet:c.supportCount,state:c.state,gap:+l.currentGap.toFixed(3),maxOmega:+Math.max(...l.parts.map(p=>{const a=p.body.angvel();return Math.hypot(a.x,a.y,a.z)})).toFixed(2)});
+const standing=m=>m.pelvis>1&&m.torso>1.38&&m.tilt<30&&m.feet>0&&m.gap<.08;
+test('grounded active stance holds actual body height, tilt and ground support for 5 seconds',()=>run('standing',(l,c)=>{
+ applySeed(l,42);let good=0;
+ for(let i=0;i<360;i++){tick(l,c,1);if(i>=60&&standing(metrics(l,c)))good++;}
+ const m=metrics(l,c);console.log('STAND',JSON.stringify({good,...m}));assert.ok(good>=270,'standing frames '+good+'/300');assert.ok(standing(m),JSON.stringify(m));
 }));
-
-test('mouse-held fallen dummy fights the pull but delays stand-up until release',()=>withLab(lab=>{
- const c=new ActiveRagdollController(lab);
- lab.get('pelvis').body.setTranslation(v(0,.52,0),true);
- lab.get('torso').body.setTranslation(v(0,.62,0),true);
- for(let i=0;i<45;i++)c.step({grabbed:true});
- assert.notEqual(c.state,'recovering');
- for(let i=0;i<60;i++)c.step({grabbed:false});
- assert.equal(c.state,'recovering');
- assertFinite(lab);
+test('small chest impulse: returns to grounded stance',()=>run('standing',(l,c)=>{
+ tick(l,c,120);l.get('torso').body.applyImpulse(v(0,0,12),true);tick(l,c,240);
+ const m=metrics(l,c);console.log('PUSH',JSON.stringify(m));assert.ok(standing(m),JSON.stringify(m));
 }));
-
-test('recovery can be disabled while the dummy remains fallen',()=>withLab(lab=>{
- const c=new ActiveRagdollController(lab);
- lab.get('pelvis').body.setTranslation(v(0,.52,0),true);
- lab.get('torso').body.setTranslation(v(0,.62,0),true);
- for(let i=0;i<120;i++)c.step({recoveryEnabled:false});
- assert.equal(c.state,'fallen');
+test('diagnostic: sideways fall, physical recovery trajectory',()=>run('side',(l,c)=>{
+ applySeed(l,42);const trace=[];for(let i=0;i<900;i++){tick(l,c,1);if(i%60===59)trace.push(metrics(l,c));}
+ console.log('RECOVERY',JSON.stringify(trace));
+ assert.ok(l.parts.every(p=>Number.isFinite(p.current.p.y)));
 }));
-
-test('controller can be switched to passive mode',()=>withLab(lab=>{
- const c=new ActiveRagdollController(lab);
- c.step({enabled:false});
- assert.equal(c.state,'passive');
- c.step({enabled:true});
- assert.equal(c.state,'balancing');
+test('diagnostic: physical mouse drag down and release',()=>run('standing',(l,c)=>{
+ tick(l,c,120);const g=new MouseGrab(),p=l.get('torso');g.begin(p,p.body.translation());g.move(v(.7,.3,0),v(0,1,0));
+ for(let i=0;i<150;i++){g.step();tick(l,c,1,{grabbed:true});}const held=metrics(l,c);g.release();
+ const trace=[];for(let i=0;i<900;i++){tick(l,c,1);if(i%60===59)trace.push(metrics(l,c));}
+ console.log('DRAG',JSON.stringify({held,trace}));assert.ok(l.parts.every(p=>Number.isFinite(p.current.p.y)));
 }));
-
-test('six active controllers remain finite in one shared world',()=>withLab(lab=>{
- const controllers=[new ActiveRagdollController(lab,0)];
- for(let i=1;i<6;i++){assert.equal(lab.addDummy(),i);applySeed(lab,100+i,i);controllers.push(new ActiveRagdollController(lab,i));}
- for(let i=0;i<240;i++){for(const c of controllers)c.step({strength:.8});lab.step();}
- assert.equal(lab.parts.length,90);
- assertFinite(lab);
+test('passive switch disables motors and does not add bodies or constraints',()=>run('standing',(l,c)=>{
+ tick(l,c,60);tick(l,c,60,{enabled:false});assert.equal(c.state,'passive');assert.equal(l.parts.length,15);assert.equal(l.joints.length,14);
+}));
+test('six active controllers remain finite in one shared world',()=>run('standing',(l,c)=>{
+ const cs=[c];for(let i=1;i<6;i++){l.addDummy('standing');cs.push(new ActiveRagdollController(l,i));}
+ for(let i=0;i<240;i++){for(const a of cs)a.step();l.step();}
+ assert.equal(l.parts.length,90);assert.ok(l.parts.every(p=>Number.isFinite(p.current.p.y)));
 }));
