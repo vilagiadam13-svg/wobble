@@ -26,7 +26,7 @@ export class ActiveRagdollController{
  readonly unit:number;
  state:BalanceState='balancing';strength=1;supportCount=0;
  private lab:RagdollLab;private pelvis:Part;private torso:Part;private feet:Part[];private hands:Part[];private members:Part[];
- private motors:Motor[];private downTime=0;private phaseTime=0;private stableTime=0;private lastGain=-1;private age=0;private idleWeight=0;private gaze=0;private gazePitch=0;private held:Part|null=null;handSupportCount=0;private idleEnabled=true;walking=false;private gait=0;private walkWeight=0;private swingIndex=-1;private heading=0;private walkSpeed=0;
+ private motors:Motor[];private downTime=0;private phaseTime=0;private stableTime=0;private lastGain=-1;private age=0;private idleWeight=0;private gaze=0;private gazePitch=0;private held:Part|null=null;handSupportCount=0;private idleEnabled=true;walking=false;private gait=0;private walkWeight=0;private swingIndex=-1;private heading=0;private walkSpeed=0;private swingStart:V|null=null;private swingEnd:V|null=null;private stepFoot:V|null=null;private stepPhase=0;
  constructor(lab:RagdollLab,unitIndex=0){
   this.lab=lab;this.unit=unitIndex;
   this.pelvis=lab.get('pelvis',unitIndex);this.torso=lab.get('torso',unitIndex);
@@ -66,7 +66,7 @@ export class ActiveRagdollController{
   if(this.walking&&goal){
    const head=this.lab.get('head',this.unit).body.translation(),d=rotate(v(goal.x-head.x,0,goal.z-head.z),inv(q));
    yaw=clamp(Math.atan2(d.x,d.z),-.94,.94);
-   pitch=.075+.025*Math.sin(this.gait*Math.PI*4);
+   pitch=clamp(-Math.atan2(d.y,Math.hypot(d.x,d.z))+.045,-.38,.38);
   }else if(nearest){
    const head=this.lab.get('head',this.unit).body.translation(),d=rotate(sub(nearest.body.translation(),head),inv(q));
    const glance=.85+.15*Math.sin(time*.31);
@@ -100,14 +100,24 @@ export class ActiveRagdollController{
    if(m.role==='wrist')angle+=w*(.095*Math.sin(time*1.8+side)+.035*slow);
    if(gaitWeight>.001){
     const cycle=(this.gait%1)*2%1,arc=Math.sin(Math.PI*cycle),armSwing=Math.sin(this.gait*Math.PI*2)*(side<0?1:-1);
-    if(m.role==='hip')angle+=gaitWeight*(swingLeg?-.63*arc:.09);
-    if(m.role==='knee')angle+=gaitWeight*(swingLeg?1.16*arc:0);
-    if(m.role==='ankle')angle-=gaitWeight*(swingLeg?.24*arc:0);
-    if(m.role==='shoulder'){angle+=gaitWeight*.55*armSwing;roll+=side*gaitWeight*.12;}
-    if(m.role==='elbow')angle-=gaitWeight*(.25+.17*armSwing);
-    if(m.role==='wrist')angle+=gaitWeight*.12*armSwing;
+    if(/^(hip|knee|ankle)$/.test(m.role)&&this.walking){
+     // Both legs follow the same geometric model. Swing targets land ahead of
+     // the pelvis; stance targets follow the real supporting ankle, not a phase-only pose.
+     const foot=this.feet[side<0?0:1],p=this.pelvis.body.translation();
+     const point=swingLeg&&this.stepFoot?this.stepFoot:foot.body.translation();
+     const local=rotate(sub(add(point,v(0,.10,-.075)),p),inv(this.pelvis.body.rotation()));
+     const y=Math.max(.24,-local.y-.02),z=local.z;
+     const a=.55,b=.45,d=clamp(Math.hypot(y,z),.24,a+b-.005);
+     const knee=Math.acos(clamp((d*d-a*a-b*b)/(2*a*b),-1,1));
+     const hip=-Math.atan2(z,y)-Math.atan2(b*Math.sin(knee),a+b*Math.cos(knee));
+     const wanted=m.role==='hip'?clamp(hip,-1.25,.65):m.role==='knee'?clamp(knee,.10,1.7):clamp(-hip-knee,-.65,.65);
+     angle+=(wanted-angle)*gaitWeight;
+    }
+    if(m.role==='shoulder'){angle+=gaitWeight*(.11+.42*armSwing);roll+=side*gaitWeight*.10;}
+    if(m.role==='elbow')angle-=gaitWeight*(.30+.13*armSwing);
+    if(m.role==='wrist')angle+=gaitWeight*.08*armSwing;
    }
-   const swingGain=gaitWeight>.1&&swingLeg&&/^(hip|knee|ankle)$/.test(m.role)? .24:1;
+   const swingGain=gaitWeight>.1&&swingLeg&&/^(hip|knee|ankle)$/.test(m.role)? .42:1;
    const g=gain*m.yieldGain*swingGain;
    const targets=[angle,yaw,roll];
    if(m.lastTargets.length&&targets.every((t,i)=>Math.abs(t-m.lastTargets[i])<.0015)&&Math.abs(g-m.lastGain)<.003)continue;
@@ -183,15 +193,30 @@ export class ActiveRagdollController{
   if(this.walking){
    this.heading=Math.atan2(delta.x,delta.z);yawError=Math.atan2(Math.sin(this.heading-Math.atan2(forward.x,forward.z)),Math.cos(this.heading-Math.atan2(forward.x,forward.z)));
   }
-  const moving=this.walking&&Math.abs(yawError)<.8;
-  this.walkSpeed=moving?Math.min(1.35,Math.max(.15,(distance-.5)*1.15)):0;
+  const moving=this.walking&&Math.abs(yawError)<.75;
+  this.walkSpeed=moving?Math.min(1.15,Math.max(.12,(distance-.5)*.95)):0;
   this.walkWeight+=( (this.walking?1:0)-this.walkWeight)*.08;
   if(this.walking){
-   this.gait+=FIXED_DT*(1.15+.32*Math.min(1,this.walkSpeed/1.35));
+   const old=this.swingIndex;
+   this.gait+=FIXED_DT*(.90+.24*Math.min(1,this.walkSpeed/1.15));
    const phase=this.gait%1,local=(phase*2)%1;
-   this.swingIndex=local>.12&&local<.84?(phase<.5?0:1):-1;
-   if(this.swingIndex>=0&&feet.length>1)feet=feet.filter(f=>f!==this.feet[this.swingIndex]);
-  }else{this.swingIndex=-1;}
+   this.swingIndex=local>.08&&local<.91?(phase<.5?0:1):-1;
+   if(this.swingIndex>=0){
+    const foot=this.feet[this.swingIndex],stance=this.feet[1-this.swingIndex];
+    if(old!==this.swingIndex||!this.swingStart||!this.swingEnd){
+     const dir=v(Math.sin(this.heading),0,Math.cos(this.heading));
+     const side=this.swingIndex===0?-.18:.18;
+     this.swingStart=foot.body.translation();
+     // World-space landing target: do not drag the target along with the torso.
+     this.swingEnd=add(v(pelvis.x,.105,pelvis.z),add(v(Math.cos(this.heading)*side,0,-Math.sin(this.heading)*side),mul(dir,.075+this.walkSpeed*.43)));
+    }
+    this.stepPhase=clamp((local-.08)/.83,0,1);
+    const u=this.stepPhase,ease=u*u*(3-2*u);
+    this.stepFoot=add(mul(this.swingStart,1-ease),mul(this.swingEnd,ease));
+    this.stepFoot.y=.105+.24*Math.sin(Math.PI*u);
+    if(feet.includes(stance))feet=feet.filter(f=>f!==foot);
+   }else{this.swingStart=this.swingEnd=this.stepFoot=null;}
+  }else{this.swingIndex=-1;this.swingStart=this.swingEnd=this.stepFoot=null;}
   if(!this.walking&&this.walkWeight<.002){this.walkWeight=0;this.gait=0;}
   const handContacts=recovering?this.hands.filter(p=>this.contact(p)&&this.chain(p)!==heldChain):[];
   const idleTarget=this.idleEnabled&&!recovering&&!grabbed&&stable?(this.walking?.35:1):0;this.idleWeight+=(idleTarget-this.idleWeight)*.045;
@@ -204,29 +229,35 @@ export class ActiveRagdollController{
   const centre=feet.length?this.midpoint(feet):handContacts.length?this.midpoint(handContacts):com.p;
   const offset=sub(com.p,centre);
   const direction=v(Math.sin(this.heading),0,Math.cos(this.heading));
-  const target=normalized(v(clamp(-offset.x*.7-com.velocity.x*.18+direction.x*this.walkSpeed*.12,-.22,.22),1,clamp(-offset.z*.7-com.velocity.z*.18+direction.z*this.walkSpeed*.12,-.22,.22)));
+  // A walk should carry the torso over the stance leg, not lean into a
+  // virtual towing force. Keep a small velocity-dependent forward lean.
+  const target=this.walking?normalized(v(direction.x*this.walkSpeed*.075,1,direction.z*this.walkSpeed*.075)):normalized(v(clamp(-offset.x*.7-com.velocity.x*.18,-.22,.22),1,clamp(-offset.z*.7-com.velocity.z*.18,-.22,.22)));
   if(this.walking&&feet.length){
    // Ground-gated turning assist, capped angular impulse; no transform writes.
    for(const p of [this.pelvis,this.torso])p.body.applyTorqueImpulse(v(0,clamp(yawError*65-p.body.angvel().y*13,-55,55)*strength*FIXED_DT,0),true);
-   if(this.swingIndex>=0){
-    const foot=this.feet[this.swingIndex],phase=(this.gait%1)*2%1,arc=Math.sin(Math.PI*phase);
-    const lateral=rotate(v(this.swingIndex===0?-.18:.18,0,0),this.pelvis.body.rotation());
-    const wanted=add(v(pelvis.x,.12+arc*.34,pelvis.z),add(lateral,mul(direction,this.walkSpeed>.01?-.16+.60*phase:.06)));
-    const err=sub(wanted,foot.body.translation()),vel=foot.body.linvel();
-    const force=bound(v(err.x*240-vel.x*19,err.y*1000-vel.y*32,err.z*240-vel.z*19),350*strength);
-    this.support(foot,[this.pelvis],force,350*strength);
+   if(this.swingIndex>=0&&this.stepFoot&&feet.includes(this.feet[1-this.swingIndex])){
+    const foot=this.feet[this.swingIndex],err=sub(this.stepFoot,foot.body.translation()),vel=foot.body.linvel();
+    const force=bound(v(err.x*350-vel.x*24,err.y*850-vel.y*30,err.z*350-vel.z*24),300*strength);
+    this.support(foot,[this.pelvis],force,300*strength);
    }
   }
   // Correcting torso/pelvis orientation is intentionally a bounded external *angular*
   // assist for this game prototype, gated on floor contact; no aerial auto-uprighting.
   const brace=legHeld?.52:1;
-  this.align(this.pelvis,target,210*brace,15*brace,145*strength*brace);
-  this.align(this.torso,target,240*brace,20*brace,160*strength*brace);
+  this.align(this.pelvis,target,(this.walking?300:210)*brace,15*brace,145*strength*brace);
+  this.align(this.torso,target,(this.walking?340:240)*brace,20*brace,160*strength*brace);
   if(feet.length){
    const p=this.pelvis.body.linvel(),dx=centre.x-pelvis.x,dz=centre.z-.05-pelvis.z;
-   const targetHeight=crouching?.72:recovering?(.86+.35*blend):this.walking?1.10:1.20;
+   const targetHeight=crouching?.72:recovering?(.86+.35*blend):this.walking?1.12:1.20;
    const lift=clamp(com.mass*(gravity+24*(targetHeight-pelvis.y)-7*p.y),0,com.mass*gravity*1.65*strength);
-   const lateral=bound(v(com.mass*(10*dx-4*p.x+direction.x*this.walkSpeed*8),0,com.mass*(10*dz-4*p.z+direction.z*this.walkSpeed*8)),com.mass*gravity*.30*strength);
+   const ahead=(pelvis.x-centre.x)*direction.x+(pelvis.z-centre.z)*direction.z;
+   const side=v(direction.z,0,-direction.x);
+   const crossTrack=dx*side.x+dz*side.z,sideVel=p.x*side.x+p.z*side.z;
+   const forwardVel=p.x*direction.x+p.z*direction.z;
+   // Brake when the hips outrun the grounded foot. No unconditional forward towing.
+   const desired=this.walkSpeed*clamp((.36-ahead)/.30,0,1);
+   const drive=clamp(5*(desired-forwardVel)-8*Math.max(0,ahead-.25),-3,3);
+   const lateral=this.walking?bound(mul(add(mul(direction,drive),mul(side,10*crossTrack-4*sideVel)),com.mass),com.mass*gravity*.30*strength):bound(v(com.mass*(10*dx-4*p.x),0,com.mass*(10*dz-4*p.z)),com.mass*gravity*.30*strength);
    this.support(this.pelvis,feet,mul(v(lateral.x,lift,lateral.z),legHeld?.64:1),com.mass*gravity*1.8*strength);
   }
   if(recovering&&handContacts.length){

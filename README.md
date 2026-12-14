@@ -16,3 +16,6 @@ Place a ground marker with Place goal; all active units approach it with spaced 
 
 ## v0.3.4
 Brisker assisted gait, greater knee/hip excursion, longer steps and counter-swinging arms. Head tracking prioritizes the navigation target during locomotion, independently of idle animation. No changes to the mobile layout or physical grab controls.
+
+## v0.3.5 — gait coordination
+World-space swing-foot targets, geometric hip/knee/ankle coordination, a stance-aware forward speed limit, upright trunk assistance, and head pitch compensation. Locomotion remains a contact-gated assisted physics controller. New tests measure actual torso/head posture, foot placement and alternating arm motion during walking.

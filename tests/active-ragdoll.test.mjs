@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
-import {RagdollLab,v} from '../src/ragdoll.ts';
+import {RagdollLab,v,rotate} from '../src/ragdoll.ts';
 import {ActiveRagdollController} from '../src/active-ragdoll.ts';
 import {applySeed,MouseGrab} from '../src/grab.ts';
 await RAPIER.init();
@@ -104,4 +104,26 @@ test('brisk gait advances in first five seconds, with physical arm swing and sta
  const range=arms.map(a=>Math.max(...a)-Math.min(...a)),end=l.get('pelvis').body.translation(),dist=Math.hypot(end.x-goal.x,end.z-goal.z);
  console.log('BRISK',JSON.stringify({early,range,feet,dist,...metrics(l,c)}));
  assert.ok(early>1.3,'must make useful progress within five seconds');assert.ok(range.every(r=>r>.10),'both arms swing');assert.ok(feet.every(h=>h>.20));assert.ok(dist<1.3&&standing(metrics(l,c)),'arrives upright');
+}));
+
+test('walking posture stays over the feet, head looks forward and steps alternate',()=>run('standing',(l,c)=>{
+ tick(l,c,120);const start=l.get('pelvis').body.translation(),goal=v(start.x,0,start.z+5),samples=[];
+ let ahead=[0,0],lifted=[0,0],armFront=[0,0],armBack=[0,0];
+ for(let i=0;i<600;i++){
+  tick(l,c,1,{goal});
+  if(i<45||!c.walking)continue;
+  const p=l.get('pelvis').body.translation(),t=l.get('torso').body.rotation(),h=l.get('head').body.rotation();
+  const tu=rotate(v(0,1,0),t),hf=rotate(v(0,0,1),h);
+  const feet=['left','right'].map(side=>l.get(side+' foot').body.translation());
+  const hands=['left','right'].map(side=>l.get(side+' hand').body.translation());
+  for(let k=0;k<2;k++){if(feet[k].z-p.z>.14)ahead[k]++;if(feet[k].y>.20)lifted[k]++;if(hands[k].z-p.z>.08)armFront[k]++;if(hands[k].z-p.z<-.08)armBack[k]++;}
+  samples.push({tilt:Math.acos(Math.max(-1,Math.min(1,tu.y)))*180/Math.PI,headPitch:Math.asin(Math.max(-1,Math.min(1,hf.y)))*180/Math.PI,behind:p.z-Math.max(feet[0].z,feet[1].z)});
+ }
+ assert.ok(samples.length>60);
+ const pct=(key,n)=>samples.filter(s=>Math.abs(s[key])<n).length/samples.length;
+ const trailing=samples.filter(s=>s.behind>.32).length/samples.length;
+ console.log('NATURAL',JSON.stringify({frames:samples.length,torsoWithin20:pct('tilt',20),headWithin20:pct('headPitch',20),trailing,ahead,lifted,armFront,armBack,maxBehind:Math.max(...samples.map(s=>s.behind))}));
+ assert.ok(pct('tilt',20)>.85,'torso must remain upright');assert.ok(pct('headPitch',20)>.85,'head must look forward');assert.ok(trailing<.25,'feet must not trail continuously');
+ assert.ok(ahead.every(n=>n>8)&&lifted.every(n=>n>8),'both legs step ahead and lift');
+ assert.ok(armFront.every(n=>n>5)&&armBack.every(n=>n>5),'both hands alternate ahead and behind');
 }));
