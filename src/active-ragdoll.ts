@@ -118,12 +118,27 @@ export class ActiveRagdollController{
     if(m.role==='wrist')angle+=gaitWeight*.08*armSwing;
    }
    const swingGain=gaitWeight>.1&&swingLeg&&/^(hip|knee|ankle)$/.test(m.role)? .42:1;
-   const g=gain*m.yieldGain*swingGain;
+   const g=gain*m.yieldGain*swingGain*(m.role==='neck'&&this.walking?0:1);
    const targets=[angle,yaw,roll];
    if(m.lastTargets.length&&targets.every((t,i)=>Math.abs(t-m.lastTargets[i])<.0015)&&Math.abs(g-m.lastGain)<.003)continue;
    for(const axis of m.axes)m.raw.jointConfigureMotorPosition(m.joint.joint.handle,axis,targets[axis-3],m.kp*g,m.kd*Math.sqrt(g));
    m.lastTargets=targets;m.lastGain=g;
   }
+ }
+ private steadyHead(goal:V,strength:number){
+  // Head orientation is defined in world space: eyes forward, horizon level.
+  // Counteract the body reaction with an equal and opposite angular impulse.
+  const h=this.lab.get('head',this.unit),q=h.body.rotation(),p=h.body.translation();
+  const yaw=Math.atan2(goal.x-p.x,goal.z-p.z);
+  const desired=normalized(v(Math.sin(yaw),-.045,Math.cos(yaw)));
+  const forward=rotate(v(0,0,1),q),headUp=up(h);
+  const right=normalized(cross(v(0,1,0),desired)),desiredUp=cross(desired,right);
+  let error=add(cross(forward,desired),cross(headUp,desiredUp));
+  if(norm(error)<.01&&forward.x*desired.x+forward.y*desired.y+forward.z*desired.z<-.8)error=v(0,1,0);
+  const omega=sub(h.body.angvel(),this.torso.body.angvel());
+  const torque=bound(sub(mul(error,14),mul(omega,1.9)),18*strength);
+  const impulse=mul(torque,FIXED_DT);
+  h.body.applyTorqueImpulse(impulse,true);this.torso.body.applyTorqueImpulse(mul(impulse,-1),true);
  }
  private com(){
   let mass=0,p=v(0,0,0),velocity=v(0,0,0);
@@ -232,7 +247,8 @@ export class ActiveRagdollController{
   // A walk should carry the torso over the stance leg, not lean into a
   // virtual towing force. Keep a small velocity-dependent forward lean.
   const target=this.walking?normalized(v(direction.x*this.walkSpeed*.075,1,direction.z*this.walkSpeed*.075)):normalized(v(clamp(-offset.x*.7-com.velocity.x*.18,-.22,.22),1,clamp(-offset.z*.7-com.velocity.z*.18,-.22,.22)));
-  if(this.walking&&feet.length){
+  if(this.walking&&goal&&feet.length){
+   this.steadyHead(goal,strength);
    // Ground-gated turning assist, capped angular impulse; no transform writes.
    for(const p of [this.pelvis,this.torso])p.body.applyTorqueImpulse(v(0,clamp(yawError*65-p.body.angvel().y*13,-55,55)*strength*FIXED_DT,0),true);
    if(this.swingIndex>=0&&this.stepFoot&&feet.includes(this.feet[1-this.swingIndex])){

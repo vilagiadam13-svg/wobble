@@ -122,7 +122,7 @@ test('walking posture stays over the feet, head looks forward and steps alternat
  assert.ok(samples.length>60);
  const pct=(key,n)=>samples.filter(s=>Math.abs(s[key])<n).length/samples.length;
  const trailing=samples.filter(s=>s.behind>.32).length/samples.length;
- console.log('NATURAL',JSON.stringify({frames:samples.length,torsoWithin20:pct('tilt',20),headWithin20:pct('headPitch',20),trailing,ahead,lifted,armFront,armBack,maxBehind:Math.max(...samples.map(s=>s.behind))}));
+ console.log('NATURAL',JSON.stringify({frames:samples.length,torsoWithin20:pct('tilt',20),headWithin20:pct('headPitch',20),trailing,ahead,lifted,armFront,armBack,maxBehind:Math.max(...samples.map(s=>s.behind)),headPitchMin:Math.min(...samples.map(s=>s.headPitch)),headPitchMax:Math.max(...samples.map(s=>s.headPitch))}));
  assert.ok(pct('tilt',20)>.85,'torso must remain upright');assert.ok(pct('headPitch',20)>.85,'head must look forward');assert.ok(trailing<.25,'feet must not trail continuously');
  assert.ok(ahead.every(n=>n>8)&&lifted.every(n=>n>8),'both legs step ahead and lift');
  assert.ok(armFront.every(n=>n>5)&&armBack.every(n=>n>5),'both hands alternate ahead and behind');
