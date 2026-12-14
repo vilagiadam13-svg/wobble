@@ -13,3 +13,6 @@ Grabbed limb chains yield to mouse manipulation and held feet are removed from t
 
 ## v0.3.3 — target walking lab
 Place a ground marker with Place goal; all active units approach it with spaced destinations. Experimental contact-gated assisted gait with alternating swing legs and solver motors; no teleportation. Grab, Camera and Place goal modes work with pointer/touch, and Camera mode allows native OrbitControls pinch gestures. Preferences retained, goals reset with the scene.
+
+## v0.3.4
+Brisker assisted gait, greater knee/hip excursion, longer steps and counter-swinging arms. Head tracking prioritizes the navigation target during locomotion, independently of idle animation. No changes to the mobile layout or physical grab controls.

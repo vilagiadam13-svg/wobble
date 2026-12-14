@@ -88,3 +88,20 @@ test('goal to the side requires turning and approaching',()=>run('standing',(l,c
  let best=2.5;for(let i=0;i<1200;i++){tick(l,c,1,{goal});const p=l.get('pelvis').body.translation();best=Math.min(best,Math.hypot(goal.x-p.x,goal.z-p.z));}
  console.log('TURN_WALK',JSON.stringify({best,...metrics(l,c)}));assert.ok(best<1.6);
 }));
+
+test('brisk gait advances in first five seconds, with physical arm swing and stable arrival',()=>run('standing',(l,c)=>{
+ tick(l,c,120);const start=l.get('pelvis').body.translation(),goal=v(start.x,0,start.z+5);
+ let arms=[[],[]],feet=[0,0],early=0;
+ for(let i=0;i<1200;i++){
+  tick(l,c,1,{goal});
+  const p=l.get('pelvis').body.translation();
+  if(i===299)early=p.z-start.z;
+  if(i<300&&i%5===0)for(let k=0;k<2;k++){
+   const a=l.get(k?'right upper arm':'left upper arm').body.rotation(),t=l.get('torso').body.rotation();
+   arms[k].push(a.x-t.x);feet[k]=Math.max(feet[k],l.get(k?'right foot':'left foot').body.translation().y);
+  }
+ }
+ const range=arms.map(a=>Math.max(...a)-Math.min(...a)),end=l.get('pelvis').body.translation(),dist=Math.hypot(end.x-goal.x,end.z-goal.z);
+ console.log('BRISK',JSON.stringify({early,range,feet,dist,...metrics(l,c)}));
+ assert.ok(early>1.3,'must make useful progress within five seconds');assert.ok(range.every(r=>r>.10),'both arms swing');assert.ok(feet.every(h=>h>.20));assert.ok(dist<1.3&&standing(metrics(l,c)),'arrives upright');
+}));
