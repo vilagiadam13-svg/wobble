@@ -82,3 +82,9 @@ test('walking prototype moves toward a ground goal with alternating foot lift',(
  for(let i=0;i<900;i++){tick(l,c,1,{goal});const p=l.get('pelvis').body.translation();best=Math.min(best,Math.hypot(goal.x-p.x,goal.z-p.z));for(let j=0;j<2;j++)lifts[j]=Math.max(lifts[j],l.get(j?'right foot':'left foot').body.translation().y);}
  const p=l.get('pelvis').body.translation();console.log('WALK',JSON.stringify({start,final:p,best,lifts,...metrics(l,c)}));assert.ok(best<1.6,'must approach goal');assert.ok(lifts.every(h=>h>.20),'both feet must lift');
 }));
+
+test('goal to the side requires turning and approaching',()=>run('standing',(l,c)=>{
+ tick(l,c,120);const start=l.get('pelvis').body.translation(),goal=v(start.x+2.5,0,start.z);
+ let best=2.5;for(let i=0;i<1200;i++){tick(l,c,1,{goal});const p=l.get('pelvis').body.translation();best=Math.min(best,Math.hypot(goal.x-p.x,goal.z-p.z));}
+ console.log('TURN_WALK',JSON.stringify({best,...metrics(l,c)}));assert.ok(best<1.6);
+}));

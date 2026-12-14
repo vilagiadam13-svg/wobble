@@ -101,7 +101,8 @@ export class ActiveRagdollController{
     if(m.role==='ankle')angle-=gaitWeight*(swingLeg?.15*arc:0);
     if(m.role==='shoulder')angle+=gaitWeight*(swingLeg?.24:-.16)*arc;
    }
-   const g=gain*m.yieldGain;
+   const swingGain=gaitWeight>.1&&swingLeg&&/^(hip|knee|ankle)$/.test(m.role)? .35:1;
+   const g=gain*m.yieldGain*swingGain;
    const targets=[angle,yaw,roll];
    if(m.lastTargets.length&&targets.every((t,i)=>Math.abs(t-m.lastTargets[i])<.0015)&&Math.abs(g-m.lastGain)<.003)continue;
    for(const axis of m.axes)m.raw.jointConfigureMotorPosition(m.joint.joint.handle,axis,targets[axis-3],m.kp*g,m.kd*Math.sqrt(g));
@@ -203,10 +204,10 @@ export class ActiveRagdollController{
    if(this.swingIndex>=0){
     const foot=this.feet[this.swingIndex],phase=(this.gait%1)*2%1,arc=Math.sin(Math.PI*phase);
     const lateral=rotate(v(this.swingIndex===0?-.18:.18,0,0),this.pelvis.body.rotation());
-    const wanted=add(v(pelvis.x,.12+arc*.16,pelvis.z),add(lateral,mul(direction,this.walkSpeed>.01?-.10+.43*phase:.06)));
+    const wanted=add(v(pelvis.x,.12+arc*.25,pelvis.z),add(lateral,mul(direction,this.walkSpeed>.01?-.10+.43*phase:.06)));
     const err=sub(wanted,foot.body.translation()),vel=foot.body.linvel();
-    const force=bound(v(err.x*180-vel.x*15,err.y*240-vel.y*16,err.z*180-vel.z*15),115*strength);
-    this.support(foot,[this.pelvis],force,115*strength);
+    const force=bound(v(err.x*180-vel.x*15,err.y*520-vel.y*22,err.z*180-vel.z*15),210*strength);
+    this.support(foot,[this.pelvis],force,210*strength);
    }
   }
   // Correcting torso/pelvis orientation is intentionally a bounded external *angular*
@@ -216,7 +217,7 @@ export class ActiveRagdollController{
   this.align(this.torso,target,240*brace,20*brace,160*strength*brace);
   if(feet.length){
    const p=this.pelvis.body.linvel(),dx=centre.x-pelvis.x,dz=centre.z-.05-pelvis.z;
-   const targetHeight=crouching?.72:recovering?(.86+.35*blend):this.walking?1.13:1.20;
+   const targetHeight=crouching?.72:recovering?(.86+.35*blend):this.walking?1.10:1.20;
    const lift=clamp(com.mass*(gravity+24*(targetHeight-pelvis.y)-7*p.y),0,com.mass*gravity*1.65*strength);
    const lateral=bound(v(com.mass*(10*dx-4*p.x+direction.x*this.walkSpeed*8),0,com.mass*(10*dz-4*p.z+direction.z*this.walkSpeed*8)),com.mass*gravity*.30*strength);
    this.support(this.pelvis,feet,mul(v(lateral.x,lift,lateral.z),legHeld?.64:1),com.mass*gravity*1.8*strength);
