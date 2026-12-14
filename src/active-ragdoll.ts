@@ -96,12 +96,12 @@ export class ActiveRagdollController{
    if(m.role==='wrist')angle+=w*(.095*Math.sin(time*1.8+side)+.035*slow);
    if(gaitWeight>.001){
     const cycle=(this.gait%1)*2%1,arc=Math.sin(Math.PI*cycle);
-    if(m.role==='hip')angle+=gaitWeight*(swingLeg?-.31*arc:.065);
-    if(m.role==='knee')angle+=gaitWeight*(swingLeg?.65*arc:0);
-    if(m.role==='ankle')angle-=gaitWeight*(swingLeg?.15*arc:0);
+    if(m.role==='hip')angle+=gaitWeight*(swingLeg?-.53*arc:.065);
+    if(m.role==='knee')angle+=gaitWeight*(swingLeg?1.05*arc:0);
+    if(m.role==='ankle')angle-=gaitWeight*(swingLeg?.24*arc:0);
     if(m.role==='shoulder')angle+=gaitWeight*(swingLeg?.24:-.16)*arc;
    }
-   const swingGain=gaitWeight>.1&&swingLeg&&/^(hip|knee|ankle)$/.test(m.role)? .35:1;
+   const swingGain=gaitWeight>.1&&swingLeg&&/^(hip|knee|ankle)$/.test(m.role)? .24:1;
    const g=gain*m.yieldGain*swingGain;
    const targets=[angle,yaw,roll];
    if(m.lastTargets.length&&targets.every((t,i)=>Math.abs(t-m.lastTargets[i])<.0015)&&Math.abs(g-m.lastGain)<.003)continue;
@@ -204,10 +204,10 @@ export class ActiveRagdollController{
    if(this.swingIndex>=0){
     const foot=this.feet[this.swingIndex],phase=(this.gait%1)*2%1,arc=Math.sin(Math.PI*phase);
     const lateral=rotate(v(this.swingIndex===0?-.18:.18,0,0),this.pelvis.body.rotation());
-    const wanted=add(v(pelvis.x,.12+arc*.25,pelvis.z),add(lateral,mul(direction,this.walkSpeed>.01?-.10+.43*phase:.06)));
+    const wanted=add(v(pelvis.x,.12+arc*.34,pelvis.z),add(lateral,mul(direction,this.walkSpeed>.01?-.10+.43*phase:.06)));
     const err=sub(wanted,foot.body.translation()),vel=foot.body.linvel();
-    const force=bound(v(err.x*180-vel.x*15,err.y*520-vel.y*22,err.z*180-vel.z*15),210*strength);
-    this.support(foot,[this.pelvis],force,210*strength);
+    const force=bound(v(err.x*180-vel.x*15,err.y*900-vel.y*32,err.z*180-vel.z*15),310*strength);
+    this.support(foot,[this.pelvis],force,310*strength);
    }
   }
   // Correcting torso/pelvis orientation is intentionally a bounded external *angular*
