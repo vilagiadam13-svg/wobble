@@ -71,7 +71,9 @@ export class ActiveRagdollController{
  private recoveryDelay=0;
  private recoveryTime=0;
  private stableTime=0;
- constructor(private lab:RagdollLab,unitIndex=0){
+ private lab:RagdollLab;
+ constructor(lab:RagdollLab,unitIndex=0){
+  this.lab=lab;
   this.unit=unitIndex;
   this.pelvis=lab.get('pelvis',unitIndex);
   this.torso=lab.get('torso',unitIndex);
