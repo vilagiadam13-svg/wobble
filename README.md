@@ -19,3 +19,6 @@ Brisker assisted gait, greater knee/hip excursion, longer steps and counter-swin
 
 ## v0.3.5 — gait coordination
 World-space swing-foot targets, geometric hip/knee/ankle coordination, a stance-aware forward speed limit, upright trunk assistance, and head pitch compensation. Locomotion remains a contact-gated assisted physics controller. New tests measure actual torso/head posture, foot placement and alternating arm motion during walking.
+
+## v0.4.0 — Boxing experiment
+Two active dummies pursue each other, alternate guard and strike, and transfer real collision impulses. Damage is a game-calibrated function of the normal contact impulse and relative closing speed with body-zone multipliers. No damage without a contact; each swing can score once. Zero HP disables active motors and recovery. No real-world injury model. Health bars appear in boxing mode; reset returns to sandbox.

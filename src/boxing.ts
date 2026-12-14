@@ -1,0 +1,78 @@
+import {FIXED_DT} from './clock.ts';
+import {add,sub,mul,v,rotate,type V,type Part,type RagdollLab} from './ragdoll.ts';
+import type {ActiveRagdollController} from './active-ragdoll.ts';
+const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
+const len=(p:V)=>Math.hypot(p.x,p.y,p.z);
+const bound=(p:V,max:number)=>{const n=len(p);return n>max?mul(p,max/n):p;};
+const flat=(p:V)=>{const n=Math.hypot(p.x,p.z);return n>1e-6?v(p.x/n,0,p.z/n):v(0,0,1);};
+const dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z;
+export function impactDamage(impulse:number,closingSpeed:number,zone:string){
+ if(!Number.isFinite(impulse)||!Number.isFinite(closingSpeed)||impulse<.35||closingSpeed<.65)return 0;
+ const factor=zone==='head'?1.5:zone==='torso'?1:zone==='pelvis'?.8:.45;
+ return clamp(((impulse-.35)*2.8+Math.max(0,closingSpeed-.65)*.85)*factor,0,40);
+}
+type Fighter={hp:number;phase:number;side:number;striking:boolean;hit:boolean;cooldown:number};
+type Candidate={attacker:number;victim:number;hand:Part;part:Part;speed:number};
+export class BoxingMatch{
+ fighters:Fighter[]=[];hits=0;lastDamage=0;lastImpulse=0;lastSpeed=0;lastZone='';winner:number|null=null;finished=false;private pending:Candidate[]=[];private lab:RagdollLab;
+ constructor(lab:RagdollLab){this.lab=lab;this.fighters=lab.units.map((_,i)=>({hp:100,phase:i*.27,side:i%2,striking:false,hit:false,cooldown:0}));}
+ get health(){return this.fighters.map(f=>f.hp);}
+ alive(i:number){return (this.fighters[i]?.hp??0)>0;}
+ opponent(i:number){if(this.finished||!this.alive(i))return null;let best=Infinity,other:number|null=null;const p=this.lab.get('pelvis',i).body.translation();for(let j=0;j<this.fighters.length;j++){if(i===j||!this.alive(j))continue;const q=this.lab.get('pelvis',j).body.translation(),d=Math.hypot(q.x-p.x,q.z-p.z);if(d<best){best=d;other=j;}}return other;}
+ target(i:number){const j=this.opponent(i);return j===null?null:this.lab.get('torso',j).body.translation();}
+ goal(i:number):V|null{const t=this.target(i);if(!t)return null;const p=this.lab.get('pelvis',i).body.translation();return Math.hypot(t.x-p.x,t.z-p.z)>1.0?v(t.x,0,t.z):null;}
+ private pullHand(hand:Part,torso:Part,target:V,cap:number,kp:number,kd:number){
+  const error=sub(target,hand.body.translation()),vel=sub(hand.body.linvel(),torso.body.linvel());
+  const impulse=mul(bound(sub(mul(error,kp),mul(vel,kd)),cap),FIXED_DT);
+  hand.body.applyImpulse(impulse,true);torso.body.applyImpulse(mul(impulse,-1),true);
+ }
+ beforeStep(controllers:ActiveRagdollController[],strength=1,held:number|null=null){
+  this.pending=[];if(this.finished)return;
+  for(let i=0;i<this.fighters.length;i++){
+   const f=this.fighters[i];f.striking=false;f.cooldown=Math.max(0,f.cooldown-FIXED_DT);
+   const j=this.opponent(i),c=controllers[i];if(j===null||!c||c.state!=='balancing'||held===i||c.tiltDegrees>55)continue;
+   const torso=this.lab.get('torso',i),p=torso.body.translation(),enemy=this.lab.get('torso',j),q=enemy.body.translation(),d=Math.hypot(q.x-p.x,q.z-p.z),dir=flat(sub(q,p));
+   const facing=flat(rotate(v(0,0,1),torso.body.rotation()));
+   if(d>1.38||dot(dir,facing)<.45){f.phase=0;continue;}
+   f.phase+=FIXED_DT;
+   if(f.phase>=.78){f.phase-=.78;f.side=1-f.side;f.hit=false;}
+   const striking=f.phase>=.19&&f.phase<.48;
+   const hand=this.lab.get(f.side?'right hand':'left hand',i);
+   const other=this.lab.get(f.side?'left hand':'right hand',i);
+   const right=v(dir.z,0,-dir.x),side=f.side?1:-1;
+   const guard=add(p,add(mul(dir,.39),add(mul(right,-side*.25),v(0,.15,0))));
+   this.pullHand(other,torso,guard,105*strength,220,16);
+   const aimHead=(Math.floor((i+f.side+this.hits)/3)%3===1);
+   const aim=aimHead?this.lab.get('head',j):enemy;
+   const target=striking?add(aim.body.translation(),mul(dir,.13)):add(p,add(mul(dir,f.phase<.19?.04:.36),add(mul(right,side*.30),v(0,.11,0))));
+   this.pullHand(hand,torso,target,(striking?360:145)*strength,striking?700:300,striking?11:19);
+   f.striking=striking;
+   if(!striking||f.hit||f.cooldown>0)continue;
+   for(const name of ['head','torso','pelvis','left upper arm','right upper arm','left forearm','right forearm','left hand','right hand']){
+    const part=this.lab.get(name,j),delta=sub(part.body.translation(),hand.body.translation()),n=len(delta);
+    if(n>1.15)continue;
+    const rel=sub(hand.body.linvel(),part.body.linvel());
+    const speed=n>1e-6?Math.max(0,dot(rel,mul(delta,1/n))):len(rel);
+    this.pending.push({attacker:i,victim:j,hand,part,speed});
+   }
+  }
+ }
+ afterStep(){
+  if(this.finished)return;
+  const best=new Map<number,{victim:number;damage:number;impulse:number;speed:number;zone:string}>();
+  for(const a of this.pending){
+   let impulse=0;
+   this.lab.world.contactPair(a.hand.collider,a.part.collider,m=>{for(let k=0;k<m.numContacts();k++)impulse+=Math.max(0,m.contactImpulse(k));});
+   const damage=impactDamage(impulse,a.speed,a.part.def.name);
+   if(damage>(best.get(a.attacker)?.damage??0))best.set(a.attacker,{victim:a.victim,damage,impulse,speed:a.speed,zone:a.part.def.name});
+  }
+  for(const [i,h] of best){
+   const f=this.fighters[i],victim=this.fighters[h.victim];
+   victim.hp=Math.max(0,victim.hp-h.damage);f.hit=true;f.cooldown=.25;this.hits++;
+   this.lastDamage=h.damage;this.lastImpulse=h.impulse;this.lastSpeed=h.speed;this.lastZone=h.zone;
+  }
+  const survivors=this.fighters.map((f,i)=>f.hp>0?i:-1).filter(i=>i>=0);
+  if(this.fighters.length>=2&&survivors.length<=1){this.finished=true;this.winner=survivors[0]??null;}
+  this.pending=[];
+ }
+}

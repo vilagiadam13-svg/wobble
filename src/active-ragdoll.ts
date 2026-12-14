@@ -3,7 +3,7 @@ import {add,inv,mul,rotate,sub,v,type Connection,type Part,type RagdollLab,type 
 
 export type BalanceState='passive'|'balancing'|'fallen'|'recovering';
 type Phase='stand'|'tuck'|'rise';
-type Options={enabled?:boolean;recoveryEnabled?:boolean;strength?:number;grabbed?:boolean;grabbedPart?:Part|null;idle?:boolean;goal?:V|null};
+type Options={enabled?:boolean;recoveryEnabled?:boolean;strength?:number;grabbed?:boolean;grabbedPart?:Part|null;idle?:boolean;goal?:V|null;combatTarget?:V|null};
 type MotorBinding={jointConfigureMotorPosition:(h:number,axis:number,pos:number,stiffness:number,damping:number)=>void;jointConfigureMotorModel:(h:number,axis:number,model:number)=>void};
 type Motor={joint:Connection;role:string;raw:MotorBinding;axes:number[];kp:number;kd:number;lastTargets:number[];lastGain:number;yieldGain:number};
 const PROFILES:Record<string,[number,number]>={
@@ -26,7 +26,7 @@ export class ActiveRagdollController{
  readonly unit:number;
  state:BalanceState='balancing';strength=1;supportCount=0;
  private lab:RagdollLab;private pelvis:Part;private torso:Part;private feet:Part[];private hands:Part[];private members:Part[];
- private motors:Motor[];private downTime=0;private phaseTime=0;private stableTime=0;private lastGain=-1;private age=0;private idleWeight=0;private gaze=0;private gazePitch=0;private held:Part|null=null;handSupportCount=0;private idleEnabled=true;walking=false;private gait=0;private walkWeight=0;private swingIndex=-1;private heading=0;private walkSpeed=0;private swingStart:V|null=null;private swingEnd:V|null=null;private stepFoot:V|null=null;private stepPhase=0;
+ private motors:Motor[];private downTime=0;private phaseTime=0;private stableTime=0;private lastGain=-1;private age=0;private idleWeight=0;private gaze=0;private gazePitch=0;private held:Part|null=null;handSupportCount=0;private idleEnabled=true;walking=false;private gait=0;private walkWeight=0;private swingIndex=-1;private heading=0;private walkSpeed=0;private boxing=false;private swingStart:V|null=null;private swingEnd:V|null=null;private stepFoot:V|null=null;private stepPhase=0;
  constructor(lab:RagdollLab,unitIndex=0){
   this.lab=lab;this.unit=unitIndex;
   this.pelvis=lab.get('pelvis',unitIndex);this.torso=lab.get('torso',unitIndex);
@@ -63,7 +63,7 @@ export class ActiveRagdollController{
   }
   const time=this.age+this.unit*1.73;
   let yaw=.43*Math.sin(time*.49)+.12*Math.sin(time*.19+1.1),pitch=.065*Math.sin(time*.71);
-  if(this.walking&&goal){
+  if((this.walking||this.boxing)&&goal){
    const head=this.lab.get('head',this.unit).body.translation(),d=rotate(v(goal.x-head.x,0,goal.z-head.z),inv(q));
    yaw=clamp(Math.atan2(d.x,d.z),-.94,.94);
    pitch=clamp(-Math.atan2(d.y,Math.hypot(d.x,d.z))+.045,-.38,.38);
@@ -73,7 +73,7 @@ export class ActiveRagdollController{
    yaw=clamp(Math.atan2(d.x,d.z),-.82,.82)*glance;
    pitch=clamp(-Math.atan2(d.y,Math.hypot(d.x,d.z)),-.24,.24);
   }
-  const follow=this.walking?.14:.055;this.gaze+=(yaw-this.gaze)*follow;this.gazePitch+=(pitch-this.gazePitch)*follow;
+  const follow=(this.walking||this.boxing)?.14:.055;this.gaze+=(yaw-this.gaze)*follow;this.gazePitch+=(pitch-this.gazePitch)*follow;
  }
  private pose(phase:Phase,gain:number,blend=0){
   const chain=this.chain(this.held),time=this.age+this.unit*1.73;
@@ -89,7 +89,7 @@ export class ActiveRagdollController{
    const gaitWeight=phase==='stand'?this.walkWeight:0;
    const swingLeg=this.swingIndex===(side<0?0:1);
    const swing=Math.sin(time*1.33+side*1.4),slow=Math.sin(time*.53+side*2);
-   if(m.role==='neck'){const attention=Math.max(w,gaitWeight);angle=this.gazePitch*attention;yaw=this.gaze*attention;roll=.045*slow*w;}
+   if(m.role==='neck'){const attention=Math.max(w,gaitWeight,this.boxing?1:0);angle=this.gazePitch*attention;yaw=this.gaze*attention;roll=.045*slow*w;}
    if(m.role==='shoulder'){
     angle+=w*(.11*swing+.07*slow);
     roll=side*(.10+.055*slow)*w;
@@ -118,7 +118,13 @@ export class ActiveRagdollController{
     if(m.role==='wrist')angle+=gaitWeight*.08*armSwing;
    }
    const swingGain=gaitWeight>.1&&swingLeg&&/^(hip|knee|ankle)$/.test(m.role)? .42:1;
-   const g=gain*m.yieldGain*swingGain*(m.role==='neck'&&this.walking?4:1);
+   if(this.boxing&&phase==='stand'){
+    if(m.role==='shoulder'){angle=-.85;roll=side*.16;yaw=0;}
+    if(m.role==='elbow')angle=-.95;
+    if(m.role==='wrist')angle=0;
+   }
+   const armGain=this.boxing&&/^(shoulder|elbow|wrist)$/.test(m.role)?.24:1;
+   const g=gain*m.yieldGain*swingGain*armGain*(m.role==='neck'&&(this.walking||this.boxing)?4:1);
    const targets=[angle,yaw,roll];
    if(m.lastTargets.length&&targets.every((t,i)=>Math.abs(t-m.lastTargets[i])<.0015)&&Math.abs(g-m.lastGain)<.003)continue;
    for(const axis of m.axes)m.raw.jointConfigureMotorPosition(m.joint.joint.handle,axis,targets[axis-3],m.kp*g,m.kd*Math.sqrt(g));
@@ -167,7 +173,7 @@ export class ActiveRagdollController{
  }
  step(options:Options={}){
   const enabled=options.enabled??true,recoveryEnabled=options.recoveryEnabled??true,grabbed=options.grabbed??!!options.grabbedPart;
-  this.held=options.grabbedPart??null;this.idleEnabled=options.idle??true;this.age+=FIXED_DT;
+  this.boxing=!!options.combatTarget&&!options.grabbed&&!options.grabbedPart&&this.state==='balancing'&&enabled;this.held=options.grabbedPart??null;this.idleEnabled=options.idle??true;this.age+=FIXED_DT;
   const strength=clamp(options.strength??this.strength,.25,2);this.strength=strength;
   if(!enabled){this.walking=false;this.walkWeight=0;this.walkSpeed=0;this.swingIndex=-1;this.idleWeight=0;if(this.state!=='passive'||this.lastGain!==0)this.pose('stand',0);this.lastGain=0;this.state='passive';this.supportCount=0;return;}
   if(this.state==='passive')this.reset();
@@ -201,12 +207,13 @@ export class ActiveRagdollController{
   }
   const com=this.com(),gravity=Math.max(0,this.lab.gravity);
   const goal=options.goal,delta=goal?sub(goal,pelvis):v(0,0,0),distance=Math.hypot(delta.x,delta.z);
+  const face=options.combatTarget??goal;
   const canWalk=!!goal&&!grabbed&&!recovering&&this.state==='balancing'&&pelvis.y>.85&&upright>.73&&gravity>.1;
   this.walking=canWalk&&distance>(this.walking?.65:.85);
   const forward=rotate(v(0,0,1),this.pelvis.body.rotation());
   let yawError=0;
-  if(this.walking){
-   this.heading=Math.atan2(delta.x,delta.z);yawError=Math.atan2(Math.sin(this.heading-Math.atan2(forward.x,forward.z)),Math.cos(this.heading-Math.atan2(forward.x,forward.z)));
+  if((this.walking||this.boxing)&&face){
+   this.heading=Math.atan2(face.x-pelvis.x,face.z-pelvis.z);yawError=Math.atan2(Math.sin(this.heading-Math.atan2(forward.x,forward.z)),Math.cos(this.heading-Math.atan2(forward.x,forward.z)));
   }
   const moving=this.walking&&Math.abs(yawError)<.75;
   this.walkSpeed=moving?Math.min(1.15,Math.max(.12,(distance-.5)*.95)):0;
@@ -235,7 +242,7 @@ export class ActiveRagdollController{
   if(!this.walking&&this.walkWeight<.002){this.walkWeight=0;this.gait=0;}
   const handContacts=recovering?this.hands.filter(p=>this.contact(p)&&this.chain(p)!==heldChain):[];
   const idleTarget=this.idleEnabled&&!recovering&&!grabbed&&stable?(this.walking?.35:1):0;this.idleWeight+=(idleTarget-this.idleWeight)*.045;
-  if(this.idleEnabled||this.walking)this.updateGaze(goal);
+  if(this.idleEnabled||this.walking||this.boxing)this.updateGaze(face);
   const anyGround=feet.length>0||handContacts.length>0||(recovering&&this.members.some(p=>this.contact(p)));
   const crouching=recovering&&this.phaseTime<.85;
   const blend=recovering?clamp((this.phaseTime-1.6)/1.4,0,1):0;
@@ -247,8 +254,8 @@ export class ActiveRagdollController{
   // A walk should carry the torso over the stance leg, not lean into a
   // virtual towing force. Keep a small velocity-dependent forward lean.
   const target=this.walking?normalized(v(direction.x*this.walkSpeed*.075,1,direction.z*this.walkSpeed*.075)):normalized(v(clamp(-offset.x*.7-com.velocity.x*.18,-.22,.22),1,clamp(-offset.z*.7-com.velocity.z*.18,-.22,.22)));
-  if(this.walking&&goal&&feet.length){
-   this.steadyHead(goal,strength);
+  if((this.walking||this.boxing)&&face&&feet.length){
+   this.steadyHead(face,strength);
    // Ground-gated turning assist, capped angular impulse; no transform writes.
    for(const p of [this.pelvis,this.torso])p.body.applyTorqueImpulse(v(0,clamp(yawError*65-p.body.angvel().y*13,-55,55)*strength*FIXED_DT,0),true);
    if(this.swingIndex>=0&&this.stepFoot&&feet.includes(this.feet[1-this.swingIndex])){
