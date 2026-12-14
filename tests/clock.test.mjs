@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {FixedClock,FIXED_DT,MAX_STEPS} from '../src/clock.ts';
+test('fixed steps independent of frame rate',()=>{for(const hz of [30,60,144]){const c=new FixedClock();for(let i=0;i<hz*5;i++)c.advance(1/hz,()=>{});assert.equal(c.ticks,300);}});
+test('pause and single step',()=>{const c=new FixedClock();c.setPaused(true);assert.equal(c.advance(2,()=>{}),0);assert.equal(c.singleStep(()=>{}),true);assert.equal(c.seconds,FIXED_DT);});
+test('catchup capped',()=>{const c=new FixedClock();assert.equal(c.advance(2,()=>{}),MAX_STEPS);assert.ok(Math.abs(c.seconds+c.droppedSeconds+c.accumulator-2)<1e-8);});

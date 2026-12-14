@@ -1,0 +1,20 @@
+import {FIXED_DT} from './clock.ts';
+import {v,rotate,inv,add,sub,mul,type V,type Part,type RagdollLab} from './ragdoll.ts';
+const cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
+const bound=(a:V,max:number)=>{const n=Math.hypot(a.x,a.y,a.z);return n>max?mul(a,max/n):a;};
+const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
+export function worldToLocal(p:Part,point:V){return rotate(sub(point,p.body.translation()),inv(p.body.rotation()));}
+export function localToWorld(p:Part,local:V){return add(p.body.translation(),rotate(local,p.body.rotation()));}
+export function limitTarget(p:V){return v(clamp(p.x,-10.5,10.5),clamp(p.y,.035,10),clamp(p.z,-10.5,10.5));}
+export function clearance(p:Part,local:V,normal:V){const n=rotate(normal,inv(p.body.rotation())),s=p.def.size;const radius=p.def.form==='ball'?s.x/2:p.def.form==='capsule'?s.x/2+Math.abs(n.y)*(s.y-s.x)/2:(Math.abs(n.x)*s.x+Math.abs(n.y)*s.y+Math.abs(n.z)*s.z)/2;return Math.max(.02,radius+local.x*n.x+local.y*n.y+local.z*n.z+.035);}
+export class MouseGrab{
+ private active:{part:Part;local:V;target:V;previous:V;filtered:V;normal:V|null}|null=null;
+ get part(){return this.active?.part??null;}
+ private target(){const a=this.active!;const p=a.normal?add(a.target,mul(a.normal,clearance(a.part,a.local,a.normal))):a.target;return limitTarget(v(p.x,Math.max(p.y,clearance(a.part,a.local,v(0,1,0))),p.z));}
+ get points():[V,V]|null{const a=this.active;return a?[localToWorld(a.part,a.local),this.target()]:null;}
+ begin(part:Part,point:V){const target=limitTarget(point);this.active={part,local:worldToLocal(part,point),target,previous:target,filtered:v(0,0,0),normal:null};part.body.wakeUp();}
+ move(target:V,normal:V|null=null){if(this.active){this.active.target=target;this.active.normal=normal;}}
+ release(){this.active=null;}
+ step(){const a=this.active;if(!a)return;const b=a.part.body,point=localToWorld(a.part,a.local),target=this.target(),velocity=add(b.linvel(),cross(b.angvel(),sub(point,b.translation())));const raw=bound(mul(sub(target,a.previous),1/FIXED_DT),12);a.filtered=add(mul(a.filtered,.45),mul(raw,.55));a.previous=target;const acceleration=bound(add(mul(sub(target,point),55),mul(sub(a.filtered,velocity),10)),90);b.applyImpulseAtPoint(mul(acceleration,b.mass()*FIXED_DT),point,true);}
+}
+export function applySeed(lab:RagdollLab,seed:number,unit=0){let s=seed>>>0;const rand=()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296*2-1;};for(const name of ['torso','left upper arm','right upper arm','left thigh','right thigh','head']){const p=lab.get(name,unit),m=p.body.mass(),l=name==='torso'?.19:.075,a=name==='torso'?.035:.018;p.body.applyImpulse(v(rand()*m*l,rand()*m*l*.35,rand()*m*l),true);p.body.applyTorqueImpulse(v(rand()*m*a,rand()*m*a,rand()*m*a),true);}}
