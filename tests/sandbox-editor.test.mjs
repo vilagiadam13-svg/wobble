@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
-import {RagdollLab,v,rotate} from '../src/ragdoll.ts';
+import {RagdollLab,MAX_DUMMIES,v,rotate} from '../src/ragdoll.ts';
 import {BoxingMatch} from '../src/boxing.ts';
 import {CATALOG,placementStatus,placementPosition,capacity} from '../src/sandbox-catalog.ts';
 import {SandboxPreview} from '../src/sandbox-preview.ts';
 import {normalizeConfig,encodeConfig,decodeConfig,CONFIG_KEY} from '../src/sandbox-config.ts';
 await RAPIER.init();
 test('config retains explicit false toggles and values through export and import',()=>{
- const settings={shadows:true,'remove-corpses':false,'physical-damage':false,ffa:false,gravity:'7.25',solver:'8',preset:'side',speed:.5,advanced:true};
+ const settings={'spawn-team':'blue',shadows:true,'remove-corpses':false,'physical-damage':false,ffa:false,gravity:'7.25',solver:'8',preset:'side',speed:.5,advanced:true};
  assert.deepEqual(decodeConfig(encodeConfig(settings)),settings);
  assert.deepEqual(normalizeConfig({shadows:false,gravity:'999',bad:true}),{shadows:false,gravity:'20'});
  assert.throws(()=>decodeConfig('{"format":"other"}'));assert.equal(CONFIG_KEY,'wobble.lab.preferences.v1');
@@ -40,7 +40,7 @@ test('all eight catalog previews can be built and hidden without physics bodies'
  preview.show(null,null,0,false);assert.equal(preview.root.visible,false);
 });
 test('catalog limits prevent overspawning',()=>{
- const l=new RagdollLab();try{l.reset('standing',42,true);for(let i=0;i<12;i++)assert.notEqual(l.addDummyAt(v(i%4*3-5,0,Math.floor(i/4)*3-5)),null);
+ const l=new RagdollLab();try{l.reset('standing',42,true);for(let i=0;i<MAX_DUMMIES;i++)assert.notEqual(l.addDummyAt(v(i%8*2.6-9.1,0,Math.floor(i/8)*2.6-4)),null);
  assert.equal(capacity(l,'plain'),false);assert.equal(placementStatus(l,'plain',v(0,0,0)),'Entity limit reached');
  }finally{l.dispose();}
 });
