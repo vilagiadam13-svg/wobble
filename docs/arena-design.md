@@ -47,3 +47,6 @@ Reference: user-provided faceted logs with flush pale end grain, and upper-right
 9. Torches and environmental lighting details.
 10. Final cohesive art/performance pass.
 Review each in-engine checkpoint before moving on. Use WebGL PBR, prefiltered environmental reflection and bounded shadow maps; no claim of Unreal Nanite or ray-tracing support. v0.8.1 changes no physics, log mass, collision shape, map layout or controls.
+
+## v0.8.2 — Feedback pass: timber traps and fracture
+Crates use six thin compound wooden panels, with a matching mesh before and after breakage. Seeded corner connections produce four to six fragments, with conserved mass and inherited rigid-body velocity. The debris cap remains 24. Frame and nail surfaces are separated to avoid z-fighting. Closed ropes wrap the log bundle; the higher, steeper ramp and heavier logs increase gravitational impact energy. Two physical hinged red levers release the log bundle or a suspended gravity-powered ram; strong direct impacts can also release them. Neither trap targets a team or guarantees a hit. Reset arena to rearm them. Tower and landscape art are deferred to their own review checkpoints.
