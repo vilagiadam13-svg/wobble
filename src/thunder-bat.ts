@@ -17,7 +17,7 @@ const unit=(a:V)=>norm(a)>1e-6?mul(a,1/norm(a)):v(0,0,1);
 const cap=(a:V,n:number)=>norm(a)>n?mul(a,n/norm(a)):a;
 export class ThunderBat{
  readonly body:RAPIER.RigidBody;readonly collider:RAPIER.Collider;readonly handleCollider:RAPIER.Collider;
- readonly owner:number;readonly hand:Part;readonly lab:RagdollLab;
+ owner:number;hand:Part;readonly lab:RagdollLab;
  joint:RAPIER.ImpulseJoint|null;
  turnOffset=0;
  previous:Pose;current:Pose;remaining=0;discharges=0;private releasedTicks=0;
@@ -37,6 +37,14 @@ export class ThunderBat{
   this.hand=hand??{unit:owner,body:this.body,collider:this.collider,def:{name:'Thunder Bat',form:'capsule',at:v(0,0,0),size:v(.18,1.37,.18),mass:this.body.mass(),color:0xffffff},previous:this.previous,current:this.current};
   this.joint=hand?lab.world.createImpulseJoint(RAPIER.JointData.fixed(v(0,0,0),GRIP_ROTATION,v(0,0,0),{x:0,y:0,z:0,w:1}),hand.body,this.body,true):null;
   this.joint?.setContactsEnabled(false);if(hand){lab.registerWeaponCollider(this.collider,owner);lab.registerWeaponCollider(this.handleCollider,owner);}
+ }
+ attach(owner:number){
+  if(this.joint)return false;const hand=this.lab.get('right hand',owner);
+  if(norm(sub(hand.body.translation(),this.body.translation()))>.18)return false;
+  this.lab.enableFirmWrist(owner);this.owner=owner;this.hand=hand;
+  const groups=(0x4000<<16)|0xffff;for(const c of [this.collider,this.handleCollider]){c.setCollisionGroups(groups);this.lab.unregisterWeaponCollider(c);this.lab.registerWeaponCollider(c,owner);}
+  this.joint=this.lab.world.createImpulseJoint(RAPIER.JointData.fixed(v(0,0,0),GRIP_ROTATION,v(0,0,0),{x:0,y:0,z:0,w:1}),hand.body,this.body,true);
+  this.joint.setContactsEnabled(false);this.releasedTicks=0;return true;
  }
  get charged(){return this.remaining===0;}
  get charge(){return 1-this.remaining/RECHARGE_TICKS;}
