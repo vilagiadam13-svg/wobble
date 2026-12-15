@@ -4,7 +4,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,v,rotate,sub,mulQ,inv} from '../src/ragdoll.ts';
 import {BoxingMatch} from '../src/boxing.ts';
 import {ActiveRagdollController} from '../src/active-ragdoll.ts';
-import {RECHARGE_TICKS,litSegments,electricKnockback,GRIP_ROTATION} from '../src/thunder-bat.ts';
+import {RECHARGE_TICKS,litSegments,electricKnockback,GRIP_ROTATION,BAT_BARREL_MASS,BAT_GRIP_MASS} from '../src/thunder-bat.ts';
 await RAPIER.init();
 test('Thunder Bat starts charged, recharges in exactly 120 physics ticks and drops without velocity reset',()=>{
  const l=new RagdollLab();try{
@@ -118,4 +118,22 @@ test('held Thunder grip damps roll after a physical axial disturbance',()=>{
  assert.ok(mean<4,'steady held grip must not continuously spin');
  assert.ok(l.parts.every(p=>Number.isFinite(p.current.p.y)));
  }finally{l.dispose();}
+});
+
+test('Thunder Bat is lightweight and the full-power release servo is stronger',()=>{
+ const measure=powerSwing=>{
+  const l=new RagdollLab();try{
+   l.reset('standing');const m=new BoxingMatch(l,true),w=m.equipThunder(0);
+   assert.ok(w.body.mass()<1.0,'bat assembly should weigh less than one kilogram');
+   const c=new ActiveRagdollController(l,0);
+   for(let k=0;k<30;k++){c.step({brawlPose:'ready'});l.step();}
+   w.steer(v(1,.15,.4),1,true,v(0,18,0),powerSwing);
+   const omega=w.body.angvel(),speed=Math.hypot(omega.x,omega.y,omega.z);
+   return speed;
+  }finally{l.dispose();}
+ };
+ assert.ok(BAT_BARREL_MASS+BAT_GRIP_MASS<1);
+ const normal=measure(false),power=measure(true);
+ console.log('BAT_WEIGHT_POWER',JSON.stringify({barrel:BAT_BARREL_MASS,grip:BAT_GRIP_MASS,normal,power}));
+ assert.ok(power>normal*1.10,'full-power swing should deliver a stronger angular impulse');
 });
