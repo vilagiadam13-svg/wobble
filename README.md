@@ -81,3 +81,7 @@ Collision damage uses actual contact impulses and pre-solver closing velocity, i
 
 ## v0.6.2 preview — Interactive Sandbox
 Thunder uses a stiff neutral wrist with a single ±12° hinge and a forward-angled fixed grip; the swing moves through the arm, while retaining the four-second recharge. Player grab uses a whole-rig mass allowance so limbs can lift the complete character. Add independent bat/fist, crate, barrel, or heavy block from Sandbox objects; loose weapons use the same manual controls (Q/E roll, R/T tilt, F fire). Props are actual dynamic colliders, including collision damage, and all objects reset with the arena. Maximum 24 props and 12 independently spawned weapons. Obstacle pathfinding and combat sounds are not included yet.
+
+
+## v0.6.3 preview — Arena Workshop
+Original low-poly wood-and-iron barrel, braced plank crate and bevelled stone block, with shared mesh geometry and matching existing physics envelopes. Bat mouse control uses centre-of-mass translation and inertia-aware orientation control; Q/E and R/T still rotate it. Bat mass is 0.96 kg. Prop-aware ground navigation uses short cached grid detours for both combat and manual goals; no teleportation. Spring Fist and the powerful ragdoll grab remain unchanged.
