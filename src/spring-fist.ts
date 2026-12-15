@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import {v,add,sub,mul,rotate,inv,mulQ,snapshot,type V,type Pose,type RagdollLab,type Part} from './ragdoll.ts';
+import {v,add,sub,mul,rotate,inv,mulQ,snapshot,rigCollisionBit,type V,type Pose,type RagdollLab,type Part} from './ragdoll.ts';
 import {FIXED_DT} from './clock.ts';
 const len=(a:V)=>Math.hypot(a.x,a.y,a.z),dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z,cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
 const unit=(a:V)=>len(a)>1e-6?mul(a,1/len(a)):v(0,0,1),cap=(a:V,n:number)=>len(a)>n?mul(a,n/len(a)):a;
@@ -21,9 +21,10 @@ export class SpringFist{
  const hand=position?null:lab.get('right hand',owner),p=position??hand!.body.translation(),q=hand?.body.rotation()??{x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)},g=add(p,rotate(v(0,0,REST),q));
  this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setGravityScale(1).setLinearDamping(.25).setAngularDamping(.8).setAdditionalSolverIterations(6));
  this.glove=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(g.x,g.y,g.z).setRotation(q).setGravityScale(1).setLinearDamping(.12).setAngularDamping(.7).setCcdEnabled(true).setAdditionalSolverIterations(6));
- const groups=position?(0x4000<<16)|0xffff:((1<<owner)<<16)|(0xffff^(1<<owner));
+ const groups=position||owner>=12?(0x4000<<16)|0xffff:(rigCollisionBit(owner)<<16)|(0xffff^rigCollisionBit(owner));
  this.housingCollider=lab.world.createCollider(RAPIER.ColliderDesc.cuboid(.14,.135,.16).setMass(.85).setCollisionGroups(groups),this.body);
  this.collider=lab.world.createCollider(RAPIER.ColliderDesc.ball(.17).setMass(.85).setRestitution(.12).setCollisionGroups(groups),this.glove);
+ if(hand){lab.registerWeaponCollider(this.housingCollider,owner);lab.registerWeaponCollider(this.collider,owner);}
  const id={x:0,y:0,z:0,w:1};
  this.joint=hand?lab.world.createImpulseJoint(RAPIER.JointData.fixed(v(0,0,0),id,v(0,0,0),id),hand.body,this.body,true):null;this.joint?.setContactsEnabled(false);
  this.rail=lab.world.createImpulseJoint(RAPIER.JointData.prismatic(v(0,0,REST),v(0,0,0),v(0,0,1)),this.body,this.glove,true) as RAPIER.PrismaticImpulseJoint;this.rail.setLimits(0,TRAVEL);this.rail.setContactsEnabled(false);
