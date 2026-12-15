@@ -214,7 +214,7 @@ export function timberLayout(){
  };
  fence([[-18.2,16.9],[-16.5,18.1],[-14.5,18.85],[-12.6,19.3]]);
  fence([[-7.4,19.4],[-5.3,19.5],[-3.1,19.55],[-.3,19.5]]);
- fence([[9.7,19.55],[11.8,19.35],[13.9,18.9],[16.0,18.0],[17.7,16.85]]);
+ fence([[9.7,19.55],[11.8,19.35],[13.9,18.9],[16.0,19.1],[18.0,17.7]]);
  // Reference foreground: open wood shed with gabled roof and stored logs,
  // red supply canopy to the right, and an actual recessed mine mouth.
  const shed=LANDMARKS.workshop;
