@@ -37,7 +37,7 @@ export class ThunderBat{
  get charged(){return this.remaining===0;}
  get charge(){return 1-this.remaining/RECHARGE_TICKS;}
  tick(){if(this.remaining>0)this.remaining--;if(!this.joint)this.releasedTicks++;}
- discharge(){if(!this.charged||!this.joint)return false;this.remaining=RECHARGE_TICKS;this.discharges++;return true;}
+ discharge(manual=false){if(!this.charged||(!this.joint&&!manual))return false;this.remaining=RECHARGE_TICKS;this.discharges++;return true;}
  get axis(){return rotate(v(0,1,0),this.body.rotation());}
  get tip(){return add(this.body.translation(),mul(this.axis,1.30*BAT_SCALE));}
  steer(desired:V,strength:number,attack=false,feed:V=v(0,0,0),powerSwing=false){
