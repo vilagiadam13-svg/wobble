@@ -65,7 +65,7 @@ export class RagdollLab{
  unregisterWeaponCollider(c:RAPIER.Collider){this.weaponOwners.delete(c.handle);c.setActiveHooks(RAPIER.ActiveHooks.NONE);}
  team(unit:number){return this.teams.get(unit)??null;}
  enemies(a:number,b:number){if(a===b)return false;const t=this.team(a);return t===null||t!==this.team(b);}
- fists=new Map<number,SpringFist>();faces=new Map<number,Face>();weapons=new Map<number,ThunderBat>();limpUnits=new Set<number>();world:RAPIER.World;ground:RAPIER.Collider|null=null;parts:Part[]=[];props:Part[]=[];arena:ArenaId='grid';staticColliders:RAPIER.Collider[]=[];destruction=new ArenaDestruction();private propSerial=0;sceneSeed=0;joints:Connection[]=[];necks:Connection[]=[];units:Map<string,Part>[]=[];gravity=9.81;iterations=4;currentGap=0;peakGap=0;
+ fists=new Map<number,SpringFist>();faces=new Map<number,Face>();weapons=new Map<number,ThunderBat>();limpUnits=new Set<number>();private releasedRigs=new WeakSet<Map<string,Part>>();world:RAPIER.World;ground:RAPIER.Collider|null=null;parts:Part[]=[];props:Part[]=[];arena:ArenaId='grid';staticColliders:RAPIER.Collider[]=[];destruction=new ArenaDestruction();private propSerial=0;sceneSeed=0;joints:Connection[]=[];necks:Connection[]=[];units:Map<string,Part>[]=[];gravity=9.81;iterations=4;currentGap=0;peakGap=0;
  constructor(){this.world=this.makeWorld();}
  private makeWorld(){const w=new RAPIER.World(v(0,-this.gravity,0));w.timestep=FIXED_DT;w.numSolverIterations=this.iterations;return w;}
  get dummyCount(){return this.units.filter(m=>m.size>0).length;}
@@ -150,6 +150,26 @@ export class RagdollLab{
   if(!c.def.limits){this.world.removeImpulseJoint(c.joint,true);c.joint=this.world.createImpulseJoint(RAPIER.JointData.revolute(c.la,c.lb,v(1,0,0)),c.a.body,c.b.body,true);c.joint.setContactsEnabled(false);}
   c.def={...c.def,limits};(c.joint as RAPIER.RevoluteImpulseJoint).setLimits(...limits);
  }
+ // A dead rig uses fresh anatomical joints without any motor axes or
+ // warm-started motor impulses. Keep every body, anchor, pose and velocity.
+ makeLimp(unit:number){
+  const rig=this.units[unit];if(!rig?.size)return;
+  this.limpUnits.add(unit);if(this.releasedRigs.has(rig))return;
+  this.releasedRigs.add(rig);
+  for(const c of this.joints){
+   if(c.a.unit!==unit)continue;
+   this.world.removeImpulseJoint(c.joint,true);
+   const desc=c.def.limits?RAPIER.JointData.revolute(c.la,c.lb,v(1,0,0)):RAPIER.JointData.spherical(c.la,c.lb);
+   c.joint=this.world.createImpulseJoint(desc,c.a.body,c.b.body,true);
+   c.joint.setContactsEnabled(adjacentContacts(c.def.name));
+   if(c.def.limits)(c.joint as RAPIER.RevoluteImpulseJoint).setLimits(...c.def.limits);
+   if(c.def.name==='neck')setNeck(c.joint);
+   if(c.def.name==='right wrist'&&!c.def.limits)for(const [i,limit] of [55,70,50].entries())raw(c.joint).jointSetLimits(c.joint.handle,i+3,rad(-limit),rad(limit));
+  }
+  for(const p of rig.values()){
+   p.body.setLinearDamping(.04);p.body.setAngularDamping(.10);p.body.wakeUp();
+  }
+ }
  get(name:string,unit=0){const p=this.units[unit]?.get(name);if(!p)throw new Error('Unknown body '+name);return p;}
  private updateFaces(){
   for(const [i,f] of this.faces){if(this.limpUnits.has(i))continue;f.age+=FIXED_DT;const h=this.get('head',i),p=h.body.translation();let best=64,nearest:Part|null=null;
@@ -158,7 +178,7 @@ export class RagdollLab{
    f.x+=(x-f.x)*.11;f.y+=(y-f.y)*.11;
   }
  }
- step(){for(const w of this.fists.values()){w.previous=w.current;w.glovePrevious=w.gloveCurrent;w.drive();}for(const w of this.weapons.values())w.previous=w.current;for(const p of [...this.parts,...this.props])p.previous=p.current;for(const n of this.necks)if(!this.limpUnits.has(n.a.unit))neckElasticity(n.b,n.a);if(this.arena==='timber')this.destruction.capture(this);this.world.step(undefined,this.hooks);for(const w of this.fists.values()){w.current=snapshot(w.body);w.gloveCurrent=snapshot(w.glove);w.tick();}for(const w of this.weapons.values()){w.current=snapshot(w.body);w.tick();}for(const p of [...this.parts,...this.props])p.current=snapshot(p.body);this.updateFaces();this.measure();}
+ step(){for(const unit of this.limpUnits)this.makeLimp(unit);for(const w of this.fists.values()){w.previous=w.current;w.glovePrevious=w.gloveCurrent;w.drive();}for(const w of this.weapons.values())w.previous=w.current;for(const p of [...this.parts,...this.props])p.previous=p.current;for(const n of this.necks)if(!this.limpUnits.has(n.a.unit))neckElasticity(n.b,n.a);if(this.arena==='timber')this.destruction.capture(this);this.world.step(undefined,this.hooks);for(const w of this.fists.values()){w.current=snapshot(w.body);w.gloveCurrent=snapshot(w.glove);w.tick();}for(const w of this.weapons.values()){w.current=snapshot(w.body);w.tick();}for(const p of [...this.parts,...this.props])p.current=snapshot(p.body);this.updateFaces();this.measure();}
  collapse(){for(const w of this.fists.values()){w.previous=w.current;w.glovePrevious=w.gloveCurrent;}for(const p of [...this.parts,...this.props])p.previous=p.current;for(const w of this.weapons.values())w.previous=w.current;}
  endpoints(j:Connection):[V,V]{return [add(j.a.current.p,rotate(j.la,j.a.current.q)),add(j.b.current.p,rotate(j.lb,j.b.current.q))];}
  measure(){this.currentGap=0;for(const j of this.joints){const [a,b]=this.endpoints(j);this.currentGap=Math.max(this.currentGap,Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z));}this.peakGap=Math.max(this.peakGap,this.currentGap);}
