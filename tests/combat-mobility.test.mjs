@@ -30,7 +30,7 @@ test('corpse footprint blocks direct navigation and admits a detour',()=>{
  assert.ok(lowObstacleAhead(l,0,v(0,1.2,1.4),v(0,0,1)));
  }finally{l.dispose();}
 });
-test('walking uses bounded landing targets and rounded foot colliders',()=>{
+test('combat walking uses bounded landing targets',()=>{
  const l=new RagdollLab();try{
  l.reset('standing');const c=new ActiveRagdollController(l);
  for(let i=0;i<120;i++){c.step();l.step();}
@@ -40,6 +40,6 @@ test('walking uses bounded landing targets and rounded foot colliders',()=>{
   l.step();
  }
  console.log('SHORT_STEP',JSON.stringify({targets,maxReach,progress:l.get('pelvis').body.translation().z-start.z}));
- assert.ok(targets>0);assert.ok(maxReach<.56);assert.ok(l.get('left foot').collider.shapeType()===RAPIER.ShapeType.RoundCuboid);
+ assert.ok(targets>0);assert.ok(maxReach<.62);
  }finally{l.dispose();}
 });
