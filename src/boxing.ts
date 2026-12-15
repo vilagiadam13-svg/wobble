@@ -350,7 +350,7 @@ export class BoxingMatch{
   for(const h of this.physical.read(this.lab)){
    const i=h.part.unit;if(!this.alive(i)||this.scored.has(i))continue;
    if(h.bat?.charged&&h.impulse>=.65&&h.speed>=.8&&h.damage+1>(electrical.get(h.bat)?.damage??-1))electrical.set(h.bat,h);
-   if(h.damage>(best.get(i)?.damage??0))best.set(i,h);
+   if(h.damage>(best.get(i)?.damage??0)||(h.fist?.wasOutgoing&&!h.fist.hit&&!best.has(i)))best.set(i,h);
   }
   const electrified=new Set<number>();
   for(const h of electrical.values()){
@@ -361,7 +361,7 @@ export class BoxingMatch{
   for(const [i,h] of best){
    const electric=electrified.has(i);
    const spring=!!h.fist?.wasOutgoing&&!h.fist.hit;
-   const damage=Math.max(electric?2:0,h.damage);if(damage<=0&&!spring)continue;
+   const damage=Math.max(electric?2:0,spring?Math.min(18,h.impulse*h.speed*.15):0,h.damage);if(damage<=0&&!spring)continue;
    this.physical.consume(h.key);
    const victim=this.fighters[i];victim.hp=Math.max(0,victim.hp-damage);
    this.physicalHits++;this.hits++;this.impactSerial++;this.lastDamage=damage;this.lastImpulse=h.impulse;this.lastSpeed=h.speed;this.lastZone=h.part.def.name;
