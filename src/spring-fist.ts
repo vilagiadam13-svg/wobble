@@ -12,7 +12,7 @@ export const BOING_TIME=.20;
 export function splashStrength(distance:number){return Math.max(0,1-distance/SPLASH_RADIUS);}
 export function boingShape(time:number){const t=Math.max(0,Math.min(1,time/BOING_TIME));return t>=1?0:Math.sin(t*Math.PI*4)*(1-t)**2;}
 export class SpringFist{
- readonly owner:number;readonly hand:Part;readonly lab:RagdollLab;readonly body:RAPIER.RigidBody;readonly glove:RAPIER.RigidBody;readonly collider:RAPIER.Collider;readonly housingCollider:RAPIER.Collider;
+ owner:number;hand:Part;readonly lab:RagdollLab;readonly body:RAPIER.RigidBody;readonly glove:RAPIER.RigidBody;readonly collider:RAPIER.Collider;readonly housingCollider:RAPIER.Collider;
  joint:RAPIER.ImpulseJoint|null;rail:RAPIER.PrismaticImpulseJoint;
  previous:Pose;current:Pose;glovePrevious:Pose;gloveCurrent:Pose;
  age=0;firing=false;hit=false;shots=0;hits=0;parried=0;wasOutgoing=false;boingAge=BOING_TIME;boingStart=0;private boingDone=false;aimTime=0;aimTarget=-1;shotRange=0;minAimDot=1;previousScale=1;currentScale=1;private aim:V|null=null;private manual=false;
@@ -30,6 +30,14 @@ export class SpringFist{
  this.rail=lab.world.createImpulseJoint(RAPIER.JointData.prismatic(v(0,0,REST),v(0,0,0),v(0,0,1)),this.body,this.glove,true) as RAPIER.PrismaticImpulseJoint;this.rail.setLimits(0,TRAVEL);this.rail.setContactsEnabled(false);
  this.previous=this.current=snapshot(this.body);this.glovePrevious=this.gloveCurrent=snapshot(this.glove);
  this.hand=hand??{unit:owner,body:this.body,collider:this.housingCollider,def:{name:'Spring Fist',form:'box',at:v(0,0,0),size:v(.29,.27,.36),mass:this.body.mass(),color:0xffffff},previous:this.previous,current:this.current};
+ }
+ attach(owner:number){
+  if(this.joint||this.age>0||this.extension>.12)return false;const hand=this.lab.get('right hand',owner);
+  if(len(sub(hand.body.translation(),this.body.translation()))>.18)return false;
+  this.lab.enableWeaponWrist(owner);this.owner=owner;this.hand=hand;
+  const groups=(0x4000<<16)|0xffff;for(const c of [this.collider,this.housingCollider]){c.setCollisionGroups(groups);this.lab.unregisterWeaponCollider(c);this.lab.registerWeaponCollider(c,owner);}
+  const id={x:0,y:0,z:0,w:1};this.joint=this.lab.world.createImpulseJoint(RAPIER.JointData.fixed(v(0,0,0),id,v(0,0,0),id),hand.body,this.body,true);
+  this.joint.setContactsEnabled(false);return true;
  }
  get axis(){return rotate(v(0,0,1),this.body.rotation());}
  get extension(){return Math.max(0,Math.min(TRAVEL,dot(sub(this.glove.translation(),this.body.translation()),this.axis)-REST));}
