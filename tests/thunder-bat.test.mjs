@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
-import {RagdollLab,v,rotate,sub,mulQ} from '../src/ragdoll.ts';
+import {RagdollLab,v,rotate,sub,mulQ,inv} from '../src/ragdoll.ts';
 import {BoxingMatch} from '../src/boxing.ts';
 import {ActiveRagdollController} from '../src/active-ragdoll.ts';
 import {RECHARGE_TICKS,litSegments,electricKnockback,GRIP_ROTATION} from '../src/thunder-bat.ts';
@@ -70,5 +70,27 @@ test('released bat falls with gravity and settles on the solid floor',()=>{
  for(let i=0;i<340;i++){l.step();for(const col of [w.collider,w.handleCollider])l.world.contactPair(col,l.ground,m=>{if(m.numSolverContacts()>0)contact=true;});}
  const p=w.body.translation(),vel=w.body.linvel();console.log('DROP',JSON.stringify({fall,p,vel,contact}));
  assert.ok(contact,'dropped item collides with floor');assert.ok(p.y>-.2&&p.y<.4);assert.ok(Math.hypot(vel.x,vel.y,vel.z)<.25);
+ }finally{l.dispose();}
+});
+
+test('whole-arm swing moves actual shoulder and hand relative to torso',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing');const m=new BoxingMatch(l,true),w=m.equipThunder(0),c=new ActiveRagdollController(l,0);
+ const t=l.get('torso').body,a=l.get('right upper arm').body,h=w.hand.body;
+ const samples=[];for(let k=0;k<120;k++){
+  c.step({brawlPose:'engaged'});
+  const u=k<40?0:Math.min(1,(k-40)/24);
+  const yaw=1.2-2.4*u;
+  const forward=rotate(v(0,0,1),t.rotation());forward.y=0;const len=Math.hypot(forward.x,forward.z);
+  const dir=v(forward.x/len,0,forward.z/len);
+  const axis=m.driveBatArm(w,l.get('torso'),dir,yaw,.76,.02,1,k>=40&&k<64);
+  w.steer(axis,.85,true);l.step();
+  if(k===39||k===75){const q=inv(t.rotation()),p=t.translation();samples.push({a:rotate(sub(a.translation(),p),q),h:rotate(sub(h.translation(),p),q)});}
+ }
+ const travel=(x,y)=>Math.hypot(x.x-y.x,x.y-y.y,x.z-y.z);
+ const upper=travel(samples[0].a,samples[1].a),hand=travel(samples[0].h,samples[1].h);
+ console.log('FULL_ARM',JSON.stringify({upper,hand,samples}));
+ assert.ok(upper>.14,'upper arm must move, not just wrist');assert.ok(hand>.40,'hand must travel in torso space');
+ assert.ok(l.parts.every(p=>Number.isFinite(p.current.p.y)));
  }finally{l.dispose();}
 });
