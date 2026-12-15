@@ -58,6 +58,13 @@ export class ActiveRagdollController{
   const g=this.lab.ground;if(!g)return false;
   let grounded=false;
   this.lab.world.contactPair(p.collider,g,m=>{for(let i=0;i<m.numSolverContacts();i++)if(m.solverContactDist(i)<.035)grounded=true;});
+  if(!grounded&&this.lab.arena==='timber')this.lab.world.contactPairsWith(p.collider,other=>{
+   if(grounded||!other.parent()?.isFixed())return;
+   this.lab.world.contactPair(p.collider,other,(m,flip)=>{
+    const normal=m.normal();if(normal.y*(flip?-1:1)>-.48)return;
+    for(let i=0;i<m.numSolverContacts();i++)if(m.solverContactDist(i)<.035)grounded=true;
+   });
+  });
   return grounded;
  }
  private chain(p:Part|null){if(!p)return '';const n=p.def.name,side=n.split(' ')[0];if(side!=='left'&&side!=='right')return n;return side+' '+(/foot|shin|thigh/.test(n)?'leg':'arm');}
@@ -242,11 +249,13 @@ export class ActiveRagdollController{
   const heldChain=this.chain(this.held),legHeld=heldChain.endsWith(' leg');
   let feet=this.feet.filter(f=>this.contact(f)&&this.chain(f)!==heldChain);this.supportCount=feet.length;this.handSupportCount=0;
   const pelvis=this.pelvis.body.translation(),torso=this.torso.body.translation();
+  const floor=this.lab.arena==='timber'?(feet.length?feet.reduce((sum,f)=>{const p=f.body.translation();return sum+this.lab.supportHeight(p.x,p.z,p.y+.10);},0)/feet.length:this.lab.supportHeight(pelvis.x,pelvis.z,pelvis.y+.15)):0;
+  const hipHeight=pelvis.y-floor,torsoHeight=torso.y-floor;
   const upright=Math.min(up(this.pelvis).y,up(this.torso).y);
-  const down=(!options.pickup&&pelvis.y<.69)||(torso.y<1.10&&upright<.55);
-  const stable=feet.length>0&&pelvis.y>1.0&&torso.y>1.38&&upright>.88;
+  const down=(!options.pickup&&hipHeight<.69)||(torsoHeight<1.10&&upright<.55);
+  const stable=feet.length>0&&hipHeight>1.0&&torsoHeight>1.38&&upright>.88;
   // Combat-only, and only during a genuine descending, severe tilt.
-  this.bracing=!!this.brawlPose&&!grabbed&&this.state==='balancing'&&upright<.55&&upright>-.35&&torso.y>.70&&torso.y<1.65&&this.torso.body.linvel().y<-.65;
+  this.bracing=!!this.brawlPose&&!grabbed&&this.state==='balancing'&&upright<.55&&upright>-.35&&torsoHeight>.70&&torsoHeight<1.65&&this.torso.body.linvel().y<-.65;
   if(this.bracing){this.brawlPose='stagger';this.boxing=false;}
   if(grabbed){this.state='balancing';this.downTime=this.phaseTime=this.stableTime=0;}
   else if(this.state==='balancing'){
@@ -274,7 +283,7 @@ export class ActiveRagdollController{
   // stepping controller; don't teleport feet or add an airborne correction.
   this.catchTime=Math.max(0,this.catchTime-FIXED_DT);
   const horizontal=v(com.velocity.x,0,com.velocity.z),speed=norm(horizontal);
-  const eligible=!options.goal&&!grabbed&&!recovering&&!this.bracing&&this.state==='balancing'&&upright>.73&&pelvis.y>.85&&gravity>.1;
+  const eligible=!options.goal&&!grabbed&&!recovering&&!this.bracing&&this.state==='balancing'&&upright>.73&&hipHeight>.85&&gravity>.1;
   if(!eligible){this.catchTime=0;this.catchGoal=null;}
   else if(this.catchTime===0&&feet.length&&speed>2.25){
    const dir=normalized(horizontal);this.catchGoal=add(v(pelvis.x,0,pelvis.z),mul(dir,1.10));this.catchTime=.44;
@@ -296,7 +305,7 @@ export class ActiveRagdollController{
   if(!options.goal||grabbed||recovering)this.navigation.reset();
   const goal=route,detouring=!!goal&&!!options.goal&&goal!==options.goal,delta=goal?sub(goal,pelvis):v(0,0,0),distance=Math.hypot(delta.x,delta.z);
   const face=detouring?goal:options.combatTarget??goal;
-  const canWalk=!!goal&&!grabbed&&!this.bracing&&!recovering&&this.state==='balancing'&&pelvis.y>.85&&upright>.73&&gravity>.1;
+  const canWalk=!!goal&&!grabbed&&!this.bracing&&!recovering&&this.state==='balancing'&&hipHeight>.85&&upright>.73&&gravity>.1;
   this.walking=canWalk&&distance>(options.pickup?.28:detouring?.25:this.walking?.65:.85);
   const forward=rotate(v(0,0,1),this.pelvis.body.rotation());
   let yawError=0;
@@ -324,11 +333,13 @@ export class ActiveRagdollController{
      this.swingStart=foot.body.translation();
      // World-space landing target: do not drag the target along with the torso.
      this.swingEnd=add(v(pelvis.x,.105,pelvis.z),add(v(Math.cos(this.heading)*side,0,-Math.sin(this.heading)*side),mul(dir,rush?Math.min(.50,.10+this.walkSpeed*.28):.075+this.walkSpeed*.43)));
+     if(this.lab.arena==='timber')this.swingEnd.y=this.lab.supportHeight(this.swingEnd.x,this.swingEnd.z,floor+.38)+.105;
     }
     this.stepPhase=clamp((local-.08)/.83,0,1);
     const u=this.stepPhase,ease=u*u*(3-2*u);
     this.stepFoot=add(mul(this.swingStart,1-ease),mul(this.swingEnd,ease));
-    this.stepFoot.y=.105+(rush?.27:.24)*Math.sin(Math.PI*u);
+    const startFloor=this.lab.arena==='timber'?this.lab.supportHeight(this.swingStart.x,this.swingStart.z,this.swingStart.y+.12):0;
+    this.stepFoot.y=(startFloor+.105)*(1-ease)+this.swingEnd.y*ease+(rush?.27:.24)*Math.sin(Math.PI*u);
     if(feet.includes(stance))feet=feet.filter(f=>f!==foot);
    }else{this.swingStart=this.swingEnd=this.stepFoot=null;}
   }else{this.swingIndex=-1;this.swingStart=this.swingEnd=this.stepFoot=null;}
@@ -350,7 +361,7 @@ export class ActiveRagdollController{
   else if(this.brawlPose==='ready'&&this.state==='balancing'&&!grabbed&&!recovering&&!this.reaching)this.readyArms(strength);
   if(!anyGround||gravity<.1||hop)return;
   if(this.settleFoot>=0){const foot=this.feet[this.settleFoot],stance=this.feet[1-this.settleFoot],q=this.pelvis.body.rotation(),r=rotate(v(this.settleFoot===0?-.16:.16,0,.075),q),u=this.settleTime/.36;
-   const target=v(pelvis.x+r.x,.105+.18*Math.sin(Math.PI*u),pelvis.z+r.z),error=sub(target,foot.body.translation());
+   const target=v(pelvis.x+r.x,.105+.18*Math.sin(Math.PI*u),pelvis.z+r.z);if(this.lab.arena==='timber')target.y+=this.lab.supportHeight(target.x,target.z,floor+.38);const error=sub(target,foot.body.translation());
    this.support(foot,[this.pelvis],sub(mul(error,480),mul(foot.body.linvel(),24)),240*strength);feet=[stance];
   }
   const centre=feet.length?this.midpoint(feet):handContacts.length?this.midpoint(handContacts):com.p;
@@ -388,7 +399,7 @@ export class ActiveRagdollController{
   if(feet.length){
    const p=this.pelvis.body.linvel(),dx=centre.x-pelvis.x,dz=centre.z-.05-pelvis.z;
    const targetHeight=this.reaching?.59:crouching?.72:recovering?(.86+.35*blend):this.walking?1.12:1.20;
-   const lift=clamp(com.mass*(gravity+24*(targetHeight-pelvis.y)-7*p.y),0,com.mass*gravity*1.65*strength);
+   const lift=clamp(com.mass*(gravity+24*(targetHeight-hipHeight)-7*p.y),0,com.mass*gravity*1.65*strength);
    const ahead=(pelvis.x-centre.x)*direction.x+(pelvis.z-centre.z)*direction.z;
    const side=v(direction.z,0,-direction.x);
    const crossTrack=dx*side.x+dz*side.z,sideVel=p.x*side.x+p.z*side.z;
@@ -400,7 +411,7 @@ export class ActiveRagdollController{
    this.support(this.pelvis,feet,mul(v(lateral.x,lift,lateral.z),legHeld?.64:1),com.mass*gravity*1.8*strength);
   }
   if(recovering&&handContacts.length){
-   const p=this.torso.body.linvel(),lift=clamp(com.mass*(gravity*.65+13*(1.15-torso.y)-4*p.y),0,com.mass*gravity*.9*strength);
+   const p=this.torso.body.linvel(),lift=clamp(com.mass*(gravity*.65+13*(1.15-torsoHeight)-4*p.y),0,com.mass*gravity*.9*strength);
    this.handSupportCount=handContacts.length;
    this.support(this.torso,handContacts,v(0,lift*(feet.length?.35:1),0),com.mass*gravity*.9*strength);
   }
