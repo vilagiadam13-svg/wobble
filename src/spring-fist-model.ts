@@ -12,6 +12,14 @@ export function makeSpringFist(){const housing=new THREE.Group(),glove=new THREE
  for(const sign of [-1,1]){block(housing,blue,sign*.15,.045,-.02,.024,.15,.22);const m=new THREE.Mesh(star,gold);m.position.set(sign*.165,.048,-.02);m.rotation.y=sign*Math.PI/2;housing.add(m);}
  block(housing,red,0,.198,-.04,.13,.057,.12);for(const z of [-.14,.015])block(housing,dark,0,-.093,z,.24,.075,.075);
  block(glove,blue,0,0,-.12,.22,.23,.105);block(glove,cream,0,0,-.16,.23,.24,.035);block(glove,red,0,.018,.02,.165,.167,.19,ball);block(glove,red,-.105,-.05,-.005,.074,.091,.114,ball);
- for(const a of [-Math.PI/4,Math.PI/4]){const p=block(glove,cream,.105,.094,.12,.016,.045,.09);p.rotation.x=a;p.rotation.z=-.42;}
+ // A small bandage X sits on the centre of the glove's striking face.
+ // Keep both strips in the glove's local XY plane instead of burying them
+ // diagonally into the side of the sphere.
+ const bandage=new THREE.Group();bandage.name='glove-bandage-x';
+ for(const angle of [-Math.PI/4,Math.PI/4]){
+  const strip=block(bandage,cream,0,0,0,.018,.070,.009);
+  strip.rotation.z=angle;
+ }
+ bandage.position.set(0,.018,.205);glove.add(bandage);
  const spring=new THREE.Mesh(springGeo,metal);spring.castShadow=true;return {housing,glove,spring};
 }
