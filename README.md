@@ -77,3 +77,7 @@ Centred, flattened X-shaped glove bandage on the striking face. Thunder Bat mass
 
 ## v0.6.0 preview — Physics sandbox
 Collision damage uses actual contact impulses and pre-solver closing velocity, independently of AI intent. Toggle Auto fight without resetting; toggle Collision damage independently. Grab a body or weapon with the mouse, Q/E to roll, R/T to tilt, F to fire a held Spring Fist, G to detach a held weapon. Detached Thunder Bat discharges on a physical barrel hit; same weapon recharge applies. The existing AI damage path is deduplicated against physical impacts per victim per tick. No standalone weapon spawning yet; spawn an armed unit and detach its weapon.
+
+
+## v0.6.2 preview — Interactive Sandbox
+Thunder uses a stiff neutral wrist with a single ±12° hinge and a forward-angled fixed grip; the swing moves through the arm, while retaining the four-second recharge. Player grab uses a whole-rig mass allowance so limbs can lift the complete character. Add independent bat/fist, crate, barrel, or heavy block from Sandbox objects; loose weapons use the same manual controls (Q/E roll, R/T tilt, F fire). Props are actual dynamic colliders, including collision damage, and all objects reset with the arena. Maximum 24 props and 12 independently spawned weapons. Obstacle pathfinding and combat sounds are not included yet.
