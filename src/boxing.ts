@@ -197,11 +197,11 @@ export class BoxingMatch{
  w.steer(aim,strength);f.side=1;
  const alignment=dot(w.axis,aim);
  if(w.aimTarget!==j){w.aimTarget=j;w.aimTime=0;}
- // Aim must remain lined up for consecutive physics ticks before release.
+ // Require a short alignment window; minor wobble decays rather than wipes it.
  if(w.ready&&d>=.93&&d<=2.47&&alignment>.84&&n<2.30){
   w.aimTime+=FIXED_DT;
   if(w.aimTime>=AIM_TIME){w.shotRange=d;w.minAimDot=alignment;w.fire(aim);f.serial++;}
- }else w.aimTime=0;
+ }else w.aimTime=w.ready&&d>=.93&&d<=2.47&&alignment>.70?Math.max(0,w.aimTime-FIXED_DT*.5):0;
  f.action=w.outgoing?'strike':w.age>0?'recover':'windup';f.striking=w.outgoing;
  if(w.outgoing)for(let k=0;k<this.fighters.length;k++)if(k!==i&&this.alive(k))for(const part of this.lab.units[k].values()){
   const m=w.contactMotion(part);if(m.distance<1.05)this.pending.push({attacker:i,victim:k,hand:w.hand,part,speed:m.speed,direction:m.direction,fist:w});

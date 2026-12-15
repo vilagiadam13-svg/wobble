@@ -4,7 +4,7 @@ import {FIXED_DT} from './clock.ts';
 const len=(a:V)=>Math.hypot(a.x,a.y,a.z),dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z,cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
 const unit=(a:V)=>len(a)>1e-6?mul(a,1/len(a)):v(0,0,1),cap=(a:V,n:number)=>len(a)>n?mul(a,n/len(a)):a;
 export const REST=.33,TRAVEL=1.65,SHOT_TIME=1.60,FIRE_TIME=.29;
-export const AIM_TIME=.08;
+export const AIM_TIME=.045;
 export const gloveScale=(extension:number)=>{const u=Math.max(0,Math.min(1,extension/TRAVEL));return 1+.85*u;};
 export const fistKnockback=(impulse:number)=>Math.min(490,320+impulse*5);
 export class SpringFist{
