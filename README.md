@@ -99,3 +99,7 @@ Choose Red or Blue above the entity catalog to assign new Wobblers. Team color a
 
 ## v0.7.2 preview — Combat Mobility
 Thunder chamber shortened to 160 ms with a committed release that is not reset by transient range and yaw changes. Walking foot targets are shorter, with rounded shoe visuals, original stable colliders and bounded combat sole stabilization. Navigation includes fallen ragdoll footprints; a small grounded hop can assist a nearby low corpse crossing. Player possession is deferred in favor of combat and arena development.
+
+
+## v0.7.3 preview — Weapon Scavenging
+Unarmed AI chooses a nearby, settled dropped or loose weapon if its nearest opponent is sufficiently far away. Claims prevent multiple bots chasing the same weapon. It approaches, crouches, reaches, aligns and attaches the existing rigid body, retaining charge and identity. Enemy proximity cancels scavenging. Weapons from removed defeated fighters persist when loose slots are available. No player possession or new arena geometry yet.
