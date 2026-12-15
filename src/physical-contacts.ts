@@ -22,6 +22,17 @@ export function collisionDamage(impulse:number,speed:number,zone:string,effectiv
  const excess=Math.max(0,energy-threshold);
  return Math.min(42,Math.pow(excess,.85)*.65);
 }
+// Massive objects transfer load into the connected rig, rather than only
+// into the isolated contacted limb. Calibrate high-energy hits above the
+// normal 42 HP ceiling; no special trap kill switch or proximity damage.
+export function heavyImpactDamage(impulse:number,speed:number,zone:string,sourceMass:number,rigMass:number){
+ if(!Number.isFinite(impulse)||!Number.isFinite(speed)||speed<2.2||impulse<3||rigMass<=0||sourceMass<rigMass*1.5)return 0;
+ const ratio=sourceMass/rigMass,mu=sourceMass*rigMass/(sourceMass+rigMass);
+ const energy=Math.min(.5*mu*speed*speed,.5*impulse*speed);
+ const threshold=zone==='head'||zone==='torso'?18:zone==='pelvis'?24:35;
+ // Additional load is bounded by the mass ratio, with diminishing returns.
+ return Math.min(100,Math.max(0,energy-threshold)*Math.min(1.65,.65+.35*Math.sqrt(ratio)));
+}
 export class PhysicalContacts{
  private entries=new Map<number,ObjectInfo>();
  private cooling=new Map<string,number>();private tick=0;
@@ -87,7 +98,11 @@ export class PhysicalContacts{
     // rigid-body estimate cannot see. For hard external impacts use solver
     // work as an upper bound and allow a fraction of that coupled mass.
     const coupled=Math.max(effectiveMass, .25*(a.body?.mass()??0));
-    const damage=collisionDamage(impulse,speed,a.part!.def.name,coupled);
+    let damage=collisionDamage(impulse,speed,a.part!.def.name,coupled);
+    if(b.body?.isDynamic()&&!b.part&&!b.bat&&!b.fist&&b.body.mass()>100){
+     const rigMass=[...lab.units[a.part!.unit].values()].reduce((sum,p)=>sum+p.body.mass(),0);
+     damage=Math.max(damage,heavyImpactDamage(impulse,speed,a.part!.def.name,b.body.mass(),rigMass));
+    }
     const electric=b.barrel&&b.bat?.charged&&impulse>=.65&&speed>=.8;
     const spring=b.glove&&b.fist?.wasOutgoing&&!b.fist.hit&&impulse>=1&&speed>=2.2;
     if(damage>0||electric||spring)results.push({part:a.part!,impulse,speed,direction,damage,bat:b.barrel?b.bat:undefined,fist:b.glove?b.fist:undefined,key});
