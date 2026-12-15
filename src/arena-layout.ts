@@ -148,17 +148,17 @@ export function timberLayout(){
   const side=i<35?-1:i<70?1:0,j=i%35;
   const x=side?side*(19.5+rand()*8): -26+j*1.53+(rand()-.5)*1.6;
   const z=side?-22+j*1.22+(rand()-.5)*1.8:-18.5-rand()*8;
-  const y=terrainHeight(x,z),h=4.4+rand()*3.2,r=2.0+rand()*1.25;
+  const y=Math.abs(x)>20||Math.abs(z)>20?-1.25:terrainHeight(x,z),h=4.4+rand()*3.2,r=2.0+rand()*1.25;
   visual('cylinder',v(x,y+h*.23,z),v(.42,h*.46,.42),dark);
   for(let k=0;k<3;k++)visual('cone',v(x,y+h*(.43+k*.23),z),v(r*(1-k*.19),h*.58,r*(1-k*.19)),[0x4d713e,0x658449,0x7e9856][k],yaw(rand()*6.28));
  }
- // Grass/dirt shapes establish the landscape palette; final foliage later.
- for(let i=0;i<125;i++){
-  const x=-16+rand()*32,z=-12+rand()*24;
-  if(Math.abs(x)<2.5||x>6.8&&x<11.2&&z<4)continue;
-  const y=terrainHeight(x,z);if(y<-.15||y>.02)continue;
-  visual('cylinder',v(x,y+.008,z),v(.8+rand()*2.2,.012,.6+rand()*1.8),i%4===0?0xc6a67c:[0x91a35e,0xa4ad65,0xaab071][i%3],yaw(rand()*6.28));
+ // Secondary stored timber bundle from the reference, a static blockout
+ // landmark only (the right-hand five-log trap remains the interactive one).
+ for(const [dy,dz] of [[.33,-.36],[.33,.36],[.96,0]]){
+  const q={x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2};
+  visual('cylinder',v(-8,dy,-5.5+dz),v(.65,2.4,.65),wood[1],q);
  }
+ collider(v(-8,.63,-5.5),v(2.4,1.25,1.4));
  return {blocks,decor};
 }
 export const TIMBER=timberLayout();
