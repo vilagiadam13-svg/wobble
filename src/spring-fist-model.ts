@@ -1,0 +1,17 @@
+import * as THREE from 'three';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+const mat=(color:number)=>new THREE.MeshStandardMaterial({color,roughness:.8,flatShading:true});
+const shell=mat(0xc3cdd5),blue=mat(0x567eb4),dark=mat(0x343d48),red=mat(0xde4449),cream=mat(0xf4e4cc),gold=mat(0xf9bd38),metal=mat(0x9caab5);
+const box=new RoundedBoxGeometry(1,1,1,1,.11),ball=new THREE.IcosahedronGeometry(1,2);
+function block(g:THREE.Group,m:THREE.Material,x:number,y:number,z:number,sx:number,sy:number,sz:number,geo:THREE.BufferGeometry=box){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;g.add(o);return o;}
+const shape=new THREE.Shape();for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,r=i%2?.022:.046,x=Math.cos(a)*r,y=Math.sin(a)*r;i?shape.lineTo(x,y):shape.moveTo(x,y);}shape.closePath();const star=new THREE.ExtrudeGeometry(shape,{depth:.006,bevelEnabled:false});
+class Coil extends THREE.Curve<THREE.Vector3>{getPoint(t:number){const a=t*Math.PI*2*7;return new THREE.Vector3(.076*Math.cos(a),.076*Math.sin(a),t);}}
+const springGeo=new THREE.TubeGeometry(new Coil(),70,.014,5,false);
+export function makeSpringFist(){const housing=new THREE.Group(),glove=new THREE.Group();
+ block(housing,shell,0,.045,-.025,.29,.26,.32);block(housing,cream,0,.045,.17,.29,.27,.055);block(housing,dark,0,.045,.202,.19,.18,.025);
+ for(const sign of [-1,1]){block(housing,blue,sign*.15,.045,-.02,.024,.15,.22);const m=new THREE.Mesh(star,gold);m.position.set(sign*.165,.048,-.02);m.rotation.y=sign*Math.PI/2;housing.add(m);}
+ block(housing,red,0,.198,-.04,.13,.057,.12);for(const z of [-.14,.015])block(housing,dark,0,-.093,z,.24,.075,.075);
+ block(glove,blue,0,0,-.12,.22,.23,.105);block(glove,cream,0,0,-.16,.23,.24,.035);block(glove,red,0,.018,.02,.165,.167,.19,ball);block(glove,red,-.105,-.05,-.005,.074,.091,.114,ball);
+ for(const a of [-Math.PI/4,Math.PI/4]){const p=block(glove,cream,.105,.094,.12,.016,.045,.09);p.rotation.x=a;p.rotation.z=-.42;}
+ const spring=new THREE.Mesh(springGeo,metal);spring.castShadow=true;return {housing,glove,spring};
+}

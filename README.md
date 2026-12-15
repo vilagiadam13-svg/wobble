@@ -52,3 +52,6 @@ Replace the freely spinning spherical grip with a fixed relative hand transform,
 
 ## v0.5.3 — Wobbler personality
 Larger independently sized eyes and pupils, individual deterministic blinking and eased gaze toward nearby living units. Closed eyes after KO. Seeded subtle per-unit head, hand, limb thickness and foot width variation uses matching physical collider sizes and mass, keeping original skeleton lengths and anchors for controller stability. The original unvaried rig remains available to regression tests.
+
+## v0.5.4 — Spring Fist prototype
+Low-poly red glove, blue-gray launcher, gold star and exposed seven-turn spring. Two dynamic bodies, fixed hand grip, constrained prismatic travel and reciprocal extension/retraction forces. Glove-only collision damage while firing, one hit per shot. Drops on KO, removed with owner slot. Based on concept art, not exact image geometry.

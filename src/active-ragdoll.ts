@@ -137,7 +137,7 @@ export class ActiveRagdollController{
     if(m.role==='wrist')angle=0;
    }
    const armGain=/^(shoulder|elbow|wrist)$/.test(m.role)?(this.brawlPose==='ready'?1.8:this.brawlPose==='engaged'?.48:this.brawlPose==='stagger'?.30:this.boxing?.24:1):1;
-   const armed=!!this.lab.weapons.get(this.unit)?.joint&&name==='right wrist';
+   const armed=!!(this.lab.weapons.get(this.unit)?.joint||this.lab.fists.get(this.unit)?.joint)&&name==='right wrist';
    const g=gain*m.yieldGain*swingGain*(armed?.10:armGain)*(m.role==='neck'&&(this.walking||this.boxing)?4:1);
    const targets=[angle,yaw,roll];
    if(m.lastTargets.length&&targets.every((t,i)=>Math.abs(t-m.lastTargets[i])<.0015)&&Math.abs(g-m.lastGain)<.003)continue;
@@ -151,7 +151,7 @@ export class ActiveRagdollController{
  private readyArms(strength:number){
   const q=this.torso.body.rotation(),p=this.torso.body.translation(),vel=this.torso.body.linvel(),omega=this.torso.body.angvel();
   for(let k=0;k<2;k++){
-   if(k===1&&this.lab.weapons.get(this.unit)?.joint)continue;
+   if(k===1&&(this.lab.weapons.get(this.unit)?.joint||this.lab.fists.get(this.unit)?.joint))continue;
    const side=k===0?-1:1,hand=this.hands[k],h=hand.body.translation();
    const phase=this.gait*Math.PI*2*-side;
    const pump=this.walking?.115*Math.sin(phase):0;
