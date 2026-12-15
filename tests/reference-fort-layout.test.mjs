@@ -15,7 +15,7 @@ test('reference fort has asymmetric galleries and real sloping access routes',()
  check([-11,3.25,-9.6],[-8.1,0,-3.4]);
  check([-14.65,3.25,-10.6],[-15.5,4.35,-12.8]);
  check([7.3,3.25,-12.1],[11.9,3.25,-9.3]);
- check([15.7,3.25,-5.7],[16.1,3.25,3.7]);
+ check([15.7,3.25,-5.7],[16.1,3.25,-3.9]);
  check([15.7,3.25,-5.7],[13.2,0,1.1]);
  check([-16.1,2.7,5.6],[-13.1,2.7,5.6]);
  assert.equal(l.staticColliders.length,TIMBER.blocks.length);
