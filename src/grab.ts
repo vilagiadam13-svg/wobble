@@ -3,18 +3,17 @@ import {v,rotate,inv,add,sub,mul,mulQ,type Q,type V,type Part,type RagdollLab} f
 const cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
 const bound=(a:V,max:number)=>{const n=Math.hypot(a.x,a.y,a.z);return n>max?mul(a,max/n):a;};
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
-const dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z;
 const isBat=(p:Part)=>p.def.name==='Thunder Bat';
 // Actual asymmetric bat collider: capsule from -.205 to 1.457, scaled .82.
 function batExtent(n:V){const low=-.205*.82,split=.54*.82,high=1.457*.82,gr=.065*.82,br=.102*.82;return Math.max(gr+Math.max((low+gr)*-n.y,(split-gr)*-n.y),br+Math.max((split+br)*-n.y,(high-br)*-n.y));}
 export function worldToLocal(p:Part,point:V){return rotate(sub(point,p.body.translation()),inv(p.body.rotation()));}
 export function localToWorld(p:Part,local:V){return add(p.body.translation(),rotate(local,p.body.rotation()));}
 export function limitTarget(p:V){return v(clamp(p.x,-10.5,10.5),clamp(p.y,.035,10),clamp(p.z,-10.5,10.5));}
-export function clearance(p:Part,local:V,normal:V){const n=rotate(normal,inv(p.body.rotation())),s=p.def.size;const radius=isBat(p)?batExtent(n):p.def.form==='ball'?s.x/2:p.def.form==='capsule'?s.x/2+Math.abs(n.y)*(s.y-s.x)/2:p.def.form==='cylinder'?Math.hypot(n.x,n.z)*s.x/2+Math.abs(n.y)*s.y/2:(Math.abs(n.x)*s.x+Math.abs(n.y)*s.y+Math.abs(n.z)*s.z)/2;return Math.max(.02,radius+local.x*n.x+local.y*n.y+local.z*n.z+.035);}
+export function clearance(p:Part,local:V,normal:V,orientation=p.body.rotation()){const n=rotate(normal,inv(orientation)),s=p.def.size;const radius=isBat(p)?batExtent(n):p.def.form==='ball'?s.x/2:p.def.form==='capsule'?s.x/2+Math.abs(n.y)*(s.y-s.x)/2:p.def.form==='cylinder'?Math.hypot(n.x,n.z)*s.x/2+Math.abs(n.y)*s.y/2:(Math.abs(n.x)*s.x+Math.abs(n.y)*s.y+Math.abs(n.z)*s.z)/2;return Math.max(.02,radius+local.x*n.x+local.y*n.y+local.z*n.z+.035);}
 export class MouseGrab{
  private active:{part:Part;local:V;target:V;previous:V;filtered:V;normal:V|null;orientation:Q|null}|null=null;
  get part(){return this.active?.part??null;}
- private target(){const a=this.active!;const p=a.normal?add(a.target,mul(a.normal,clearance(a.part,a.local,a.normal))):a.target;return limitTarget(v(p.x,Math.max(p.y,clearance(a.part,a.local,v(0,1,0))),p.z));}
+ private target(){const a=this.active!;const p=a.normal?add(a.target,mul(a.normal,clearance(a.part,a.local,a.normal,isBat(a.part)?a.orientation??undefined:undefined))):a.target;return limitTarget(v(p.x,Math.max(p.y,clearance(a.part,a.local,v(0,1,0),isBat(a.part)?a.orientation??undefined:undefined)),p.z));}
  get points():[V,V]|null{const a=this.active;return a?[localToWorld(a.part,a.local),this.target()]:null;}
  begin(part:Part,point:V){const target=limitTarget(point);this.active={part,local:worldToLocal(part,point),target,previous:target,filtered:v(0,0,0),normal:null,orientation:isBat(part)?part.body.rotation():null};part.body.wakeUp();}
  move(target:V,normal:V|null=null){if(this.active){this.active.target=target;this.active.normal=normal;}}
