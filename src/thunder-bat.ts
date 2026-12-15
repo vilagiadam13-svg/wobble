@@ -21,11 +21,11 @@ export class ThunderBat{
  joint:RAPIER.ImpulseJoint|null;
  turnOffset=0;
  previous:Pose;current:Pose;remaining=0;discharges=0;private releasedTicks=0;
- constructor(lab:RagdollLab,owner:number,position?:V){
+ constructor(lab:RagdollLab,owner:number,position?:V,yaw=0){
   this.lab=lab;this.owner=owner;
   if(!position)lab.enableFirmWrist(owner);
   const hand=position?null:lab.get('right hand',owner);
-  const p=position??hand!.body.translation(),rotation=hand?mulQ(hand.body.rotation(),GRIP_ROTATION):{x:Math.SQRT1_2,y:0,z:0,w:Math.SQRT1_2};
+  const p=position??hand!.body.translation(),rotation=hand?mulQ(hand.body.rotation(),GRIP_ROTATION):mulQ({x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)},{x:Math.SQRT1_2,y:0,z:0,w:Math.SQRT1_2});
   this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(rotation).setGravityScale(1).setLinearDamping(.18).setAngularDamping(.95).setCcdEnabled(true).setAdditionalSolverIterations(4));
   const bit=position?0x4000:1<<owner;
   // Two solid colliders; only the distal barrel can score attack damage.
