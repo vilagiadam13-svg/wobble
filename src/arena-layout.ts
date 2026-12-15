@@ -6,6 +6,13 @@ const v=(x:number,y:number,z:number):V=>({x,y,z});
 const identity={x:0,y:0,z:0,w:1};
 const pitch=(a:number):Q=>({x:Math.sin(a/2),y:0,z:0,w:Math.cos(a/2)});
 const yaw=(a:number):Q=>({x:0,y:Math.sin(a/2),z:0,w:Math.cos(a/2)});
+export const LOG_TRAP={angle:.52,length:4,width:3.85,p:v(0,1.10,-5.7),radius:.39,logLength:3.30,mass:50};
+export const RAM_TRAP={pivot:v(4.4,4,.65),length:2.6,angle:-1.05,size:v(2.85,.75,.75),mass:78,lever:v(2.4,.53,1.45)};
+export const LOG_LEVER=v(2.45,.53,-4.75);
+export function logCentres(){
+ const {angle,p,radius}=LOG_TRAP,c=Math.cos(angle),s=Math.sin(angle);
+ return [-1.43,-.55,.33].map(t=>v(p.x,p.y-t*s+(.12+radius)*c,p.z+t*c+(.12+radius)*s));
+}
 export function timberLayout(){
  const blocks:ArenaBlock[]=[],decor:ArenaDecoration[]=[];
  const wood=[0x94613a,0xa57346,0xb58150,0x885738,0xc18d58],dark=0x60412b,roof=0x75462f;
@@ -59,11 +66,21 @@ export function timberLayout(){
  for(const x of [-2.55,2.55])box(x,1.78,-10.02,.37,3.56,.45,dark);
  box(0,3.26,-10.01,5.55,.40,.48,dark);
  // Low timber ramp for the log trap: the released logs roll into the yard.
- const angle=Math.atan(.32),length=2.55;
- const ramp={p:v(0,.46,-5.7),size:v(3.3,.24,length),q:pitch(angle),walkable:true};
+ const {angle,length,width,p}=LOG_TRAP;
+ const ramp={p,size:v(width,.24,length),q:pitch(angle),walkable:true};
  blocks.push(ramp);
- for(let i=0;i<11;i++){const z=(i-5)*length/11;box(0,.46-Math.sin(angle)*z,-5.7+Math.cos(angle)*z,3.3,.24,length/11-.012,wood[i%5],ramp.q);}
- for(const x of [-1.48,1.48])box(x,.35,-5.7,.18,.42,2.2,dark,ramp.q);
+ for(let i=0;i<16;i++){const z=(i-7.5)*length/16;box(0,p.y-Math.sin(angle)*z,p.z+Math.cos(angle)*z,width,.24,length/16-.012,wood[i%5],ramp.q);}
+ for(const x of [-1.72,1.72]){box(x,p.y-.16,p.z,.18,.25,length,dark,ramp.q);box(x,.65,p.z-1.30,.26,1.3,.30,dark);}
+ // Open A-frame for the suspended ram. Only the posts and beam collide.
+ const pivot=RAM_TRAP.pivot;
+ for(const x of [pivot.x-1.82,pivot.x+1.82]){
+  collider(v(x,2,pivot.z),v(.26,4,.32));box(x,2,pivot.z,.26,4,.32,dark);
+  box(x,.15,pivot.z,.50,.30,.55,0x928171);
+  for(const z of [-.9,.9])box(x,.85,pivot.z+z*.5,.20,1.9,.20,wood[1],pitch(z*.45));
+ }
+ collider(v(pivot.x,pivot.y+.13,pivot.z),v(4.05,.26,.38));
+ box(pivot.x,pivot.y+.13,pivot.z,4.05,.26,.38,dark);
+ for(const l of [LOG_LEVER,RAM_TRAP.lever])box(l.x,.07,l.z,.50,.14,.56,0x75634d);
  // Raised side decks behind solid retaining walls, reserved for later
  // multi-level pathfinding; the arena proper stays open and navigable.
  for(const s of [-1,1]){
