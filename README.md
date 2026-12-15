@@ -95,3 +95,7 @@ Accidental injury now uses normal contact effective mass (including rotational i
 
 ## v0.7.1 preview — Team Battles
 Choose Red or Blue above the entity catalog to assign new Wobblers. Team color affects skin, clothing, health bars and living counts; AI selects and defends against opponents only. Actual incidental body, weapon and Spring Fist area contacts can still harm allies. Neutral objects are not assigned to a team. Team selection is saved using the same config key and export format. Limits: 32 Wobblers, 64 props and 32 loose weapons; high fighter slots share a collision membership bit but use exact weapon-owner filtering through Rapier contact hooks. The existing stable review hostname is retained. Performance at maximum population depends on device.
+
+
+## v0.7.2 preview — Combat Mobility
+Thunder chamber shortened to 160 ms with a committed release that is not reset by transient range and yaw changes. Walking foot targets are shorter, with physical rounded shoe colliders and bounded sole stabilization. Navigation includes fallen ragdoll footprints; a small grounded hop can assist a nearby low corpse crossing. Player possession is deferred in favor of combat and arena development.
