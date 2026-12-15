@@ -6,7 +6,7 @@ const dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z;
 const cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
 // Normal effective mass includes the leverage of the contact relative to COM.
 function inverseMassAt(body:RAPIER.RigidBody|null,offset:V,normal:V){
- if(!body)return 0;
+ if(!body||body.isFixed())return 0;
  const frame=mulQ(body.rotation(),body.principalInertiaLocalFrame()),r=rotate(cross(offset,normal),inv(frame)),I=body.principalInertia();
  return 1/body.mass()+(I.x>1e-8?r.x*r.x/I.x:0)+(I.y>1e-8?r.y*r.y/I.y:0)+(I.z>1e-8?r.z*r.z/I.z:0);
 }
@@ -34,6 +34,7 @@ export class PhysicalContacts{
    this.entries.set(collider.handle,{collider,body,pos:collider.translation(),com:body?.worldCom()??collider.translation(),vel:body?.linvel()??v(0,0,0),omega:body?.angvel()??v(0,0,0),rot:collider.rotation(),...extra});
   };
   if(lab.ground)addEntry(lab.ground,null);
+  for(const collider of lab.staticColliders)addEntry(collider,collider.parent());
   for(const p of lab.parts)addEntry(p.collider,p.body,{part:p});
   for(const p of lab.props)addEntry(p.collider,p.body);
   for(const w of lab.weapons.values()){addEntry(w.collider,w.body,{bat:w,barrel:true});addEntry(w.handleCollider,w.body);}
