@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {blink,eyeLook} from './personality.ts';
+import {boingShape,BOING_TIME} from './spring-fist.ts';
 import {makeSpringFist} from './spring-fist-model.ts';
 import {makeThunderBat} from './thunder-bat-model.ts';
 import {MAX_DUMMIES,type RagdollLab,type Part,type Form,type V} from './ragdoll.ts';
@@ -19,7 +20,7 @@ export class RagdollView{
  private keys=new Set<string>();private lastFrame=0;private eyes:THREE.Group[]=[];private eyeTemplate=new THREE.Group();
  private mode:'grab'|'camera'|'goal'='grab';private goalMarker=new THREE.Mesh(new THREE.RingGeometry(.20,.29,32),new THREE.MeshBasicMaterial({color:0xf2bc37,side:THREE.DoubleSide,depthWrite:false}));
  private bursts:{mesh:THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>;age:number;power:number}[]=[];
- private comics:{sprite:THREE.Sprite;age:number}[]=[];
+ private comics:{sprite:THREE.Sprite;age:number}[]=[];private clangTexture:THREE.CanvasTexture;private bangTexture:THREE.CanvasTexture;
  private fists=Array.from({length:MAX_DUMMIES},()=>makeSpringFist());
  private bats=Array.from({length:MAX_DUMMIES},()=>makeThunderBat());
  private health:number[]|null=null;private bars:{group:THREE.Group;fill:THREE.Mesh}[]=[];
@@ -37,6 +38,7 @@ export class RagdollView{
  for(const b of this.bats){b.group.visible=false;this.scene.add(b.group);}
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;const ctx=canvas.getContext('2d')!;
  ctx.translate(256,128);ctx.beginPath();for(let i=0;i<24;i++){const a=i*Math.PI/12,r=i%2?.70:1,x=Math.cos(a)*235*r,y=Math.sin(a)*114*r;i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.closePath();ctx.fillStyle='#ffdc54';ctx.fill();ctx.lineJoin='round';ctx.lineWidth=9;ctx.strokeStyle='#302638';ctx.stroke();ctx.rotate(-.07);ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='italic 900 106px sans-serif';ctx.lineWidth=13;ctx.strokeText('BANG!',0,4);ctx.fillStyle='#fff9df';ctx.fillText('BANG!',0,4);const comicTexture=new THREE.CanvasTexture(canvas);comicTexture.colorSpace=THREE.SRGBColorSpace;
+ const clang=canvas.cloneNode() as HTMLCanvasElement;const cc=clang.getContext('2d')!;cc.translate(256,128);cc.beginPath();for(let i=0;i<20;i++){const a=i*Math.PI/10,r=i%2?.58:1,x=Math.cos(a)*235*r,y=Math.sin(a)*114*r;i?cc.lineTo(x,y):cc.moveTo(x,y);}cc.closePath();cc.fillStyle='#b8eaff';cc.fill();cc.strokeStyle='#273744';cc.lineWidth=8;cc.stroke();cc.textAlign='center';cc.textBaseline='middle';cc.font='italic 900 88px sans-serif';cc.lineWidth=11;cc.strokeText('CLANG!',0,3);cc.fillStyle='#ffffff';cc.fillText('CLANG!',0,3);this.bangTexture=comicTexture;this.clangTexture=new THREE.CanvasTexture(clang);this.clangTexture.colorSpace=THREE.SRGBColorSpace;
  for(let i=0;i<8;i++){const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:comicTexture,transparent:true,depthWrite:false,depthTest:false}));sprite.visible=false;sprite.renderOrder=12;this.scene.add(sprite);this.comics.push({sprite,age:1});}
  for(const f of this.fists)for(const o of [f.housing,f.glove,f.spring]){o.visible=false;this.scene.add(o);}
  this.dots=new THREE.InstancedMesh(new THREE.SphereGeometry(.035,10,8),new THREE.MeshBasicMaterial({color:0xffe6a3,depthTest:false,transparent:true,opacity:.88}),MAX_DUMMIES*28);this.dots.frustumCulled=false;this.dots.renderOrder=5;this.scene.add(this.dots);this.debug.visible=false;this.debug.frustumCulled=false;this.debug.renderOrder=4;this.scene.add(this.debug);this.tether.visible=false;this.tether.frustumCulled=false;this.tether.renderOrder=6;this.scene.add(this.tether);
@@ -54,7 +56,7 @@ export class RagdollView{
  release(){const id=this.held;if(id===null)return;this.held=null;this.selected=null;this.controls.enabled=true;const c=this.renderer.domElement;c.style.cursor='default';if(c.hasPointerCapture(id))c.releasePointerCapture(id);this.events.end();}
  setMode(mode:'grab'|'camera'|'goal'){this.release();this.mode=mode;this.renderer.domElement.style.cursor=mode==='goal'?'crosshair':'default';}
  clearImpacts(){for(const b of this.bursts){b.age=1;b.mesh.visible=false;}for(const c of this.comics){c.age=1;c.sprite.visible=false;}}
- impact(p:V,d:V,power:number,electric=false,comic=false){if(comic){const c=this.comics.find(c=>!c.sprite.visible)??this.comics.reduce((a,b)=>a.age>b.age?a:b);c.age=0;c.sprite.visible=true;c.sprite.position.set(p.x,p.y+.32,p.z);c.sprite.scale.set(.5,.25,1);c.sprite.material.opacity=1;}const b=this.bursts.find(b=>!b.mesh.visible)??this.bursts.reduce((a,b)=>a.age>b.age?a:b);b.age=0;b.power=electric?Math.max(power,35):power;b.mesh.visible=true;b.mesh.position.set(p.x+d.x*.08,p.y+d.y*.08,p.z+d.z*.08);b.mesh.scale.setScalar(.3);b.mesh.material.color.setHex(electric?0x45dcff:power>=18?0xffad43:0xffebbd);b.mesh.material.opacity=.95;}
+ impact(p:V,d:V,power:number,electric=false,comic=false,parry=false){if(comic||parry){const c=this.comics.find(c=>!c.sprite.visible)??this.comics.reduce((a,b)=>a.age>b.age?a:b);c.age=0;c.sprite.visible=true;c.sprite.position.set(p.x,p.y+.32,p.z);c.sprite.scale.set(.5,.25,1);c.sprite.material.map=parry?this.clangTexture:this.bangTexture;c.sprite.material.opacity=1;}const b=this.bursts.find(b=>!b.mesh.visible)??this.bursts.reduce((a,b)=>a.age>b.age?a:b);b.age=0;b.power=electric?Math.max(power,35):power;b.mesh.visible=true;b.mesh.position.set(p.x+d.x*.08,p.y+d.y*.08,p.z+d.z*.08);b.mesh.scale.setScalar(.3);b.mesh.material.color.setHex(parry?0xb8eaff:electric?0x45dcff:power>=18?0xffad43:0xffebbd);b.mesh.material.opacity=.95;}
  setHealth(h:number[]|null){this.health=h;for(let i=0;i<this.bars.length;i++){const b=this.bars[i];b.group.visible=!!h&&i<h.length&&h[i]>0;if(h&&i<h.length){const n=Math.max(0,Math.min(1,h[i]/100));b.fill.scale.x=n;b.fill.position.x=-.36*(1-n);}}}
  setGoal(p:V|null){this.goalMarker.visible=!!p;if(p)this.goalMarker.position.set(p.x,.025,p.z);}
  resetCamera(){this.release();this.keys.clear();this.camera.position.set(4.5,3.3,5.7);this.controls.target.set(0,1.2,0);this.controls.update();}
@@ -65,8 +67,9 @@ export class RagdollView{
  for(let i=0;i<this.fists.length;i++){
  const m=this.fists[i],w=lab.fists.get(i);m.housing.visible=m.glove.visible=m.spring.visible=!!w;if(!w)continue;
  for(const [obj,a,b] of [[m.housing,w.previous,w.current],[m.glove,w.glovePrevious,w.gloveCurrent]] as const){obj.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);obj.quaternion.copy(a.q).slerp(this.q.copy(b.q),alpha);}
- const scale=w.previousScale+(w.currentScale-w.previousScale)*alpha;m.glove.scale.setScalar(scale);
- const start=new THREE.Vector3(0,0,.19).applyQuaternion(m.housing.quaternion).add(m.housing.position),end=new THREE.Vector3(0,0,-.16*scale).applyQuaternion(m.glove.quaternion).add(m.glove.position),delta=end.sub(start),n=delta.length();
+ const scale=w.previousScale+(w.currentScale-w.previousScale)*alpha;const bounce=boingShape(w.boingAge),flight=w.outgoing?Math.sin(Math.PI*Math.min(1,w.extension/.65))*.11:0;
+ const stretch=1+flight+.15*bounce;m.glove.scale.set(scale/Math.sqrt(stretch),scale/Math.sqrt(stretch),scale*stretch);if(w.boingAge<BOING_TIME)m.glove.rotateZ(.18*bounce);
+ const start=new THREE.Vector3(0,0,.19).applyQuaternion(m.housing.quaternion).add(m.housing.position),end=new THREE.Vector3(0,0,-.16*scale*stretch).applyQuaternion(m.glove.quaternion).add(m.glove.position),delta=end.sub(start),n=delta.length();
  m.spring.visible=w.extension>.04&&n>.035;m.spring.position.copy(start);m.spring.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),delta.normalize());m.spring.scale.set(1,1,Math.max(.01,n));
  }
  for(let i=0;i<this.bats.length;i++){const model=this.bats[i],w=lab.weapons.get(i);model.group.visible=!!w;if(w){const a=w.previous,b=w.current;model.group.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);model.group.quaternion.copy(a.q).slerp(this.q.copy(b.q),alpha);model.update(w.charge);}}
@@ -79,6 +82,6 @@ export class RagdollView{
  if(this.debug.visible){const {vertices,colors}=lab.world.debugRender(),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(vertices,3));const rgb=new Float32Array(colors.length/4*3);for(let i=0,j=0;i<colors.length;i+=4,j+=3){rgb[j]=colors[i];rgb[j+1]=colors[i+1];rgb[j+2]=colors[i+2];}g.setAttribute('color',new THREE.BufferAttribute(rgb,3));this.debug.geometry.dispose();this.debug.geometry=g;}
  }
  render(now:number){const dt=this.lastFrame?Math.min(.05,(now-this.lastFrame)/1000):0;this.lastFrame=now;if(this.held===null&&this.keys.size){const f=this.camera.getWorldDirection(new THREE.Vector3());f.y=0;f.normalize();const r=new THREE.Vector3().crossVectors(f,this.camera.up).normalize(),m=new THREE.Vector3();if(this.keys.has('KeyW'))m.add(f);if(this.keys.has('KeyS'))m.sub(f);if(this.keys.has('KeyD'))m.add(r);if(this.keys.has('KeyA'))m.sub(r);if(this.keys.has('KeyE'))m.y++;if(this.keys.has('KeyQ'))m.y--;if(m.lengthSq()){m.normalize().multiplyScalar(dt*4.5);m.y=Math.max(.15-this.camera.position.y,m.y);this.camera.position.add(m);this.controls.target.add(m);}}if(this.held!==null)this.updateTarget();this.controls.update();for(const b of this.bursts)if(b.mesh.visible){b.age+=dt;const t=b.age/.24;b.mesh.visible=t<1;b.mesh.quaternion.copy(this.camera.quaternion);b.mesh.scale.setScalar(.35+t*(b.power>=18?2.5:1.5));b.mesh.material.opacity=Math.max(0,1-t);}
- for(const c of this.comics)if(c.sprite.visible){c.age+=dt;const t=c.age/.56;c.sprite.visible=t<1;const pop=1.25*(.4+.6*Math.min(1,t*8))*(1+.10*Math.sin(t*Math.PI));c.sprite.scale.set(pop,pop*.50,1);c.sprite.position.y+=dt*.32;c.sprite.material.opacity=Math.min(1,Math.max(0,(1-t)*4));}
+ for(const c of this.comics)if(c.sprite.visible){c.age+=dt;const t=c.age/.56;c.sprite.visible=t<1;const pop=1.65*(.4+.6*Math.min(1,t*8))*(1+.10*Math.sin(t*Math.PI));c.sprite.scale.set(pop,pop*.50,1);c.sprite.position.y+=dt*.32;c.sprite.material.opacity=Math.min(1,Math.max(0,(1-t)*4));}
  for(const b of this.bars)if(b.group.visible)b.group.quaternion.copy(this.camera.quaternion);this.renderer.render(this.scene,this.camera);}
 }

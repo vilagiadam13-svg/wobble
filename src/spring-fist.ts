@@ -6,12 +6,16 @@ const unit=(a:V)=>len(a)>1e-6?mul(a,1/len(a)):v(0,0,1),cap=(a:V,n:number)=>len(a
 export const REST=.33,TRAVEL=1.65,SHOT_TIME=1.60,FIRE_TIME=.29;
 export const AIM_TIME=.045;
 export const gloveScale=(extension:number)=>{const u=Math.max(0,Math.min(1,extension/TRAVEL));return 1+.85*u;};
-export const fistKnockback=(impulse:number)=>Math.min(490,320+impulse*5);
+export const fistKnockback=(impulse:number)=>Math.min(760,520+impulse*6);
+export const SPLASH_RADIUS=1.85;
+export const BOING_TIME=.20;
+export function splashStrength(distance:number){return Math.max(0,1-distance/SPLASH_RADIUS);}
+export function boingShape(time:number){const t=Math.max(0,Math.min(1,time/BOING_TIME));return Math.sin(t*Math.PI*4)*(1-t)**2;}
 export class SpringFist{
  readonly owner:number;readonly hand:Part;readonly lab:RagdollLab;readonly body:RAPIER.RigidBody;readonly glove:RAPIER.RigidBody;readonly collider:RAPIER.Collider;readonly housingCollider:RAPIER.Collider;
  joint:RAPIER.ImpulseJoint|null;rail:RAPIER.PrismaticImpulseJoint;
  previous:Pose;current:Pose;glovePrevious:Pose;gloveCurrent:Pose;
- age=0;firing=false;hit=false;shots=0;hits=0;aimTime=0;aimTarget=-1;shotRange=0;minAimDot=1;previousScale=1;currentScale=1;private aim:V|null=null;
+ age=0;firing=false;hit=false;shots=0;hits=0;parried=0;wasOutgoing=false;boingAge=BOING_TIME;boingStart=0;private boingDone=false;aimTime=0;aimTarget=-1;shotRange=0;minAimDot=1;previousScale=1;currentScale=1;private aim:V|null=null;
  constructor(lab:RagdollLab,owner:number){
  this.lab=lab;this.owner=owner;lab.enableWeaponWrist(owner);this.hand=lab.get('right hand',owner);
  const p=this.hand.body.translation(),q=this.hand.body.rotation(),g=add(p,rotate(v(0,0,REST),q));
@@ -28,9 +32,11 @@ export class SpringFist{
  get axis(){return rotate(v(0,0,1),this.body.rotation());}
  get extension(){return Math.max(0,Math.min(TRAVEL,dot(sub(this.glove.translation(),this.body.translation()),this.axis)-REST));}
  get ready(){return this.age<=0&&this.extension<.12&&!!this.joint;}
- fire(dir:V){if(!this.ready)return false;this.age=SHOT_TIME;this.aim=unit(dir);this.hit=false;this.shots++;this.aimTime=0;this.firing=true;return true;}
+ fire(dir:V){if(!this.ready)return false;this.age=SHOT_TIME;this.aim=unit(dir);this.hit=false;this.boingDone=false;this.boingAge=BOING_TIME;this.shots++;this.aimTime=0;this.firing=true;return true;}
  get outgoing(){return !!this.joint&&this.age>0&&SHOT_TIME-this.age<FIRE_TIME&&!this.hit;}
  get scale(){return gloveScale(this.extension);}
+ startBoing(){if(this.boingDone)return;this.boingDone=true;this.boingAge=0;this.boingStart=this.extension;}
+ finishHit(parry=false){this.hit=true;this.firing=false;if(parry)this.parried++;else this.hits++;this.startBoing();}
  steer(desired:V,strength:number){if(!this.joint)return;const axis=this.axis,want=unit(this.aim??desired),err=cross(axis,want),angle=Math.acos(Math.max(-1,Math.min(1,dot(axis,want)))),e=mul(len(err)>.0001?unit(err):v(0,1,0),angle);
  const target=cap(mul(e,13),11),delta=cap(mul(sub(target,this.body.angvel()),.72),4.5*strength),frame=mulQ(this.body.rotation(),this.body.principalInertiaLocalFrame()),local=rotate(delta,inv(frame)),I=this.body.principalInertia();
  const offset=sub(this.glove.worldCom(),this.body.worldCom()),perp=sub(delta,mul(axis,dot(delta,axis)));
@@ -38,9 +44,12 @@ export class SpringFist{
  // the glove's offset mass when applying a bounded angular correction.
  const extra=Math.min(.65,.075+this.glove.mass()*dot(offset,offset)*.55);
  const impulse=cap(add(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),mul(perp,extra)),.95*strength);this.body.applyTorqueImpulse(impulse,true);this.lab.get('torso',this.owner).body.applyTorqueImpulse(mul(impulse,-1),true);}
- drive(){this.previousScale=this.currentScale;this.currentScale=this.scale;this.collider.setRadius(.17*this.currentScale);if(!this.joint)return;this.firing=this.outgoing;const target=this.firing?TRAVEL:0,axis=this.axis,vel=dot(sub(this.glove.linvel(),this.body.linvel()),axis),desired=Math.max(-7,Math.min(15,(target-this.extension)*32)),impulse=mul(axis,Math.max(-5,Math.min(8,(desired-vel)*.85)));this.glove.applyImpulse(impulse,true);this.body.applyImpulse(mul(impulse,-1),true);}
- tick(){this.age=Math.max(0,this.age-FIXED_DT);if(this.age===0)this.aim=null;this.firing=this.outgoing;}
+ drive(){this.previousScale=this.currentScale;this.currentScale=this.scale;this.collider.setRadius(.17*this.currentScale);this.wasOutgoing=this.outgoing;if(!this.joint)return;this.firing=this.outgoing;
+ if(this.age>0&&!this.boingDone&&(!this.outgoing||this.extension>TRAVEL*.96))this.startBoing();
+ const t=Math.min(1,this.boingAge/BOING_TIME),bounce=this.boingAge<BOING_TIME?Math.max(0,this.boingStart*(1-t*.75)+.16*boingShape(this.boingAge)):0;
+ const target=this.firing?TRAVEL:bounce,axis=this.axis,vel=dot(sub(this.glove.linvel(),this.body.linvel()),axis),desired=Math.max(-7,Math.min(15,(target-this.extension)*32)),impulse=mul(axis,Math.max(-5,Math.min(8,(desired-vel)*.85)));this.glove.applyImpulse(impulse,true);this.body.applyImpulse(mul(impulse,-1),true);}
+ tick(){this.boingAge=Math.min(BOING_TIME,this.boingAge+FIXED_DT);this.age=Math.max(0,this.age-FIXED_DT);if(this.age===0)this.aim=null;this.firing=this.outgoing;}
  contactMotion(part:Part){const delta=sub(part.body.translation(),this.glove.translation()),normal=unit(delta),rel=sub(this.glove.linvel(),part.body.linvel());return {speed:Math.max(0,dot(rel,normal)),direction:unit(rel),distance:len(delta)};}
- drop(){if(!this.joint)return;this.lab.world.removeImpulseJoint(this.joint,true);this.joint=null;this.firing=false;this.age=0;this.aim=null;this.aimTime=0;this.body.wakeUp();this.glove.wakeUp();}
+ drop(){if(!this.joint)return;this.lab.world.removeImpulseJoint(this.joint,true);this.joint=null;this.firing=false;this.wasOutgoing=false;this.boingAge=BOING_TIME;this.age=0;this.aim=null;this.aimTime=0;this.body.wakeUp();this.glove.wakeUp();}
  dispose(){this.drop();this.lab.world.removeRigidBody(this.glove);this.lab.world.removeRigidBody(this.body);}
 }

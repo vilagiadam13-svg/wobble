@@ -4,7 +4,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,v} from '../src/ragdoll.ts';
 import {BoxingMatch} from '../src/boxing.ts';
 import {ActiveRagdollController} from '../src/active-ragdoll.ts';
-import {TRAVEL,gloveScale,fistKnockback} from '../src/spring-fist.ts';
+import {TRAVEL,gloveScale,fistKnockback,boingShape,splashStrength,BOING_TIME} from '../src/spring-fist.ts';
 await RAPIER.init();
 test('spring glove extends and retracts through physical prismatic constraint',()=>{
  const l=new RagdollLab();try{l.reset('standing');l.setGravity(0);const m=new BoxingMatch(l,true),w=m.equipFist(0);assert.ok(w.ready);assert.ok(w.fire(v(0,0,1)));assert.equal(w.fire(v(0,0,1)),false);let max=0,maxSize=1;for(let i=0;i<150;i++){l.step();max=Math.max(max,w.extension);maxSize=Math.max(maxSize,w.currentScale);}console.log('SPRING',JSON.stringify({max,maxSize,end:w.extension,ready:w.ready}));assert.ok(max>1.4);assert.ok(maxSize>1.70);assert.ok(w.currentScale<1.02);assert.ok(w.extension<.12);assert.ok(w.ready);w.drop();assert.equal(w.joint,null);l.removeDummy(0);assert.equal(l.fists.size,0);}finally{l.dispose();}
@@ -16,4 +16,39 @@ test('Spring Fist autonomous fight lands physical glove contact',()=>{
  }finally{l.dispose();}
 });
 
-test('comic scale and knockback have bounded values',()=>{assert.equal(gloveScale(0),1);assert.equal(gloveScale(TRAVEL),1.85);assert.equal(gloveScale(10),1.85);assert.ok(fistKnockback(10)>320);assert.equal(fistKnockback(1000),490);});
+test('comic scale and knockback have bounded values',()=>{assert.equal(gloveScale(0),1);assert.equal(gloveScale(TRAVEL),1.85);assert.equal(gloveScale(10),1.85);assert.ok(fistKnockback(10)>520);assert.equal(fistKnockback(1000),760);assert.equal(splashStrength(2),0);assert.ok(splashStrength(.5)>splashStrength(1.5));assert.ok(boingShape(.025)>0);assert.ok(boingShape(.075)<0);assert.equal(boingShape(BOING_TIME),0);});
+
+test('crowd pulse affects only nearby live fighters, never attacker or primary twice',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing');for(let i=1;i<5;i++)l.addDummy('standing');
+ const m=new BoxingMatch(l,true),center=v(0,1.22,0);
+ const move=(i,x,z)=>{const a=l.get('pelvis',i).body.translation();for(const p of l.units[i].values()){const b=p.body.translation();p.body.setTranslation(v(b.x-a.x+x,b.y,b.z-a.z+z),true);p.body.setLinvel(v(0,0,0),true);}};
+ move(0,-1,0);move(1,0,0);move(2,.8,0);move(3,0,1.4);move(4,4,0);
+ m.splash(0,1,center);const speed=i=>{const a=l.get('pelvis',i).body.linvel();return Math.hypot(a.x,a.y,a.z);};
+ console.log('CROWD',JSON.stringify({health:m.health,speeds:[0,1,2,3,4].map(speed),splash:m.splashHits}));
+ assert.equal(m.splashHits,2);assert.equal(m.health[0],100);assert.equal(m.health[1],100);assert.equal(m.health[4],100);assert.ok(m.health[2]<m.health[3]);assert.ok(speed(2)>speed(3)&&speed(3)>1);assert.equal(speed(0),0);assert.equal(speed(4),0);
+ }finally{l.dispose();}
+});
+test('real bat contact cancels glove attack without damage, stun or splash',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing');l.addDummy('standing');l.addDummy('standing');
+ const m=new BoxingMatch(l,true),w=m.equipFist(0),bat=m.equipThunder(1);
+ l.setGravity(0);w.fire(v(0,0,1));w.wasOutgoing=true;
+ // Isolated fixture: actual Rapier contact between glove and barrel. Use
+ // a fixed barrel for repeatable test geometry, not an AI success assumption.
+ bat.body.setBodyType(RAPIER.RigidBodyType.Fixed,true);
+ bat.body.setRotation({x:0,y:0,z:0,w:1},true);bat.body.setTranslation(v(3,2,0),true);
+ w.glove.setTranslation(v(3,2.7,.1),true);w.glove.setLinvel(v(0,0,-5),true);
+ l.world.removeImpulseJoint(w.rail,true);
+ l.world.step();
+ let contact=0;l.world.contactPair(w.collider,bat.collider,man=>{for(let i=0;i<man.numContacts();i++)contact+=Math.max(0,man.contactImpulse(i));});
+ console.log('PARRY_CONTACT',contact);
+ assert.ok(contact>.12);
+ // Deliberately queue a would-be body hit for this shot: weapon priority
+ // must suppress it before damage/launch resolution, even in the same tick.
+ const part=l.get('torso',1);m.pending=[{attacker:0,victim:1,hand:w.hand,part,speed:10,direction:v(0,0,1),fist:w}];
+ const before=l.get('pelvis',1).body.linvel();m.afterStep();
+ assert.equal(m.parries,1);assert.equal(w.parried,1);assert.equal(w.hit,true);assert.equal(m.fistHits,0);assert.equal(m.splashHits,0);assert.deepEqual(m.health,[100,100,100]);assert.equal(m.fighters[1].stun,0);assert.deepEqual(l.get('pelvis',1).body.linvel(),before);
+ assert.equal(m.lastImpact.parry,true);m.afterStep();assert.equal(m.parries,1);
+ }finally{l.dispose();}
+});

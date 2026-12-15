@@ -58,3 +58,6 @@ Low-poly red glove, blue-gray launcher, gold star and exposed seven-turn spring.
 
 ## v0.5.5 — Comic Spring Fist
 Ranged melee spacing with retreat at close range, consecutive aimed ticks before firing, 1.65m physical travel, extension-dependent glove size (up to 1.85x) and matching spherical collider. Stronger capped arcade recoil on confirmed glove hits and pooled BANG! sprites. 1.60s attack cycle. Thunder and plain Wobblers unchanged.
+
+## v0.5.6 — Crowd Pop
+Confirmed Spring Fist hits trigger one radial splash pulse (1.85m radius, falloff damage and launch), stronger direct launch and shorter recoil on the shooter. Thunder Bat reacts with a cross-body guard; an actual held-bat contact takes priority over simultaneous body damage, cancels the glove shot without arcade damage or launch and triggers CLANG! rather than BANG! Physical rail retraction gets a short damped bounce, with visual squash/stretch and roll. No changes to normal or electric damage values.
