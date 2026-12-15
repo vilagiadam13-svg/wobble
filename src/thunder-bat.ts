@@ -21,19 +21,22 @@ export class ThunderBat{
  joint:RAPIER.ImpulseJoint|null;
  turnOffset=0;
  previous:Pose;current:Pose;remaining=0;discharges=0;private releasedTicks=0;
- constructor(lab:RagdollLab,owner:number){
-  this.lab=lab;this.owner=owner;lab.enableFirmWrist(owner);this.hand=lab.get('right hand',owner);
-  const p=this.hand.body.translation();
-  this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(mulQ(this.hand.body.rotation(),GRIP_ROTATION)).setGravityScale(1).setLinearDamping(.18).setAngularDamping(.95).setCcdEnabled(true).setAdditionalSolverIterations(4));
-  const bit=1<<owner;
+ constructor(lab:RagdollLab,owner:number,position?:V){
+  this.lab=lab;this.owner=owner;
+  if(!position)lab.enableFirmWrist(owner);
+  const hand=position?null:lab.get('right hand',owner);
+  const p=position??hand!.body.translation(),rotation=hand?mulQ(hand.body.rotation(),GRIP_ROTATION):{x:Math.SQRT1_2,y:0,z:0,w:Math.SQRT1_2};
+  this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(rotation).setGravityScale(1).setLinearDamping(.18).setAngularDamping(.95).setCcdEnabled(true).setAdditionalSolverIterations(4));
+  const bit=position?0x4000:1<<owner;
   // Two solid colliders; only the distal barrel can score attack damage.
-  const groups=(bit<<16)|(0xffff^bit),radius=.102*BAT_SCALE;
+  const groups=(bit<<16)|(position?0xffff:0xffff^bit),radius=.102*BAT_SCALE;
   this.collider=lab.world.createCollider(RAPIER.ColliderDesc.capsule((STRIKE_MAX-STRIKE_MIN)/2-radius,radius).setTranslation(0,(STRIKE_MIN+STRIKE_MAX)/2,0).setMass(BAT_BARREL_MASS).setFriction(.6).setRestitution(.12).setCollisionGroups(groups),this.body);
   const low=-.205*BAT_SCALE,high=STRIKE_MIN,gr=.065*BAT_SCALE;
   this.handleCollider=lab.world.createCollider(RAPIER.ColliderDesc.capsule((high-low)/2-gr,gr).setTranslation(0,(low+high)/2,0).setMass(BAT_GRIP_MASS).setFriction(.6).setRestitution(.08).setCollisionGroups(groups),this.body);
-  this.joint=lab.world.createImpulseJoint(RAPIER.JointData.fixed(v(0,0,0),GRIP_ROTATION,v(0,0,0),{x:0,y:0,z:0,w:1}),this.hand.body,this.body,true);
-  this.joint.setContactsEnabled(false);
   this.previous=this.current=snapshot(this.body);
+  this.hand=hand??{unit:owner,body:this.body,collider:this.collider,def:{name:'Thunder Bat',form:'capsule',at:v(0,0,0),size:v(.18,1.37,.18),mass:this.body.mass(),color:0xffffff},previous:this.previous,current:this.current};
+  this.joint=hand?lab.world.createImpulseJoint(RAPIER.JointData.fixed(v(0,0,0),GRIP_ROTATION,v(0,0,0),{x:0,y:0,z:0,w:1}),hand.body,this.body,true):null;
+  this.joint?.setContactsEnabled(false);
  }
  get charged(){return this.remaining===0;}
  get charge(){return 1-this.remaining/RECHARGE_TICKS;}
