@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import {add,sub,mul,rotate,v,type Part,type RagdollLab,type V,type Q} from './ragdoll.ts';
-import {LOG_TRAP,RAM_TRAP,LOG_LEVER,logCentres} from './arena-layout.ts';
+import {LOG_TRAP,logCentres} from './arena-layout.ts';
 import {fractureGroups,panelVolume} from './crate-shell.ts';
 type Motion={p:V;q:Q;com:V;vel:V;omega:V};
 const dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z;
@@ -10,36 +10,22 @@ export function impactWork(impulse:number,closing:number){return closing>=3&&imp
 export class ArenaDestruction{
  private motion=new Map<number,Motion>();private colliderPose=new Map<number,{p:V;q:Q}>();private stress=new Map<Part,number>();
  private logs:Part[]=[];private bindings:RAPIER.ImpulseJoint[]=[];private logStress=0;
- private logLever:Part|null=null;private ramLever:Part|null=null;ram:Part|null=null;private ramLatch:RAPIER.ImpulseJoint|null=null;
- cratesBroken=0;logsReleased=false;ramReleased=false;
- reset(){this.motion.clear();this.colliderPose.clear();this.stress.clear();this.logs=[];this.bindings=[];this.logStress=0;this.logLever=null;this.ramLever=null;this.ram=null;this.ramLatch=null;this.cratesBroken=0;this.logsReleased=false;this.ramReleased=false;}
- private makeLever(lab:RagdollLab,name:string,p:V){
-  const ground=lab.ground?.parent();if(!ground)return null;
-  const lever=lab.spawnCustomProp(name,'box',v(.22,.85,.22),2,0xa44b39,p,identity);if(!lever)return null;
-  const joint=lab.world.createImpulseJoint(RAPIER.JointData.revolute(sub(add(p,v(0,-.425,0)),ground.translation()),v(0,-.425,0),v(1,0,0)),ground,lever.body,true) as RAPIER.RevoluteImpulseJoint;
-  joint.setContactsEnabled(false);joint.setLimits(-.80,.80);joint.configureMotorPosition(0,20,3);
-  return lever;
+ cratesBroken=0;logsReleased=false;
+ reset(){this.motion.clear();this.colliderPose.clear();this.stress.clear();this.logs=[];this.bindings=[];this.logStress=0;this.cratesBroken=0;this.logsReleased=false;}
+ releaseLogs(lab:RagdollLab){
+  if(this.logsReleased||this.logs.length!==5)return false;
+  for(const j of this.bindings)lab.world.removeImpulseJoint(j,true);
+  this.bindings=[];this.logsReleased=true;for(const p of this.logs)p.body.wakeUp();return true;
  }
  installLogs(lab:RagdollLab){
   const q={x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2};
   for(const p of logCentres()){const log=lab.spawnCustomProp('Log','cylinder',v(LOG_TRAP.radius*2,LOG_TRAP.logLength,LOG_TRAP.radius*2),LOG_TRAP.mass,0x98633c,p,q);if(log)this.logs.push(log);}
-  const ground=lab.ground?.parent();if(!ground||this.logs.length!==3)return;
+  const ground=lab.ground?.parent();if(!ground||this.logs.length!==5)return;
   for(const p of this.logs){const a=sub(p.body.translation(),ground.translation());this.bindings.push(lab.world.createImpulseJoint(RAPIER.JointData.fixed(a,q,v(0,0,0),identity),ground,p.body,true));}
-  this.logLever=this.makeLever(lab,'Log lever',LOG_LEVER);
-  const a=RAM_TRAP.angle,r={x:Math.sin(a/2),y:0,z:0,w:Math.cos(a/2)},offset=v(0,RAM_TRAP.length,0),p=sub(RAM_TRAP.pivot,rotate(offset,r));
-  this.ram=lab.spawnCustomProp('Swing ram','box',RAM_TRAP.size,RAM_TRAP.mass,0x98633c,p,r);
-  if(this.ram){
-   const b=this.ram.body;
-   const hinge=lab.world.createImpulseJoint(RAPIER.JointData.revolute(sub(RAM_TRAP.pivot,ground.translation()),offset,v(1,0,0)),ground,b,true);
-   hinge.setContactsEnabled(false);
-   this.ramLatch=lab.world.createImpulseJoint(RAPIER.JointData.fixed(sub(p,ground.translation()),r,v(0,0,0),identity),ground,b,true);
-   this.ramLatch.setContactsEnabled(false);
-   this.ramLever=this.makeLever(lab,'Ram lever',RAM_TRAP.lever);
-  }
  }
  capture(lab:RagdollLab){
   this.motion.clear();this.colliderPose.clear();
-  if(!lab.props.some(p=>p.def.name==='Crate')&&(this.logsReleased||!this.logs.length)&&(this.ramReleased||!this.ram))return;
+  if(!lab.props.some(p=>p.def.name==='Crate')&&(this.logsReleased||!this.logs.length))return;
   lab.world.forEachRigidBody(b=>{if(!b.isDynamic())return;this.motion.set(b.handle,{p:b.translation(),q:b.rotation(),com:b.worldCom(),vel:b.linvel(),omega:b.angvel()});
    for(let i=0;i<b.numColliders();i++){const c=b.collider(i);this.colliderPose.set(c.handle,{p:c.translation(),q:c.rotation()});}
   });
@@ -61,7 +47,6 @@ export class ArenaDestruction{
    });
   });return total;
  }
- private pulled(p:Part|null){return !!p&&Math.abs(rotate(v(0,1,0),p.body.rotation()).z)>.26;}
  resolve(lab:RagdollLab,held?:Part|null){
   for(const p of [...lab.props]){
    if(p.def.name!=='Crate'||!p.shell)continue;
@@ -89,10 +74,7 @@ export class ArenaDestruction{
   }
   if(!this.logsReleased&&this.logs.length){
    this.logStress+=this.logs.reduce((sum,p)=>sum+Math.max(0,this.work(lab,p,this.logs)-9),0);
-   if(this.logStress>=35||this.pulled(this.logLever)){for(const j of this.bindings)lab.world.removeImpulseJoint(j,true);this.bindings=[];this.logsReleased=true;for(const p of this.logs)p.body.wakeUp();}
-  }
-  if(!this.ramReleased&&this.ram&&this.ramLatch&&(this.pulled(this.ramLever)||this.work(lab,this.ram)>45)){
-   lab.world.removeImpulseJoint(this.ramLatch,true);this.ramLatch=null;this.ramReleased=true;this.ram.body.wakeUp();
+   if(this.logStress>=35)this.releaseLogs(lab);
   }
  }
 }
