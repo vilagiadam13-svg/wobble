@@ -1,4 +1,5 @@
 import {FIXED_DT} from './clock.ts';
+import {arenaHalf} from './arena-layout.ts';
 import {add,sub,mul,v,rotate,inv,mulQ,MAX_DUMMIES,MAX_WEAPON_SLOTS,type V,type Part,type RagdollLab,type Team} from './ragdoll.ts';
 import {SpringFist,AIM_TIME,fistKnockback,SPLASH_RADIUS,splashStrength} from './spring-fist.ts';
 import {ThunderBat,GRIP_ROTATION,electricKnockback,BAT_RETREAT_DISTANCE,BAT_APPROACH_DISTANCE} from './thunder-bat.ts';
@@ -61,10 +62,10 @@ export class BoxingMatch{
    const p=this.lab.get('pelvis',i).body.translation(),plan=this.roamPlans.get(i);
    if(plan&&this.roamClock<plan.until&&(!plan.goal||Math.hypot(p.x-plan.goal.x,p.z-plan.goal.z)>.85))continue;
    if(!plan||plan.goal){this.roamPlans.set(i,{goal:null,until:this.roamClock+1.6+(i%5)*.51});continue;}
-   const angle=this.roamClock*.63+i*2.39996;let dest=v(clamp(p.x+Math.sin(angle)*2.6,-8.5,8.5),0,clamp(p.z+Math.cos(angle)*2.6,-8.5,8.5));
+   const angle=this.roamClock*.63+i*2.39996;let dest=v(clamp(p.x+Math.sin(angle)*2.6,-(arenaHalf(this.lab.arena)-3.5),arenaHalf(this.lab.arena)-3.5),0,clamp(p.z+Math.cos(angle)*2.6,-(arenaHalf(this.lab.arena)-3.5),arenaHalf(this.lab.arena)-3.5));
    // Occasionally approach a living ally, leaving comfortable personal space.
    const ally=this.fighters.findIndex((f,j)=>j!==i&&this.alive(j)&&!this.lab.enemies(i,j));
-   if(ally>=0&&Math.sin(angle)>.2){const a=this.lab.get('pelvis',ally).body.translation(),away=flat(sub(p,a));dest=v(clamp(a.x+away.x*1.65,-8.5,8.5),0,clamp(a.z+away.z*1.65,-8.5,8.5));}
+   if(ally>=0&&Math.sin(angle)>.2){const a=this.lab.get('pelvis',ally).body.translation(),away=flat(sub(p,a));dest=v(clamp(a.x+away.x*1.65,-(arenaHalf(this.lab.arena)-3.5),arenaHalf(this.lab.arena)-3.5),0,clamp(a.z+away.z*1.65,-(arenaHalf(this.lab.arena)-3.5),arenaHalf(this.lab.arena)-3.5));}
    this.roamPlans.set(i,{goal:dest,until:this.roamClock+6.5});
   }
  }
@@ -107,12 +108,12 @@ export class BoxingMatch{
  goal(i:number):V|null{const pickup=this.pickupTarget(i);if(pickup){const p=this.lab.get('pelvis',i).body.translation();return Math.hypot(p.x-pickup.x,p.z-pickup.z)<.48?null:v(pickup.x,0,pickup.z);}const t=this.target(i);if(!t)return this.roamGoal(i);const p=this.lab.get('pelvis',i).body.translation(),d=Math.hypot(t.x-p.x,t.z-p.z);
   if(!this.continuous)return d>1.0?v(t.x,0,t.z):null;
   const f=this.fighters[i];if(f.stun>0)return null;
-  const fist=this.lab.fists.get(i);if(fist?.joint){if(fist.outgoing)return null;if(d<1.38){const away=flat(sub(p,t)),dest=add(p,mul(away,1.35));return v(clamp(dest.x,-10,10),0,clamp(dest.z,-10,10));}return d>2.08?v(t.x,0,t.z):null;}
-  if(this.lab.weapons.get(i)?.joint){if(f.action==='block'&&f.defense>0)return null;if(d<BAT_RETREAT_DISTANCE){const dir=flat(sub(t,p));const dest=add(p,mul(dir,-1.15));return v(clamp(dest.x,-10,10),0,clamp(dest.z,-10,10));}return d>BAT_APPROACH_DISTANCE?v(t.x,0,t.z):null;}
+  const fist=this.lab.fists.get(i);if(fist?.joint){if(fist.outgoing)return null;if(d<1.38){const away=flat(sub(p,t)),dest=add(p,mul(away,1.35));return v(clamp(dest.x,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),0,clamp(dest.z,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}return d>2.08?v(t.x,0,t.z):null;}
+  if(this.lab.weapons.get(i)?.joint){if(f.action==='block'&&f.defense>0)return null;if(d<BAT_RETREAT_DISTANCE){const dir=flat(sub(t,p));const dest=add(p,mul(dir,-1.15));return v(clamp(dest.x,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),0,clamp(dest.z,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}return d>BAT_APPROACH_DISTANCE?v(t.x,0,t.z):null;}
   if(f.defense>0&&d<1.38)return null;
-  if(f.action==='recover'&&f.serial%3===2&&d> .83&&d<1.55){const dir=flat(sub(t,p)),side=f.side?1:-1;return v(clamp(p.x+dir.z*side*.98-dir.x*.20,-10,10),0,clamp(p.z-dir.x*side*.98-dir.z*.20,-10,10));}
+  if(f.action==='recover'&&f.serial%3===2&&d> .83&&d<1.55){const dir=flat(sub(t,p)),side=f.side?1:-1;return v(clamp(p.x+dir.z*side*.98-dir.x*.20,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),0,clamp(p.z-dir.x*side*.98-dir.z*.20,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}
   // Actual backward steps at clinch range; body keeps facing the opponent.
-  if(d<.76){const dir=flat(sub(t,p));const dest=add(p,mul(dir,-1.15));return v(clamp(dest.x,-10,10),0,clamp(dest.z,-10,10));}
+  if(d<.76){const dir=flat(sub(t,p));const dest=add(p,mul(dir,-1.15));return v(clamp(dest.x,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),0,clamp(dest.z,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}
   return d>1.19?v(t.x,0,t.z):null;
  }
  private beginMove(f:Fighter,i:number){f.serial++;f.side=1-f.side;f.move=punches[(f.serial+i*2)%punches.length];f.aim=null;f.launchDir=null;f.hit=false;f.lunge=false;f.countering=false;}
