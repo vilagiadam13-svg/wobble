@@ -94,3 +94,28 @@ test('whole-arm swing moves actual shoulder and hand relative to torso',()=>{
  assert.ok(l.parts.every(p=>Number.isFinite(p.current.p.y)));
  }finally{l.dispose();}
 });
+
+test('Thunder spacing retreats at clinch range and stops approaching inside weapon range',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing');l.addDummy('standing',true);const m=new BoxingMatch(l,true);m.equipThunder(0);
+ const p=l.get('pelvis',0).body.translation();
+ const place=d=>{const t=l.get('torso',1).body.translation();for(const part of l.units[1].values()){const q=part.body.translation();part.body.setTranslation(v(q.x+p.x-t.x,q.y,q.z+p.z+d-t.z),true);}};
+ place(1.15);const back=m.goal(0);assert.ok(back&&back.z<p.z-.8);
+ place(1.65);assert.equal(m.goal(0),null);
+ place(2.4);const ahead=m.goal(0);assert.ok(ahead&&ahead.z>p.z+2);
+ }finally{l.dispose();}
+});
+test('held Thunder grip damps roll after a physical axial disturbance',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing');const m=new BoxingMatch(l,true),w=m.equipThunder(0),c=new ActiveRagdollController(l,0);
+ const dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+ for(let k=0;k<120;k++){c.step({brawlPose:'ready'});m.beforeStep([c]);l.step();}
+ const a=w.axis;w.body.applyTorqueImpulse(v(a.x*.09,a.y*.09,a.z*.09),true);
+ let peak=0;const tail=[];
+ for(let k=0;k<150;k++){c.step({brawlPose:'ready'});m.beforeStep([c]);l.step();const spin=Math.abs(dot(w.axis,w.body.angvel()));peak=Math.max(peak,spin);if(k>=120)tail.push(spin);}
+ const mean=tail.reduce((x,y)=>x+y,0)/tail.length;
+ console.log('GRIP_ROLL',JSON.stringify({peak,mean,axis:w.axis}));
+ assert.ok(mean<4,'steady held grip must not continuously spin');
+ assert.ok(l.parts.every(p=>Number.isFinite(p.current.p.y)));
+ }finally{l.dispose();}
+});
