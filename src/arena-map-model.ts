@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {TIMBER,LOG_TRAP,RAM_TRAP,logCentres} from './arena-layout.ts';
-import type {Part} from './ragdoll.ts';
+import {TIMBER,LOG_TRAP,logCentres} from './arena-layout.ts';
 export function makeTimberFort(){
  const group=new THREE.Group(),pieces:THREE.BufferGeometry[]=[];
  for(const d of TIMBER.decor){
@@ -17,30 +16,39 @@ export function makeTimberFort(){
  const geometry=mergeGeometries(pieces);for(const g of pieces)g.dispose();if(!geometry)throw Error('Timber geometry merge failed');
  geometry.computeBoundingSphere();const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.92}));mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
  const lashings=new THREE.Group(),rope=new THREE.MeshStandardMaterial({color:0xc2a06c,roughness:1});
- // Closed taut loops around the envelope of the actual three logs.
- const centres=logCentres(),first=centres[0],last=centres[centres.length-1],s=Math.sin(LOG_TRAP.angle),c=Math.cos(LOG_TRAP.angle),r=LOG_TRAP.radius+.023;
+ // The convex envelope of the five-log stack in ramp coordinates.
+ // Walk the outward arcs of its four corner logs, joining tangent points.
+ const centres=logCentres(),hull=[centres[0],centres[2],centres[4],centres[3]],s=Math.sin(LOG_TRAP.angle),c=Math.cos(LOG_TRAP.angle),r=LOG_TRAP.radius+.022;
+ const snapped=new THREE.Group(),piecesRope:{mesh:THREE.Mesh;side:number}[]=[];
+ const snapMaterial=rope.clone();snapMaterial.transparent=true;
  for(const x of [-1.10,1.10]){
   const pts:THREE.Vector3[]=[];
-  const point=(p:{y:number;z:number},theta:number)=>new THREE.Vector3(x,p.y+r*(c*Math.cos(theta)-s*Math.sin(theta)),p.z+r*(s*Math.cos(theta)+c*Math.sin(theta)));
-  pts.push(point(first,0),point(last,0));
-  for(let i=1;i<=12;i++)pts.push(point(last,i*Math.PI/12));
-  pts.push(point(first,Math.PI));
-  for(let i=1;i<12;i++)pts.push(point(first,Math.PI+i*Math.PI/12));
+  // Convex polygon is counterclockwise in coordinates (downslope, normal).
+  for(let i=0;i<hull.length;i++){
+   const prev=hull[(i+hull.length-1)%hull.length],p=hull[i],next=hull[(i+1)%hull.length];
+   const angle=(a:typeof p,b:typeof p)=>Math.atan2((b.y-a.y)*c+(b.z-a.z)*s,(b.z-a.z)*c-(b.y-a.y)*s);
+   const from=angle(prev,p)-Math.PI/2;let to=angle(p,next)-Math.PI/2;while(to<from)to+=Math.PI*2;
+   for(let j=0;j<=8;j++){const t=from+(to-from)*j/8;pts.push(new THREE.Vector3(x,p.y+r*(-s*Math.cos(t)+c*Math.sin(t)),p.z+r*(c*Math.cos(t)+s*Math.sin(t))));}
+  }
   const path=new THREE.CurvePath<THREE.Vector3>();
   for(let i=0;i<pts.length;i++)path.add(new THREE.LineCurve3(pts[i],pts[(i+1)%pts.length]));
-  const m=new THREE.Mesh(new THREE.TubeGeometry(path,96,.027,6,true),rope);m.castShadow=true;m.receiveShadow=true;lashings.add(m);
- }
- const ramRig=new THREE.Group(),iron=new THREE.MeshStandardMaterial({color:0x5c5144,roughness:.72,metalness:.2});
- const rods=[-1.10,1.10].map(()=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.032,.032,1,6),iron);m.castShadow=true;m.receiveShadow=true;ramRig.add(m);return m;});
- group.add(lashings,ramRig);
- function updateRam(part:Part|null,alpha:number){
-  ramRig.visible=!!part;if(!part)return;
-  const a=part.previous,b=part.current,p=new THREE.Vector3(a.p.x,a.p.y,a.p.z).lerp(new THREE.Vector3(b.p.x,b.p.y,b.p.z),alpha);
-  const q=new THREE.Quaternion(a.q.x,a.q.y,a.q.z,a.q.w).slerp(new THREE.Quaternion(b.q.x,b.q.y,b.q.z,b.q.w),alpha);
-  for(let i=0;i<2;i++){
-   const x=i===0?-1.10:1.10,top=new THREE.Vector3(RAM_TRAP.pivot.x+x,RAM_TRAP.pivot.y,RAM_TRAP.pivot.z),bottom=new THREE.Vector3(x,0,0).applyQuaternion(q).add(p),delta=top.clone().sub(bottom);
-   rods[i].position.copy(top).add(bottom).multiplyScalar(.5);rods[i].scale.y=delta.length();rods[i].quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
+  const m=new THREE.Mesh(new THREE.TubeGeometry(path,100,.026,6,true),rope);m.castShadow=true;m.receiveShadow=true;lashings.add(m);
+  // Two open strands of the original loop: separate, recoil, fall and fade.
+  for(let half=0;half<2;half++){
+   const strand=new THREE.CurvePath<THREE.Vector3>();const start=half*.5+.008,end=(half+1)*.5-.008;
+   const samples=Array.from({length:31},(_,i)=>path.getPoint(start+(end-start)*i/30));
+   for(let i=0;i<samples.length-1;i++)strand.add(new THREE.LineCurve3(samples[i],samples[i+1]));
+   const mesh=new THREE.Mesh(new THREE.TubeGeometry(strand,40,.026,6,false),snapMaterial);mesh.castShadow=true;snapped.add(mesh);piecesRope.push({mesh,side:half===0?-1:1});
   }
  }
- return {group,lashings,updateRam};
+ group.add(lashings,snapped);snapped.visible=false;
+ let age=-1;
+ function updateRopes(released:boolean,dt:number){
+  if(!released){age=-1;lashings.visible=true;snapped.visible=false;return;}
+  if(age<0)age=0;age+=dt;lashings.visible=false;snapped.visible=age<.85;
+  if(!snapped.visible)return;
+  const recoil=1-Math.exp(-age*12);snapMaterial.opacity=Math.min(1,Math.max(0,(.85-age)/.23));
+  for(const {mesh,side} of piecesRope)mesh.position.set(side*.16*recoil,-3.6*age*age,side*.48*recoil);
+ }
+ return {group,lashings,updateRopes};
 }
