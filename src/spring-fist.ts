@@ -10,7 +10,7 @@ export const fistKnockback=(impulse:number)=>Math.min(760,520+impulse*6);
 export const SPLASH_RADIUS=1.85;
 export const BOING_TIME=.20;
 export function splashStrength(distance:number){return Math.max(0,1-distance/SPLASH_RADIUS);}
-export function boingShape(time:number){const t=Math.max(0,Math.min(1,time/BOING_TIME));return Math.sin(t*Math.PI*4)*(1-t)**2;}
+export function boingShape(time:number){const t=Math.max(0,Math.min(1,time/BOING_TIME));return t>=1?0:Math.sin(t*Math.PI*4)*(1-t)**2;}
 export class SpringFist{
  readonly owner:number;readonly hand:Part;readonly lab:RagdollLab;readonly body:RAPIER.RigidBody;readonly glove:RAPIER.RigidBody;readonly collider:RAPIER.Collider;readonly housingCollider:RAPIER.Collider;
  joint:RAPIER.ImpulseJoint|null;rail:RAPIER.PrismaticImpulseJoint;
@@ -45,8 +45,8 @@ export class SpringFist{
  const extra=Math.min(.65,.075+this.glove.mass()*dot(offset,offset)*.55);
  const impulse=cap(add(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),mul(perp,extra)),.95*strength);this.body.applyTorqueImpulse(impulse,true);this.lab.get('torso',this.owner).body.applyTorqueImpulse(mul(impulse,-1),true);}
  drive(){this.previousScale=this.currentScale;this.currentScale=this.scale;this.collider.setRadius(.17*this.currentScale);this.wasOutgoing=this.outgoing;if(!this.joint)return;this.firing=this.outgoing;
- if(this.age>0&&!this.boingDone&&(!this.outgoing||this.extension>TRAVEL*.96))this.startBoing();
- const t=Math.min(1,this.boingAge/BOING_TIME),bounce=this.boingAge<BOING_TIME?Math.max(0,this.boingStart*(1-t*.75)+.16*boingShape(this.boingAge)):0;
+ if(this.age>0&&!this.boingDone&&!this.outgoing)this.startBoing();
+ const t=Math.min(1,this.boingAge/BOING_TIME),bounce=this.boingAge<BOING_TIME?Math.max(0,this.boingStart*(1-t)+.20*boingShape(this.boingAge)):0;
  const target=this.firing?TRAVEL:bounce,axis=this.axis,vel=dot(sub(this.glove.linvel(),this.body.linvel()),axis),desired=Math.max(-7,Math.min(15,(target-this.extension)*32)),impulse=mul(axis,Math.max(-5,Math.min(8,(desired-vel)*.85)));this.glove.applyImpulse(impulse,true);this.body.applyImpulse(mul(impulse,-1),true);}
  tick(){this.boingAge=Math.min(BOING_TIME,this.boingAge+FIXED_DT);this.age=Math.max(0,this.age-FIXED_DT);if(this.age===0)this.aim=null;this.firing=this.outgoing;}
  contactMotion(part:Part){const delta=sub(part.body.translation(),this.glove.translation()),normal=unit(delta),rel=sub(this.glove.linvel(),part.body.linvel());return {speed:Math.max(0,dot(rel,normal)),direction:unit(rel),distance:len(delta)};}

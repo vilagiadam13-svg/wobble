@@ -52,3 +52,19 @@ test('real bat contact cancels glove attack without damage, stun or splash',()=>
  assert.equal(m.lastImpact.parry,true);m.afterStep();assert.equal(m.parries,1);
  }finally{l.dispose();}
 });
+
+test('Thunder Wobbler automatically raises its weapon against an aimed incoming glove',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing');l.addDummy('standing');
+ // Two upright characters facing one another, at the range of the glove.
+ const p=l.get('pelvis',1).body.translation(),q={x:0,y:1,z:0,w:0};
+ for(const part of l.units[1].values()){
+  const a=part.body.translation();part.body.setTranslation(v(-(a.x-p.x),a.y,2.1-a.z),true);part.body.setRotation(q,true);
+ }
+ const m=new BoxingMatch(l,true),w=m.equipFist(0),bat=m.equipThunder(1);
+ const cs=l.units.map((_,i)=>new ActiveRagdollController(l,i));
+ w.aimTarget=1;w.fire(v(0,0,1));m.beforeStep(cs);
+ assert.equal(m.fighters[1].action,'block');assert.equal(m.parryAttempts,1);assert.ok(m.fighters[1].defense>0);
+ assert.equal(m.goal(1),null);assert.ok(bat.charged,'guard does not spend the electric charge');
+ }finally{l.dispose();}
+});
