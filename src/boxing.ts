@@ -59,13 +59,12 @@ export class BoxingMatch{
   hand.body.applyImpulse(impulse,true);torso.body.applyImpulse(mul(impulse,-1),true);
  }
  beforeStep(controllers:ActiveRagdollController[],strength=1,held:number|null=null){
-  this.pending=[];if(this.finished)return;
+  this.pending=[];for(const f of this.fighters)if(f)f.stun=Math.max(0,f.stun-FIXED_DT);if(this.finished)return;
   // Read a common snapshot before issuing commands: neither fighter gets a
   // one-tick advantage from array order. A defense reacts to an approaching fist.
   const snapshot=this.fighters.map(f=>({...f}));
   for(let i=0;i<this.fighters.length;i++){
    const f=this.fighters[i];if(!f||!this.alive(i))continue;f.striking=false;f.cooldown=Math.max(0,f.cooldown-FIXED_DT);
-   f.stun=Math.max(0,f.stun-FIXED_DT);
    f.defenseCooldown=Math.max(0,f.defenseCooldown-FIXED_DT);f.counterWindow=Math.max(0,f.counterWindow-FIXED_DT);
    const j=this.opponent(i),c=controllers[i];
    if(this.continuous&&f.stun>0){f.action='down';f.defense=0;f.phase=0;f.aim=null;f.countering=false;continue;}

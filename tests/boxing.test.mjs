@@ -103,3 +103,14 @@ test('wild FFA exercises different swings and actual heavy contact recoil',()=>{
  assert.ok(Object.keys(rows[0].moves).every(k=>rows.some(r=>r.moves[k]>0)),'all four attacks exercised');
  assert.ok(rows.some(r=>r.combos>0));
 });
+
+test('winner regains full muscle strength while waiting for a challenger',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing');l.addDummy('standing',true);
+ const cs=l.units.map((_,i)=>new ActiveRagdollController(l,i)),m=new BoxingMatch(l,true);
+ m.fighters[0].stun=.6;m.fighters[1].hp=0;m.afterStep();
+ assert.ok(m.finished&&m.power(0)<1);
+ for(let i=0;i<60;i++)m.beforeStep(cs);
+ assert.equal(m.power(0),1);assert.equal(m.fighters[0].hp,100);
+ }finally{l.dispose();}
+});
