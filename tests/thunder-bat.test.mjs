@@ -6,10 +6,10 @@ import {BoxingMatch} from '../src/boxing.ts';
 import {ActiveRagdollController} from '../src/active-ragdoll.ts';
 import {RECHARGE_TICKS,litSegments,electricKnockback,GRIP_ROTATION,BAT_BARREL_MASS,BAT_GRIP_MASS} from '../src/thunder-bat.ts';
 await RAPIER.init();
-test('Thunder Bat starts charged, recharges in exactly 120 physics ticks and drops without velocity reset',()=>{
+test('Thunder Bat starts charged, recharges in exactly 240 physics ticks and drops without velocity reset',()=>{
  const l=new RagdollLab();try{
  l.reset('standing');const m=new BoxingMatch(l,true),w=m.equipThunder(0);
- assert.ok(w.charged&&w.joint);assert.equal(w.discharge(),true);assert.equal(w.discharge(),false);
+ assert.equal(RECHARGE_TICKS,240);assert.ok(w.charged&&w.joint);assert.equal(w.discharge(),true);assert.equal(w.discharge(),false);
  for(let i=0;i<RECHARGE_TICKS-1;i++)l.step();
  assert.equal(w.charged,false);l.step();assert.equal(w.charged,true);
  const v=w.body.linvel();w.drop();assert.equal(w.joint,null);assert.deepEqual(w.body.linvel(),v);
@@ -37,7 +37,7 @@ test('charge lights switch on one at a time and electric impulse is doubled',()=
  const l=new RagdollLab();try{
  l.reset('standing');const m=new BoxingMatch(l,true),w=m.equipThunder(0);
  assert.equal(litSegments(w.charge),4);w.discharge();assert.equal(litSegments(w.charge),0);
- for(let i=1;i<=120;i++){w.tick();assert.equal(litSegments(w.charge),Math.floor(i/30));}
+ for(let i=1;i<=RECHARGE_TICKS;i++){w.tick();assert.equal(litSegments(w.charge),Math.floor(i/(RECHARGE_TICKS/4)));}
  assert.equal(electricKnockback(10),480);assert.equal(electricKnockback(100),580);
  assert.notEqual(w.handleCollider.handle,w.collider.handle);
  }finally{l.dispose();}
