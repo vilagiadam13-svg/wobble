@@ -5,9 +5,9 @@ import {blink,eyeLook} from './personality.ts';
 import {boingShape,BOING_TIME} from './spring-fist.ts';
 import {makeSpringFist} from './spring-fist-model.ts';
 import {makeThunderBat} from './thunder-bat-model.ts';
-import {MAX_DUMMIES,type RagdollLab,type Part,type Form,type V} from './ragdoll.ts';
+import {MAX_DUMMIES,v,snapshot,type RagdollLab,type Part,type Form,type V} from './ragdoll.ts';
 type Pick={part:Part;point:THREE.Vector3;label:string};
-type Events={begin:(h:Pick)=>boolean;move:(p:V,n:V|null)=>void;end:()=>void;goal:(p:V)=>void};
+type Events={begin:(h:Pick)=>boolean;move:(p:V,n:V|null)=>void;end:()=>void;goal:(p:V)=>void;rotate:(axis:V,angle:number)=>void;activate:()=>void;detach:()=>void};
 export class RagdollView{
  renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(42,1,.05,100);controls:OrbitControls;
@@ -17,7 +17,7 @@ export class RagdollView{
  private tmp=new THREE.Object3D();private q=new THREE.Quaternion();private color=new THREE.Color();
  private dots:THREE.InstancedMesh;private jointPicks:Pick[]=[];private floor:THREE.Mesh;
  private debug=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({vertexColors:true,depthTest:false,transparent:true,opacity:.8}));
- private rays=new THREE.Raycaster();private pointer=new THREE.Vector2();private plane=new THREE.Plane();private planeOrigin=new THREE.Vector3();private planeNormal=new THREE.Vector3();private client=new THREE.Vector2();private held:number|null=null;private selected:Part|null=null;
+ private rays=new THREE.Raycaster();private pointer=new THREE.Vector2();private plane=new THREE.Plane();private planeOrigin=new THREE.Vector3();private planeNormal=new THREE.Vector3();private client=new THREE.Vector2();private held:number|null=null;private selected:Part|null=null;private lab:RagdollLab|null=null;
  private keys=new Set<string>();private lastFrame=0;private eyes:THREE.Group[]=[];private eyeTemplate=new THREE.Group();
  private mode:'grab'|'camera'|'goal'='grab';private goalMarker=new THREE.Mesh(new THREE.RingGeometry(.20,.29,32),new THREE.MeshBasicMaterial({color:0xf2bc37,side:THREE.DoubleSide,depthWrite:false}));
  private bursts:{mesh:THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>;age:number;power:number}[]=[];
@@ -49,12 +49,26 @@ export class RagdollView{
  c.addEventListener('pointermove',e=>{if(this.held===e.pointerId){e.preventDefault();e.stopImmediatePropagation();this.client.set(e.clientX,e.clientY);this.updateTarget();}else if(!e.buttons)c.style.cursor=this.pick(e.clientX,e.clientY)?'grab':'default';},true);
  c.addEventListener('pointerup',e=>{if(e.pointerId===this.held){e.stopImmediatePropagation();this.release();}},true);for(const type of ['pointercancel','lostpointercapture'])c.addEventListener(type,()=>this.release());
  c.addEventListener('wheel',e=>{if(this.held===null)return;e.preventDefault();e.stopImmediatePropagation();const depth=this.planeOrigin.clone().sub(this.camera.position).dot(this.planeNormal);this.planeOrigin.addScaledVector(this.planeNormal,THREE.MathUtils.clamp(depth+Math.sign(e.deltaY)*.35,.8,18)-depth);this.plane.setFromNormalAndCoplanarPoint(this.planeNormal,this.planeOrigin);this.updateTarget();},{passive:false,capture:true});
- c.addEventListener('keydown',e=>{if(e.code==='Escape'){this.release();return;}if(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE'].includes(e.code)){e.preventDefault();this.keys.add(e.code);}});c.addEventListener('keyup',e=>this.keys.delete(e.code));const cancel=()=>{this.keys.clear();this.release();};c.addEventListener('blur',cancel);window.addEventListener('blur',cancel);
+ c.addEventListener('keydown',e=>{if(e.code==='Escape'){this.release();return;}if(this.held!==null){
+ if(e.code==='KeyF'||e.code==='KeyG'){e.preventDefault();if(!e.repeat)(e.code==='KeyF'?events.activate:events.detach)();return;}
+ if(['KeyQ','KeyE','KeyR','KeyT'].includes(e.code)){e.preventDefault();const axis=e.code==='KeyQ'||e.code==='KeyE'?this.camera.getWorldDirection(new THREE.Vector3()):new THREE.Vector3(1,0,0).applyQuaternion(this.camera.quaternion);events.rotate(axis,(e.code==='KeyQ'||e.code==='KeyR'?-1:1)*Math.PI/12);return;}
+ }if(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE'].includes(e.code)){e.preventDefault();this.keys.add(e.code);}});c.addEventListener('keyup',e=>this.keys.delete(e.code));const cancel=()=>{this.keys.clear();this.release();};c.addEventListener('blur',cancel);window.addEventListener('blur',cancel);
  }
  private ray(x:number,y:number){const r=this.renderer.domElement.getBoundingClientRect();this.pointer.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);this.camera.updateMatrixWorld();this.rays.setFromCamera(this.pointer,this.camera);}
  private partFor(h:THREE.Intersection){const shape=(Object.keys(this.batches) as Form[]).find(k=>this.batches[k]===h.object);return shape&&h.instanceId!==undefined?this.lookup[shape][h.instanceId]:null;}
- private pick(x:number,y:number):Pick|null{this.ray(x,y);const hit=this.rays.intersectObjects(Object.values(this.batches),false)[0],anchor=this.dots.visible?this.rays.intersectObject(this.dots,false)[0]:undefined;if(anchor&&anchor.instanceId!==undefined&&(!hit||anchor.distance<=hit.distance+.15)){const j=this.jointPicks[anchor.instanceId];if(j)return {...j,point:j.point.clone()};}if(!hit)return null;const p=this.partFor(hit);return p?{part:p,point:hit.point.clone(),label:'Dummy '+(p.unit+1)+' '+p.def.name}:null;}
- private updateTarget(){this.ray(this.client.x,this.client.y);const ray=this.rays.ray,target=ray.intersectPlane(this.plane,new THREE.Vector3());if(!target)return;const distance=ray.origin.distanceTo(target);const ground=ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());if(ground&&Math.abs(ground.x)<=12&&Math.abs(ground.z)<=12&&ray.origin.distanceTo(ground)<=distance+.001){this.events.move(ground,new THREE.Vector3(0,1,0));return;}const hit=this.rays.intersectObjects(Object.values(this.batches),false).find(h=>h.distance<distance-.015&&this.partFor(h)?.unit!==this.selected?.unit);if(hit){this.events.move(hit.point,ray.direction.clone().negate());return;}this.events.move(target,null);}
+ private pickWeapon():{pick:Pick;distance:number}|null{
+  if(!this.lab)return null;
+  let best:{pick:Pick;distance:number}|null=null;
+  const consider=(obj:THREE.Object3D,part:Part)=>{
+   if(!obj.visible)return;
+   const hit=this.rays.intersectObject(obj,true)[0];if(hit&&(!best||hit.distance<best.distance))best={pick:{part,point:hit.point.clone(),label:part.def.name},distance:hit.distance};
+  };
+  for(const [i,w] of this.lab.weapons){const p=snapshot(w.body);consider(this.bats[i].group,{unit:i,body:w.body,collider:w.collider,def:{name:'Thunder Bat',form:'capsule',at:v(0,0,0),size:v(.18,1.37,.18),mass:w.body.mass(),color:0xffffff},previous:p,current:p});}
+  for(const [i,w] of this.lab.fists){const p=snapshot(w.body);consider(this.fists[i].housing,{unit:i,body:w.body,collider:w.housingCollider,def:{name:'Spring Fist',form:'box',at:v(0,0,0),size:v(.29,.27,.36),mass:w.body.mass(),color:0xffffff},previous:p,current:p});}
+  return best;
+ }
+ private pick(x:number,y:number):Pick|null{this.ray(x,y);const hit=this.rays.intersectObjects(Object.values(this.batches),false)[0],weapon=this.pickWeapon();if(weapon&&(!hit||weapon.distance<hit.distance))return weapon.pick;const anchor=this.dots.visible?this.rays.intersectObject(this.dots,false)[0]:undefined;if(anchor&&anchor.instanceId!==undefined&&(!hit||anchor.distance<=hit.distance+.15)){const j=this.jointPicks[anchor.instanceId];if(j)return {...j,point:j.point.clone()};}if(!hit)return null;const p=this.partFor(hit);return p?{part:p,point:hit.point.clone(),label:'Dummy '+(p.unit+1)+' '+p.def.name}:null;}
+ private updateTarget(){this.ray(this.client.x,this.client.y);const ray=this.rays.ray,target=ray.intersectPlane(this.plane,new THREE.Vector3());if(!target)return;const distance=ray.origin.distanceTo(target);const ground=ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());if(ground&&Math.abs(ground.x)<=12&&Math.abs(ground.z)<=12&&ray.origin.distanceTo(ground)<=distance+.001){this.events.move(ground,new THREE.Vector3(0,1,0));return;}const hit=this.rays.intersectObjects(Object.values(this.batches),false).find(h=>h.distance<distance-.015&&this.partFor(h)?.unit!==this.selected?.unit);if(hit&&this.selected&&this.lab?.units[this.selected.unit]?.get(this.selected.def.name)===this.selected){this.events.move(hit.point,ray.direction.clone().negate());return;}this.events.move(target,null);}
  release(){const id=this.held;if(id===null)return;this.held=null;this.selected=null;this.controls.enabled=true;const c=this.renderer.domElement;c.style.cursor='default';if(c.hasPointerCapture(id))c.releasePointerCapture(id);this.events.end();}
  setMode(mode:'grab'|'camera'|'goal'){this.release();this.mode=mode;this.renderer.domElement.style.cursor=mode==='goal'?'crosshair':'default';}
  clearImpacts(){for(const b of this.bursts){b.age=1;b.mesh.visible=false;}for(const c of this.comics){c.age=1;c.sprite.visible=false;}}
@@ -65,7 +79,7 @@ export class RagdollView{
  resize(){const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight);this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();}
  setAnchors(b:boolean){this.dots.visible=b;}setDebug(b:boolean){this.debug.visible=b;}
  setShadows(b:boolean){this.renderer.shadowMap.enabled=b;this.sunlight.castShadow=b;this.scene.traverse(o=>{if(o instanceof THREE.Mesh){const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)m.needsUpdate=true;}});}
- sync(lab:RagdollLab,alpha:number,points:[V,V]|null){
+ sync(lab:RagdollLab,alpha:number,points:[V,V]|null){this.lab=lab;
  for(let i=0;i<this.fists.length;i++){
  const m=this.fists[i],w=lab.fists.get(i);m.housing.visible=m.glove.visible=m.spring.visible=!!w;if(!w)continue;
  for(const [obj,a,b] of [[m.housing,w.previous,w.current],[m.glove,w.glovePrevious,w.gloveCurrent]] as const){obj.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);obj.quaternion.copy(a.q).slerp(this.q.copy(b.q),alpha);}
