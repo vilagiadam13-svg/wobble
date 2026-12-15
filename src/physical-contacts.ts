@@ -18,7 +18,7 @@ export type PhysicalImpact={part:Part;impulse:number;speed:number;direction:V;da
 export function collisionDamage(impulse:number,speed:number,zone:string,effectiveMass=Infinity){
  if(!Number.isFinite(impulse)||!Number.isFinite(speed)||speed<3.2||impulse<2)return 0;
  const energy=Math.min(.5*effectiveMass*speed*speed,.5*impulse*speed);
- const threshold=zone==='head'?16:zone==='torso'?23:zone==='pelvis'?28:zone.endsWith('foot')||zone.endsWith('hand')?38:32;
+ const threshold=zone==='head'?10:zone==='torso'?12:zone==='pelvis'?15:zone.endsWith('foot')||zone.endsWith('hand')?22:18;
  const excess=Math.max(0,energy-threshold);
  return Math.min(42,Math.pow(excess,.85)*.65);
 }
@@ -73,7 +73,11 @@ export class PhysicalContacts{
      }
     });
     if(!b.body)speed=Math.min(speed,Math.max(0,-a.vel.y));
-    const damage=collisionDamage(impulse,speed,a.part!.def.name,effectiveMass);
+    // A linked rig has additional effective inertia at impact which the single
+    // rigid-body estimate cannot see. For hard external impacts use solver
+    // work as an upper bound and allow a fraction of that coupled mass.
+    const coupled=Math.max(effectiveMass, .25*(a.body?.mass()??0));
+    const damage=collisionDamage(impulse,speed,a.part!.def.name,coupled);
     const electric=b.barrel&&b.bat?.charged&&impulse>=.65&&speed>=.8;
     const spring=b.glove&&b.fist?.wasOutgoing&&!b.fist.hit&&impulse>=1&&speed>=2.2;
     if(damage>0||electric||spring)results.push({part:a.part!,impulse,speed,direction,damage,bat:b.barrel?b.bat:undefined,fist:b.glove?b.fist:undefined,key});
