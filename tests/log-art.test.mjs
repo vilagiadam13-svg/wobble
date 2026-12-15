@@ -27,7 +27,7 @@ test('full fort lies inside the directional shadow frustum on desktop and mobile
   const light=new THREE.DirectionalLight();
   configureArenaSun(light,'timber',coarse);
   const c=light.shadow.camera;
-  for(const x of [-12,12])for(const y of [0,6])for(const z of [-12,12]){
+  for(const x of [-20,20])for(const y of [0,6])for(const z of [-20,20]){
    const p=new THREE.Vector3(x,y,z).project(c);
    assert.ok(Math.max(Math.abs(p.x),Math.abs(p.y),Math.abs(p.z))<1,JSON.stringify(p));
   }
