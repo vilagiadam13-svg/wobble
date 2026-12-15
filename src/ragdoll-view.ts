@@ -12,7 +12,8 @@ export class RagdollView{
  renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(42,1,.05,100);controls:OrbitControls;
  private sunlight=new THREE.DirectionalLight(0xffefd7,2.5);
- private batches:Record<Form,THREE.InstancedMesh>;private lookup:Record<Form,Part[]>={box:[],ball:[],capsule:[]};
+ private batches:Record<Form,THREE.InstancedMesh>;private armJoints:THREE.InstancedMesh;
+ private anchorA=new THREE.Vector3();private anchorB=new THREE.Vector3();private anchorQ=new THREE.Quaternion();private anchorQ2=new THREE.Quaternion();private lookup:Record<Form,Part[]>={box:[],ball:[],capsule:[]};
  private tmp=new THREE.Object3D();private q=new THREE.Quaternion();private color=new THREE.Color();
  private dots:THREE.InstancedMesh;private jointPicks:Pick[]=[];private floor:THREE.Mesh;
  private debug=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({vertexColors:true,depthTest:false,transparent:true,opacity:.8}));
@@ -32,6 +33,7 @@ export class RagdollView{
  this.floor=new THREE.Mesh(new THREE.BoxGeometry(24,1,24),new THREE.MeshStandardMaterial({color:0x9eb59a,roughness:.98}));this.floor.position.y=-.5;this.floor.receiveShadow=true;this.scene.add(this.floor);this.goalMarker.rotation.x=-Math.PI/2;this.goalMarker.visible=false;this.scene.add(this.goalMarker);const grid=new THREE.GridHelper(24,48,0x6f9587,0x88aa99);grid.position.y=.006;this.scene.add(grid);
  const mat=new THREE.MeshStandardMaterial({roughness:.72}),n=MAX_DUMMIES*15;this.batches={box:new THREE.InstancedMesh(new RoundedBoxGeometry(1,1,1,2,.07),mat,n),ball:new THREE.InstancedMesh(new THREE.SphereGeometry(.5,24,16),mat,n),capsule:new THREE.InstancedMesh(new THREE.CapsuleGeometry(.5,1.5,6,12),mat,n)};
  for(const m of Object.values(this.batches)){m.count=0;m.castShadow=true;m.receiveShadow=true;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;this.scene.add(m);}
+ this.armJoints=new THREE.InstancedMesh(new THREE.SphereGeometry(1,12,8),mat,MAX_DUMMIES*6);this.armJoints.count=0;this.armJoints.castShadow=true;this.armJoints.receiveShadow=true;this.armJoints.frustumCulled=false;this.armJoints.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.scene.add(this.armJoints);
  const white=new THREE.MeshStandardMaterial({color:0xfff5dc,roughness:.8}),dark=new THREE.MeshStandardMaterial({color:0x343b3c,roughness:.75}),geo=new THREE.SphereGeometry(1,12,8);for(const x of [-.098,.098]){const eye=new THREE.Group();eye.position.set(x,.045,.222);const e=new THREE.Mesh(geo,white);e.scale.set(.078,.093,.041);eye.add(e);const p=new THREE.Mesh(geo,dark);p.scale.set(.034,.042,.016);p.position.set(0,0,.038);eye.add(p);this.eyeTemplate.add(eye);}
  for(let i=0;i<MAX_DUMMIES;i++){const e=this.eyeTemplate.clone(true);e.visible=false;this.eyes.push(e);this.scene.add(e);const group=new THREE.Group(),back=new THREE.Mesh(new THREE.PlaneGeometry(.76,.11),new THREE.MeshBasicMaterial({color:0x202020,depthTest:false,depthWrite:false})),fill=new THREE.Mesh(new THREE.PlaneGeometry(.72,.075),new THREE.MeshBasicMaterial({color:i%2?0xd55444:0x367dd5,depthTest:false,depthWrite:false}));back.renderOrder=10;fill.renderOrder=11;fill.position.z=.002;group.add(back,fill);group.visible=false;this.bars.push({group,fill});this.scene.add(group);}
  for(let i=0;i<8;i++){const mesh=new THREE.Mesh(new THREE.RingGeometry(.20,.29,10),new THREE.MeshBasicMaterial({color:0xffe6a3,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));mesh.visible=false;this.scene.add(mesh);this.bursts.push({mesh,age:1,power:0});}
@@ -76,6 +78,28 @@ export class RagdollView{
  const colorDirty=this.lastParts!==lab.parts[0]||this.lastCount!==lab.parts.length||this.lastSelected!==this.selected;for(const arr of Object.values(this.lookup))arr.length=0;for(const e of this.eyes)e.visible=false;
  for(const p of lab.parts){const a=p.previous,b=p.current,d=p.def;this.tmp.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);this.tmp.quaternion.copy(a.q).slerp(this.q.copy(b.q),alpha);if(d.name==='head'){const e=this.eyes[p.unit];e.visible=true;e.position.copy(this.tmp.position);e.quaternion.copy(this.tmp.quaternion);e.scale.setScalar(d.size.x/.5);const face=lab.faces.get(p.unit);if(face){const dead=lab.limpUnits.has(p.unit),open=blink(face.age,face.style,dead),look=eyeLook(face.age,face.style,face.x,face.y);for(let k=0;k<2;k++){const eye=e.children[k],s=face.style.eyes[k],pupil=eye.children[1];eye.scale.set(s,s*open,s);pupil.scale.set(.034*face.style.pupils[k],.042*face.style.pupils[k],.016);pupil.position.set(.033*look.x,.032*look.y,.038-.008*(look.x*look.x+look.y*look.y));pupil.visible=open>.22;}}this.bars[p.unit].group.position.copy(this.tmp.position).add(new THREE.Vector3(0,d.size.y*.5+.20,0));}if(d.form==='capsule')this.tmp.scale.set(d.size.x,d.size.y/2.5,d.size.z);else this.tmp.scale.copy(d.size);this.tmp.updateMatrix();const list=this.lookup[d.form],m=this.batches[d.form],i=list.length;list.push(p);m.setMatrixAt(i,this.tmp.matrix);if(colorDirty)m.setColorAt(i,this.color.setHex(p===this.selected?0xf8dd95:d.color));}
  for(const k of Object.keys(this.batches) as Form[]){const m=this.batches[k];m.count=this.lookup[k].length;m.instanceMatrix.needsUpdate=true;if(colorDirty&&m.instanceColor)m.instanceColor.needsUpdate=true;m.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,3,0),100);}
+ // Render small joint sockets at interpolated physical anchors. Purely visual.
+ let jointCount=0;
+ for(const j of lab.joints){
+  const name=j.def.name;if(!/^(left|right) (shoulder|elbow|wrist)$/.test(name))continue;
+  const shoulder=name.endsWith('shoulder'),elbow=name.endsWith('elbow');
+  for(const [part,anchor,out] of [[j.a,j.la,this.anchorA],[j.b,j.lb,this.anchorB]] as const){
+   const a=part.previous,b=part.current;
+   this.anchorQ.copy(a.q).slerp(this.anchorQ2.copy(b.q),alpha);
+   out.set(anchor.x,anchor.y,anchor.z).applyQuaternion(this.anchorQ);
+   out.x+=a.p.x+(b.p.x-a.p.x)*alpha;out.y+=a.p.y+(b.p.y-a.p.y)*alpha;out.z+=a.p.z+(b.p.z-a.p.z)*alpha;
+  }
+  this.tmp.position.copy(this.anchorA).lerp(this.anchorB,.5);
+  if(shoulder){
+   this.anchorQ.copy(j.a.previous.q).slerp(this.anchorQ2.copy(j.a.current.q),alpha);
+   this.anchorA.set(name.startsWith('right')?-.027:.027,0,0).applyQuaternion(this.anchorQ);
+   this.tmp.position.add(this.anchorA);
+  }
+  const radius=shoulder?Math.max(.102,j.b.def.size.x*.55):elbow?Math.min(j.a.def.size.x,j.b.def.size.x)*.50:Math.min(j.a.def.size.x,j.b.def.size.x)*.43;
+  this.tmp.scale.setScalar(radius);this.tmp.quaternion.identity();this.tmp.updateMatrix();this.armJoints.setMatrixAt(jointCount,this.tmp.matrix);
+  this.armJoints.setColorAt(jointCount++,this.color.setHex(j.b===this.selected||j.a===this.selected?0xf8dd95:j.b.def.color));
+ }
+ this.armJoints.count=jointCount;this.armJoints.instanceMatrix.needsUpdate=true;if(this.armJoints.instanceColor)this.armJoints.instanceColor.needsUpdate=true;
  this.lastParts=lab.parts[0]??null;this.lastCount=lab.parts.length;this.lastSelected=this.selected;
  if(this.dots.visible){let i=0;this.tmp.scale.setScalar(1);this.tmp.quaternion.identity();for(const j of lab.joints)for(const p of lab.endpoints(j)){this.tmp.position.copy(p);this.tmp.updateMatrix();this.dots.setMatrixAt(i,this.tmp.matrix);const old=this.jointPicks[i]??{part:j.b,point:new THREE.Vector3(),label:''};old.part=j.b;old.point.set(p.x,p.y,p.z);old.label='Dummy '+(j.b.unit+1)+' '+j.def.name+' joint';this.jointPicks[i++]=old;}this.jointPicks.length=i;this.dots.count=i;this.dots.instanceMatrix.needsUpdate=true;this.dots.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,3,0),100);}
  this.tether.visible=points!==null;if(points){const a=this.tether.geometry.getAttribute('position');a.setXYZ(0,points[0].x,points[0].y,points[0].z);a.setXYZ(1,points[1].x,points[1].y,points[1].z);a.needsUpdate=true;}
