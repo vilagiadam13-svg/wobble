@@ -1,5 +1,5 @@
 import {v,rotate,type V,type RagdollLab} from './ragdoll.ts';
-import {TIMBER} from './arena-layout.ts';
+import {TIMBER,arenaHalf} from './arena-layout.ts';
 export type Obstacle={x:number;z:number;r:number};
 // Corpses are dynamic obstacles, not invisible walls. Measure the actual
 // horizontal footprint of the fallen head/torso/legs, not a standing capsule.
@@ -33,8 +33,8 @@ export function arenaObstacles(lab:RagdollLab):Obstacle[]{
  if(lab.arena==='timber')for(const b of TIMBER.blocks){
   // Perimeter is outside the navigation grid; cover interior rectangles
   // with overlapping discs. Avoid incomplete elevated routes for now.
-  if(b.size.x>20||b.size.z>20)continue;
-  const longX=b.size.x>b.size.z,long=Math.max(b.size.x,b.size.z),short=Math.min(b.size.x,b.size.z),n=Math.max(1,Math.ceil(long/short));
+  if(b.size.x>30||b.size.z>20)continue;
+  const longX=b.size.x>b.size.z,long=Math.max(b.size.x,b.size.z),short=Math.min(b.size.x,b.size.z),n=Math.max(1,Math.ceil(long/Math.max(short,.9)));
   for(let i=0;i<n;i++){const d=(i+.5)*long/n-long/2;result.push({x:b.p.x+(longX?d:0),z:b.p.z+(longX?0:d),r:Math.hypot(short/2,long/n/2)+.32});}
  }
  for(const p of lab.props){
@@ -58,9 +58,9 @@ export function clearSegment(a:V,b:V,obstacles:Obstacle[]){
 }
 // A small deterministic A* route in the sandbox's ground plane. Used only
 // when an actual prop blocks a direct path; dynamic bodies stay physical.
-export function routeAround(start:V,goal:V,obstacles:Obstacle[]):V[]{
+export function routeAround(start:V,goal:V,obstacles:Obstacle[],half=12):V[]{
  if(!obstacles.length||clearSegment(start,goal,obstacles))return [goal];
- const step=.65,side=33,lo=-10.4,N=side*side;
+ const step=.65,side=half===12?33:Math.floor((half-1.2)*2/step)+1,lo=-(side-1)*step/2,N=side*side;
  const pos=(i:number)=>v(lo+(i%side)*step,0,lo+Math.floor(i/side)*step);
  const nearest=(p:V)=>clamp(Math.round((p.x-lo)/step),0,side-1)+side*clamp(Math.round((p.z-lo)/step),0,side-1);
  const free=new Uint8Array(N);
@@ -96,7 +96,7 @@ export class ArenaNavigation{
   const obstacles=[...arenaObstacles(lab),...corpseObstacles(lab,unit)];
   if(!obstacles.length||clearSegment(start,goal,obstacles)){this.reset();return goal;}
   this.refresh-=dt;
-  if(this.refresh<=0||!this.goal||distance(this.goal,goal)>.8){this.path=routeAround(start,goal,obstacles);this.goal={...goal};this.refresh=.4;}
+  if(this.refresh<=0||!this.goal||distance(this.goal,goal)>.8){this.path=routeAround(start,goal,obstacles,arenaHalf(lab.arena));this.goal={...goal};this.refresh=.4;}
   while(this.path.length>1&&distance(start,this.path[0])<.95&&clearSegment(start,this.path[1],obstacles))this.path.shift();
   if(!this.path.length)return null;
   return this.path[0];
