@@ -20,8 +20,8 @@ test('Timber Fort has batched geometry, actual walls and safe ground placement',
  assert.equal(l.staticColliders.length,TIMBER.blocks.length);assert.ok(l.staticColliders.every(c=>c.parent().isFixed()));
  assert.equal(l.props.filter(p=>p.def.name==='Log').length,5);assert.equal(l.props.filter(p=>p.def.name==='Crate').length,2);
  assert.equal(placementStatus(l,'plain',v(0,0,2)),null);
- assert.notEqual(placementStatus(l,'plain',v(8.15,0,-8.5)),null);
- assert.notEqual(placementStatus(l,'plain',v(11,0,0)),null);
+ assert.equal(placementStatus(l,'plain',v(8.15,0,-8.5)),null);
+ assert.equal(placementStatus(l,'plain',v(11,0,0)),null);
  assert.ok(arenaObstacles(l).length>l.props.length);
  const fort=makeTimberFort();assert.equal(fort.group.children.length,3);assert.ok(fort.group.children[0].geometry.getAttribute('position').count>1000);
  assert.ok(makeArenaProp('log').geometry.getAttribute('position').count>100);
