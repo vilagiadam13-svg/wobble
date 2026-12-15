@@ -53,3 +53,6 @@ Crates use six thin compound wooden panels, with a matching mesh before and afte
 
 ## v0.8.3 — Heavy Timber (supersedes the v0.8.2 trap layout)
 Remove both levers and the swing ram completely. Five logs, each 250 kg, are arranged as a close-packed 3+2 stack. Fit the ramp supports to its underside. Click any lashed log in grab mode to release, or strike the stack to accumulate collision work. Released ropes split, recoil, fall and fade in less than a second; they are visual-only. Heavy dynamic-object injury accounts for connected rig mass and measured collision work, allowing severe hits above the old 42 HP limit without proximity kills. Ordinary collision injury, crates, existing lighting and other art remain unchanged. No promise of a fixed kill probability; balance and pinned-body crushing remain separate review topics.
+
+## v0.8.4 — Timber Impact
+Raise and lengthen the ramp, position the five-log bundle at its crest, and retain the 250 kg mass per log. Actual ground contact impulses produce small volumetric dust bursts and flying dirt; moving logs produce occasional dust puffs while grounded. No extra damage or force from cosmetic effects. Two capped instanced batches, no particle rigid bodies. Distance-attenuated camera translation shakes briefly on strong ground impacts only and is suppressed during dragging. Effects clear on arena reset.
