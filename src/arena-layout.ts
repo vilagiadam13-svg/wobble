@@ -86,13 +86,13 @@ export function timberLayout(){
  const block=(p:V,size:V,color:number,walkable=false,q=identity)=>{collider(p,size,walkable,q);visual('box',p,size,color,q);};
  for(const side of [-1,1]){
   const x=side*14.75;
-  block(v(x,1.13,-4.4),v(3,2.26,14.4),wood[1],true);
+  block(v(x,1.16,-4.4),v(3,2.32,14.4),wood[1],true);
   for(let i=0;i<44;i++)box(x,2.29,-11.45+i*.32,3.08,.12,.30,wood[i%5]);
   // Rear connector meets the existing watchtower floor.
   block(v(side*13.85,2.13,-11.95),v(3.2,.26,2.6),wood[2],true);
-  const a=Math.atan2(2.26,5.4),len=Math.hypot(2.26,5.4);
-  block(v(x,1.03,5.5),v(3,.22,len),wood[2],true,pitch(a));
-  for(let i=0;i<17;i++){const t=(i-8)*len/17;box(x,1.17-Math.sin(a)*t,5.5+Math.cos(a)*t,3.05,.10,len/17-.015,wood[i%5],pitch(a));}
+  const a=Math.atan2(2.32,5.4),len=Math.hypot(2.32,5.4);
+  block(v(x,1.06,5.5),v(3,.22,len),wood[2],true,pitch(a));
+  for(let i=0;i<17;i++){const t=(i-8)*len/17;box(x,1.06+.16*Math.cos(a)-Math.sin(a)*t,5.5+.16*Math.sin(a)+Math.cos(a)*t,3.05,.10,len/17-.015,wood[i%5],pitch(a));}
   // Smaller forward lookout footprint, intentionally simple.
   block(v(side*17.65,1.55,7.1),v(2.5,3.1,2.5),dark,true);
   box(side*17.65,4.0,7.1,2.9,.25,2.9,wood[2]);
