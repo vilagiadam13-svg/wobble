@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import {FIXED_DT} from './clock.ts';
-import {TIMBER,arenaHalf,type ArenaId} from './arena-layout.ts';
+import {TIMBER,TIMBER_PROP_LAYOUT,arenaHalf,type ArenaId} from './arena-layout.ts';
 import {BANK_START,terrainHeight,terrainMeshData} from './timber-terrain.ts';
 import {ArenaDestruction} from './arena-destruction.ts';
 import {cratePanels,panelVolume,type CratePanel} from './crate-shell.ts';
@@ -74,7 +74,7 @@ export class RagdollLab{
  const g=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.5,(end-half)/2));
  this.ground=this.world.createCollider(RAPIER.ColliderDesc.cuboid(half,.5,(end+half)/2).setFriction(.85),g);
  if(timber){const data=terrainMeshData(),body=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
- this.terrain=this.world.createCollider(RAPIER.ColliderDesc.trimesh(data.vertices,data.indices).setFriction(.85),body);for(const b of TIMBER.blocks){const body=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(b.p.x,b.p.y,b.p.z).setRotation(b.q));this.staticColliders.push(this.world.createCollider(RAPIER.ColliderDesc.cuboid(b.size.x/2,b.size.y/2,b.size.z/2).setFriction(.82),body));}this.spawnProp('crate',v(-5.3,.40,-3.5));this.spawnProp('crate',v(4.5,.40,3.8),.3);this.spawnProp('barrel',v(5.2,.46,-5.0));this.spawnProp('barrel',v(-6.0,.46,4.2));this.destruction.installLogs(this);}if(!empty)this.spawn(mode,0,0,0,variationSeed);}
+ this.terrain=this.world.createCollider(RAPIER.ColliderDesc.trimesh(data.vertices,data.indices).setFriction(.85),body);for(const b of TIMBER.blocks){const body=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(b.p.x,b.p.y,b.p.z).setRotation(b.q));this.staticColliders.push(this.world.createCollider(RAPIER.ColliderDesc.cuboid(b.size.x/2,b.size.y/2,b.size.z/2).setFriction(.82),body));}for(const p of TIMBER_PROP_LAYOUT){const base=terrainHeight(p.x,p.z),height=p.kind==='crate'?.40:.46;this.spawnProp(p.kind,v(p.x,base+height+(p.level??0)*.79,p.z),p.yaw);}this.destruction.installLogs(this);}if(!empty)this.spawn(mode,0,0,0,variationSeed);}
  findObjectSpot():V|null{
   const occupied=[...this.parts.map(p=>p.body),...this.props.map(p=>p.body),...Array.from(this.weapons.values(),w=>w.body),...Array.from(this.fists.values(),w=>w.body)];
   for(const z of [-2.5,2.5,-5,5,-7.5,7.5])for(const x of [0,2.5,-2.5,5,-5,7.5,-7.5]){
