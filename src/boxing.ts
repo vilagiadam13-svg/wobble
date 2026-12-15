@@ -72,22 +72,23 @@ export class BoxingMatch{
   this.pickupClaims.delete(i);this.pickups++;const f=this.fighters[i];f.phase=0;f.hit=false;f.launchDir=null;f.aim=null;f.action='guard';return true;
  }
  power(i:number){const f=this.fighters[i];return this.continuous&&f&&f.stun>0?clamp(.24+(1-f.stun/.65)*.32,.24,.56):1;}
- stance(i:number):'ready'|'engaged'|'stagger'|null{const f=this.fighters[i];if(!this.continuous||!f||!this.alive(i))return null;if(f.stun>0)return 'stagger';const target=this.target(i);if(!target)return 'ready';const torso=this.lab.get('torso',i),p=torso.body.translation(),delta=sub(target,p),facing=flat(rotate(v(0,0,1),torso.body.rotation()));if(Math.hypot(delta.x,delta.z)>(this.lab.weapons.get(i)?.joint?2.16:this.lab.fists.get(i)?.joint?2.70:1.72)||dot(flat(delta),facing)<.45)return 'ready';return f.action==='approach'||f.action==='guard'||f.action==='down'?'ready':'engaged';}
+ stance(i:number):'ready'|'engaged'|'stagger'|null{const f=this.fighters[i];if(!this.continuous||!f||!this.alive(i))return null;if(f.stun>0)return 'stagger';if(this.pickupClaims.has(i))return 'ready';const target=this.target(i);if(!target)return 'ready';const torso=this.lab.get('torso',i),p=torso.body.translation(),delta=sub(target,p),facing=flat(rotate(v(0,0,1),torso.body.rotation()));if(Math.hypot(delta.x,delta.z)>(this.lab.weapons.get(i)?.joint?2.16:this.lab.fists.get(i)?.joint?2.70:1.72)||dot(flat(delta),facing)<.45)return 'ready';return f.action==='approach'||f.action==='guard'||f.action==='down'?'ready':'engaged';}
  get teamCounts(){const counts={red:0,blue:0,neutral:0};for(let i=0;i<this.fighters.length;i++)if(this.alive(i))counts[this.lab.team(i)??'neutral']++;return counts;}
  private updateWinner(){const survivors=this.fighters.map((f,i)=>f&&this.alive(i)?i:-1).filter(i=>i>=0);const first=survivors[0],team=first===undefined?null:this.lab.team(first);const oneSide=survivors.length<=1||team!==null&&survivors.every(i=>this.lab.team(i)===team);this.finished=this.fighters.length>=2&&oneSide;this.winner=this.finished&&survivors.length===1?first:null;this.winningTeam=this.finished?team:null;}
  get living(){return this.fighters.reduce((n,f,i)=>n+(f&&this.alive(i)?1:0),0);}
  removeDefeated(held:number|null=null,delay=1.5){
   const removed:number[]=[];
-  for(let i=0;i<this.fighters.length;i++){const f=this.fighters[i];if(f&&f.hp<=0&&f.deadAge>=delay&&held!==i&&this.lab.removeDummy(i)){removed.push(i);}}
+  for(let i=0;i<this.fighters.length;i++){const f=this.fighters[i];if(f&&f.hp<=0&&f.deadAge>=delay&&held!==i){this.preserveDropped(i);if(this.lab.removeDummy(i))removed.push(i);}}
   return removed;
  }
+ private preserveDropped(i:number){const w=this.lab.weapons.get(i)??this.lab.fists.get(i);if(!w||w.joint)return;let slot=MAX_DUMMIES;while(slot<MAX_WEAPON_SLOTS&&(this.lab.weapons.has(slot)||this.lab.fists.has(slot)))slot++;if(slot===MAX_WEAPON_SLOTS)return;const colliders=w instanceof ThunderBat?[w.collider,w.handleCollider]:[w.collider,w.housingCollider];for(const c of colliders){this.lab.unregisterWeaponCollider(c);c.setCollisionGroups((0x4000<<16)|0xffff);}w.owner=slot;if(w instanceof ThunderBat){this.lab.weapons.delete(i);this.lab.weapons.set(slot,w);}else{this.lab.fists.delete(i);this.lab.fists.set(slot,w);}}
  get actions(){return this.fighters.filter((f,i)=>f&&this.alive(i)).map(f=>f.action);}
  lean(i:number):V|null{const f=this.fighters[i],t=this.target(i);if(!f||!t||f.action!=='dodge'||f.defense<=0)return null;const dir=flat(sub(t,this.lab.get('torso',i).body.translation()));return v(dir.z*f.dodgeSign*.30,0,-dir.x*f.dodgeSign*.30);}
  get health(){return Array.from({length:this.lab.units.length},(_,i)=>this.lab.units[i]?.size?(this.fighters[i]?.hp??100):-1);}
  alive(i:number){return !!this.lab.units[i]?.size&&(this.fighters[i]?.hp??0)>0;}
  opponent(i:number){if((this.finished&&!this.continuous)||!this.alive(i))return null;let best=Infinity,other:number|null=null;const p=this.lab.get('pelvis',i).body.translation();for(let j=0;j<this.fighters.length;j++){if(!this.lab.enemies(i,j)||!this.alive(j))continue;const q=this.lab.get('pelvis',j).body.translation(),d=Math.hypot(q.x-p.x,q.z-p.z);if(d<best){best=d;other=j;}}return other;}
  target(i:number){const j=this.opponent(i);return j===null?null:this.lab.get('torso',j).body.translation();}
- goal(i:number):V|null{const pickup=this.pickupTarget(i);if(pickup){const p=this.lab.get('pelvis',i).body.translation();return Math.hypot(p.x-pickup.x,p.z-pickup.z)<.72?null:v(pickup.x,0,pickup.z);}const t=this.target(i);if(!t)return null;const p=this.lab.get('pelvis',i).body.translation(),d=Math.hypot(t.x-p.x,t.z-p.z);
+ goal(i:number):V|null{const pickup=this.pickupTarget(i);if(pickup){const p=this.lab.get('pelvis',i).body.translation();return Math.hypot(p.x-pickup.x,p.z-pickup.z)<.75?null:v(pickup.x,0,pickup.z);}const t=this.target(i);if(!t)return null;const p=this.lab.get('pelvis',i).body.translation(),d=Math.hypot(t.x-p.x,t.z-p.z);
   if(!this.continuous)return d>1.0?v(t.x,0,t.z):null;
   const f=this.fighters[i];if(f.stun>0)return null;
   const fist=this.lab.fists.get(i);if(fist?.joint){if(fist.outgoing)return null;if(d<1.38){const away=flat(sub(p,t)),dest=add(p,mul(away,1.35));return v(clamp(dest.x,-10,10),0,clamp(dest.z,-10,10));}return d>2.08?v(t.x,0,t.z):null;}
