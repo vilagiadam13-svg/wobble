@@ -43,21 +43,22 @@ test('charge lights switch on one at a time and electric impulse is doubled',()=
  }finally{l.dispose();}
 });
 
-test('fixed grip follows hand rotation and armed wrist permits three-axis movement',()=>{
+test('fixed grip follows hand rotation and Thunder wrist stays nearly straight',()=>{
  const l=new RagdollLab();try{
  l.reset('standing');const m=new BoxingMatch(l,true),w=m.equipThunder(0),c=new ActiveRagdollController(l,0);
- const wrist=l.joints.find(j=>j.def.name==='right wrist');assert.equal(wrist.def.limits,undefined);
- let maxError=0,maxGap=0,axisRange=[];
+ const wrist=l.joints.find(j=>j.def.name==='right wrist');assert.ok(wrist.def.limits);assert.ok(Math.abs(wrist.def.limits[1]-Math.PI/15)<1e-8);
+ let maxError=0,maxGap=0,maxWristAngle=0,axisRange=[];
  for(let k=0;k<240;k++){
   c.step({brawlPose:'ready'});
   w.steer(v(Math.sin(k/60*2),.25,Math.cos(k/60*2)),1,true);
   l.step();
   const expected=mulQ(w.hand.body.rotation(),GRIP_ROTATION),q=w.body.rotation();
   maxError=Math.max(maxError,2*Math.acos(Math.min(1,Math.abs(expected.x*q.x+expected.y*q.y+expected.z*q.z+expected.w*q.w))));
+  const relative=mulQ(inv(wrist.a.body.rotation()),wrist.b.body.rotation());maxWristAngle=Math.max(maxWristAngle,2*Math.acos(Math.min(1,Math.abs(relative.w))));
   const e=sub(w.body.translation(),w.hand.body.translation());maxGap=Math.max(maxGap,Math.hypot(e.x,e.y,e.z));axisRange.push(w.axis.x);
  }
- console.log('GRIP',JSON.stringify({maxError,maxGap,axisRange:Math.max(...axisRange)-Math.min(...axisRange)}));
- assert.ok(maxError<.30,'grip must track hand orientation');assert.ok(maxGap<.09,'weapon must stay in the fist');assert.ok(Math.max(...axisRange)-Math.min(...axisRange)>.35,'weapon must turn');
+ console.log('GRIP',JSON.stringify({maxError,maxGap,maxWristAngle,axisRange:Math.max(...axisRange)-Math.min(...axisRange)}));
+ assert.ok(maxWristAngle<.35,'wrist must stay close to straight even under weapon torque');assert.ok(maxError<.30,'grip must track hand orientation');assert.ok(maxGap<.09,'weapon must stay in the fist');assert.ok(Math.max(...axisRange)-Math.min(...axisRange)>.35,'weapon must turn');
  }finally{l.dispose();}
 });
 test('released bat falls with gravity and settles on the solid floor',()=>{
