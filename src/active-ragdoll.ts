@@ -47,12 +47,12 @@ export class ActiveRagdollController{
  get label(){if(this.bracing)return 'Bracing';if(this.catchingStep)return 'Catching balance';return this.state==='passive'?'Passive':this.state==='fallen'?'Down':this.state==='recovering'?'Trying to stand':this.supportCount?'Balancing':'Airborne';}
  get tiltDegrees(){return Math.acos(clamp(Math.min(up(this.pelvis).y,up(this.torso).y),-1,1))*180/Math.PI;}
  reset(){this.navigation.reset();this.hopCooldown=0;this.settleFoot=-1;this.settleTime=0;this.bracing=false;this.catchingStep=false;this.catchTime=0;this.catchGoal=null;this.state='balancing';this.downTime=this.phaseTime=this.stableTime=0;this.supportCount=0;this.walking=false;this.gait=0;this.walkWeight=0;this.swingIndex=-1;}
- // Release every active motor without changing any position, rotation or velocity.
+ // Switch permanently to passive anatomical constraints on defeat.
  goLimp(){
   this.bracing=false;this.catchingStep=false;this.catchTime=0;this.catchGoal=null;
   this.boxing=false;this.brawlPose=null;this.walking=false;this.walkWeight=0;this.walkSpeed=0;this.swingIndex=-1;this.idleWeight=0;
-  for(const m of this.motors){for(const axis of (m.joint.def.limits?[3]:[3,4,5]))m.raw.jointConfigureMotorPosition(m.joint.joint.handle,axis,0,0,0);m.lastGain=0;m.lastTargets=[0,0,0];}
-  this.lastGain=0;this.state='passive';this.supportCount=0;this.lab.limpUnits.add(this.unit);
+  this.lab.makeLimp(this.unit);
+  this.lastGain=0;this.state='passive';this.supportCount=0;this.handSupportCount=0;this.reaching=false;this.held=null;this.settleFoot=-1;this.settleTime=0;this.navigation.reset();
  }
  private contact(p:Part){
   const g=this.lab.ground;if(!g)return false;
