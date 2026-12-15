@@ -15,7 +15,7 @@ export type CombatAction='approach'|'guard'|'windup'|'strike'|'recover'|'block'|
 type Fighter={hp:number;phase:number;side:number;striking:boolean;hit:boolean;cooldown:number;action:CombatAction;defense:number;defenseCooldown:number;counterWindow:number;countering:boolean;dodgeSign:number;seenThreat:number;serial:number};
 type Candidate={attacker:number;victim:number;hand:Part;part:Part;speed:number};
 export class BoxingMatch{
- fighters:Fighter[]=[];hits=0;blocks=0;dodges=0;counters=0;defensiveReactions=0;lastDamage=0;lastImpulse=0;lastSpeed=0;lastZone='';winner:number|null=null;finished=false;private pending:Candidate[]=[];private lab:RagdollLab;
+ fighters:Fighter[]=[];hits=0;blocks=0;dodgeAttempts=0;blockAttempts=0;counters=0;defensiveReactions=0;lastDamage=0;lastImpulse=0;lastSpeed=0;lastZone='';winner:number|null=null;finished=false;private pending:Candidate[]=[];private lab:RagdollLab;
  constructor(lab:RagdollLab){this.lab=lab;this.fighters=lab.units.map((_,i)=>({hp:100,phase:i*.27,side:i%2,striking:false,hit:false,cooldown:0,action:'approach',defense:0,defenseCooldown:0,counterWindow:0,countering:false,dodgeSign:i%2?1:-1,seenThreat:-1,serial:0}));}
  get actions(){return this.fighters.map(f=>f.action);}
  lean(i:number):V|null{const f=this.fighters[i],t=this.target(i);if(!f||!t||f.action!=='dodge'||f.defense<=0)return null;const dir=flat(sub(t,this.lab.get('torso',i).body.translation()));return v(dir.z*f.dodgeSign*.30,0,-dir.x*f.dodgeSign*.30);}
@@ -47,9 +47,12 @@ export class BoxingMatch{
    const closing=gap>1e-6?dot(sub(incoming.body.linvel(),torso.body.linvel()),mul(toMe,1/gap)):0;
    // Alternate defense choices deterministically, with a reaction threshold and
    // refractory interval so two fighters cannot remain in permanent guard.
-   if(f.defense<=0&&f.defenseCooldown<=0&&!f.countering&&threat.striking&&threat.serial!==f.seenThreat&&gap<1.20&&closing>.25){
-    f.seenThreat=threat.serial;f.defense=.30;f.defenseCooldown=1.25;
-    f.action=(threat.serial+i)%3===1?'dodge':'block';f.dodgeSign=(threat.side?1:-1);
+   const telegraph=threat.action==='windup'&&threat.phase>.105&&gap<1.25;
+   const incomingStrike=threat.striking&&gap<1.20&&closing>.25;
+   if(f.defense<=0&&f.defenseCooldown<=0&&!f.countering&&(telegraph||incomingStrike)&&threat.serial!==f.seenThreat){
+    f.seenThreat=threat.serial;f.defense=.40;f.defenseCooldown=1.35;
+    f.action=(threat.serial+i)%3===1?'dodge':'block';f.dodgeSign=dot(sub(incomingPos,p),v(dir.z,0,-dir.x))>0?-1:1;
+    if(f.action==='dodge')this.dodgeAttempts++;else this.blockAttempts++;
     f.phase=0;f.hit=false;this.defensiveReactions++;
    }
    const right=v(dir.z,0,-dir.x);
@@ -58,13 +61,14 @@ export class BoxingMatch{
     // Guard is a moving physical hand target, not a damage immunity flag.
     for(const side of [-1,1]){
      const hand=this.lab.get(side<0?'left hand':'right hand',i);
-     const height=clamp(incomingPos.y-p.y,.04,.48);
-     const guard=add(p,add(mul(dir,wasDodge?.29:.42),add(mul(right,side*.18),v(0,height,0))));
-     this.pullHand(hand,torso,guard,wasDodge?155*strength:245*strength,480,22);
+     const predicted=add(incomingPos,mul(incoming.body.linvel(),.055));
+     const height=clamp(predicted.y-p.y,.08,.52);
+     const lateral=clamp(dot(sub(predicted,p),right),-.16,.16);
+     const guard=add(p,add(mul(dir,wasDodge?.29:.46),add(mul(right,side*.13+lateral*.60),v(0,height,0))));
+     this.pullHand(hand,torso,guard,wasDodge?155*strength:300*strength,560,21);
     }
     f.defense=Math.max(0,f.defense-FIXED_DT);
     if(f.defense===0){
-     if(wasDodge&&!threat.hit&&!snapshot[j].hit)this.dodges++;
      f.counterWindow=.50;f.action='recover';
     }
     continue;

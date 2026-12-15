@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
-import {RagdollLab} from '../src/ragdoll.ts';
+import {RagdollLab,rotate,v} from '../src/ragdoll.ts';
 import {ActiveRagdollController} from '../src/active-ragdoll.ts';
+import {applySeed} from '../src/grab.ts';
 import {BoxingMatch,impactDamage} from '../src/boxing.ts';
 await RAPIER.init();
 test('damage requires impulse and closing speed, increases with impact and varies by zone',()=>{
@@ -16,7 +17,7 @@ test('autonomous boxing produces real collisions and a winner',()=>{
  const l=new RagdollLab();try{
  l.reset('standing');l.addDummy('standing');const cs=[0,1].map(i=>new ActiveRagdollController(l,i)),m=new BoxingMatch(l);
  for(let i=0;i<7200&&!m.finished;i++){for(const c of cs)c.step({enabled:m.alive(c.unit),goal:m.goal(c.unit),combatTarget:m.target(c.unit),defensiveLean:m.lean(c.unit)});m.beforeStep(cs);l.step();m.afterStep();}
- console.log('BOXING',JSON.stringify({health:m.health,hits:m.hits,blocks:m.blocks,dodges:m.dodges,counters:m.counters,reactions:m.defensiveReactions,winner:m.winner,finished:m.finished,lastImpulse:m.lastImpulse,lastSpeed:m.lastSpeed,positions:cs.map(c=>l.get('pelvis',c.unit).body.translation())}));
+ console.log('BOXING',JSON.stringify({health:m.health,hits:m.hits,blocks:m.blocks,dodgeAttempts:m.dodgeAttempts,blockAttempts:m.blockAttempts,counters:m.counters,reactions:m.defensiveReactions,winner:m.winner,finished:m.finished,lastImpulse:m.lastImpulse,lastSpeed:m.lastSpeed,positions:cs.map(c=>l.get('pelvis',c.unit).body.translation())}));
  assert.ok(m.hits>0);assert.ok(m.defensiveReactions>0,'must react to real incoming fist');assert.ok(m.counters>0,'must attempt a counterattack');assert.ok(m.finished);assert.ok(m.health.some(h=>h===0));assert.ok(l.parts.every(p=>Number.isFinite(p.current.p.y)));
  }finally{l.dispose();}
 });
@@ -29,4 +30,26 @@ test('defensive lean is bounded and does not change hit damage formula',()=>{
  m.fighters[0].action='guard';assert.equal(m.lean(0),null);
  assert.ok(impactDamage(4,4,'torso')>impactDamage(4,4,'left forearm'));
  }finally{l.dispose();}
+});
+
+test('seeded reactive fights: exercise both defenses, real arm interception and counters',()=>{
+ const rows=[];
+ for(const seed of [7,42,12345]){
+  const l=new RagdollLab();try{
+   l.reset('standing');l.addDummy('standing');applySeed(l,seed,0);applySeed(l,seed+1013,1);
+   const cs=[0,1].map(i=>new ActiveRagdollController(l,i)),m=new BoxingMatch(l);
+   let dodgeFrames=0,maxLean=0;
+   for(let i=0;i<7200&&!m.finished;i++){
+    for(const c of cs){const lean=m.lean(c.unit);c.step({enabled:m.alive(c.unit),goal:m.goal(c.unit),combatTarget:m.target(c.unit),defensiveLean:lean});}
+    m.beforeStep(cs);l.step();m.afterStep();
+    for(const c of cs){const lean=m.lean(c.unit);if(lean){dodgeFrames++;const u=rotate(v(0,1,0),l.get('torso',c.unit).body.rotation());maxLean=Math.max(maxLean,(u.x*lean.x+u.z*lean.z)/Math.hypot(lean.x,lean.z));}}
+   }
+   rows.push({seed,hits:m.hits,blocks:m.blocks,blockAttempts:m.blockAttempts,dodgeAttempts:m.dodgeAttempts,counters:m.counters,finished:m.finished,dodgeFrames,maxLean});
+  }finally{l.dispose();}
+ }
+ console.log('DEFENSE_SWEEP',JSON.stringify(rows));
+ assert.ok(rows.every(r=>r.finished&&r.hits>0),'fights must finish');
+ assert.ok(rows.some(r=>r.blocks>0),'at least one actual arm interception');
+ assert.ok(rows.some(r=>r.dodgeFrames>5&&r.maxLean>.08),'physical lateral lean');
+ assert.ok(rows.some(r=>r.counters>0));
 });
