@@ -48,23 +48,23 @@ export function resolvePlacement(lab:RagdollLab,kind:CatalogKind,point:V,yaw=0):
  if(!isFighter(kind)){
   const pos=placementPosition(kind,point,yaw),a=rotate(v(e.size.x/2,0,0),yawRotation(yaw)),b=rotate(v(0,0,e.size.z/2),yawRotation(yaw));
   const rx=Math.abs(a.x)+Math.abs(b.x),rz=Math.abs(a.z)+Math.abs(b.z);
-  let base=0;for(const o of [...items,...structures])if(Math.abs(o.x-pos.x)<o.rx+rx&&Math.abs(o.z-pos.z)<o.rz+rz)base=Math.max(base,o.top+.025);
+  let base=lab.groundHeight(point.x,point.z);for(const o of [...items,...structures])if(Math.abs(o.x-pos.x)<o.rx+rx&&Math.abs(o.z-pos.z)<o.rz+rz)base=Math.max(base,o.top+.025);
   return v(point.x,base,point.z);
  }
  const overlaps=(o:Footprint,p:V)=>Math.abs(o.x-p.x)<o.rx+.48&&Math.abs(o.z-p.z)<o.rz+.48;
- const roof=structures.filter(o=>overlaps(o,point)).reduce((h,o)=>Math.max(h,o.top+.05),0);
- if(roof>0){const base=items.filter(o=>overlaps(o,point)).reduce((h,o)=>Math.max(h,o.top+.05),roof);return v(point.x,base,point.z);}
+ const roof=structures.filter(o=>overlaps(o,point)).reduce((h,o)=>Math.max(h,o.top+.05),-Infinity);
+ if(Number.isFinite(roof)){const base=items.filter(o=>overlaps(o,point)).reduce((h,o)=>Math.max(h,o.top+.05),roof);return v(point.x,base,point.z);}
  const clear=(p:V)=>[...items,...structures].every(o=>o.top<.12||!overlaps(o,p));
- if(clear(point))return v(point.x,0,point.z);
+ if(clear(point))return v(point.x,lab.groundHeight(point.x,point.z),point.z);
  // Local deterministic rings keep repeated clicks in a tight crowd without
  // injecting overlapping-collider impulses or teleporting existing bodies.
  for(let ring=1;ring<=20;ring++){
   const radius=ring*.45,n=Math.max(12,Math.ceil(radius*2*Math.PI/.40));
   for(let k=0;k<n;k++){const a=yaw+k*2*Math.PI/n+ring*.31,p=v(point.x+Math.sin(a)*radius,0,point.z+Math.cos(a)*radius);
-   if(clear(p))return p;
+   if(clear(p))return v(p.x,lab.groundHeight(p.x,p.z),p.z);
   }
  }
  // Extremely crowded yard: let gravity settle a new fighter from above.
- let base=0;for(const o of items)if(Math.abs(o.x-point.x)<o.rx+.5&&Math.abs(o.z-point.z)<o.rz+.5)base=Math.max(base,o.top+.05);
+ let base=lab.groundHeight(point.x,point.z);for(const o of items)if(Math.abs(o.x-point.x)<o.rx+.5&&Math.abs(o.z-point.z)<o.rz+.5)base=Math.max(base,o.top+.05);
  return v(point.x,base,point.z);
 }
