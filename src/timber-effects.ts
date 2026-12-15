@@ -1,0 +1,58 @@
+import * as THREE from 'three';
+import type {TimberEffect} from './arena-destruction.ts';
+type Particle={p:THREE.Vector3;v:THREE.Vector3;spin:THREE.Vector3;age:number;life:number;radius:number;phase:number;color:THREE.Color};
+export const DUST_CAP=96,DIRT_CAP=64;
+function batch(cap:number,geometry:THREE.BufferGeometry){
+ const mesh=new THREE.InstancedMesh(geometry,new THREE.MeshStandardMaterial({roughness:1,flatShading:true}),cap);
+ mesh.count=0;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.frustumCulled=false;return mesh;
+}
+// Cosmetic particles only: fixed capacity, two batched meshes, no rigid bodies.
+export class TimberEffects{
+ readonly group=new THREE.Group();
+ readonly dust=batch(DUST_CAP,new THREE.IcosahedronGeometry(1,0));
+ readonly dirt=batch(DIRT_CAP,new THREE.DodecahedronGeometry(1,0));
+ private puffs:Particle[]=[];private chips:Particle[]=[];
+ private tmp=new THREE.Object3D();private seed=82773;private shake=0;private time=0;
+ private rand(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296;}
+ constructor(){this.group.add(this.dust,this.dirt);}
+ clear(){this.puffs=[];this.chips=[];this.dust.count=0;this.dirt.count=0;this.shake=0;this.time=0;this.seed=82773;}
+ get activeCount(){return this.puffs.length+this.chips.length;}
+ emit(event:TimberEffect,camera:THREE.Vector3){
+  const k=event.strength,slam=event.kind==='slam',p=event.point;
+  const count=slam?Math.round(7+10*k):3,chipCount=slam?Math.round(4+9*k):1;
+  const vx=event.velocity.x,vz=event.velocity.z;
+  const add=(arr:Particle[],cap:number,chip:boolean)=>{
+   const a=this.rand()*Math.PI*2,r=this.rand(),speed=(chip?1.8:1.0)*(slam?.65+k: .45)*( .4+r);
+   const v=new THREE.Vector3(Math.cos(a)*speed+vx*.10,(chip?1.6: .55)*(slam?.6+k: .4)*( .6+this.rand()),Math.sin(a)*speed+vz*.10);
+   const origin=new THREE.Vector3(p.x+Math.cos(a)*r*(slam?.6:.3),Math.max(.05,p.y)+.04,p.z+Math.sin(a)*r*(slam?.6:.3));
+   const life=(chip?.36:.40)+this.rand()*(chip?.42:.42);
+   const radius=chip?.038+this.rand()*.075:.09+this.rand()*.13;
+   const color=new THREE.Color(chip?0xb58a60:0xd9b88c).multiplyScalar(.90+this.rand()*.18);
+   if(arr.length>=cap)arr.shift();
+   arr.push({p:origin,v,spin:new THREE.Vector3(this.rand()*5,this.rand()*5,this.rand()*5),age:0,life,radius,phase:this.rand()*6.28,color});
+  };
+  for(let i=0;i<count;i++)add(this.puffs,DUST_CAP,false);
+  for(let i=0;i<chipCount;i++)add(this.chips,DIRT_CAP,true);
+  if(slam){const distance=camera.distanceTo(new THREE.Vector3(p.x,p.y,p.z));this.shake=Math.min(.075,Math.max(this.shake,.10*k/(1+distance*.09)));}
+ }
+ update(dt:number){
+  this.time+=dt;this.shake*=Math.exp(-dt*12);
+  const draw=(arr:Particle[],mesh:THREE.InstancedMesh,chip:boolean)=>{
+   let n=0;
+   for(let i=0;i<arr.length;i++){
+    const p=arr[i];p.age+=dt;if(p.age>=p.life)continue;
+    p.v.y-=(chip?9.8:.35)*dt;p.v.x*=Math.exp(-dt*(chip?.5:2.6));p.v.z*=Math.exp(-dt*(chip?.5:2.6));p.p.addScaledVector(p.v,dt);
+    if(p.p.y<.025){p.p.y=.025;if(chip){p.v.y=Math.abs(p.v.y)*.18;p.v.x*=.7;p.v.z*=.7;}else p.v.y=0;}
+    const t=p.age/p.life,fade=Math.min(1,(1-t)*4),grow=chip?1:.6+t*2.7;
+    const size=p.radius*grow*fade;
+    this.tmp.position.copy(p.p);this.tmp.rotation.set(p.phase+p.spin.x*p.age,p.spin.y*p.age,p.spin.z*p.age);
+    this.tmp.scale.set(size*(chip?1:.95),size*(chip?.7:.68),size*(chip?.8:1.05));this.tmp.updateMatrix();mesh.setMatrixAt(n,this.tmp.matrix);mesh.setColorAt(n,p.color);arr[n++]=p;
+   }
+   arr.length=n;mesh.count=n;mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+  };
+  draw(this.puffs,this.dust,false);draw(this.chips,this.dirt,true);
+ }
+ shakeOffset(out:THREE.Vector3){
+  return out.set(Math.sin(this.time*81)*this.shake,Math.sin(this.time*113+.6)*this.shake*.62,0);
+ }
+}
