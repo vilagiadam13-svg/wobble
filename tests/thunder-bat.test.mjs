@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
-import {RagdollLab} from '../src/ragdoll.ts';
+import {RagdollLab,v,rotate,sub,mulQ} from '../src/ragdoll.ts';
 import {BoxingMatch} from '../src/boxing.ts';
 import {ActiveRagdollController} from '../src/active-ragdoll.ts';
-import {RECHARGE_TICKS,litSegments,electricKnockback} from '../src/thunder-bat.ts';
+import {RECHARGE_TICKS,litSegments,electricKnockback,GRIP_ROTATION} from '../src/thunder-bat.ts';
 await RAPIER.init();
 test('Thunder Bat starts charged, recharges in exactly 120 physics ticks and drops without velocity reset',()=>{
  const l=new RagdollLab();try{
@@ -40,5 +40,35 @@ test('charge lights switch on one at a time and electric impulse is doubled',()=
  for(let i=1;i<=120;i++){w.tick();assert.equal(litSegments(w.charge),Math.floor(i/30));}
  assert.equal(electricKnockback(10),480);assert.equal(electricKnockback(100),580);
  assert.notEqual(w.handleCollider.handle,w.collider.handle);
+ }finally{l.dispose();}
+});
+
+test('fixed grip follows hand rotation and armed wrist permits three-axis movement',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing');const m=new BoxingMatch(l,true),w=m.equipThunder(0),c=new ActiveRagdollController(l,0);
+ const wrist=l.joints.find(j=>j.def.name==='right wrist');assert.equal(wrist.def.limits,undefined);
+ let maxError=0,maxGap=0,axisRange=[];
+ for(let k=0;k<240;k++){
+  c.step({brawlPose:'ready'});
+  w.steer(v(Math.sin(k/60*2),.25,Math.cos(k/60*2)),1,true);
+  l.step();
+  const expected=mulQ(w.hand.body.rotation(),GRIP_ROTATION),q=w.body.rotation();
+  maxError=Math.max(maxError,2*Math.acos(Math.min(1,Math.abs(expected.x*q.x+expected.y*q.y+expected.z*q.z+expected.w*q.w))));
+  const e=sub(w.body.translation(),w.hand.body.translation());maxGap=Math.max(maxGap,Math.hypot(e.x,e.y,e.z));axisRange.push(w.axis.x);
+ }
+ console.log('GRIP',JSON.stringify({maxError,maxGap,axisRange:Math.max(...axisRange)-Math.min(...axisRange)}));
+ assert.ok(maxError<.30,'grip must track hand orientation');assert.ok(maxGap<.09,'weapon must stay in the fist');assert.ok(Math.max(...axisRange)-Math.min(...axisRange)>.35,'weapon must turn');
+ }finally{l.dispose();}
+});
+test('released bat falls with gravity and settles on the solid floor',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing');const m=new BoxingMatch(l,true),w=m.equipThunder(0);w.drop();
+ // Isolate the dropped item from the owner to measure free fall and floor contact.
+ w.body.setTranslation(v(3,2,0),true);w.body.setRotation(GRIP_ROTATION,true);w.body.setLinvel(v(0,0,0),true);w.body.setAngvel(v(0,0,0),true);
+ for(let i=0;i<20;i++)l.step();const fall=w.body.translation().y;assert.ok(fall<1.8);
+ let contact=false;
+ for(let i=0;i<340;i++){l.step();for(const col of [w.collider,w.handleCollider])l.world.contactPair(col,l.ground,m=>{if(m.numSolverContacts()>0)contact=true;});}
+ const p=w.body.translation(),vel=w.body.linvel();console.log('DROP',JSON.stringify({fall,p,vel,contact}));
+ assert.ok(contact,'dropped item collides with floor');assert.ok(p.y>-.2&&p.y<.4);assert.ok(Math.hypot(vel.x,vel.y,vel.z)<.25);
  }finally{l.dispose();}
 });

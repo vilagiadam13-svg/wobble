@@ -49,7 +49,7 @@ export class ActiveRagdollController{
  // Release every active motor without changing any position, rotation or velocity.
  goLimp(){
   this.boxing=false;this.brawlPose=null;this.walking=false;this.walkWeight=0;this.walkSpeed=0;this.swingIndex=-1;this.idleWeight=0;
-  for(const m of this.motors){for(const axis of m.axes)m.raw.jointConfigureMotorPosition(m.joint.joint.handle,axis,0,0,0);m.lastGain=0;m.lastTargets=[0,0,0];}
+  for(const m of this.motors){for(const axis of (m.joint.def.limits?[3]:[3,4,5]))m.raw.jointConfigureMotorPosition(m.joint.joint.handle,axis,0,0,0);m.lastGain=0;m.lastTargets=[0,0,0];}
   this.lastGain=0;this.state='passive';this.supportCount=0;this.lab.limpUnits.add(this.unit);
  }
  private contact(p:Part){
@@ -85,6 +85,7 @@ export class ActiveRagdollController{
   const chain=this.chain(this.held),time=this.age+this.unit*1.73;
   for(const m of this.motors){
    const name=m.joint.def.name,side=name.startsWith('left')?-1:1;
+   if(!m.joint.def.limits&&m.axes.length===1){m.axes=[3,4,5];m.lastTargets=[];for(const axis of m.axes)m.raw.jointConfigureMotorModel(m.joint.joint.handle,axis,0);}
    const motorChain=name.startsWith('left')||name.startsWith('right')?name.split(' ')[0]+' '+(/hip|knee|ankle/.test(m.role)?'leg':'arm'):m.role==='neck'?'head':'torso';
    const yielding=chain===motorChain||(chain==='pelvis'||chain==='torso')&&m.role==='spine';
    const targetGain=yielding?.10:1;
@@ -136,7 +137,8 @@ export class ActiveRagdollController{
     if(m.role==='wrist')angle=0;
    }
    const armGain=/^(shoulder|elbow|wrist)$/.test(m.role)?(this.brawlPose==='ready'?1.8:this.brawlPose==='engaged'?.48:this.brawlPose==='stagger'?.30:this.boxing?.24:1):1;
-   const g=gain*m.yieldGain*swingGain*armGain*(m.role==='neck'&&(this.walking||this.boxing)?4:1);
+   const armed=!!this.lab.weapons.get(this.unit)?.joint&&name==='right wrist';
+   const g=gain*m.yieldGain*swingGain*(armed?.10:armGain)*(m.role==='neck'&&(this.walking||this.boxing)?4:1);
    const targets=[angle,yaw,roll];
    if(m.lastTargets.length&&targets.every((t,i)=>Math.abs(t-m.lastTargets[i])<.0015)&&Math.abs(g-m.lastGain)<.003)continue;
    for(const axis of m.axes)m.raw.jointConfigureMotorPosition(m.joint.joint.handle,axis,targets[axis-3],m.kp*g,m.kd*Math.sqrt(g));
@@ -149,6 +151,7 @@ export class ActiveRagdollController{
  private readyArms(strength:number){
   const q=this.torso.body.rotation(),p=this.torso.body.translation(),vel=this.torso.body.linvel(),omega=this.torso.body.angvel();
   for(let k=0;k<2;k++){
+   if(k===1&&this.lab.weapons.get(this.unit)?.joint)continue;
    const side=k===0?-1:1,hand=this.hands[k],h=hand.body.translation();
    const phase=this.gait*Math.PI*2*-side;
    const pump=this.walking?.115*Math.sin(phase):0;

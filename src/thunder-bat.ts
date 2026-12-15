@@ -1,8 +1,9 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import {FIXED_DT} from './clock.ts';
-import {add,sub,mul,v,rotate,snapshot,type V,type Pose,type RagdollLab,type Part} from './ragdoll.ts';
+import {add,sub,mul,v,rotate,snapshot,mulQ,type V,type Pose,type RagdollLab,type Part} from './ragdoll.ts';
 export const BAT_SCALE=.82;
 export const RECHARGE_TICKS=120;
+export const GRIP_ROTATION={x:Math.SQRT1_2,y:0,z:0,w:Math.SQRT1_2};
 export const STRIKE_MIN=.54*BAT_SCALE,STRIKE_MAX=1.457*BAT_SCALE;
 export const electricKnockback=(impulse:number)=>2*Math.min(290,200+impulse*4);
 export const litSegments=(charge:number)=>Math.max(0,Math.min(4,Math.floor(charge*4+1e-8)));
@@ -15,37 +16,38 @@ export class ThunderBat{
  readonly body:RAPIER.RigidBody;readonly collider:RAPIER.Collider;readonly handleCollider:RAPIER.Collider;
  readonly owner:number;readonly hand:Part;readonly lab:RagdollLab;
  joint:RAPIER.ImpulseJoint|null;
- previous:Pose;current:Pose;remaining=0;discharges=0;
+ previous:Pose;current:Pose;remaining=0;discharges=0;private releasedTicks=0;
  constructor(lab:RagdollLab,owner:number){
-  this.lab=lab;this.owner=owner;this.hand=lab.get('right hand',owner);
+  this.lab=lab;this.owner=owner;lab.enableWeaponWrist(owner);this.hand=lab.get('right hand',owner);
   const p=this.hand.body.translation();
-  this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation({x:Math.SQRT1_2,y:0,z:0,w:Math.SQRT1_2}).setLinearDamping(.10).setAngularDamping(.30).setCcdEnabled(true).setAdditionalSolverIterations(4));
+  this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(mulQ(this.hand.body.rotation(),GRIP_ROTATION)).setGravityScale(1).setLinearDamping(.18).setAngularDamping(.75).setCcdEnabled(true).setAdditionalSolverIterations(4));
   const bit=1<<owner;
   // Two solid colliders; only the distal barrel can score attack damage.
   const groups=(bit<<16)|(0xffff^bit),radius=.102*BAT_SCALE;
   this.collider=lab.world.createCollider(RAPIER.ColliderDesc.capsule((STRIKE_MAX-STRIKE_MIN)/2-radius,radius).setTranslation(0,(STRIKE_MIN+STRIKE_MAX)/2,0).setMass(1.25).setFriction(.6).setRestitution(.12).setCollisionGroups(groups),this.body);
   const low=-.205*BAT_SCALE,high=STRIKE_MIN,gr=.065*BAT_SCALE;
   this.handleCollider=lab.world.createCollider(RAPIER.ColliderDesc.capsule((high-low)/2-gr,gr).setTranslation(0,(low+high)/2,0).setMass(.45).setFriction(.6).setRestitution(.08).setCollisionGroups(groups),this.body);
-  this.joint=lab.world.createImpulseJoint(RAPIER.JointData.spherical(v(0,0,0),v(0,0,0)),this.hand.body,this.body,true);
+  this.joint=lab.world.createImpulseJoint(RAPIER.JointData.fixed(v(0,0,0),GRIP_ROTATION,v(0,0,0),{x:0,y:0,z:0,w:1}),this.hand.body,this.body,true);
   this.joint.setContactsEnabled(false);
   this.previous=this.current=snapshot(this.body);
  }
  get charged(){return this.remaining===0;}
  get charge(){return 1-this.remaining/RECHARGE_TICKS;}
- tick(){if(this.remaining>0)this.remaining--;}
+ tick(){if(this.remaining>0)this.remaining--;if(!this.joint)this.releasedTicks++;}
  discharge(){if(!this.charged||!this.joint)return false;this.remaining=RECHARGE_TICKS;this.discharges++;return true;}
  get axis(){return rotate(v(0,1,0),this.body.rotation());}
  get tip(){return add(this.body.translation(),mul(this.axis,1.30*BAT_SCALE));}
  steer(desired:V,strength:number,attack=false,feed:V=v(0,0,0)){
   if(!this.joint)return;
-  const axis=this.axis,want=unit(desired),omega=this.body.angvel(),torso=this.lab.get('torso',this.owner);
+  const axis=this.axis,want=unit(desired),omega=this.body.angvel(),forearm=this.lab.get('right forearm',this.owner);
   let error=cross(axis,want);const angle=Math.acos(Math.max(-1,Math.min(1,dot(axis,want))));
   if(norm(error)<.02&&dot(axis,want)<-.9)error=cross(axis,Math.abs(axis.y)<.8?v(0,1,0):v(1,0,0));
   error=mul(unit(error),angle);
-  const relative=sub(omega,attack?feed:torso.body.angvel());
-  const torque=cap(sub(mul(error,attack?175:70),mul(relative,attack?10:12)),(attack?155:65)*strength);
+  const relative=sub(omega,attack?cap(feed,11):forearm.body.angvel());
+  // Drive the gripped hand/weapon assembly, not an independently spinning bat.
+  const torque=cap(sub(mul(error,attack?105:45),mul(relative,attack?9:10)),(attack?78:35)*strength);
   const impulse=mul(torque,FIXED_DT);
-  this.body.applyTorqueImpulse(impulse,true);torso.body.applyTorqueImpulse(mul(impulse,-1),true);
+  this.body.applyTorqueImpulse(impulse,true);forearm.body.applyTorqueImpulse(mul(impulse,-1),true);
  }
  contactMotion(part:Part){
   const origin=this.body.translation(),axis=this.axis,p=part.body.translation(),delta=sub(p,origin);
@@ -57,6 +59,11 @@ export class ThunderBat{
  drop(){
   if(!this.joint)return;
   this.lab.world.removeImpulseJoint(this.joint,true);this.joint=null;
-  this.collider.setCollisionGroups((0x4000<<16)|0xffff);this.handleCollider.setCollisionGroups((0x4000<<16)|0xffff);
+  // Keep former-owner collision exclusion: the grip starts inside the fist.
+  // Re-enabling that contact instantly injects separation impulses into the item.
+  // Ground and other units remain solid, and the item retains its momentum.
+  const groups=(0x4000<<16)|(0xffff^(1<<this.owner));
+  this.collider.setCollisionGroups(groups);this.handleCollider.setCollisionGroups(groups);
+  this.body.setGravityScale(1,true);this.body.wakeUp();
  }
 }

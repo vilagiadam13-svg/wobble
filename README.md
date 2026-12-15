@@ -46,3 +46,6 @@ Optional armed FFA fighter with the approved V2 bat profiles, scaled to .82 for 
 
 ## v0.5.1 — Thunder swing
 Alternating side-to-side swing arcs, raised carry pose, follow-through and separate solid handle/barrel colliders. Only the barrel scores weapon damage. Charged recoil impulse doubled; four lights switch off on discharge and return one per 30 fixed ticks.
+
+## v0.5.2 — hand-bound weapon physics
+Replace the freely spinning spherical grip with a fixed relative hand transform, while the armed right wrist gains bounded three-axis articulation. Lower and damp physical swing torque through the hand/forearm assembly. The released rigid body keeps momentum, gravity and floor collisions; former-owner collision exclusion prevents overlap impulses on release. Add direct tests for hand/weapon relative orientation, grip separation and drop/floor settling.

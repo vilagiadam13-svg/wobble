@@ -11,7 +11,7 @@ export const add=(a:V,b:V)=>v(a.x+b.x,a.y+b.y,a.z+b.z);
 export const mul=(a:V,s:number)=>v(a.x*s,a.y*s,a.z*s);
 export const inv=(q:Q):Q=>({x:-q.x,y:-q.y,z:-q.z,w:q.w});
 const rad=(n:number)=>n*Math.PI/180;
-const mulQ=(a:Q,b:Q):Q=>({x:a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y,y:a.w*b.y-a.x*b.z+a.y*b.w+a.z*b.x,z:a.w*b.z+a.x*b.y-a.y*b.x+a.z*b.w,w:a.w*b.w-a.x*b.x-a.y*b.y-a.z*b.z});
+export const mulQ=(a:Q,b:Q):Q=>({x:a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y,y:a.w*b.y-a.x*b.z+a.y*b.w+a.z*b.x,z:a.w*b.z+a.x*b.y-a.y*b.x+a.z*b.w,w:a.w*b.w-a.x*b.x-a.y*b.y-a.z*b.z});
 export const NECK_LIMITS=[[-40,40],[-60,60],[-30,30]] as const;
 type RawLimits={jointSetLimits:(h:number,axis:number,min:number,max:number)=>void;jointLimitsEnabled:(h:number,axis:number)=>boolean};
 function raw(j:RAPIER.ImpulseJoint){return (j as unknown as {rawSet:RawLimits}).rawSet;}
@@ -72,13 +72,25 @@ export class RagdollLab{
   for(const def of joints){const a=map.get(def.parent)!,b=map.get(def.child)!,la=sub(def.at,a.def.at),lb=sub(def.at,b.def.at),desc=def.limits?RAPIER.JointData.revolute(la,lb,v(1,0,0)):RAPIER.JointData.spherical(la,lb),joint=this.world.createImpulseJoint(desc,a.body,b.body,true);joint.setContactsEnabled(adjacentContacts(def.name));if(def.limits)(joint as RAPIER.RevoluteImpulseJoint).setLimits(...def.limits);const c={def,a,b,la,lb,joint};this.joints.push(c);if(def.name==='neck'){setNeck(joint);this.necks.push(c);}}
   if(mode==='upright'){const p=map.get('torso')!;p.body.applyImpulse(v(0,0,p.def.mass*.65),true);}this.measure();return unit;
  }
+ // Armed hands need a multi-axis wrist. Replace just this wrist; all other
+ // rigs retain their tested original hinge. Keep the Connection identity.
+ enableWeaponWrist(unit:number){
+  const c=this.joints.find(j=>j.a.unit===unit&&j.def.name==='right wrist');
+  if(!c||!c.def.limits)return;
+  this.world.removeImpulseJoint(c.joint,true);
+  c.def={...c.def,limits:undefined};
+  c.joint=this.world.createImpulseJoint(RAPIER.JointData.spherical(c.la,c.lb),c.a.body,c.b.body,true);
+  c.joint.setContactsEnabled(false);
+  const binding=raw(c.joint);
+  for(const [i,limit] of [55,70,50].entries())binding.jointSetLimits(c.joint.handle,i+3,rad(-limit),rad(limit));
+ }
  get(name:string,unit=0){const p=this.units[unit]?.get(name);if(!p)throw new Error('Unknown body '+name);return p;}
  step(){for(const w of this.weapons.values())w.previous=w.current;for(const p of this.parts)p.previous=p.current;for(const n of this.necks)if(!this.limpUnits.has(n.a.unit))neckElasticity(n.b,n.a);this.world.step();for(const w of this.weapons.values()){w.current=snapshot(w.body);w.tick();}for(const p of this.parts)p.current=snapshot(p.body);this.measure();}
  collapse(){for(const p of this.parts)p.previous=p.current;for(const w of this.weapons.values())w.previous=w.current;}
  endpoints(j:Connection):[V,V]{return [add(j.a.current.p,rotate(j.la,j.a.current.q)),add(j.b.current.p,rotate(j.lb,j.b.current.q))];}
  measure(){this.currentGap=0;for(const j of this.joints){const [a,b]=this.endpoints(j);this.currentGap=Math.max(this.currentGap,Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z));}this.peakGap=Math.max(this.peakGap,this.currentGap);}
  nudge(name:string){const p=this.get(name),c=p.body.translation();p.body.applyImpulseAtPoint(v(0,0,-p.body.mass()*3),v(c.x,c.y+.08,c.z),true);}
- setGravity(g:number){this.gravity=g;this.world.gravity=v(0,-g,0);for(const p of this.parts)p.body.wakeUp();}
+ setGravity(g:number){this.gravity=g;this.world.gravity=v(0,-g,0);for(const p of this.parts)p.body.wakeUp();for(const w of this.weapons.values())w.body.wakeUp();}
  setIterations(n:number){this.iterations=n;this.world.numSolverIterations=n;for(const p of this.parts)p.body.wakeUp();}
  dispose(){this.world.free();this.weapons.clear();this.parts=[];this.joints=[];this.units=[];this.necks=[];}
 }

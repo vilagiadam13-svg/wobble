@@ -183,14 +183,14 @@ export class BoxingMatch{
  }
  private carryBat(bat:ThunderBat,strength:number){
   const torso=this.lab.get('torso',bat.owner),p=torso.body.translation(),q=torso.body.rotation();
-  this.pullHand(bat.hand,torso,add(p,rotate(v(.44,-.38,.22),q)),180*strength,380,23);
-  bat.steer(rotate(v(.32,.65,.68),q),strength);
+  this.pullHand(bat.hand,torso,add(p,rotate(v(.46,-.34,.27),q)),215*strength,420,26);
+  bat.steer(rotate(v(.32,.38,.86),q),strength);
  }
  private swingBat(i:number,j:number,f:Fighter,bat:ThunderBat,torso:Part,dir:V,d:number,strength:number){
   f.side=1;f.phase+=FIXED_DT;
-  if(f.phase>=1.13){f.phase=-.05;f.serial++;f.hit=false;f.aim=null;f.launchDir=null;}
+  if(f.phase>=1.23){f.phase=-.05;f.serial++;f.hit=false;f.aim=null;f.launchDir=null;}
   const p=torso.body.translation(),hand=bat.hand,sign=f.serial%2===0?1:-1;
-  const wind=.36,fire=.30,follow=.16;
+  const wind=.36,fire=.36,follow=.14;
   if(f.phase<0){f.action='recover';this.carryBat(bat,strength);return;}
   if(f.phase<wind){
    f.action='windup';f.striking=false;f.launchDir=null;
