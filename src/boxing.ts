@@ -190,7 +190,7 @@ export class BoxingMatch{
   f.side=1;f.phase+=FIXED_DT;
   if(f.phase>=1.04){f.phase=-.05;f.serial++;f.hit=false;f.aim=null;f.launchDir=null;}
   const p=torso.body.translation(),hand=bat.hand,sign=f.serial%2===0?1:-1;
-  const wind=.25,fire=.32,follow=.17;
+  const wind=.27,fire=.34,follow=.18;
   if(f.phase<0){f.action='recover';this.carryBat(bat,strength);return;}
   if(f.phase<wind){
    f.action='windup';f.striking=false;f.launchDir=null;

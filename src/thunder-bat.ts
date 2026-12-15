@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import {FIXED_DT} from './clock.ts';
-import {add,sub,mul,v,rotate,snapshot,mulQ,type V,type Pose,type RagdollLab,type Part} from './ragdoll.ts';
+import {add,sub,mul,v,rotate,snapshot,mulQ,inv,type V,type Pose,type RagdollLab,type Part} from './ragdoll.ts';
 export const BAT_SCALE=.82;
 export const RECHARGE_TICKS=120;
 export const GRIP_ROTATION={x:Math.SQRT1_2,y:0,z:0,w:Math.SQRT1_2};
@@ -43,10 +43,14 @@ export class ThunderBat{
   let error=cross(axis,want);const angle=Math.acos(Math.max(-1,Math.min(1,dot(axis,want))));
   if(norm(error)<.02&&dot(axis,want)<-.9)error=cross(axis,Math.abs(axis.y)<.8?v(0,1,0):v(1,0,0));
   error=mul(unit(error),angle);
-  const relative=sub(omega,attack?cap(feed,14):torso.body.angvel());
-  // Drive the gripped hand/weapon assembly, not an independently spinning bat.
-  const torque=cap(sub(mul(error,attack?155:45),mul(relative,attack?8:10)),(attack?115:35)*strength);
-  const impulse=mul(torque,FIXED_DT);
+  // Angular velocity servo in the principal inertia frame. A slender bat has
+  // very little axial inertia: a uniform torque gain causes violent spin.
+  // Limit commanded speed and acceleration, then scale impulse by inertia.
+  const goal=cap(add(mul(error,attack?13:7),attack?cap(feed,10):torso.body.angvel()),attack?15:7);
+  const delta=cap(mul(sub(goal,omega),.66),attack?5*strength:2.5*strength);
+  const frame=mulQ(this.body.rotation(),this.body.principalInertiaLocalFrame());
+  const local=rotate(delta,inv(frame)),inertia=this.body.principalInertia();
+  const impulse=cap(rotate(v(local.x*inertia.x,local.y*inertia.y,local.z*inertia.z),frame),attack?1.4*strength:.65*strength);
   this.body.applyTorqueImpulse(impulse,true);torso.body.applyTorqueImpulse(mul(impulse,-1),true);
  }
  contactMotion(part:Part){

@@ -29,7 +29,7 @@ test('armed fighter makes real bat contacts and electrical stun in autonomous FF
   if(m.batHits>previousHit){previousHit=m.batHits;}
  }
  console.log('THUNDER',JSON.stringify({health:m.health,hits:m.hits,batHits:m.batHits,electricHits:m.electricHits,discharges:w.discharges,stun,peakGap,swings,minTip,maxOmega,finished:m.finished}));
- assert.ok(m.batHits>0,'weapon must physically connect');assert.ok(electric>0,'charge must discharge on contact');assert.equal(stun,1);assert.equal(w.discharges,electric);assert.ok(l.parts.every(p=>Number.isFinite(p.current.p.y)));
+ assert.ok(maxOmega<45,'swing angular velocity must remain bounded');assert.ok(m.batHits>0,'weapon must physically connect');assert.ok(electric>0,'charge must discharge on contact');assert.equal(stun,1);assert.equal(w.discharges,electric);assert.ok(l.parts.every(p=>Number.isFinite(p.current.p.y)));
  }finally{l.dispose();}
 });
 
