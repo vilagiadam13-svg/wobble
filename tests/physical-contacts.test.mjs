@@ -55,3 +55,21 @@ test('held body rotates through torque, without directly changing its pose',()=>
  assert.ok(Math.abs(w.axis.x)>.65,'held bat should actually turn');
  }finally{l.dispose();}
 });
+
+test('light incidental contacts are harmless even at high limb velocity',()=>{
+ assert.equal(collisionDamage(30,5,'left foot',1),0);
+ assert.equal(collisionDamage(12,4,'torso',1.5),0);
+ assert.equal(collisionDamage(40,2.8,'head',7),0);
+ assert.ok(collisionDamage(30,6,'head',5)>0);
+ assert.ok(collisionDamage(60,8,'torso',10)>collisionDamage(30,6,'torso',5));
+});
+test('walking into a stationary defeated ragdoll does not chip health',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing');l.addDummyAt(v(0,0,2));const m=new BoxingMatch(l,true),c=new ActiveRagdollController(l,0);
+ l.limpUnits.add(1);
+ for(const p of l.units[1].values()){const q=p.body.translation();p.body.setTranslation(v(q.x,.3+q.z*.05,2+(q.y-1.22)),true);}
+ for(let k=0;k<90;k++){l.step();}
+ for(let k=0;k<420;k++){c.step({goal:v(0,0,4)});m.manualStep();m.capturePhysics();l.step();m.afterStep([c]);}
+ console.log('CORPSE_TRIP',JSON.stringify({health:m.health[0],hits:m.physicalHits}));assert.equal(m.health[0],100);
+ }finally{l.dispose();}
+});
