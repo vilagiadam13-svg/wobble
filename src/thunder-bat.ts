@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import {FIXED_DT} from './clock.ts';
 import {add,sub,mul,v,rotate,snapshot,mulQ,inv,type V,type Pose,type RagdollLab,type Part} from './ragdoll.ts';
 export const BAT_SCALE=.82;
+export const BAT_RETREAT_DISTANCE=1.38,BAT_APPROACH_DISTANCE=1.90;
 export const RECHARGE_TICKS=120;
 export const GRIP_ROTATION={x:Math.SQRT1_2,y:0,z:0,w:Math.SQRT1_2};
 export const STRIKE_MIN=.54*BAT_SCALE,STRIKE_MAX=1.457*BAT_SCALE;
@@ -16,6 +17,7 @@ export class ThunderBat{
  readonly body:RAPIER.RigidBody;readonly collider:RAPIER.Collider;readonly handleCollider:RAPIER.Collider;
  readonly owner:number;readonly hand:Part;readonly lab:RagdollLab;
  joint:RAPIER.ImpulseJoint|null;
+ turnOffset=0;
  previous:Pose;current:Pose;remaining=0;discharges=0;private releasedTicks=0;
  constructor(lab:RagdollLab,owner:number){
   this.lab=lab;this.owner=owner;lab.enableWeaponWrist(owner);this.hand=lab.get('right hand',owner);
