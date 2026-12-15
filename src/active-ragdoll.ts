@@ -4,7 +4,7 @@ import {add,inv,mul,rotate,sub,v,type Connection,type Part,type RagdollLab,type 
 
 export type BalanceState='passive'|'balancing'|'fallen'|'recovering';
 type Phase='stand'|'tuck'|'rise';
-type Options={enabled?:boolean;recoveryEnabled?:boolean;strength?:number;grabbed?:boolean;grabbedPart?:Part|null;idle?:boolean;goal?:V|null;combatTarget?:V|null;defensiveLean?:V|null;brawlPose?:'ready'|'engaged'|'stagger'|null};
+type Options={enabled?:boolean;recoveryEnabled?:boolean;strength?:number;grabbed?:boolean;grabbedPart?:Part|null;idle?:boolean;goal?:V|null;combatTarget?:V|null;defensiveLean?:V|null;pickup?:V|null;brawlPose?:'ready'|'engaged'|'stagger'|null};
 type MotorBinding={jointConfigureMotorPosition:(h:number,axis:number,pos:number,stiffness:number,damping:number)=>void;jointConfigureMotorModel:(h:number,axis:number,model:number)=>void};
 type Motor={joint:Connection;role:string;raw:MotorBinding;axes:number[];kp:number;kd:number;lastTargets:number[];lastGain:number;yieldGain:number};
 const PROFILES:Record<string,[number,number]>={
@@ -27,7 +27,7 @@ export class ActiveRagdollController{
  readonly unit:number;
  state:BalanceState='balancing';strength=1;supportCount=0;bracing=false;
  private navigation=new ArenaNavigation();private hopCooldown=0;hops=0;private lab:RagdollLab;private pelvis:Part;private torso:Part;private feet:Part[];private hands:Part[];private members:Part[];
- private motors:Motor[];private downTime=0;private phaseTime=0;private stableTime=0;private lastGain=-1;private age=0;private idleWeight=0;private gaze=0;private gazePitch=0;private held:Part|null=null;handSupportCount=0;private idleEnabled=true;walking=false;catchingStep=false;private catchTime=0;private catchGoal:V|null=null;private gait=0;private walkWeight=0;private swingIndex=-1;private heading=0;private walkSpeed=0;private boxing=false;private brawlPose:Options['brawlPose']=null;private swingStart:V|null=null;private swingEnd:V|null=null;private stepFoot:V|null=null;private stepPhase=0;
+ private motors:Motor[];private downTime=0;private phaseTime=0;private stableTime=0;private lastGain=-1;private age=0;private idleWeight=0;private gaze=0;private gazePitch=0;private held:Part|null=null;private reaching=false;handSupportCount=0;private idleEnabled=true;walking=false;catchingStep=false;private catchTime=0;private catchGoal:V|null=null;private gait=0;private walkWeight=0;private swingIndex=-1;private heading=0;private walkSpeed=0;private boxing=false;private brawlPose:Options['brawlPose']=null;private swingStart:V|null=null;private swingEnd:V|null=null;private stepFoot:V|null=null;private stepPhase=0;
  constructor(lab:RagdollLab,unitIndex=0){
   this.lab=lab;this.unit=unitIndex;
   this.pelvis=lab.get('pelvis',unitIndex);this.torso=lab.get('torso',unitIndex);
@@ -87,7 +87,7 @@ export class ActiveRagdollController{
   const chain=this.chain(this.held),time=this.age+this.unit*1.73;
   for(const m of this.motors){
    const name=m.joint.def.name,side=name.startsWith('left')?-1:1;
-   if(!m.joint.def.limits&&m.axes.length===1){m.axes=[3,4,5];m.lastTargets=[];for(const axis of m.axes)m.raw.jointConfigureMotorModel(m.joint.joint.handle,axis,0);}
+   const axes=m.joint.def.limits?[3]:[3,4,5];if(m.axes.length!==axes.length){m.axes=axes;m.lastTargets=[];for(const axis of m.axes)m.raw.jointConfigureMotorModel(m.joint.joint.handle,axis,0);}
    const motorChain=name.startsWith('left')||name.startsWith('right')?name.split(' ')[0]+' '+(/hip|knee|ankle/.test(m.role)?'leg':'arm'):m.role==='neck'?'head':'torso';
    const yielding=chain===motorChain||(chain==='pelvis'||chain==='torso')&&m.role==='spine';
    const targetGain=yielding?.10:1;
@@ -143,7 +143,8 @@ export class ActiveRagdollController{
    const armed=!!this.lab.fists.get(this.unit)?.joint&&name==='right wrist';
    if(firmWrist){angle=0;yaw=0;roll=0;}
    const drivenArm=!!this.lab.weapons.get(this.unit)?.joint&&(this.brawlPose==='engaged'||this.brawlPose==='ready')&&phase==='stand'&&name.startsWith('right ')&&(m.role==='shoulder'||m.role==='elbow');
-   const g=gain*m.yieldGain*swingGain*(firmWrist?4.5:armed?.10:drivenArm?.13:armGain)*(m.role==='neck'&&(this.walking||this.boxing)?4:1);
+   const reachArm=this.reaching&&name.startsWith('right ')&&/^(shoulder|elbow|wrist)$/.test(m.role);
+   const g=gain*m.yieldGain*swingGain*(reachArm?.10:firmWrist?4.5:armed?.10:drivenArm?.13:armGain)*(m.role==='neck'&&(this.walking||this.boxing)?4:1);
    const targets=[angle,yaw,roll];
    if(m.lastTargets.length&&targets.every((t,i)=>Math.abs(t-m.lastTargets[i])<.0015)&&Math.abs(g-m.lastGain)<.003)continue;
    for(const axis of m.axes)m.raw.jointConfigureMotorPosition(m.joint.joint.handle,axis,targets[axis-3],m.kp*g,m.kd*Math.sqrt(g));
@@ -230,7 +231,7 @@ export class ActiveRagdollController{
  }
  step(options:Options={}){
   const enabled=options.enabled??true,recoveryEnabled=options.recoveryEnabled??true,grabbed=options.grabbed??!!options.grabbedPart;
-  this.bracing=false;this.brawlPose=options.brawlPose??null;
+  this.bracing=false;this.brawlPose=options.brawlPose??null;this.reaching=false;
   if(this.lab.limpUnits.has(this.unit)){if(this.state!=='passive')this.goLimp();return;}
   this.boxing=!!options.combatTarget&&!options.grabbed&&!options.grabbedPart&&this.state==='balancing'&&enabled;this.held=options.grabbedPart??null;this.idleEnabled=options.idle??true;this.age+=FIXED_DT;
   const strength=clamp(options.strength??this.strength,.25,2);this.strength=strength;
@@ -335,11 +336,12 @@ export class ActiveRagdollController{
   const idleTarget=this.idleEnabled&&!recovering&&!grabbed&&stable?(this.walking?.35:1):0;this.idleWeight+=(idleTarget-this.idleWeight)*.045;
   if(this.idleEnabled||this.walking||this.boxing)this.updateGaze(face);
   const anyGround=feet.length>0||handContacts.length>0||(recovering&&this.members.some(p=>this.contact(p)));
+  this.reaching=!!options.pickup&&!grabbed&&!recovering&&!this.bracing&&this.state==='balancing'&&feet.length>0&&upright>.73;
   const crouching=recovering&&this.phaseTime<.85;
   const blend=recovering?clamp((this.phaseTime-1.6)/1.4,0,1):0;
-  this.pose(crouching?'tuck':recovering?'rise':'stand',strength*(crouching?.7:1),blend);
+  this.pose(crouching||this.reaching?'tuck':recovering?'rise':'stand',strength*(crouching?.7:1),this.reaching?.25:blend);
   if(this.bracing)this.braceFall(strength);
-  else if(this.brawlPose==='ready'&&this.state==='balancing'&&!grabbed&&!recovering)this.readyArms(strength);
+  else if(this.brawlPose==='ready'&&this.state==='balancing'&&!grabbed&&!recovering&&!this.reaching)this.readyArms(strength);
   if(!anyGround||gravity<.1||hop)return;
   const centre=feet.length?this.midpoint(feet):handContacts.length?this.midpoint(handContacts):com.p;
   const offset=sub(com.p,centre);
@@ -373,7 +375,7 @@ export class ActiveRagdollController{
   this.align(this.torso,target,(lean?380:this.walking?340:240)*brace,20*brace,160*strength*brace);
   if(feet.length){
    const p=this.pelvis.body.linvel(),dx=centre.x-pelvis.x,dz=centre.z-.05-pelvis.z;
-   const targetHeight=crouching?.72:recovering?(.86+.35*blend):this.walking?1.12:1.20;
+   const targetHeight=this.reaching?.82:crouching?.72:recovering?(.86+.35*blend):this.walking?1.12:1.20;
    const lift=clamp(com.mass*(gravity+24*(targetHeight-pelvis.y)-7*p.y),0,com.mass*gravity*1.65*strength);
    const ahead=(pelvis.x-centre.x)*direction.x+(pelvis.z-centre.z)*direction.z;
    const side=v(direction.z,0,-direction.x);
