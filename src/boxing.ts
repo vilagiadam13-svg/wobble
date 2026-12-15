@@ -246,12 +246,12 @@ export class BoxingMatch{
   const down=v(0,-1,0),perp=sub(down,mul(axis,dot(down,axis))),bend=mul(perp,1/Math.max(.01,len(perp)));
   const elbow=add(shoulder,add(mul(axis,along),mul(bend,Math.sqrt(Math.max(0,a*a-along*along)))));
   const upper=this.lab.get('right upper arm',bat.owner),fore=this.lab.get('right forearm',bat.owner);
-  const targets:[Part,V,number][]=[[upper,mul(add(shoulder,elbow),.5),fast?430:235],[fore,add(elbow,mul(sub(handGoal,elbow),.40)),fast?350:195],[bat.hand,handGoal,fast?430:225]];
+  const targets:[Part,V,number][]=[[upper,mul(add(shoulder,elbow),.5),fast?520:235],[fore,add(elbow,mul(sub(handGoal,elbow),.40)),fast?430:195],[bat.hand,handGoal,fast?520:225]];
   const q=torso.body.linvel(),omega=torso.body.angvel();
   for(const [part,target,limit] of targets){
    const h=part.body.translation(),r=sub(h,p),spin=v(omega.y*r.z-omega.z*r.y,omega.z*r.x-omega.x*r.z,omega.x*r.y-omega.y*r.x);
    const relative=sub(part.body.linvel(),add(q,spin));
-   const impulse=mul(bound(sub(mul(sub(target,h),fast?850:560),mul(relative,fast?19:24)),limit*strength),FIXED_DT);
+   const impulse=mul(bound(sub(mul(sub(target,h),fast?1050:560),mul(relative,fast?19:24)),limit*strength),FIXED_DT);
    part.body.applyImpulse(impulse,true);torso.body.applyImpulseAtPoint(mul(impulse,-1),h,true);
   }
   return radial;
@@ -277,7 +277,7 @@ export class BoxingMatch{
    bat.turnOffset=sign*.30*(1-2*ease);
    const axis=this.driveBatArm(bat,torso,forward,yaw,.68+.17*Math.sin(Math.PI*u),.02+.08*Math.sin(Math.PI*u),strength,true);
    // Orientation assist is secondary to the proximal arm drive.
-   bat.steer(add(axis,v(0,.12,0)),strength*.85,true,v(0,yawRate*.65,0));
+   bat.steer(add(axis,v(0,.12,0)),strength*.85,true,v(0,yawRate*.65,0),true);
    bat.brakeSwing(strength);
    f.striking=f.phase<wind+fire+.08&&!f.hit&&d>.90;
    f.action=f.striking?'strike':'recover';
