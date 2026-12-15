@@ -18,6 +18,24 @@ export function logCentres(){
   const n=.12+radius+h,u=t+LOG_TRAP.stackOffset;return v(p.x,p.y-u*s+n*c,p.z+u*c+n*s);
  });
 }
+// Spatial anchors read from the selected reference's composition; ground
+// coordinates are estimates, not an inverse reconstruction of its camera.
+export const LANDMARKS={
+ centralRock:v(-.4,0,3.0),smallRock:v(3.9,0,9.0),
+ workshop:v(-10.8,0,10.3),camp:v(11.9,0,11.0),
+ mine:v(17.6,0,6.8),crane:v(-12.2,0,3.5)
+};
+export const TIMBER_PROP_LAYOUT:{kind:'crate'|'barrel';x:number;z:number;yaw:number;level?:number}[]=[
+ {kind:'crate',x:-2.7,z:-9.1,yaw:.12},{kind:'crate',x:-2.7,z:-9.1,yaw:.12,level:1},
+ {kind:'crate',x:4.7,z:-5.5,yaw:.20},{kind:'crate',x:5.6,z:-5.9,yaw:-.12},
+ {kind:'crate',x:-2.7,z:4.9,yaw:.12},{kind:'crate',x:-4.8,z:9.6,yaw:.27},
+ {kind:'crate',x:-8.6,z:2.1,yaw:-.18},{kind:'crate',x:9.5,z:10.1,yaw:.22},
+ {kind:'crate',x:14.5,z:11.2,yaw:-.16},
+ {kind:'barrel',x:-13.5,z:-6.9,yaw:0},{kind:'barrel',x:3.9,z:-6.2,yaw:0},
+ {kind:'barrel',x:6.4,z:-5.6,yaw:0},{kind:'barrel',x:-3.8,z:4.6,yaw:0},
+ {kind:'barrel',x:2.6,z:4.0,yaw:0},{kind:'barrel',x:5.4,z:9.0,yaw:0},
+ {kind:'barrel',x:10.1,z:11.3,yaw:0},{kind:'barrel',x:15.5,z:8.7,yaw:0}
+];
 export function timberLayout(){
  const blocks:ArenaBlock[]=[],decor:ArenaDecoration[]=[];
  const wood=[0x94613a,0xa57346,0xb58150,0x885738,0xc18d58],dark=0x60412b,roof=0x75462f;
@@ -139,10 +157,10 @@ export function timberLayout(){
   const y=terrainHeight(x,z),p=v(x,y+h/2,z),size=v(w,h,d),q=yaw(angle);
   collider(p,v(w*.82,h*.88,d*.82),false,q);visual('rock',p,size,0x92908a,q);
  };
- for(const [x,z,w,h,d,a] of [[-1.6,2.9,2.1,2.4,2.1,.2],[-3.1,3.7,1.7,1.45,1.9,-.3],[-.2,4,1.9,1.9,1.9,.5],[-1.4,4.6,1.6,.88,1.3,.2],[-2.2,2.1,1.8,3.3,1.6,-.2],[5.3,8.4,1.9,1.35,1.8,.4]])rock(x,z,w,h,d,a);
+ for(const [x,z,w,h,d,a] of [[-1.6,2.9,2.1,2.9,2.1,.2],[-2.5,3.7,1.7,1.45,1.9,-.3],[.1,3.6,2.1,2.2,1.9,.5],[-1.1,4.5,1.7,1.12,1.4,.2],[-.5,2.1,2.1,3.6,1.9,-.2],[1.2,4.3,1.5,1.25,1.4,.16],[.8,2.2,1.4,2.5,1.5,.4],[3.5,8.8,1.6,1.5,1.6,.3],[4.5,9.2,1.3,.9,1.3,-.25],[3.2,9.8,1.25,.65,1.2,.2],[6.4,6.4,1.3,.65,1.2,.5]])rock(x,z,w,h,d,a);
  // Natural cliff silhouettes wrap around the fort rather than forming
  // a second rectangular wall. They also reserve future mine/waterfall art.
- for(const [x,z,w,h,d,a] of [[-18,-10,3.8,5.3,4,.2],[-16.5,-14,4.1,6.2,4,-.3],[-12.8,-17.5,4.3,4.6,3,.3],[16.9,-13,4,5.3,4,-.1],[18.4,-8.5,2.7,4.5,4,.2],[18.2,7.8,3.4,4.0,4,.4],[-18.4,9.3,3.2,3.3,2.8,.1],[-18.8,12.5,2.1,2.5,2.7,.1],[18,18,3.8,2.6,3,.3],[-17.7,18.1,3.4,2.1,3,-.4]])rock(x,z,w,h,d,a);
+ for(const [x,z,w,h,d,a] of [[-18,-10,3.8,5.3,4,.2],[-16.5,-14,4.1,6.2,4,-.3],[-12.8,-17.5,4.3,4.6,3,.3],[16.9,-13,4,5.3,4,-.1],[18.4,-8.5,2.7,4.5,4,.2],[-18.4,9.3,3.2,3.3,2.8,.1],[-18.8,12.5,2.1,2.5,2.7,.1],[18,18,3.8,2.6,3,.3],[-17.7,18.1,3.4,2.1,3,-.4]])rock(x,z,w,h,d,a);
  // Waterfall head: simple turquoise face, not flowing water or gameplay.
  box(-18.05,1.18,creekCenter(-18.05),1.9,3.0,.07,0x72aeb7);
  // Physical bridge decks span the cut channel. Small smooth approaches
@@ -157,16 +175,52 @@ export function timberLayout(){
   for(const z of [12.025,17.975])bridge(v(x,-.06,z),v(BRIDGE_WIDTH,.20,len),pitch(z<15?-a:a));
   for(const dx of [-1.4,1.4])box(x+dx,-.20,15,.20,.16,5.3,dark);
  }
- // Recognizable workshop and camp footprints, both facing the clearing.
- for(const x of [-14.6,-11.4])for(const z of [8.8,11.0])block(v(x,1.25,z),v(.27,2.5,.27),dark);
- for(const side of [-1,1])box(-13,2.76,9.9+side*.85,4.2,.22,2.0,roof,pitch(side*.30));
- for(const x of [10.5,14])for(const z of [9.5,12])block(v(x,1.15,z),v(.18,2.3,.18),dark);
- box(12.25,2.45,10.75,4.1,.20,3.2,0xa54e3e);
- // Mine mouth is a visual dark opening between solid side rocks; no cave yet.
- rock(17.2,-2.5,2.5,3.8,2.0,.2);rock(17.2,1.2,2.8,4.1,2.2,-.25);
- box(17.3,3.15,-.65,1.0,.6,3.3,dark);
- box(17.6,1.55,-.65,.15,3.1,2.6,0x302a25);
- collider(v(17.6,1.55,-.65),v(.25,3.1,2.6));
+ // Reference foreground: open wood shed with gabled roof and stored logs,
+ // red supply canopy to the right, and an actual recessed mine mouth.
+ const shed=LANDMARKS.workshop;
+ for(const dx of [-1.9,1.9])for(const dz of [-1.45,1.45]){
+  block(v(shed.x+dx,1.35,shed.z+dz),v(.27,2.7,.27),dark);
+ }
+ for(const dz of [-1.45,1.45])box(shed.x,2.62,shed.z+dz,4.15,.22,.25,dark);
+ for(const side of [-1,1])box(shed.x,2.97,shed.z+side*.88,4.6,.20,2.02,roof,pitch(side*.39));
+ // Back wall only: accessible from the yard.
+ block(v(shed.x,1.25,shed.z-1.48),v(3.9,2.5,.15),wood[1]);
+ const logStack=(x:number,z:number,length:number,r:number)=>{
+  const q={x:Math.SQRT1_2,y:0,z:0,w:Math.SQRT1_2};
+  for(const [dx,h] of [[-2*r,r],[0,r],[2*r,r],[-r,r+Math.sqrt(3)*r],[r,r+Math.sqrt(3)*r]]){
+   visual('cylinder',v(x+dx,h+terrainHeight(x,z),z),v(r*2,length,r*2),wood[1],q);
+   visual('cylinder',v(x+dx,h+terrainHeight(x,z),z+length/2+.006),v(r*1.82,.012,r*1.82),0xd6b17c,q);
+  }
+  collider(v(x,terrainHeight(x,z)+r*1.35,z),v(r*6,r*2.7,length));
+ };
+ logStack(shed.x+.7,shed.z-.25,1.35,.22);
+ logStack(-7.3,8.0,1.3,.22);
+ const camp=LANDMARKS.camp;
+ for(const dx of [-1.85,1.85])for(const dz of [-1.35,1.35])block(v(camp.x+dx,1.35,camp.z+dz),v(.18,2.7,.18),dark);
+ for(const side of [-1,1])box(camp.x,2.96,camp.z+side*.72,4.15,.10,1.62,0xa54e3e,pitch(side*.32));
+ block(v(camp.x,.68,camp.z-.50),v(2.7,.16,.85),wood[2],true);
+ for(const dx of [-1.1,1.1])for(const dz of [-.78,-.22])box(camp.x+dx,.30,camp.z+dz,.13,.60,.13,dark);
+ // Mine faces the foreground. Walk-in alcove (2.55m wide, 3m deep)
+ // has a real roof and side/back colliders, never a solid black front wall.
+ const mine=LANDMARKS.mine,mx=mine.x,mz=mine.z;
+ for(const side of [-1,1]){
+  const x=mx+side*1.65;
+  block(v(x,1.7,mz),v(.78,3.4,3.7),0x777e7a);
+  for(const dz of [-1.3,.2,1.6])visual('rock',v(x,1.55,mz+dz),v(1.05,3.6,1.8),0x92908a,yaw(side*.13));
+  box(mx+side*1.28,1.48,mz+1.9,.25,2.96,.32,dark);
+  box(mx+side*1.32,1.95,mz+2.10,.15,.22,.15,0xd49448);
+ }
+ block(v(mx,1.65,mz-1.85),v(3.1,3.3,.32),0x302a25);
+ block(v(mx,3.24,mz),v(4.0,.48,3.85),0x777e7a);
+ for(const dx of [-1.35,0,1.35])visual('rock',v(mx+dx,3.66,mz-.15),v(1.65,1.1,3.7),0x92908a,yaw(dx*.12));
+ box(mx,3.03,mz+1.9,3.1,.28,.35,dark);
+ // Reference crane footprint only, no revived swing-ram or new trap.
+ const crane=LANDMARKS.crane;
+ block(v(crane.x,1.9,crane.z),v(.36,3.8,.36),dark);
+ box(crane.x+1.12,3.65,crane.z,2.6,.30,.34,wood[1]);
+ box(crane.x+.65,2.85,crane.z,.18,1.7,.18,dark,{x:0,y:0,z:-.37,w:Math.sqrt(1-.37*.37)});
+ box(crane.x+2.17,2.78,crane.z,.04,1.46,.04,0x927c58);
+ visual('rock',v(crane.x+2.17,1.86,crane.z),v(.95,1.02,.93),0x92908a);
  // Forest backdrop with irregular depth, height and spacing. Trees beyond
  // the playable slab are scenery only; near silhouettes follow the terrain.
  let seed=8147;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -185,6 +239,8 @@ export function timberLayout(){
   visual('cylinder',v(-8,dy,-5.5+dz),v(.65,2.4,.65),wood[1],q);
  }
  collider(v(-8,.63,-5.5),v(2.4,1.25,1.4));
+ // Front timber reserve from the reference, separate from the trap.
+ logStack(3.7,18.75,1.65,.24);
  return {blocks,decor};
 }
 export const TIMBER=timberLayout();
