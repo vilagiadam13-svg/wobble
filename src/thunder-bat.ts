@@ -20,7 +20,7 @@ export class ThunderBat{
  constructor(lab:RagdollLab,owner:number){
   this.lab=lab;this.owner=owner;lab.enableWeaponWrist(owner);this.hand=lab.get('right hand',owner);
   const p=this.hand.body.translation();
-  this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(mulQ(this.hand.body.rotation(),GRIP_ROTATION)).setGravityScale(1).setLinearDamping(.18).setAngularDamping(.75).setCcdEnabled(true).setAdditionalSolverIterations(4));
+  this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(mulQ(this.hand.body.rotation(),GRIP_ROTATION)).setGravityScale(1).setLinearDamping(.18).setAngularDamping(2.4).setCcdEnabled(true).setAdditionalSolverIterations(4));
   const bit=1<<owner;
   // Two solid colliders; only the distal barrel can score attack damage.
   const groups=(bit<<16)|(0xffff^bit),radius=.102*BAT_SCALE;
@@ -52,6 +52,18 @@ export class ThunderBat{
   const local=rotate(delta,inv(frame)),inertia=this.body.principalInertia();
   const impulse=cap(rotate(v(local.x*inertia.x,local.y*inertia.y,local.z*inertia.z),frame),powerSwing?2.0*strength:attack?1.4*strength:.65*strength);
   this.body.applyTorqueImpulse(impulse,true);torso.body.applyTorqueImpulse(mul(impulse,-1),true);
+ }
+ // Dissipate excess angular motion in the bat's inertia frame, rather than
+ // snapping its pose or letting the low-inertia shaft whip uncontrollably.
+ brakeSwing(strength:number){
+  if(!this.joint)return;
+  const omega=this.body.angvel(),speed=norm(omega);
+  if(speed<=30)return;
+  const delta=mul(omega,(30-speed)/speed);
+  const frame=mulQ(this.body.rotation(),this.body.principalInertiaLocalFrame()),local=rotate(delta,inv(frame)),inertia=this.body.principalInertia();
+  const impulse=cap(rotate(v(local.x*inertia.x,local.y*inertia.y,local.z*inertia.z),frame),3.0*strength);
+  this.body.applyTorqueImpulse(impulse,true);
+  this.lab.get('torso',this.owner).body.applyTorqueImpulse(mul(impulse,-1),true);
  }
  contactMotion(part:Part){
   const origin=this.body.translation(),axis=this.axis,p=part.body.translation(),delta=sub(p,origin);
