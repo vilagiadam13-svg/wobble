@@ -41,14 +41,14 @@ export class BoxingMatch{
    if(j===null||!c||c.state!=='balancing'||held===i||c.tiltDegrees>55){f.action='down';f.defense=0;f.phase=0;f.countering=false;continue;}
    const torso=this.lab.get('torso',i),p=torso.body.translation(),enemy=this.lab.get('torso',j),q=enemy.body.translation(),d=Math.hypot(q.x-p.x,q.z-p.z),dir=flat(sub(q,p));
    const facing=flat(rotate(v(0,0,1),torso.body.rotation()));
-   if(d>1.38||dot(dir,facing)<.45){f.phase=0;f.defense=0;f.countering=false;f.action='approach';continue;}
+   if(d>1.38||dot(dir,facing)<.45){f.phase=i%2?-.23:0;f.defense=0;f.countering=false;f.action='approach';continue;}
    const threat=snapshot[j],incoming=this.lab.get(threat.side?'right hand':'left hand',j);
    const incomingPos=incoming.body.translation(),toMe=sub(p,incomingPos),gap=len(toMe);
    const closing=gap>1e-6?dot(sub(incoming.body.linvel(),torso.body.linvel()),mul(toMe,1/gap)):0;
    // Alternate defense choices deterministically, with a reaction threshold and
    // refractory interval so two fighters cannot remain in permanent guard.
-   if(f.defense<=0&&f.defenseCooldown<=0&&!f.countering&&!snapshot[i].striking&&threat.striking&&threat.serial!==f.seenThreat&&gap<1.10&&closing>.40){
-    f.seenThreat=threat.serial;f.defense=.24;f.defenseCooldown=1.10;
+   if(f.defense<=0&&f.defenseCooldown<=0&&!f.countering&&threat.striking&&threat.serial!==f.seenThreat&&gap<1.20&&closing>.25){
+    f.seenThreat=threat.serial;f.defense=.30;f.defenseCooldown=1.25;
     f.action=(threat.serial+i)%3===1?'dodge':'block';f.dodgeSign=(threat.side?1:-1);
     f.phase=0;f.hit=false;this.defensiveReactions++;
    }
