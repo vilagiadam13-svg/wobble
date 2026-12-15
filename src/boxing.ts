@@ -273,6 +273,7 @@ export class BoxingMatch{
    const axis=this.driveBatArm(bat,torso,forward,yaw,.68+.17*Math.sin(Math.PI*u),.02+.08*Math.sin(Math.PI*u),strength,true);
    // Orientation assist is secondary to the proximal arm drive.
    bat.steer(add(axis,v(0,.12,0)),strength*.85,true,v(0,yawRate*.65,0));
+   bat.brakeSwing(strength);
    f.striking=f.phase<wind+fire+.08&&!f.hit&&d>.58;
    f.action=f.striking?'strike':'recover';
    if(f.striking&&f.cooldown<=0)for(let k=0;k<this.fighters.length;k++)if(k!==i&&this.alive(k))for(const part of this.lab.units[k].values()){
