@@ -120,9 +120,11 @@ export function makeLogGeometry(){
 }
 function log(){return makeLogGeometry();}
 function fragment(){const b=new Builder();b.box(0,0,0,.94,.96,.94,0x96643e);for(const s of [-1,1]){b.box(0,0,s*.48,.96,.94,.035,0xc08b56);b.box(s*.48,0,0,.035,.94,.96,0xab7747);b.box(0,s*.48,0,.94,.035,.94,0xc99a65);}return b.finish();}
-type ModelKind=PropKind|'log'|'fragment';
+function ram(){const g=makeLogGeometry();g.rotateZ(Math.PI/2);g.computeBoundingBox();g.computeBoundingSphere();return g;}
+function lever(){const b=new Builder();b.box(0,-.045,0,.49,.87,.49,0x64513d);b.box(0,.39,0,.94,.22,.94,0xb84937);return b.finish();}
+type ModelKind=PropKind|'log'|'fragment'|'ram'|'lever';
 const cache=new Map<ModelKind,THREE.BufferGeometry>();
 export function makeArenaProp(kind:ModelKind){
- let g=cache.get(kind);if(!g){g=kind==='barrel'?barrel():kind==='crate'?crate():kind==='log'?log():kind==='fragment'?fragment():stone();cache.set(kind,g);}
+ let g=cache.get(kind);if(!g){g=kind==='barrel'?barrel():kind==='crate'?crate():kind==='log'?log():kind==='fragment'?fragment():kind==='ram'?ram():kind==='lever'?lever():stone();cache.set(kind,g);}
  const m=new THREE.Mesh(g,material);m.name='arena-'+kind;m.castShadow=true;m.receiveShadow=true;return m;
 }
