@@ -8,7 +8,7 @@ import {makeThunderBat} from './thunder-bat-model.ts';
 import {makeArenaProp} from './arena-prop-models.ts';
 import {SandboxPreview} from './sandbox-preview.ts';
 import {placementStatus,type CatalogKind} from './sandbox-catalog.ts';
-import {MAX_DUMMIES,MAX_PROPS,MAX_WEAPON_SLOTS,v,snapshot,type RagdollLab,type Part,type Form,type V} from './ragdoll.ts';
+import {MAX_DUMMIES,MAX_PROPS,MAX_WEAPON_SLOTS,TEAM_COLORS,v,snapshot,type RagdollLab,type Part,type Form,type V} from './ragdoll.ts';
 type Pick={part:Part;point:THREE.Vector3;label:string};
 type Events={begin:(h:Pick)=>boolean;move:(p:V,n:V|null)=>void;end:()=>void;goal:(p:V)=>void;rotate:(axis:V,angle:number)=>void;activate:()=>void;detach:()=>void;place:(point:V,yaw:number)=>void;cancelPlacement:()=>void;placementHint:(reason:string|null)=>void};
 export class RagdollView{
@@ -18,6 +18,7 @@ export class RagdollView{
  private batches:Record<Form,THREE.InstancedMesh>;private armJoints:THREE.InstancedMesh;
  private anchorA=new THREE.Vector3();private anchorB=new THREE.Vector3();private anchorQ=new THREE.Quaternion();private anchorQ2=new THREE.Quaternion();private lookup:Record<Form,Part[]>={box:[],ball:[],capsule:[],cylinder:[]};
  private tmp=new THREE.Object3D();private q=new THREE.Quaternion();private color=new THREE.Color();
+ private partColor(lab:RagdollLab,p:Part,selected:boolean){if(selected)return this.color.setHex(0xf8dd95);const team=lab.team(p.unit);if(!team)return this.color.setHex(p.def.color);const skin=p.def.name==='head'||p.def.name.endsWith('hand'),shade=skin?(team==='red'?0xe6a28d:0x9abbe1):p.def.name==='pelvis'?(team==='red'?0x9b3735:0x315c9e):(team==='red'?0xc34e46:0x4d83cb);return this.color.setHex(shade);}
  private dots:THREE.InstancedMesh;private jointPicks:Pick[]=[];private floor:THREE.Mesh;
  private debug=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({vertexColors:true,depthTest:false,transparent:true,opacity:.8}));
  private rays=new THREE.Raycaster();private pointer=new THREE.Vector2();private plane=new THREE.Plane();private planeOrigin=new THREE.Vector3();private planeNormal=new THREE.Vector3();private client=new THREE.Vector2();private held:number|null=null;private selected:Part|null=null;private lab:RagdollLab|null=null;
@@ -114,7 +115,7 @@ export class RagdollView{
   let mesh=this.propMeshes.get(part);if(!mesh){mesh=makeArenaProp(part.def.name==='Barrel'?'barrel':part.def.name==='Crate'?'crate':'block');this.propMeshes.set(part,mesh);this.scene.add(mesh);}
   const a=part.previous,b=part.current;mesh.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);mesh.quaternion.copy(a.q).slerp(this.q.copy(b.q),alpha);mesh.scale.copy(part.def.size);mesh.updateMatrixWorld(true);
  }
- for(const p of lab.parts){const a=p.previous,b=p.current,d=p.def;this.tmp.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);this.tmp.quaternion.copy(a.q).slerp(this.q.copy(b.q),alpha);if(d.name==='head'){const e=this.eyes[p.unit];e.visible=true;e.position.copy(this.tmp.position);e.quaternion.copy(this.tmp.quaternion);e.scale.setScalar(d.size.x/.5);const face=lab.faces.get(p.unit);if(face){const dead=lab.limpUnits.has(p.unit),open=blink(face.age,face.style,dead),look=eyeLook(face.age,face.style,face.x,face.y);for(let k=0;k<2;k++){const eye=e.children[k],s=face.style.eyes[k],pupil=eye.children[1];eye.scale.set(s,s*open,s);pupil.scale.set(.034*face.style.pupils[k],.042*face.style.pupils[k],.016);pupil.position.set(.033*look.x,.032*look.y,.038-.008*(look.x*look.x+look.y*look.y));pupil.visible=open>.22;}}this.bars[p.unit].group.position.copy(this.tmp.position).add(new THREE.Vector3(0,d.size.y*.5+.20,0));}if(d.form==='capsule')this.tmp.scale.set(d.size.x,d.size.y/2.5,d.size.z);else this.tmp.scale.copy(d.size);this.tmp.updateMatrix();const list=this.lookup[d.form],m=this.batches[d.form],i=list.length;list.push(p);m.setMatrixAt(i,this.tmp.matrix);if(colorDirty)m.setColorAt(i,this.color.setHex(p===this.selected?0xf8dd95:d.color));}
+ for(const p of lab.parts){const a=p.previous,b=p.current,d=p.def;this.tmp.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);this.tmp.quaternion.copy(a.q).slerp(this.q.copy(b.q),alpha);if(d.name==='head'){const e=this.eyes[p.unit];e.visible=true;e.position.copy(this.tmp.position);e.quaternion.copy(this.tmp.quaternion);e.scale.setScalar(d.size.x/.5);const face=lab.faces.get(p.unit);if(face){const dead=lab.limpUnits.has(p.unit),open=blink(face.age,face.style,dead),look=eyeLook(face.age,face.style,face.x,face.y);for(let k=0;k<2;k++){const eye=e.children[k],s=face.style.eyes[k],pupil=eye.children[1];eye.scale.set(s,s*open,s);pupil.scale.set(.034*face.style.pupils[k],.042*face.style.pupils[k],.016);pupil.position.set(.033*look.x,.032*look.y,.038-.008*(look.x*look.x+look.y*look.y));pupil.visible=open>.22;}}this.bars[p.unit].group.position.copy(this.tmp.position).add(new THREE.Vector3(0,d.size.y*.5+.20,0));const team=lab.team(p.unit);(this.bars[p.unit].fill.material as THREE.MeshBasicMaterial).color.setHex(team?TEAM_COLORS[team]:p.unit%2?0xd55444:0x367dd5);}if(d.form==='capsule')this.tmp.scale.set(d.size.x,d.size.y/2.5,d.size.z);else this.tmp.scale.copy(d.size);this.tmp.updateMatrix();const list=this.lookup[d.form],m=this.batches[d.form],i=list.length;list.push(p);m.setMatrixAt(i,this.tmp.matrix);if(colorDirty)m.setColorAt(i,this.partColor(lab,p,p===this.selected));}
  for(const k of Object.keys(this.batches) as Form[]){const m=this.batches[k];m.count=this.lookup[k].length;m.instanceMatrix.needsUpdate=true;if(colorDirty&&m.instanceColor)m.instanceColor.needsUpdate=true;m.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,3,0),100);}
  // Render small joint sockets at interpolated physical anchors. Purely visual.
  let jointCount=0;
@@ -135,7 +136,7 @@ export class RagdollView{
   }
   const radius=shoulder?Math.max(.102,j.b.def.size.x*.55):elbow?Math.min(j.a.def.size.x,j.b.def.size.x)*.50:Math.min(j.a.def.size.x,j.b.def.size.x)*.43;
   this.tmp.scale.setScalar(radius);this.tmp.quaternion.identity();this.tmp.updateMatrix();this.armJoints.setMatrixAt(jointCount,this.tmp.matrix);
-  this.armJoints.setColorAt(jointCount++,this.color.setHex(j.b===this.selected||j.a===this.selected?0xf8dd95:j.b.def.color));
+  this.armJoints.setColorAt(jointCount++,this.partColor(lab,j.b,j.b===this.selected||j.a===this.selected));
  }
  this.armJoints.count=jointCount;this.armJoints.instanceMatrix.needsUpdate=true;if(this.armJoints.instanceColor)this.armJoints.instanceColor.needsUpdate=true;
  this.lastParts=lab.parts[0]??null;this.lastCount=lab.parts.length+lab.props.length;this.lastSelected=this.selected;
