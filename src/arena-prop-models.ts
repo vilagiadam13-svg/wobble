@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import type {PropKind} from './ragdoll.ts';
+import {cratePanels,type CratePanel} from './crate-shell.ts';
 
 // Original, texture-free low-poly models. Each is a single draw call with
 // baked vertex colours, fitting the same unit envelope as its rigid body.
@@ -42,24 +43,30 @@ function barrel(){
  }
  return b.finish();
 }
-function crate(){
- const b=new Builder();b.box(0,0,0,.91,.91,.91,0x66442d);
- for(let i=0;i<5;i++){
-  const k=-.36+i*.18,c=palette[(i+2)%palette.length];
-  for(const sign of [-1,1]){
-   b.box(k,0,sign*.463,.174,.91,.035,c);b.box(sign*.463,0,k,.035,.91,.174,palette[i%6]);b.box(k,sign*.463,0,.174,.035,.91,c);
-  }
+// Each panel is built as a real thin shell; frame ends meet instead of
+// sharing the same exterior plane. Rivets sit above the frame surface.
+function panelMesh(p:CratePanel){
+ const b=new Builder(),{x:w,y:h,z:t}=p.size;
+ const frame=Math.min(w,h)*.115,base=t*.68,trim=t*.32;
+ for(let i=0;i<5;i++){const dx=w/5;b.box(-w/2+dx*(i+.5),0,-trim/2,dx-.003*w,h,base,palette[(i+p.face)%palette.length]);}
+ for(const s of [-1,1]){
+  b.box(s*(w-frame)/2,0,base/2,frame,h,trim,0xc69458);
+  b.box(0,s*(h-frame)/2,base/2,w-2*frame,frame,trim,0xb78046);
  }
- for(const sign of [-1,1]){
-  for(const k of [-.435,.435]){
-   b.box(k,0,sign*.480,.12,.99,.04,0xc69458);b.box(0,k,sign*.480,.99,.12,.04,0xb78046);
-   b.box(sign*.480,k,0,.04,.12,.99,0xb78046);b.box(sign*.480,0,k,.04,.99,.12,0xc69458);
-   b.box(k,sign*.48,0,.12,.04,.99,0xc69458);
-  }
-  b.box(0,0,sign*.48,.105,1.08,.035,0x9c6638,sign*.7854);
-  for(const x of [-.435,.435])for(const y of [-.435,.435])b.add(new THREE.IcosahedronGeometry(.023,0),0x53514b,[x,y,sign*.487]);
- }
- return b.finish();
+ const dx=w-2*frame,dy=h-2*frame,angle=Math.atan2(dy,dx);
+ b.box(0,0,base/2,Math.min(w,h)*.083,Math.hypot(dx,dy)-Math.min(w,h)*.10,trim*.92,0xa46b3c,-angle+Math.PI/2);
+ for(const x of [-1,1])for(const y of [-1,1])
+  b.add(new THREE.IcosahedronGeometry(Math.min(w,h)*.016,0),0x53514b,[x*(w-frame)/2,y*(h-frame)/2,t/2+.006*Math.min(w,h)]);
+ const g=b.finish();g.applyQuaternion(new THREE.Quaternion(p.q.x,p.q.y,p.q.z,p.q.w));g.translate(p.p.x,p.p.y,p.p.z);return g;
+}
+function shellGeometry(panels:CratePanel[]){
+ const pieces=panels.map(panelMesh),g=mergeGeometries(pieces);
+ for(const p of pieces)p.dispose();if(!g)throw Error('Crate shell merge failed');
+ g.computeBoundingBox();g.computeBoundingSphere();return g;
+}
+function crate(){return shellGeometry(cratePanels({x:1,y:1,z:1}));}
+export function makeCrateFragment(panels:CratePanel[]){
+ const m=new THREE.Mesh(shellGeometry(panels),material);m.castShadow=true;m.receiveShadow=true;m.name='crate-fragment';return m;
 }
 function stone(){
  const b=new Builder();
