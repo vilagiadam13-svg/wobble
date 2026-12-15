@@ -4,7 +4,7 @@ import {add,sub,mul,v,rotate,snapshot,mulQ,inv,type V,type Pose,type RagdollLab,
 export const BAT_SCALE=.82;
 export const BAT_BARREL_MASS=.62,BAT_GRIP_MASS=.22;
 export const BAT_RETREAT_DISTANCE=1.38,BAT_APPROACH_DISTANCE=1.90;
-export const RECHARGE_TICKS=120;
+export const RECHARGE_TICKS=240;
 export const GRIP_ROTATION={x:Math.SQRT1_2,y:0,z:0,w:Math.SQRT1_2};
 export const STRIKE_MIN=.54*BAT_SCALE,STRIKE_MAX=1.457*BAT_SCALE;
 export const electricKnockback=(impulse:number)=>2*Math.min(290,200+impulse*4);
