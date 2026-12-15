@@ -101,7 +101,21 @@ export class RagdollLab{
  addDummyAt(position:V,yaw=0,variationSeed?:number,team?:Team){
   if(this.dummyCount>=MAX_DUMMIES||!Number.isFinite(position.x)||!Number.isFinite(position.z))return null;
   const slot=this.units.findIndex(m=>m.size===0),i=slot<0?this.units.length:slot;
-  const id=this.spawn('standing',position.x,position.z,i,variationSeed,yaw);if(team)this.teams.set(id,team);return id;
+  const id=this.spawn('standing',position.x,position.z,i,variationSeed,yaw,Math.max(0,position.y||0));if(team)this.teams.set(id,team);return id;
+ }
+ // A small equal-and-opposite separation impulse on nearby living rigs.
+ // All body segments receive the same velocity delta to avoid tearing joints.
+ spreadSpawn(unit:number){
+  const rig=this.units[unit];if(!rig?.size)return;
+  const centre=this.get('pelvis',unit).body.translation(),mass=[...rig.values()].reduce((s,p)=>s+p.body.mass(),0);
+  let nearest:Map<string,Part>|null=null,delta=v(0,0,0),distance=1.18;
+  for(let i=0;i<this.units.length;i++){if(i===unit||this.limpUnits.has(i))continue;const other=this.units[i],p=other?.get('pelvis')?.body.translation();if(!p||Math.abs(p.y-centre.y)>.45)continue;
+   const d=v(centre.x-p.x,0,centre.z-p.z),n=Math.hypot(d.x,d.z);if(n>.001&&n<distance){nearest=other;delta=d;distance=n;}
+  }
+  if(!nearest)return;
+  const otherMass=[...nearest.values()].reduce((s,p)=>s+p.body.mass(),0),j=mul(delta,Math.min(mass,otherMass)*.18/distance);
+  for(const p of rig.values())p.body.applyImpulse(mul(j,p.body.mass()/mass),true);
+  for(const p of nearest.values())p.body.applyImpulse(mul(j,-p.body.mass()/otherMass),true);
  }
  addDummy(mode:DropPose='upright',safe=false,variationSeed?:number){
   if(this.dummyCount>=MAX_DUMMIES)return null;
@@ -123,10 +137,10 @@ export class RagdollLab{
   for(const p of map.values()){this.rigOwners.delete(p.collider.handle);this.world.removeRigidBody(p.body);}
   map.clear();this.teams.delete(unit);this.faces.delete(unit);this.limpUnits.delete(unit);this.measure();return true;
  }
- private spawn(mode:DropPose,x:number,z:number,unit=this.units.length,variationSeed?:number,yaw=0){
+ private spawn(mode:DropPose,x:number,z:number,unit=this.units.length,variationSeed?:number,yaw=0,heightOffset=0){
   const style=personality(variationSeed??unit*1013+42);this.faces.set(unit,{style,age:0,x:0,y:0});
   const map=new Map<string,Part>();this.units[unit]=map;this.limpUnits.delete(unit);
-  const a=mode==='side'?rad(75):0,q:Q=mulQ({x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)},{x:0,y:0,z:Math.sin(a/2),w:Math.cos(a/2)}),center=v(0,1.22,0),target=v(x,mode==='side'?2.5:mode==='standing'?1.23:1.55,z);
+  const a=mode==='side'?rad(75):0,q:Q=mulQ({x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)},{x:0,y:0,z:Math.sin(a/2),w:Math.cos(a/2)}),center=v(0,1.22,0),target=v(x,heightOffset+(mode==='side'?2.5:mode==='standing'?1.23:1.55),z);
   for(const base of parts){const def=variationSeed===undefined?base:variedPart(base,style);const p=add(target,rotate(sub(def.at,center),q));const b=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setLinearDamping(.08).setAngularDamping(.28).setAdditionalSolverIterations(4));if(def.name==='head')b.enableCcd(true);const s=def.size,desc=def.form==='ball'?RAPIER.ColliderDesc.ball(s.x/2):def.form==='capsule'?RAPIER.ColliderDesc.capsule((s.y-s.x)/2,s.x/2):RAPIER.ColliderDesc.cuboid(s.x/2,s.y/2,s.z/2);const collider=this.world.createCollider(desc.setCollisionGroups((rigCollisionBit(unit)<<16)|0xffff).setMass(def.mass).setFriction(def.name.endsWith('foot')?.85:.55).setRestitution(.03),b);const pose=snapshot(b),part={def,body:b,collider,previous:pose,current:pose,unit};this.parts.push(part);map.set(def.name,part);this.rigOwners.set(collider.handle,unit);}
   for(const def of joints){const a=map.get(def.parent)!,b=map.get(def.child)!,la=sub(def.at,a.def.at),lb=sub(def.at,b.def.at),desc=def.limits?RAPIER.JointData.revolute(la,lb,v(1,0,0)):RAPIER.JointData.spherical(la,lb),joint=this.world.createImpulseJoint(desc,a.body,b.body,true);joint.setContactsEnabled(adjacentContacts(def.name));if(def.limits)(joint as RAPIER.RevoluteImpulseJoint).setLimits(...def.limits);const c={def,a,b,la,lb,joint};this.joints.push(c);if(def.name==='neck'){setNeck(joint);this.necks.push(c);}}
   if(mode==='upright'){const p=map.get('torso')!;p.body.applyImpulse(v(0,0,p.def.mass*.65),true);}this.measure();return unit;
