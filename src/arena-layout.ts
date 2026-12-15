@@ -68,30 +68,57 @@ export function timberLayout(){
   box(x,deck-.55,z+a+.20,.83,1.3,.06,0x416eb5);
   if(main){box(x,top+2.1,z,.075,.9,.075,dark);box(x+.40,top+2.4,z,.85,.35,.05,0x416eb5);}
  };
+ // Reference asymmetry: two rear gate towers, an isolated foreground
+ // left lookout and a right lookout terminating the long raised gallery.
  tower(-7.3,-12.1,3.25,3.35,true);tower(7.3,-12.1,3.25,3.35,true);
- tower(-16.1,5.6,2.7,2.65,false);tower(16.1,3.7,2.7,2.65,false);
- // Two connected elevated wings with diagonal wall-following decks.
- for(const side of [-1,1]){
-  const pts=[[side*7.3,-12.1],[side*12.1,-10],[side*15.3,-6.8]];
-  for(let i=1;i<pts.length;i++){
-   const [ax,az]=pts[i-1],[bx,bz]=pts[i],dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz),q=yaw(Math.atan2(dx,dz)),nx=dz/len,nz=-dx/len;
-   segment(ax,az,bx,bz,3.12,.26,2.55,wood[2],true,true);
-   const n=Math.ceil(len/.30);
-   for(let j=0;j<n;j++){const t=(j+.5)/n;box(ax+dx*t,3.265,az+dz*t,2.55,.03,len/n-.008,wood[j%5],q);}
-   for(const t of [.18,.52,.86])for(const k of [-1,1]){
-    const x=ax+dx*t+nx*k*1.04,z=az+dz*t+nz*k*1.04;
-    box(x,1.48,z,.24,2.96,.24,dark);collider(v(x,1.48,z),v(.24,2.96,.24));
-    box(x,3.69,z,.14,.88,.14,dark);
+ tower(-16.1,5.6,2.7,2.65,false);tower(16.1,3.7,3.25,2.65,false);
+ // Each path is specified by its actual deck top endpoints. Rotate slope
+ // around local X, then yaw into the plan direction. No separate invisible
+ // staircase: the blockout mesh and collision use the same transform.
+ const gallery=(a:V,b:V,width:number,posts=true)=>{
+  const dx=b.x-a.x,dz=b.z-a.z,run=Math.hypot(dx,dz),dy=b.y-a.y,len=Math.hypot(run,dy),angle=-Math.atan2(dy,run),heading=Math.atan2(dx,dz);
+  const c=Math.cos(heading/2),s=Math.sin(heading/2),u=Math.sin(angle/2),w=Math.cos(angle/2);
+  const q={x:c*u,y:s*w,z:-s*u,w:c*w},nx=dz/run,nz=-dx/run,normal=v(Math.sin(heading)*Math.sin(-angle),Math.cos(angle),Math.cos(heading)*Math.sin(-angle));
+  // Local upward normal after yaw * pitch.
+  normal.x=Math.sin(heading)*Math.sin(angle);normal.z=Math.cos(heading)*Math.sin(angle);
+  const p=v((a.x+b.x)/2-normal.x*.13,(a.y+b.y)/2-normal.y*.13,(a.z+b.z)/2-normal.z*.13);
+  const size=v(width,.26,len);collider(p,size,true,q);visual('box',p,size,wood[2],q);
+  const n=Math.ceil(len/.31);
+  for(let i=0;i<n;i++){const t=(i+.5)/n;box(a.x+dx*t+normal.x*.016,a.y+dy*t+normal.y*.016,a.z+dz*t+normal.z*.016,width,.032,len/n-.008,wood[i%5],q);}
+  for(const k of [-1,1]){
+   const ox=nx*k*(width/2-.13),oz=nz*k*(width/2-.13);
+   if(posts)for(const t of [.18,.52,.86]){
+    const x=a.x+dx*t+ox,z=a.z+dz*t+oz,top=a.y+dy*t-.26;
+    if(top>.25){box(x,top/2,z,.24,top,.24,dark);collider(v(x,top/2,z),v(.24,top,.24));}
+    box(x,a.y+dy*t+.43,z,.14,.86,.14,dark);
    }
-   for(const k of [-1,1])segment(ax+nx*k*1.13,az+nz*k*1.13,bx+nx*k*1.13,bz+nz*k*1.13,4.02,.12,.15,dark,false);
+   const rail=v((a.x+b.x)/2+ox,(a.y+b.y)/2+.82,(a.z+b.z)/2+oz);
+   visual('box',rail,v(.14,.12,len),dark,q);
   }
-  // Real continuous access ramp; visible planks suggest steps without
-  // creating ankle-catching stair colliders at this blockout stage.
-  const x=side*15.3,back=-6.8,front=.3,run=front-back,a=Math.atan2(3.25,run),len=Math.hypot(3.25,run),q=pitch(a);
-  const mid=v(x,1.625-.10/Math.cos(a),(back+front)/2);
-  collider(mid,v(2.55,.20,len),true,q);visual('box',mid,v(2.55,.20,len),wood[1],q);
-  for(let j=0;j<25;j++){const t=(j+.5)/25-.5;box(x,mid.y-Math.sin(a)*t*len+.11*Math.cos(a),mid.z+Math.cos(a)*t*len+.11*Math.sin(a),2.55,.025,len/25-.006,wood[j%5],q);}
- }
+ };
+ const landing=(x:number,z:number,y:number,w:number,d:number)=>{
+  collider(v(x,y-.13,z),v(w,.26,d),true);box(x,y-.13,z,w,.26,d,wood[2]);
+ };
+ // Left: main tower -> inward stair landing -> rising gallery toward
+ // the rear-left cliff. The foreground lookout has its own short deck.
+ landing(-11,-9.6,3.25,2.9,3.0);
+ gallery(v(-7.3,3.25,-12.1),v(-11,3.25,-9.6),2.65);
+ gallery(v(-11,3.25,-9.6),v(-14.65,3.25,-10.6),2.65);
+ gallery(v(-14.65,3.25,-10.6),v(-15.5,4.35,-12.8),2.5);
+ landing(-15.5,-12.8,4.35,2.8,2.5);
+ // Stair enters the yard diagonally, as in the reference, not along wall.
+ gallery(v(-11,3.25,-9.6),v(-8.1,0,-3.4),2.45,true);
+ landing(-13.1,5.6,2.7,2.65,2.65);
+ gallery(v(-16.1,2.7,5.6),v(-13.1,2.7,5.6),2.25);
+ gallery(v(-13.1,2.7,5.6),v(-9.8,0,5.6),2.1);
+ // Right: long connected gallery from main tower to side lookout.
+ landing(11.9,-9.3,3.25,2.9,3.0);
+ gallery(v(7.3,3.25,-12.1),v(11.9,3.25,-9.3),2.65);
+ gallery(v(11.9,3.25,-9.3),v(15.7,3.25,-5.7),2.65);
+ landing(15.7,-5.7,3.25,2.9,2.9);
+ gallery(v(15.7,3.25,-5.7),v(16.1,3.25,3.7),2.65);
+ gallery(v(15.7,3.25,-5.7),v(13.2,0,1.1),2.35);
+ // Right access ramp ends near, but outside, the log trap's roll lane.
  // Low timber ramp for the log trap: the released logs roll into the yard.
  const {angle,length,width,p}=LOG_TRAP;
  const ramp={p,size:v(width,.24,length),q:pitch(angle),walkable:true};
