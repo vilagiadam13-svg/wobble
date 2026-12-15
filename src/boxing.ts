@@ -369,7 +369,7 @@ export class BoxingMatch{
   }
  }
  private defeat(i:number,controllers?:ActiveRagdollController[]){
-  const f=this.fighters[i];f.action='down';f.deadAge=0;this.lab.limpUnits.add(i);controllers?.[i]?.goLimp();this.lab.weapons.get(i)?.drop();this.lab.fists.get(i)?.drop();
+  const f=this.fighters[i];f.action='down';f.deadAge=0;this.lab.makeLimp(i);controllers?.[i]?.goLimp();this.lab.weapons.get(i)?.drop();this.lab.fists.get(i)?.drop();
  }
  private splash(attacker:number,victim:number,point:V,controllers?:ActiveRagdollController[]){
   // One bounded radial pulse, never chained by secondary victims.
@@ -444,7 +444,7 @@ export class BoxingMatch{
   this.pending=[];
  }
  private resolveCombat(controllers?:ActiveRagdollController[]){
-  if(this.continuous){for(let i=0;i<this.fighters.length;i++){const f=this.fighters[i];if(!f||!this.lab.units[i]?.size)continue;if(f.hp>0&&this.lab.get('pelvis',i).body.translation().y< -3){f.hp=0;f.action='down';this.eliminations++;this.lab.limpUnits.add(i);controllers?.[i]?.goLimp();this.lab.weapons.get(i)?.drop();this.lab.fists.get(i)?.drop();}if(f.hp<=0)f.deadAge+=FIXED_DT;}}
+  if(this.continuous){for(let i=0;i<this.fighters.length;i++){const f=this.fighters[i];if(!f||!this.lab.units[i]?.size)continue;if(f.hp>0&&this.lab.get('pelvis',i).body.translation().y< -3){f.hp=0;f.action='down';this.eliminations++;this.lab.makeLimp(i);controllers?.[i]?.goLimp();this.lab.weapons.get(i)?.drop();this.lab.fists.get(i)?.drop();}if(f.hp<=0)f.deadAge+=FIXED_DT;}}
   if(this.finished)return;
   const parried=this.resolveParries();
   const best=new Map<number,{victim:number;damage:number;impulse:number;speed:number;zone:string;part:Part;direction:V;weapon?:ThunderBat;fist?:SpringFist}>();
