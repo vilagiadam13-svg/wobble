@@ -40,7 +40,7 @@ export class ThunderBat{
  }
  attach(owner:number){
   if(this.joint)return false;const hand=this.lab.get('right hand',owner);
-  if(norm(sub(hand.body.translation(),this.body.translation()))>.18)return false;
+  if(norm(sub(hand.body.translation(),this.body.translation()))>.22)return false;
   this.lab.enableFirmWrist(owner);this.owner=owner;this.hand=hand;
   const groups=(0x4000<<16)|0xffff;for(const c of [this.collider,this.handleCollider]){c.setCollisionGroups(groups);this.lab.unregisterWeaponCollider(c);this.lab.registerWeaponCollider(c,owner);}
   this.joint=this.lab.world.createImpulseJoint(RAPIER.JointData.fixed(v(0,0,0),GRIP_ROTATION,v(0,0,0),{x:0,y:0,z:0,w:1}),hand.body,this.body,true);
