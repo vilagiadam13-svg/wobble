@@ -36,7 +36,7 @@ export class PhysicalContacts{
   if(lab.ground)addEntry(lab.ground,null);
   for(const collider of lab.staticColliders)addEntry(collider,collider.parent());
   for(const p of lab.parts)addEntry(p.collider,p.body,{part:p});
-  for(const p of lab.props)addEntry(p.collider,p.body);
+  for(const p of lab.props)for(const c of p.colliders??[p.collider])addEntry(c,p.body);
   for(const w of lab.weapons.values()){addEntry(w.collider,w.body,{bat:w,barrel:true});addEntry(w.handleCollider,w.body);}
   for(const w of lab.fists.values()){addEntry(w.housingCollider,w.body);addEntry(w.collider,w.glove,{fist:w,glove:true});}
  }
