@@ -16,7 +16,7 @@ test('damage requires impulse and closing speed, increases with impact and varie
 test('autonomous boxing produces real collisions and a winner',()=>{
  const l=new RagdollLab();try{
  l.reset('standing');l.addDummy('standing');const cs=[0,1].map(i=>new ActiveRagdollController(l,i)),m=new BoxingMatch(l);
- for(let i=0;i<7200&&!m.finished;i++){for(const c of cs)c.step({enabled:m.alive(c.unit),goal:m.goal(c.unit),combatTarget:m.target(c.unit),defensiveLean:m.lean(c.unit)});m.beforeStep(cs);l.step();m.afterStep();}
+ for(let i=0;i<7200&&!m.finished;i++){for(const c of cs)c.step({enabled:m.alive(c.unit),brawlPose:m.stance(c.unit),goal:m.goal(c.unit),combatTarget:m.target(c.unit),defensiveLean:m.lean(c.unit)});m.beforeStep(cs);l.step();m.afterStep(cs);}
  console.log('BOXING',JSON.stringify({health:m.health,hits:m.hits,blocks:m.blocks,dodgeAttempts:m.dodgeAttempts,blockAttempts:m.blockAttempts,counters:m.counters,reactions:m.defensiveReactions,winner:m.winner,finished:m.finished,lastImpulse:m.lastImpulse,lastSpeed:m.lastSpeed,positions:cs.map(c=>l.get('pelvis',c.unit).body.translation())}));
  assert.ok(m.hits>0);assert.ok(m.defensiveReactions>0,'must react to real incoming fist');assert.ok(m.counters>0,'must attempt a counterattack');assert.ok(m.finished);assert.ok(m.health.some(h=>h===0));assert.ok(l.parts.every(p=>Number.isFinite(p.current.p.y)));
  }finally{l.dispose();}
@@ -40,8 +40,8 @@ test('seeded reactive fights: exercise both defenses, real arm interception and 
    const cs=[0,1].map(i=>new ActiveRagdollController(l,i)),m=new BoxingMatch(l);
    let dodgeFrames=0,maxLean=0;
    for(let i=0;i<7200&&!m.finished;i++){
-    for(const c of cs){const lean=m.lean(c.unit);c.step({enabled:m.alive(c.unit),goal:m.goal(c.unit),combatTarget:m.target(c.unit),defensiveLean:lean});}
-    m.beforeStep(cs);l.step();m.afterStep();
+    for(const c of cs){const lean=m.lean(c.unit);c.step({enabled:m.alive(c.unit),brawlPose:m.stance(c.unit),goal:m.goal(c.unit),combatTarget:m.target(c.unit),defensiveLean:lean});}
+    m.beforeStep(cs);l.step();m.afterStep(cs);
     for(const c of cs){const lean=m.lean(c.unit);if(lean){dodgeFrames++;const u=rotate(v(0,1,0),l.get('torso',c.unit).body.rotation());maxLean=Math.max(maxLean,(u.x*lean.x+u.z*lean.z)/Math.hypot(lean.x,lean.z));}}
    }
    rows.push({seed,hits:m.hits,blocks:m.blocks,blockAttempts:m.blockAttempts,dodgeAttempts:m.dodgeAttempts,counters:m.counters,finished:m.finished,dodgeFrames,maxLean});
@@ -69,8 +69,8 @@ test('FFA three fighters exchange physical hits, eliminate and retarget',()=>{
  const cs=l.units.map((_,i)=>new ActiveRagdollController(l,i)),m=new BoxingMatch(l,true);
  let close=0,engaged=0;
  for(let i=0;i<7200&&!m.finished;i++){
- for(const c of cs)if(c)c.step({enabled:m.alive(c.unit),goal:m.goal(c.unit),combatTarget:m.target(c.unit),defensiveLean:m.lean(c.unit)});
- m.beforeStep(cs);l.step();m.afterStep();
+ for(const c of cs)if(c)c.step({enabled:m.alive(c.unit),brawlPose:m.stance(c.unit),goal:m.goal(c.unit),combatTarget:m.target(c.unit),defensiveLean:m.lean(c.unit)});
+ m.beforeStep(cs);l.step();m.afterStep(cs);
  for(const c of cs){if(!c||!m.alive(c.unit))continue;const t=m.target(c.unit);if(!t)continue;const p=l.get('pelvis',c.unit).body.translation(),d=Math.hypot(t.x-p.x,t.z-p.z);if(d<1.4){engaged++;if(d<.70)close++;}}
  }
  console.log('FFA',JSON.stringify({health:m.health,hits:m.hits,eliminations:m.eliminations,finished:m.finished,close,engaged}));
@@ -87,8 +87,8 @@ test('wild FFA exercises different swings and actual heavy contact recoil',()=>{
    const cs=l.units.map((_,i)=>new ActiveRagdollController(l,i)),m=new BoxingMatch(l,true);
    let maxTilt=0,maxSpeed=0;
    for(let i=0;i<7200&&!m.finished;i++){
-    for(const c of cs)c.step({enabled:m.alive(c.unit),strength:m.power(c.unit),goal:m.goal(c.unit),combatTarget:m.target(c.unit),defensiveLean:m.lean(c.unit)});
-    m.beforeStep(cs);l.step();m.afterStep();
+    for(const c of cs)c.step({enabled:m.alive(c.unit),strength:m.power(c.unit),brawlPose:m.stance(c.unit),goal:m.goal(c.unit),combatTarget:m.target(c.unit),defensiveLean:m.lean(c.unit)});
+    m.beforeStep(cs);l.step();m.afterStep(cs);
     maxTilt=Math.max(maxTilt,...cs.filter(c=>m.alive(c.unit)).map(c=>c.tiltDegrees));
     maxSpeed=Math.max(maxSpeed,m.lastSpeed);
    }
@@ -112,5 +112,35 @@ test('winner regains full muscle strength while waiting for a challenger',()=>{
  assert.ok(m.finished&&m.power(0)<1);
  for(let i=0;i<60;i++)m.beforeStep(cs);
  assert.equal(m.power(0),1);assert.equal(m.fighters[0].hp,100);
+ }finally{l.dispose();}
+});
+
+test('KO releases motors without resetting poses or linear/angular momentum',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing');const c=new ActiveRagdollController(l,0);
+ for(let i=0;i<60;i++){c.step();l.step();}
+ const p=l.get('torso');p.body.applyImpulse(v(35,12,22),true);p.body.applyTorqueImpulse(v(2,1,3),true);
+ const read=()=>l.parts.map(p=>[p.body.translation(),p.body.rotation(),p.body.linvel(),p.body.angvel()]);
+ const before=read();c.goLimp();assert.deepEqual(read(),before);assert.equal(c.state,'passive');
+ c.step({enabled:true});assert.deepEqual(read(),before);assert.ok(l.limpUnits.has(0));
+ const x=p.body.translation().x;for(let i=0;i<12;i++){c.step({enabled:false});l.step();}
+ console.log('KO_CONTINUITY',JSON.stringify({dx:p.body.translation().x-x,velocity:p.body.linvel()}));
+ assert.ok(p.body.translation().x>x+.05,'passive body continues moving');
+ }finally{l.dispose();}
+});
+test('brawler approaches a distant target and retains a deliberate arm posture',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing');const c=new ActiveRagdollController(l,0);
+ for(let i=0;i<120;i++){c.step({brawlPose:'ready'});l.step();}
+ const start=l.get('pelvis').body.translation(),goal=v(start.x,0,start.z+5),handSamples=[];
+ let first=0,maxSpeed=0;
+ for(let i=0;i<300;i++){
+ c.step({goal,combatTarget:goal,brawlPose:'ready'});l.step();
+ const p=l.get('pelvis').body.translation(),vel=l.get('pelvis').body.linvel();
+ if(i===179)first=p.z-start.z;maxSpeed=Math.max(maxSpeed,vel.z);
+ if(i>60&&i%5===0){const t=l.get('torso').body.translation(),h=l.get('left hand').body.translation();handSamples.push(Math.hypot(h.x-t.x,h.z-t.z));}
+ }
+ console.log('RUSH',JSON.stringify({first,maxSpeed,handRange:[Math.min(...handSamples),Math.max(...handSamples)]}));
+ assert.ok(first>1.5);assert.ok(maxSpeed>1.1);assert.ok(handSamples.every(n=>n<1.05));
  }finally{l.dispose();}
 });

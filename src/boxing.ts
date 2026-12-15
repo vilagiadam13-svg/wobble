@@ -23,6 +23,7 @@ export class BoxingMatch{
  constructor(lab:RagdollLab,continuous=false){this.lab=lab;this.continuous=continuous;for(let i=0;i<lab.units.length;i++)if(lab.units[i].size)this.addFighter(i);}
  addFighter(i:number){if(!this.lab.units[i]?.size)return;this.fighters[i]={hp:100,phase:i*.27,side:i%2,striking:false,hit:false,cooldown:0,action:'approach',defense:0,defenseCooldown:0,counterWindow:0,countering:false,dodgeSign:i%2?1:-1,seenThreat:-1,serial:0,deadAge:0,targetId:null,move:punches[(i+this.serialSeed++)%punches.length],aim:null,launchDir:null,launchAt:-1,lunge:false,stun:0};this.finished=false;this.winner=null;for(const f of this.fighters)if(f){f.targetId=null;f.seenThreat=-1;}}
  power(i:number){const f=this.fighters[i];return this.continuous&&f&&f.stun>0?clamp(.24+(1-f.stun/.65)*.32,.24,.56):1;}
+ stance(i:number):'ready'|'engaged'|'stagger'|null{const f=this.fighters[i];if(!this.continuous||!f||!this.alive(i))return null;if(f.stun>0)return 'stagger';return f.action==='approach'||f.action==='guard'||f.action==='down'||!this.target(i)?'ready':'engaged';}
  get living(){return this.fighters.reduce((n,f,i)=>n+(f&&this.alive(i)?1:0),0);}
  removeDefeated(held:number|null=null,delay=1.5){
   const removed:number[]=[];
@@ -38,18 +39,18 @@ export class BoxingMatch{
  goal(i:number):V|null{const t=this.target(i);if(!t)return null;const p=this.lab.get('pelvis',i).body.translation(),d=Math.hypot(t.x-p.x,t.z-p.z);
   if(!this.continuous)return d>1.0?v(t.x,0,t.z):null;
   const f=this.fighters[i];if(f.stun>0)return null;
-  if(f.defense>0)return null;
+  if(f.defense>0&&d<1.38)return null;
   if(f.action==='recover'&&f.serial%3===2&&d> .83&&d<1.55){const dir=flat(sub(t,p)),side=f.side?1:-1;return v(clamp(p.x+dir.z*side*.98-dir.x*.20,-10,10),0,clamp(p.z-dir.x*side*.98-dir.z*.20,-10,10));}
   // Actual backward steps at clinch range; body keeps facing the opponent.
-  if(d<.82){const dir=flat(sub(t,p));const dest=add(p,mul(dir,-1.15));return v(clamp(dest.x,-10,10),0,clamp(dest.z,-10,10));}
-  return d>1.32?v(t.x,0,t.z):null;
+  if(d<.76){const dir=flat(sub(t,p));const dest=add(p,mul(dir,-1.15));return v(clamp(dest.x,-10,10),0,clamp(dest.z,-10,10));}
+  return d>1.19?v(t.x,0,t.z):null;
  }
  private beginMove(f:Fighter,i:number){f.serial++;f.side=1-f.side;f.move=punches[(f.serial+i*2)%punches.length];f.aim=null;f.launchDir=null;f.hit=false;f.lunge=false;f.countering=false;}
  private hop(i:number,dir:V,strength:number){
   const feet=['left foot','right foot'].map(n=>this.lab.get(n,i));const g=this.lab.ground;if(!g||this.lab.gravity<.1)return false;
   let grounded=false;for(const foot of feet)this.lab.world.contactPair(foot.collider,g,m=>{if(m.numSolverContacts()>0)grounded=true;});if(!grounded)return false;
   // Deliberate arcade ground-reaction impulse, distributed by body mass. No teleportation.
-  const velocity=v(dir.x*.70*strength,.98*strength,dir.z*.70*strength);
+  const velocity=v(dir.x*1.18*strength,1.10*strength,dir.z*1.18*strength);
   for(const p of this.lab.units[i].values())p.body.applyImpulse(mul(velocity,p.body.mass()),true);
   this.launches++;return true;
  }
@@ -184,8 +185,8 @@ export class BoxingMatch{
    }
   }
  }
- afterStep(){
-  if(this.continuous){for(let i=0;i<this.fighters.length;i++){const f=this.fighters[i];if(!f||!this.lab.units[i]?.size)continue;if(f.hp>0&&this.lab.get('pelvis',i).body.translation().y< -3){f.hp=0;f.action='down';this.eliminations++;}if(f.hp<=0)f.deadAge+=FIXED_DT;}}
+ afterStep(controllers?:ActiveRagdollController[]){
+  if(this.continuous){for(let i=0;i<this.fighters.length;i++){const f=this.fighters[i];if(!f||!this.lab.units[i]?.size)continue;if(f.hp>0&&this.lab.get('pelvis',i).body.translation().y< -3){f.hp=0;f.action='down';this.eliminations++;this.lab.limpUnits.add(i);controllers?.[i]?.goLimp();}if(f.hp<=0)f.deadAge+=FIXED_DT;}}
   if(this.finished)return;
   const best=new Map<number,{victim:number;damage:number;impulse:number;speed:number;zone:string;part:Part;direction:V}>();
   for(const a of this.pending){
@@ -201,15 +202,21 @@ export class BoxingMatch{
    this.lastDamage=h.damage;this.lastImpulse=h.impulse;this.lastSpeed=h.speed;this.lastZone=h.zone;
    if(this.continuous){
     const point=h.part.body.translation();this.lastImpact={point,direction:h.direction,power:h.damage};
-    if(h.impulse>=2.0&&h.damage>=8){
+    if((h.impulse>=1.8&&h.damage>=7)||victim.hp===0){
      // Arcade amplification only AFTER a genuine damaging collision. It changes
      // physical velocity, never HP, and is capped to avoid explosive instability.
-     const n=bound(v(h.direction.x,h.direction.y*.65+.12,h.direction.z),1);
-     const impulse=mul(n,Math.min(38,h.impulse*1.65));
-     h.part.body.applyImpulse(impulse,true);this.lab.get('torso',i).body.applyImpulse(mul(impulse,-1),true);
-     victim.stun=Math.max(victim.stun,clamp(.16+h.damage*.012,.20,.65));this.staggerEvents++;if(h.damage>=18)this.heavyHits++;
+     const n=bound(v(h.direction.x,h.direction.y*.55+.20,h.direction.z),1);
+     const total=Math.min(125,12+h.impulse*3.1+h.damage*1.45)*(victim.hp===0?1.12:1);
+     const impulse=mul(n,total),parts=[...this.lab.units[h.victim].values()],mass=parts.reduce((m,p)=>m+p.body.mass(),0);
+     // Share the recoil across the rig so the entire fighter travels, with a
+     // local component retaining the twist of the contact. Arcade amplification.
+     for(const p of parts)p.body.applyImpulse(mul(impulse,.80*p.body.mass()/mass),true);
+     h.part.body.applyImpulse(mul(impulse,.20),true);
+     this.lab.get('torso',i).body.applyImpulse(mul(impulse,-.22),true);
+     victim.stun=Math.max(victim.stun,clamp(.12+h.damage*.008,.16,.44));this.staggerEvents++;if(h.damage>=18)this.heavyHits++;
     }
    }
+   if(victim.hp===0){this.lab.limpUnits.add(h.victim);controllers?.[h.victim]?.goLimp();}
   }
   const survivors=this.fighters.map((f,i)=>f&&this.alive(i)?i:-1).filter(i=>i>=0);
   if(this.fighters.length>=2&&survivors.length<=1){this.finished=true;this.winner=survivors[0]??null;}

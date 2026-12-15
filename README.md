@@ -31,3 +31,6 @@ Auto fight defaults on; Add dummy joins the current fight and resumes simulation
 
 ## v0.4.3 — wild brawling (FFA)
 Four different physical attack trajectories (jab, hook, uppercut, haymaker), staggered cadence and short combo sequences, grounded arcade lunges, recovery movement, and fixed strike endpoints that can miss. Real contact impulse and relative speed still determine HP damage. Strong confirmed hits also receive an explicitly arcade-tuned, bounded reciprocal recoil impulse and brief muscle weakness; not fatigue or a real injury model. Pooled contact rings visualize impacts. Legacy duel tests remain as regression coverage.
+
+## v0.4.4 — Brawler motion and KO continuity
+FFA-ready arm pose uses stronger joint motors, small controlled gait swing and weaker motors only during active attacks/stagger. Faster combat-only pursuit gait and turning; ordinary walking unchanged. Whole-body directional arcade recoil follows confirmed contacts. KO releases every motor and disables neck elasticity without changing transforms or velocities; the same dynamic bodies continue simulating. This is original gameplay tuning inspired by TABS's publicly described wobbly physics, not a reconstruction of its source.
