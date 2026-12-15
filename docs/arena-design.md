@@ -33,3 +33,17 @@ Signature gimmick: ropes/planks can break after accumulated physical load, bridg
 3. Combat audio and environmental cues; test on mobile and desktop at increasing entity counts.
 4. Castle, then Canyon, then Sky Islands; one unique mechanic per map before expansion.
 5. Arena builder with reusable validated static modules and bounded dynamic assemblies.
+
+## Timber Fort art direction — review one checkpoint at a time
+Reference: user-provided faceted logs with flush pale end grain, and upper-right timber arena concept. Keep geometry restrained, materials coherent and silhouettes clear. Avoid inset caps, protruding growth rings and arbitrary geometric decoration.
+1. Log asset and full-map lighting/shadows (v0.8.1).
+2. Consistent timber material palette and palisade module.
+3. One tall watchtower with braced supports, layered roof and cloth banner.
+4. Walkways and ramps, connected to the watchtower; verify traversal separately.
+5. Gate and fencing, structural details.
+6. Crate/barrel/stone asset pass.
+7. Terrain surface and vegetation.
+8. Sky and distant landscape.
+9. Torches and environmental lighting details.
+10. Final cohesive art/performance pass.
+Review each in-engine checkpoint before moving on. Use WebGL PBR, prefiltered environmental reflection and bounded shadow maps; no claim of Unreal Nanite or ray-tracing support. v0.8.1 changes no physics, log mass, collision shape, map layout or controls.
