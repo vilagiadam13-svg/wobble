@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import {FIXED_DT} from './clock.ts';
 import {add,sub,mul,v,rotate,snapshot,mulQ,inv,type V,type Pose,type RagdollLab,type Part} from './ragdoll.ts';
 export const BAT_SCALE=.82;
-export const BAT_BARREL_MASS=.62,BAT_GRIP_MASS=.22;
+export const BAT_BARREL_MASS=.70,BAT_GRIP_MASS=.26;
 export const BAT_RETREAT_DISTANCE=1.38,BAT_APPROACH_DISTANCE=1.90;
 export const RECHARGE_TICKS=240;
 // Forward-angled grip: the barrel points away from the elbow without a bent wrist.
