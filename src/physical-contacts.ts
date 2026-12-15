@@ -16,9 +16,11 @@ export function collisionDamage(impulse:number,speed:number,zone:string){
 export class PhysicalContacts{
  private entries=new Map<number,ObjectInfo>();
  private cooling=new Map<string,number>();private tick=0;
+ private groundMotion=new Map<number,{down:number;torsoDown:number;upright:number}>();
  capture(lab:RagdollLab){
   this.tick++;for(const [k,t] of this.cooling)if(t<=this.tick)this.cooling.delete(k);
-  this.entries.clear();
+  this.entries.clear();this.groundMotion.clear();
+  for(const [i,parts] of lab.units.entries()){const pelvis=parts.get('pelvis'),torso=parts.get('torso');if(pelvis&&torso)this.groundMotion.set(i,{down:-pelvis.body.linvel().y,torsoDown:-torso.body.linvel().y,upright:rotate(v(0,1,0),torso.body.rotation()).y});}
   const addEntry=(collider:RAPIER.Collider,body:RAPIER.RigidBody|null,extra:Partial<ObjectInfo>={})=>{
    this.entries.set(collider.handle,{collider,body,pos:collider.translation(),com:body?.worldCom()??collider.translation(),vel:body?.linvel()??v(0,0,0),omega:body?.angvel()??v(0,0,0),rot:collider.rotation(),...extra});
   };
@@ -35,7 +37,13 @@ export class PhysicalContacts{
     const b=this.entries.get(col.handle);if(!b||a.body===b.body)return;
     // Internal rig contacts are joint/pose corrections, not external impacts.
     if(b.part?.unit===a.part!.unit)return;
-    if(!b.body&&a.vel.y> -3.2)return;
+    if(!b.body){
+     const motion=this.groundMotion.get(a.part!.unit);if(!motion)return;
+     // A fast-moving foot during active balance is not a falling body.
+     // Use descent of the central mass, or a tumbling upper body, as well.
+     const fall=motion.down>2.6||motion.torsoDown>2.6&&motion.upright<.72;
+     if(!fall||a.vel.y> -3.2)return;
+    }
     if(b.bat?.joint&&b.bat.owner===a.part!.unit||b.fist?.joint&&b.fist.owner===a.part!.unit)return;
     const source=b.part?'unit:'+b.part.unit:b.bat?'bat:'+b.bat.owner:b.fist?'fist:'+b.fist.owner:'object:'+b.collider.handle;
     const key=a.part!.unit+'/'+source;if(this.cooling.has(key))return;
