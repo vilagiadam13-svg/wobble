@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,MAX_DUMMIES,v,rotate} from '../src/ragdoll.ts';
 import {BoxingMatch} from '../src/boxing.ts';
-import {CATALOG,placementStatus,placementPosition,capacity} from '../src/sandbox-catalog.ts';
+import {CATALOG,placementStatus,placementPosition,capacity,resolvePlacement} from '../src/sandbox-catalog.ts';
 import {SandboxPreview} from '../src/sandbox-preview.ts';
 import {normalizeConfig,encodeConfig,decodeConfig,CONFIG_KEY} from '../src/sandbox-config.ts';
 await RAPIER.init();
@@ -13,7 +13,7 @@ test('config retains explicit false toggles and values through export and import
  assert.deepEqual(normalizeConfig({shadows:false,gravity:'999',bad:true}),{shadows:false,gravity:'20'});
  assert.throws(()=>decodeConfig('{"format":"other"}'));assert.equal(CONFIG_KEY,'wobble.lab.preferences.v1');
 });
-test('empty arena supports exact placements, rotation and collision rejection',()=>{
+test('empty arena supports exact placements, rotation and dynamic overlap placement',()=>{
  const l=new RagdollLab();try{
  l.reset('standing',42,true);assert.equal(l.dummyCount,0);
  const m=new BoxingMatch(l,true);m.capturePhysics();l.step();m.afterStep();
@@ -21,7 +21,7 @@ test('empty arena supports exact placements, rotation and collision rejection',(
  const i=l.addDummyAt(p,Math.PI/2,42);m.addFighter(i);
  const pelvis=l.get('pelvis',i).body;assert.ok(Math.abs(pelvis.translation().x-2)<.01&&Math.abs(pelvis.translation().z+3)<.01);
  assert.ok(rotate(v(0,0,1),pelvis.rotation()).x>.99);
- assert.equal(placementStatus(l,'crate',p),'Space occupied');
+ assert.equal(placementStatus(l,'crate',p),null);assert.ok(resolvePlacement(l,'crate',p).y>2);
  assert.equal(placementStatus(l,'plain',v(11.9,0,0)),'Outside arena');
  const q=v(-3,0,2);assert.equal(placementStatus(l,'crate',q),null);
  const c=l.spawnProp('crate',placementPosition('crate',q,Math.PI/4),Math.PI/4);
