@@ -109,7 +109,11 @@ export class RagdollView{
  const start=new THREE.Vector3(0,0,.19).applyQuaternion(m.housing.quaternion).add(m.housing.position),end=new THREE.Vector3(0,0,-.16*scale*stretch).applyQuaternion(m.glove.quaternion).add(m.glove.position),delta=end.sub(start),n=delta.length();
  m.spring.visible=w.extension>.04&&n>.035;m.spring.position.copy(start);m.spring.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),delta.normalize());m.spring.scale.set(1,1,Math.max(.01,n));
  }
- for(let i=0;i<this.bats.length;i++){const model=this.bats[i],w=lab.weapons.get(i);model.group.visible=!!w;if(w){const a=w.previous,b=w.current;model.group.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);model.group.quaternion.copy(a.q).slerp(this.q.copy(b.q),alpha);model.update(w.charge);}}
+ for(let i=0;i<this.bats.length;i++){const model=this.bats[i],w=lab.weapons.get(i);model.group.visible=!!w;if(w){const a=w.previous,b=w.current;model.group.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);model.group.quaternion.copy(a.q).slerp(this.q.copy(b.q),alpha);
+ // A fixed grip shares its hand anchor. Interpolate that anchor directly
+ // while attached; retain physical shaft orientation and all loose-body poses.
+ if(w.joint){const h=w.hand.previous,H=w.hand.current;model.group.position.set(h.p.x+(H.p.x-h.p.x)*alpha,h.p.y+(H.p.y-h.p.y)*alpha,h.p.z+(H.p.z-h.p.z)*alpha);}
+ model.update(w.charge);}}
  const colorDirty=this.lastParts!==lab.parts[0]||this.lastCount!==lab.parts.length+lab.props.length||this.lastSelected!==this.selected;for(const arr of Object.values(this.lookup))arr.length=0;for(const e of this.eyes)e.visible=false;
  for(const [part,mesh] of this.propMeshes)if(!lab.props.includes(part)){this.scene.remove(mesh);this.propMeshes.delete(part);}
  for(const part of lab.props){
