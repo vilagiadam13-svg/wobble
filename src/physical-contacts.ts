@@ -1,17 +1,26 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import {add,sub,mul,v,rotate,type V,type RagdollLab,type Part} from './ragdoll.ts';
+import {add,sub,mul,v,rotate,inv,mulQ,type V,type RagdollLab,type Part} from './ragdoll.ts';
 import type {ThunderBat} from './thunder-bat.ts';
 import type {SpringFist} from './spring-fist.ts';
 const dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z;
 const cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
-const len=(a:V)=>Math.hypot(a.x,a.y,a.z);
-const unit=(a:V)=>len(a)>1e-6?mul(a,1/len(a)):v(0,1,0);
+// Normal effective mass includes the leverage of the contact relative to COM.
+function inverseMassAt(body:RAPIER.RigidBody|null,offset:V,normal:V){
+ if(!body)return 0;
+ const frame=mulQ(body.rotation(),body.principalInertiaLocalFrame()),r=rotate(cross(offset,normal),inv(frame)),I=body.principalInertia();
+ return 1/body.mass()+(I.x>1e-8?r.x*r.x/I.x:0)+(I.y>1e-8?r.y*r.y/I.y:0)+(I.z>1e-8?r.z*r.z/I.z:0);
+}
 type ObjectInfo={collider:RAPIER.Collider;body:RAPIER.RigidBody|null;part?:Part;bat?:ThunderBat;fist?:SpringFist;barrel?:boolean;glove?:boolean;pos:V;com:V;vel:V;omega:V;rot:{x:number;y:number;z:number;w:number}};
 export type PhysicalImpact={part:Part;impulse:number;speed:number;direction:V;damage:number;bat?:ThunderBat;fist?:SpringFist;key:string};
-export function collisionDamage(impulse:number,speed:number,zone:string){
- if(!Number.isFinite(impulse)||!Number.isFinite(speed)||speed<2.4||impulse<2)return 0;
- const zoneFactor=zone==='head'?1.5:zone==='torso'?1:zone==='pelvis'?.8:.45;
- return Math.min(42,Math.max(0,(impulse-2)*.34+(speed-2.4)*1.25)*zoneFactor);
+// E = 1/2 mu v_n²; also cap by actual solver work J*v_n/2.
+// Limb contacts tolerate considerably more energy than head/torso contacts.
+// Values are arcade injury calibration, not medical injury thresholds.
+export function collisionDamage(impulse:number,speed:number,zone:string,effectiveMass=Infinity){
+ if(!Number.isFinite(impulse)||!Number.isFinite(speed)||speed<3.2||impulse<2)return 0;
+ const energy=Math.min(.5*effectiveMass*speed*speed,.5*impulse*speed);
+ const threshold=zone==='head'?16:zone==='torso'?23:zone==='pelvis'?28:zone.endsWith('foot')||zone.endsWith('hand')?38:32;
+ const excess=Math.max(0,energy-threshold);
+ return Math.min(42,Math.pow(excess,.85)*.65);
 }
 export class PhysicalContacts{
  private entries=new Map<number,ObjectInfo>();
@@ -48,7 +57,7 @@ export class PhysicalContacts{
     if(b.bat?.joint&&b.bat.owner===a.part!.unit||b.fist?.joint&&b.fist.owner===a.part!.unit)return;
     const source=b.part?'unit:'+b.part.unit:b.bat?'bat:'+b.bat.owner:b.fist?'fist:'+b.fist.owner:'object:'+b.collider.handle;
     const key=a.part!.unit+'/'+source;if(this.cooling.has(key))return;
-    let impulse=0,speed=0,direction=v(0,1,0);
+    let impulse=0,speed=0,effectiveMass=0,direction=v(0,1,0);
     lab.world.contactPair(a.collider,b.collider,(m,flipped)=>{
      const n=m.normal(),normal=flipped?mul(n,-1):n;
      for(let k=0;k<m.numContacts();k++){
@@ -60,13 +69,14 @@ export class PhysicalContacts{
       const pointB=lb?add(b.pos,rotate(lb,b.rot)):b.pos;
       const va=add(a.vel,cross(a.omega,sub(pointA,a.com))),vb=add(b.vel,cross(b.omega,sub(pointB,b.com)));
       const rel=sub(va,vb),closing=Math.max(0,dot(rel,normal));
-      if(closing>speed){speed=closing;direction=mul(normal,-1);}
+      if(closing>speed){speed=closing;direction=mul(normal,-1);const inverse=inverseMassAt(a.body,sub(pointA,a.com),normal)+inverseMassAt(b.body,sub(pointB,b.com),normal);effectiveMass=inverse>0?1/inverse:0;}
      }
     });
     if(!b.body)speed=Math.min(speed,Math.max(0,-a.vel.y));
-    const damage=collisionDamage(impulse,speed,a.part!.def.name);
+    const damage=collisionDamage(impulse,speed,a.part!.def.name,effectiveMass);
     const electric=b.barrel&&b.bat?.charged&&impulse>=.65&&speed>=.8;
-    if(damage>0||electric)results.push({part:a.part!,impulse,speed,direction,damage,bat:b.barrel?b.bat:undefined,fist:b.glove?b.fist:undefined,key});
+    const spring=b.glove&&b.fist?.wasOutgoing&&!b.fist.hit&&impulse>=1&&speed>=2.2;
+    if(damage>0||electric||spring)results.push({part:a.part!,impulse,speed,direction,damage,bat:b.barrel?b.bat:undefined,fist:b.glove?b.fist:undefined,key});
    });
   }
   return results;
