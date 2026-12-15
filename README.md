@@ -49,3 +49,6 @@ Alternating side-to-side swing arcs, raised carry pose, follow-through and separ
 
 ## v0.5.2 — hand-bound weapon physics
 Replace the freely spinning spherical grip with a fixed relative hand transform, while the armed right wrist gains bounded three-axis articulation. Lower and damp physical swing torque through the hand/forearm assembly. The released rigid body keeps momentum, gravity and floor collisions; former-owner collision exclusion prevents overlap impulses on release. Add direct tests for hand/weapon relative orientation, grip separation and drop/floor settling.
+
+## v0.5.3 — Wobbler personality
+Larger independently sized eyes and pupils, individual deterministic blinking and eased gaze toward nearby living units. Closed eyes after KO. Seeded subtle per-unit head, hand, limb thickness and foot width variation uses matching physical collider sizes and mass, keeping original skeleton lengths and anchors for controller stability. The original unvaried rig remains available to regression tests.
