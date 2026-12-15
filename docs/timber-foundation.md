@@ -39,3 +39,10 @@ Reference: user-selected isometric forest fort concept, with four towers, open y
 6. Lighting, atmosphere, audio and performance pass.
 
 Do not treat reference illustration as shipped game art.
+
+## v0.9.1 — Terrain & Routes
+- Preserve the flat combat yard and its approved log-trap lane; cut a real 5.2m creek corridor in the front edge with a roughly 0.9m-deep bed and gently varied south bank.
+- Share triangulated height data between the Rapier terrain collider, rendered surface and placement sampling. Water is an early translucent visual layer, not a swimming, current or buoyancy system.
+- Two 3.4m-wide fixed bridge decks span the channel, with low pitched approaches. Shift the workshop left to clear the western bridge entrance.
+- The active rig detects upward fixed-surface contacts and uses local support heights for standing, recovery and step targets. Planar navigation avoids the creek except at bridge openings. Full elevated fort routing and traversal are not yet implemented.
+- Preserve Grid behavior and all approved weapons, props, impacts and effects. Do not equate physical traversal tests with visual or mobile performance verification.
