@@ -11,11 +11,14 @@ export function impactDamage(impulse:number,closingSpeed:number,zone:string){
  const factor=zone==='head'?1.5:zone==='torso'?1:zone==='pelvis'?.8:.45;
  return clamp(((impulse-.35)*2.8+Math.max(0,closingSpeed-.65)*.85)*factor,0,40);
 }
-type Fighter={hp:number;phase:number;side:number;striking:boolean;hit:boolean;cooldown:number};
+export type CombatAction='approach'|'guard'|'windup'|'strike'|'recover'|'block'|'dodge'|'counter'|'down';
+type Fighter={hp:number;phase:number;side:number;striking:boolean;hit:boolean;cooldown:number;action:CombatAction;defense:number;defenseCooldown:number;counterWindow:number;countering:boolean;dodgeSign:number;seenThreat:number;serial:number};
 type Candidate={attacker:number;victim:number;hand:Part;part:Part;speed:number};
 export class BoxingMatch{
- fighters:Fighter[]=[];hits=0;lastDamage=0;lastImpulse=0;lastSpeed=0;lastZone='';winner:number|null=null;finished=false;private pending:Candidate[]=[];private lab:RagdollLab;
- constructor(lab:RagdollLab){this.lab=lab;this.fighters=lab.units.map((_,i)=>({hp:100,phase:i*.27,side:i%2,striking:false,hit:false,cooldown:0}));}
+ fighters:Fighter[]=[];hits=0;blocks=0;dodges=0;counters=0;defensiveReactions=0;lastDamage=0;lastImpulse=0;lastSpeed=0;lastZone='';winner:number|null=null;finished=false;private pending:Candidate[]=[];private lab:RagdollLab;
+ constructor(lab:RagdollLab){this.lab=lab;this.fighters=lab.units.map((_,i)=>({hp:100,phase:i*.27,side:i%2,striking:false,hit:false,cooldown:0,action:'approach',defense:0,defenseCooldown:0,counterWindow:0,countering:false,dodgeSign:i%2?1:-1,seenThreat:-1,serial:0}));}
+ get actions(){return this.fighters.map(f=>f.action);}
+ lean(i:number):V|null{const f=this.fighters[i],t=this.target(i);if(!f||!t||f.action!=='dodge'||f.defense<=0)return null;const dir=flat(sub(t,this.lab.get('torso',i).body.translation()));return v(dir.z*f.dodgeSign*.30,0,-dir.x*f.dodgeSign*.30);}
  get health(){return this.fighters.map(f=>f.hp);}
  alive(i:number){return (this.fighters[i]?.hp??0)>0;}
  opponent(i:number){if(this.finished||!this.alive(i))return null;let best=Infinity,other:number|null=null;const p=this.lab.get('pelvis',i).body.translation();for(let j=0;j<this.fighters.length;j++){if(i===j||!this.alive(j))continue;const q=this.lab.get('pelvis',j).body.translation(),d=Math.hypot(q.x-p.x,q.z-p.z);if(d<best){best=d;other=j;}}return other;}
@@ -28,18 +31,52 @@ export class BoxingMatch{
  }
  beforeStep(controllers:ActiveRagdollController[],strength=1,held:number|null=null){
   this.pending=[];if(this.finished)return;
+  // Read a common snapshot before issuing commands: neither fighter gets a
+  // one-tick advantage from array order. A defense reacts to an approaching fist.
+  const snapshot=this.fighters.map(f=>({...f}));
   for(let i=0;i<this.fighters.length;i++){
    const f=this.fighters[i];f.striking=false;f.cooldown=Math.max(0,f.cooldown-FIXED_DT);
-   const j=this.opponent(i),c=controllers[i];if(j===null||!c||c.state!=='balancing'||held===i||c.tiltDegrees>55)continue;
+   f.defenseCooldown=Math.max(0,f.defenseCooldown-FIXED_DT);f.counterWindow=Math.max(0,f.counterWindow-FIXED_DT);
+   const j=this.opponent(i),c=controllers[i];
+   if(j===null||!c||c.state!=='balancing'||held===i||c.tiltDegrees>55){f.action='down';f.defense=0;f.phase=0;f.countering=false;continue;}
    const torso=this.lab.get('torso',i),p=torso.body.translation(),enemy=this.lab.get('torso',j),q=enemy.body.translation(),d=Math.hypot(q.x-p.x,q.z-p.z),dir=flat(sub(q,p));
    const facing=flat(rotate(v(0,0,1),torso.body.rotation()));
-   if(d>1.38||dot(dir,facing)<.45){f.phase=0;continue;}
+   if(d>1.38||dot(dir,facing)<.45){f.phase=0;f.defense=0;f.countering=false;f.action='approach';continue;}
+   const threat=snapshot[j],incoming=this.lab.get(threat.side?'right hand':'left hand',j);
+   const incomingPos=incoming.body.translation(),toMe=sub(p,incomingPos),gap=len(toMe);
+   const closing=gap>1e-6?dot(sub(incoming.body.linvel(),torso.body.linvel()),mul(toMe,1/gap)):0;
+   // Alternate defense choices deterministically, with a reaction threshold and
+   // refractory interval so two fighters cannot remain in permanent guard.
+   if(f.defense<=0&&f.defenseCooldown<=0&&!f.countering&&!snapshot[i].striking&&threat.striking&&threat.serial!==f.seenThreat&&gap<1.10&&closing>.40){
+    f.seenThreat=threat.serial;f.defense=.24;f.defenseCooldown=1.10;
+    f.action=(threat.serial+i)%3===1?'dodge':'block';f.dodgeSign=(threat.side?1:-1);
+    f.phase=0;f.hit=false;this.defensiveReactions++;
+   }
+   const right=v(dir.z,0,-dir.x);
+   if(f.defense>0){
+    const wasDodge=f.action==='dodge';
+    // Guard is a moving physical hand target, not a damage immunity flag.
+    for(const side of [-1,1]){
+     const hand=this.lab.get(side<0?'left hand':'right hand',i);
+     const height=clamp(incomingPos.y-p.y,.04,.48);
+     const guard=add(p,add(mul(dir,wasDodge?.29:.42),add(mul(right,side*.18),v(0,height,0))));
+     this.pullHand(hand,torso,guard,wasDodge?155*strength:245*strength,480,22);
+    }
+    f.defense=Math.max(0,f.defense-FIXED_DT);
+    if(f.defense===0){
+     if(wasDodge&&!threat.hit&&!snapshot[j].hit)this.dodges++;
+     f.counterWindow=.50;f.action='recover';
+    }
+    continue;
+   }
+   if(f.counterWindow>0&&!f.countering&&f.phase<.19){f.phase=.19;f.countering=true;f.hit=false;f.serial++;f.counterWindow=0;this.counters++;}
    f.phase+=FIXED_DT;
-   if(f.phase>=.78){f.phase-=.78;f.side=1-f.side;f.hit=false;}
+   if(f.phase>=.78){f.phase-=.78;f.side=1-f.side;f.hit=false;f.countering=false;f.serial++;}
    const striking=f.phase>=.19&&f.phase<.48;
+   f.action=striking?(f.countering?'counter':'strike'):f.phase<.19?'windup':'recover';
    const hand=this.lab.get(f.side?'right hand':'left hand',i);
    const other=this.lab.get(f.side?'left hand':'right hand',i);
-   const right=v(dir.z,0,-dir.x),side=f.side?1:-1;
+   const side=f.side?1:-1;
    const guard=add(p,add(mul(dir,.39),add(mul(right,-side*.25),v(0,.15,0))));
    this.pullHand(other,torso,guard,105*strength,220,16);
    const aimHead=(Math.floor((i+f.side+this.hits)/3)%3===1);
@@ -68,6 +105,7 @@ export class BoxingMatch{
   }
   for(const [i,h] of best){
    const f=this.fighters[i],victim=this.fighters[h.victim];
+   if(victim.action==='block'&&/hand|forearm|upper arm/.test(h.zone))this.blocks++;
    victim.hp=Math.max(0,victim.hp-h.damage);f.hit=true;f.cooldown=.25;this.hits++;
    this.lastDamage=h.damage;this.lastImpulse=h.impulse;this.lastSpeed=h.speed;this.lastZone=h.zone;
   }

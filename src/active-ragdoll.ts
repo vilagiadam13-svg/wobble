@@ -3,7 +3,7 @@ import {add,inv,mul,rotate,sub,v,type Connection,type Part,type RagdollLab,type 
 
 export type BalanceState='passive'|'balancing'|'fallen'|'recovering';
 type Phase='stand'|'tuck'|'rise';
-type Options={enabled?:boolean;recoveryEnabled?:boolean;strength?:number;grabbed?:boolean;grabbedPart?:Part|null;idle?:boolean;goal?:V|null;combatTarget?:V|null};
+type Options={enabled?:boolean;recoveryEnabled?:boolean;strength?:number;grabbed?:boolean;grabbedPart?:Part|null;idle?:boolean;goal?:V|null;combatTarget?:V|null;defensiveLean?:V|null};
 type MotorBinding={jointConfigureMotorPosition:(h:number,axis:number,pos:number,stiffness:number,damping:number)=>void;jointConfigureMotorModel:(h:number,axis:number,model:number)=>void};
 type Motor={joint:Connection;role:string;raw:MotorBinding;axes:number[];kp:number;kd:number;lastTargets:number[];lastGain:number;yieldGain:number};
 const PROFILES:Record<string,[number,number]>={
@@ -253,7 +253,9 @@ export class ActiveRagdollController{
   const direction=v(Math.sin(this.heading),0,Math.cos(this.heading));
   // A walk should carry the torso over the stance leg, not lean into a
   // virtual towing force. Keep a small velocity-dependent forward lean.
-  const target=this.walking?normalized(v(direction.x*this.walkSpeed*.075,1,direction.z*this.walkSpeed*.075)):normalized(v(clamp(-offset.x*.7-com.velocity.x*.18,-.22,.22),1,clamp(-offset.z*.7-com.velocity.z*.18,-.22,.22)));
+  const baseTarget=this.walking?normalized(v(direction.x*this.walkSpeed*.075,1,direction.z*this.walkSpeed*.075)):normalized(v(clamp(-offset.x*.7-com.velocity.x*.18,-.22,.22),1,clamp(-offset.z*.7-com.velocity.z*.18,-.22,.22)));
+  const lean=this.boxing&&!this.walking&&!grabbed&&!recovering?options.defensiveLean:null;
+  const target=lean?normalized(add(baseTarget,lean)):baseTarget;
   if((this.walking||this.boxing)&&face&&feet.length){
    this.steadyHead(face,strength);
    // Ground-gated turning assist, capped angular impulse; no transform writes.
@@ -268,7 +270,7 @@ export class ActiveRagdollController{
   // assist for this game prototype, gated on floor contact; no aerial auto-uprighting.
   const brace=legHeld?.52:1;
   this.align(this.pelvis,target,(this.walking?300:210)*brace,15*brace,145*strength*brace);
-  this.align(this.torso,target,(this.walking?340:240)*brace,20*brace,160*strength*brace);
+  this.align(this.torso,target,(lean?380:this.walking?340:240)*brace,20*brace,160*strength*brace);
   if(feet.length){
    const p=this.pelvis.body.linvel(),dx=centre.x-pelvis.x,dz=centre.z-.05-pelvis.z;
    const targetHeight=crouching?.72:recovering?(.86+.35*blend):this.walking?1.12:1.20;
