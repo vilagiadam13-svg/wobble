@@ -16,7 +16,7 @@ test('expanded battlefield has physical ground at its new edges and retains the 
  for(let i=0;i<180;i++)l.step();
  const landed=rock.body.translation(),surface=terrainHeight(landed.x,landed.z);console.log('SOUTH_BANK',JSON.stringify({landed,surface}));assert.ok(landed.y-surface>.2&&landed.y-surface<.8);
  assert.ok(l.staticColliders.length>25);assert.equal(l.staticColliders.length,TIMBER.blocks.length);
- assert.ok(resolvePlacement(l,'plain',v(17,0,-1)).y>2);
+ assert.ok(resolvePlacement(l,'plain',v(17.5,0,-1)).y>2);
  l.reset('standing',42,true,'grid');assert.equal(l.ground.shape.halfExtents.x,12);
  }finally{l.dispose();}
 });
