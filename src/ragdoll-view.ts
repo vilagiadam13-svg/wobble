@@ -7,6 +7,7 @@ import {makeSpringFist} from './spring-fist-model.ts';
 import {makeThunderBat} from './thunder-bat-model.ts';
 import {makeArenaProp} from './arena-prop-models.ts';
 import {makeTimberFort} from './arena-map-model.ts';
+import {configureArenaSun,createOutdoorEnvironment} from './arena-lighting.ts';
 import type {ArenaId} from './arena-layout.ts';
 import {SandboxPreview} from './sandbox-preview.ts';
 import {placementStatus,type CatalogKind} from './sandbox-catalog.ts';
@@ -14,7 +15,7 @@ import {MAX_DUMMIES,MAX_PROPS,MAX_WEAPON_SLOTS,TEAM_COLORS,v,snapshot,type Ragdo
 type Pick={part:Part;point:THREE.Vector3;label:string};
 type Events={begin:(h:Pick)=>boolean;move:(p:V,n:V|null)=>void;end:()=>void;goal:(p:V)=>void;rotate:(axis:V,angle:number)=>void;activate:()=>void;detach:()=>void;place:(point:V,yaw:number)=>void;cancelPlacement:()=>void;placementHint:(reason:string|null)=>void};
 export class RagdollView{
- renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
+ renderer=new THREE.WebGLRenderer({antialias:!matchMedia('(pointer:coarse)').matches,powerPreference:'high-performance'});
  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(42,1,.05,100);controls:OrbitControls;
  private sunlight=new THREE.DirectionalLight(0xffefd7,2.5);
  private batches:Record<Form|'shoe',THREE.InstancedMesh>;private armJoints:THREE.InstancedMesh;
@@ -37,7 +38,7 @@ export class RagdollView{
  private tether=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3)),new THREE.LineBasicMaterial({color:0xffe6a3,depthTest:false,transparent:true,opacity:.9}));
  constructor(private host:HTMLElement,private events:Events){
  const r=this.renderer;r.setPixelRatio(Math.min(window.devicePixelRatio||1,matchMedia('(pointer:coarse)').matches?1:1.5));r.shadowMap.enabled=false;r.shadowMap.type=THREE.PCFSoftShadowMap;r.outputColorSpace=THREE.SRGBColorSpace;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.1;host.append(r.domElement);r.domElement.tabIndex=0;r.domElement.setAttribute('aria-label','Ragdoll sandbox. Drag to grab, shift drag to pan.');
- this.scene.background=new THREE.Color(0xdce9e7);this.scene.fog=new THREE.Fog(0xdce9e7,20,45);this.scene.add(new THREE.HemisphereLight(0xf1f7ff,0x69785f,2));this.sunlight.position.set(-5,9,6);Object.assign(this.sunlight.shadow.camera,{left:-10,right:10,top:10,bottom:-10,near:.1,far:30});this.sunlight.shadow.camera.updateProjectionMatrix();this.sunlight.shadow.mapSize.set(1024,1024);this.sunlight.shadow.normalBias=.018;this.scene.add(this.sunlight,this.sunlight.target);
+ this.scene.background=new THREE.Color(0xdce9e7);this.scene.fog=new THREE.Fog(0xdce9e7,20,45);this.scene.add(new THREE.HemisphereLight(0xf1f7ff,0x917d64,1.35));this.scene.add(this.sunlight,this.sunlight.target);configureArenaSun(this.sunlight,'grid',matchMedia('(pointer:coarse)').matches);this.scene.environment=createOutdoorEnvironment(r).texture;this.scene.environmentIntensity=.38;
  this.floor=new THREE.Mesh(new THREE.BoxGeometry(24,1,24),new THREE.MeshStandardMaterial({color:0x9eb59a,roughness:.98}));this.floor.position.y=-.5;this.floor.receiveShadow=true;this.scene.add(this.floor);this.goalMarker.rotation.x=-Math.PI/2;this.goalMarker.visible=false;this.scene.add(this.goalMarker,this.placement.root);this.grid=new THREE.GridHelper(24,48,0x6f9587,0x88aa99);this.grid.position.y=.006;this.fort.group.visible=false;this.scene.add(this.grid,this.fort.group);
  const mat=new THREE.MeshStandardMaterial({roughness:.72}),n=MAX_DUMMIES*15+MAX_PROPS;this.batches={box:new THREE.InstancedMesh(new RoundedBoxGeometry(1,1,1,2,.07),mat,n),ball:new THREE.InstancedMesh(new THREE.SphereGeometry(.5,24,16),mat,n),capsule:new THREE.InstancedMesh(new THREE.CapsuleGeometry(.5,1.5,6,12),mat,n),cylinder:new THREE.InstancedMesh(new THREE.CylinderGeometry(.5,.5,1,16),mat,n),shoe:new THREE.InstancedMesh(new RoundedBoxGeometry(1,1,1,3,.23),mat,MAX_DUMMIES*2)};
  for(const m of Object.values(this.batches)){m.count=0;m.castShadow=true;m.receiveShadow=true;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;this.scene.add(m);}
@@ -103,7 +104,7 @@ export class RagdollView{
  setAnchors(b:boolean){this.dots.visible=b;}setDebug(b:boolean){this.debug.visible=b;}
  setShadows(b:boolean){this.renderer.shadowMap.enabled=b;this.sunlight.castShadow=b;this.scene.traverse(o=>{if(o instanceof THREE.Mesh){const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)m.needsUpdate=true;}});}
  sync(lab:RagdollLab,alpha:number,points:[V,V]|null){this.lab=lab;
- if(this.arena!==lab.arena){this.arena=lab.arena;const timber=this.arena==='timber';this.fort.group.visible=timber;this.grid.visible=!timber;(this.floor.material as THREE.MeshStandardMaterial).color.setHex(timber?0xcfa77a:0x9eb59a);(this.scene.fog as THREE.Fog).near=timber?32:20;(this.scene.fog as THREE.Fog).far=timber?65:45;this.resetCamera();}this.fort.lashings.visible=!lab.destruction.logsReleased;
+ if(this.arena!==lab.arena){this.arena=lab.arena;const timber=this.arena==='timber';this.fort.group.visible=timber;this.grid.visible=!timber;configureArenaSun(this.sunlight,this.arena,matchMedia('(pointer:coarse)').matches);(this.floor.material as THREE.MeshStandardMaterial).color.setHex(timber?0xcfa77a:0x9eb59a);(this.scene.fog as THREE.Fog).near=timber?32:20;(this.scene.fog as THREE.Fog).far=timber?65:45;this.resetCamera();}this.fort.lashings.visible=!lab.destruction.logsReleased;
  for(let i=0;i<this.fists.length;i++){
  const m=this.fists[i],w=lab.fists.get(i);m.housing.visible=m.glove.visible=m.spring.visible=!!w;if(!w)continue;
  for(const [obj,a,b] of [[m.housing,w.previous,w.current],[m.glove,w.glovePrevious,w.gloveCurrent]] as const){obj.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);obj.quaternion.copy(a.q).slerp(this.q.copy(b.q),alpha);}
