@@ -40,3 +40,6 @@ The FFA ready posture now tracks each fist in torso-local space with a bounded r
 
 ## v0.4.6 — relaxed wobblers
 Default FFA posture is arms down beside the hips, with slight elbow flex and controlled fore/aft swing in pursuit. The nonattacking hand stays low and the striking hand returns to rest after contact; raised guard is reserved for defensive reactions. Existing physics strikes, stagger and KO remain. Ready-stance tests verify low hands and lateral stability during standing and walking.
+
+## v0.5.0 — Thunder Wobbler
+Optional armed FFA fighter with the approved V2 bat profiles, scaled to .82 for the current rig. The bat is its own CCD dynamic body with a spherical grip joint and physically steered swing. The four core segments show the two-second (120 fixed ticks) recharge. First valid damaging weapon collision discharges a large game-tuned whole-body recoil and one-second stagger; misses do not spend charge. Uncharged contacts still use ordinary impact damage. KO releases the grip without changing velocity; cleanup removes the dropped weapon along with its owner's slot. No real-world electrical or injury simulation.
