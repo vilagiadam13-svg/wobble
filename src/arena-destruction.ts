@@ -60,15 +60,15 @@ export class ArenaDestruction{
   for(const p of heavy){
    const motion=this.motion.get(p.body.handle);if(!motion)continue;
    let impulse=0,closing=0,point:V|null=null,contact=false;
-   lab.world.contactPair(p.collider,lab.ground,(m,flip)=>{
+   for(const surface of [lab.ground,lab.terrain]){if(!surface)continue;lab.world.contactPair(p.collider,surface,(m,flip)=>{
     for(let i=0;i<m.numContacts();i++){
      const j=Math.max(0,m.contactImpulse(i));if(j<=0)continue;contact=true;impulse+=j;
      const local=flip?m.localContactPoint1(i):m.localContactPoint2(i);
-     const groundPoint=local?add(lab.ground!.translation(),rotate(local,lab.ground!.rotation())):v(motion.p.x,0,motion.p.z);
+     const groundPoint=local?add(surface.translation(),rotate(local,surface.rotation())):v(motion.p.x,0,motion.p.z);
      const speed=Math.max(0,-this.velocity(p.body,groundPoint).y);
      if(!point||speed>closing){closing=speed;point=groundPoint;}
     }
-   });
+   });}
    if(!contact||!point)continue;
    const strength=timberSlamStrength(impulse,closing),speed=Math.hypot(motion.vel.x,motion.vel.z);
    if(strength>.04&&this.effectTick-(this.lastSlam.get(p)??-100)>=18){
