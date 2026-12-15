@@ -162,8 +162,30 @@ export function timberLayout(){
  // Natural cliff silhouettes wrap around the fort rather than forming
  // a second rectangular wall. They also reserve future mine/waterfall art.
  for(const [x,z,w,h,d,a] of [[-18,-10,3.8,5.3,4,.2],[-16.5,-14,4.1,6.2,4,-.3],[-12.8,-17.5,4.3,4.6,3,.3],[16.9,-13,4,5.3,4,-.1],[18.4,-8.5,2.7,4.5,4,.2],[-18.4,9.3,3.2,3.3,2.8,.1],[-18.8,12.5,2.1,2.5,2.7,.1],[18,18,3.8,2.6,3,.3],[-17.7,18.1,3.4,2.1,3,-.4]])rock(x,z,w,h,d,a);
- // Waterfall head: simple turquoise face, not flowing water or gameplay.
- box(-18.05,1.18,creekCenter(-18.05),1.9,3.0,.07,0x72aeb7);
+ // Reference creek source: a raised rock shelf at the left edge, water
+ // descending toward the bend beside the shed. Placeholder volumes only.
+ const falls={x:-19.1,z:creekCenter(-19.1),top:2.55};
+ // Side rock shoulders leave the water face visibly open.
+ for(const [x,z,w,h,d,r] of [[-19.35,8.5,2.4,3.8,2.5,.1],[-19.4,13.8,2.3,2.8,2.0,-.18],[-18.7,9.4,1.3,2.4,1.4,.4]])rock(x,z,w,h,d,r);
+ const waterColor=0x70adb7;
+ box(-19.45,falls.top-.08,falls.z,1.05,.16,2.4,waterColor);
+ // Vertical sheet oriented across the creek, bottom reaches the pool.
+ box(-18.95,(falls.top-.34)/2,falls.z,.075,falls.top+.34,2.25,waterColor);
+ // Waterwheel stands beside the left face. Its axle and support are
+ // reserved geometry; no motor, fluid simulation or new trap in this pass.
+ const wheel=v(-18.55,1.52,falls.z-1.42),wheelQ=pitch(Math.PI/2);
+ visual('cylinder',wheel,v(2.35,.48,2.35),wood[1],wheelQ);
+ visual('cylinder',v(wheel.x,wheel.y,wheel.z+.26),v(1.76,.045,1.76),dark,wheelQ);
+ visual('cylinder',v(wheel.x,wheel.y,wheel.z+.30),v(.41,.70,.41),wood[2],wheelQ);
+ for(let i=0;i<8;i++){
+  const t=i*Math.PI/4,q={x:0,y:0,z:Math.sin(t/2),w:Math.cos(t/2)};
+  box(wheel.x-.56*Math.sin(t),wheel.y+.56*Math.cos(t),wheel.z+.30,.17,1.03,.095,wood[2],q);
+  box(wheel.x-1.12*Math.sin(t),wheel.y+1.12*Math.cos(t),wheel.z,.40,.16,.68,wood[2],q);
+ }
+ box(wheel.x-1.34,.9,wheel.z,.28,1.8,.32,dark);
+ box(wheel.x+1.34,.9,wheel.z,.28,1.8,.32,dark);
+ // Shore boulders define bends without closing the existing crossings.
+ for(const [x,z,w,h,d,r] of [[-16.5,15.2,1.3,.85,1.1,.3],[-13.8,16.9,1.0,.62,.9,-.2],[-7.0,17.5,1.1,.70,1.0,.2],[-4.7,13.2,1.05,.6,.95,-.2],[-.6,17.6,.9,.54,.8,.2],[10.8,14.4,1.1,.65,1.1,.4],[13.2,19.15,1.5,.85,1.0,-.3]])rock(x,z,w,h,d,r);
  // Physical bridge decks span the cut channel. Small smooth approaches
  // meet flat banks. The underside is open; no invisible solid river fill.
  for(const x of CROSSINGS){
@@ -176,6 +198,23 @@ export function timberLayout(){
   for(const z of [12.025,17.975])bridge(v(x,-.06,z),v(BRIDGE_WIDTH,.20,len),pitch(z<15?-a:a));
   for(const dx of [-1.4,1.4])box(x+dx,-.20,15,.20,.16,5.3,dark);
  }
+ // The curved low foreground fence closes the visual composition rather
+ // than outlining the full square slab. Breaks retain both bridge exits
+ // and the southern approach. Terrain-relative posts and rails.
+ const fence=(pts:number[][])=>{
+  for(let i=0;i<pts.length;i++){
+   const [x,z]=pts[i],y=terrainHeight(x,z);
+   block(v(x,y+.58,z),v(.20,1.16,.20),dark);
+   if(i===0)continue;
+   const [ax,az]=pts[i-1],ay=terrainHeight(ax,az),dx=x-ax,dz=z-az,run=Math.hypot(dx,dz),dy=y-ay,len=Math.hypot(run,dy);
+   const heading=Math.atan2(dx,dz),angle=-Math.atan2(dy,run),c=Math.cos(heading/2),sn=Math.sin(heading/2),u=Math.sin(angle/2),w=Math.cos(angle/2);
+   const q={x:c*u,y:sn*w,z:-sn*u,w:c*w};
+   for(const h of [.30,.77]){const p=v((ax+x)/2,(ay+y)/2+h,(az+z)/2),size=v(.14,.16,len);collider(p,size,false,q);visual('box',p,size,wood[1],q);}
+  }
+ };
+ fence([[-18.2,16.9],[-16.5,18.1],[-14.5,18.85],[-12.6,19.3]]);
+ fence([[-7.4,19.4],[-5.3,19.5],[-3.1,19.55],[-.3,19.5]]);
+ fence([[9.7,19.55],[11.8,19.35],[13.9,18.9],[16.0,18.0],[17.7,16.85]]);
  // Reference foreground: open wood shed with gabled roof and stored logs,
  // red supply canopy to the right, and an actual recessed mine mouth.
  const shed=LANDMARKS.workshop;
@@ -232,6 +271,26 @@ export function timberLayout(){
   const y=Math.abs(x)>20||Math.abs(z)>20?-1.25:terrainHeight(x,z),h=4.4+rand()*3.2,r=2.0+rand()*1.25;
   visual('cylinder',v(x,y+h*.23,z),v(.42,h*.46,.42),dark);
   for(let k=0;k<3;k++)visual('cone',v(x,y+h*(.43+k*.23),z),v(r*(1-k*.19),h*.58,r*(1-k*.19)),[0x4d713e,0x658449,0x7e9856][k],yaw(rand()*6.28));
+ }
+ // Foreground and rear cliff groups frame the map in depth, without
+ // introducing new collision obstacles in the approved battle lanes.
+ for(const [x,z,w,h,d,r] of [[-21,-11,5.8,7.2,5.1,.3],[-17,-19.8,4.6,6.6,4.2,-.25],[-9,-21.5,5.6,4.5,4.5,.2],[13,-20.3,5.1,6.1,4.1,.3],[20,-13.7,4.8,6.8,4.6,-.2],[21.4,6.6,4.6,5.1,5.8,.15],[-21.8,18.2,5.6,3.7,4.6,.2],[20.7,20.2,4.7,3.5,4.3,-.25],[-13.8,22.0,5.4,2.4,3.7,.1]]){
+  visual('rock',v(x,-1.25+h/2,z),v(w,h,d),0x858680,yaw(r));
+ }
+ // Pine silhouettes at the front corners are the reference's framing
+ // elements. Keep the centre of the review camera unobstructed.
+ for(const [x,z,h,r] of [[-22.1,19.5,8.0,3.9],[-19.9,23.1,6.8,3.4],[-15.7,24.5,5.4,2.7],[21.1,18.9,8.2,4.0],[19.9,23.3,7.3,3.5],[15.9,24.4,5.0,2.8]]){
+  const y=-1.25;
+  visual('cylinder',v(x,y+h*.23,z),v(.54,h*.46,.54),dark);
+  for(let k=0;k<3;k++)visual('cone',v(x,y+h*(.43+k*.23),z),v(r*(1-k*.19),h*.58,r*(1-k*.19)),[0x4d713e,0x658449,0x7e9856][k],yaw(rand()*6.28));
+ }
+ // Low vegetation footprint markers, not final foliage. Keep them on dry
+ // bank terrain, away from bridge decks and their approaches.
+ for(let i=0;i<48;i++){
+  const x=-19+rand()*38,z=creekCenter(x)+(rand()<.5?-1:1)*(2.65+rand()*1.1);
+  if(z>19.65||z<8||CROSSINGS.some(c=>Math.abs(x-c)<2.4))continue;
+  const y=terrainHeight(x,z);if(y<-.1)continue;
+  visual('rock',v(x,y+.16,z),v(.35+rand()*.45,.32,.38+rand()*.4),0x718747,yaw(rand()*6.28));
  }
  // Secondary stored timber bundle from the reference, a static blockout
  // landmark only (the right-hand five-log trap remains the interactive one).
