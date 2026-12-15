@@ -139,7 +139,8 @@ export class ActiveRagdollController{
    }
    const armGain=/^(shoulder|elbow|wrist)$/.test(m.role)?(this.brawlPose==='ready'?1.8:this.brawlPose==='engaged'?.48:this.brawlPose==='stagger'?.30:this.boxing?.24:1):1;
    const armed=!!(this.lab.weapons.get(this.unit)?.joint||this.lab.fists.get(this.unit)?.joint)&&name==='right wrist';
-   const g=gain*m.yieldGain*swingGain*(armed?.10:armGain)*(m.role==='neck'&&(this.walking||this.boxing)?4:1);
+   const drivenArm=!!this.lab.weapons.get(this.unit)?.joint&&this.brawlPose==='engaged'&&phase==='stand'&&name.startsWith('right ')&&(m.role==='shoulder'||m.role==='elbow');
+   const g=gain*m.yieldGain*swingGain*(armed?.10:drivenArm?.13:armGain)*(m.role==='neck'&&(this.walking||this.boxing)?4:1);
    const targets=[angle,yaw,roll];
    if(m.lastTargets.length&&targets.every((t,i)=>Math.abs(t-m.lastTargets[i])<.0015)&&Math.abs(g-m.lastGain)<.003)continue;
    for(const axis of m.axes)m.raw.jointConfigureMotorPosition(m.joint.joint.handle,axis,targets[axis-3],m.kp*g,m.kd*Math.sqrt(g));
