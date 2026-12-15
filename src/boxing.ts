@@ -91,13 +91,15 @@ export class BoxingMatch{
    f.defenseCooldown=Math.max(0,f.defenseCooldown-FIXED_DT);f.counterWindow=Math.max(0,f.counterWindow-FIXED_DT);
    const j=this.opponent(i),c=controllers[i];
    if(this.continuous&&f.stun>0){const w=this.lab.fists.get(i);if(w)w.aimTime=0;f.action='down';f.defense=0;f.phase=0;f.aim=null;f.countering=false;continue;}
-   if(j===null||!c||c.state!=='balancing'||held===i||c.tiltDegrees>55){f.action=j===null?'guard':'down';f.defense=0;f.phase=0;f.countering=false;continue;}
+   if(j===null||!c||c.state!=='balancing'||held===i||c.tiltDegrees>55){f.action=j===null?'guard':'down';f.defense=0;f.phase=0;f.launchDir=null;f.countering=false;continue;}
    const torso=this.lab.get('torso',i),p=torso.body.translation(),enemy=this.lab.get('torso',j),q=enemy.body.translation(),d=Math.hypot(q.x-p.x,q.z-p.z),dir=flat(sub(q,p));
    const facing=flat(rotate(v(0,0,1),torso.body.rotation()));
    const bat=this.lab.weapons.get(i),fist=this.lab.fists.get(i);
+   // Finish a committed swing even if body yaw or distance briefly changes.
+   if(bat?.joint&&f.launchDir&&f.phase>=.16&&f.phase<.48){this.swingBat(i,j,f,bat,torso,dir,d,strength);continue;}
    if(bat?.joint&&this.guardSpring(i,f,bat,torso,strength))continue;
    if(bat?.joint&&d<1.10&&!f.launchDir){f.phase=0;f.hit=false;f.aim=null;f.action='approach';this.carryBat(bat,strength);continue;}
-   if(d>(bat?.joint?2.16:fist?.joint?2.70:this.continuous?1.72:1.38)||dot(dir,facing)<((bat?.joint||fist?.joint)?.15:.45)){f.phase=i%2?-.23:0;f.aim=null;f.launchDir=null;f.hit=false;f.lunge=false;f.defense=0;f.countering=false;f.action='approach';if(bat?.joint)this.carryBat(bat,strength);if(fist?.joint){fist.aimTime=0;this.carryFist(fist,strength);}continue;}
+   if(d>(bat?.joint?2.16:fist?.joint?2.70:this.continuous?1.72:1.38)||dot(dir,facing)<((bat?.joint||fist?.joint)?.15:.45)){f.phase=bat?.joint?0:i%2?-.23:0;f.aim=null;f.launchDir=null;f.hit=false;f.lunge=false;f.defense=0;f.countering=false;f.action='approach';if(bat?.joint)this.carryBat(bat,strength);if(fist?.joint){fist.aimTime=0;this.carryFist(fist,strength);}continue;}
    if(f.targetId!==j){f.targetId=j;f.seenThreat=-1;}
    if(fist?.joint){this.fireFist(i,j,f,fist,torso,dir,d,strength);continue;}
    if(bat?.joint){this.swingBat(i,j,f,bat,torso,dir,d,strength);continue;}
@@ -271,14 +273,14 @@ export class BoxingMatch{
  }
  private swingBat(i:number,j:number,f:Fighter,bat:ThunderBat,torso:Part,dir:V,d:number,strength:number){
   f.side=1;f.phase+=FIXED_DT;
-  if(f.phase>=1.04){f.phase=-.05;f.serial++;f.hit=false;f.aim=null;f.launchDir=null;}
+  if(f.phase>=.58){f.phase=0;f.serial++;f.hit=false;f.aim=null;f.launchDir=null;}
   const hand=bat.hand,sign=f.serial%2===0?1:-1;
-  const wind=.40,fire=.26,follow=.20;
-  if(f.phase<0){f.action='recover';this.carryBat(bat,strength);return;}
+  const wind=.16,fire=.23,follow=.19;
+  if(f.phase<0)f.phase=0;
   if(f.phase<wind){
    f.action='windup';f.striking=false;f.launchDir=null;
-   const yaw=sign*1.32;
-   bat.turnOffset=sign*.30;
+   const yaw=sign*1.12;
+   bat.turnOffset=sign*.13;
    const axis=this.driveBatArm(bat,torso,dir,yaw,.68,.07,strength,false);
    bat.steer(add(axis,v(0,.18,0)),strength,true);
    bat.brakeSwing(strength);
@@ -286,8 +288,8 @@ export class BoxingMatch{
    if(!f.launchDir){f.launchDir=dir;f.aim=this.lab.get('torso',j).body.translation();}
    const forward=f.launchDir;
    const u=clamp((f.phase-wind)/fire,0,1),ease=u*u*(3-2*u);
-   const yaw=sign*(1.32-2.64*ease),yawRate=-sign*2.64*6*u*(1-u)/fire;
-   bat.turnOffset=sign*.30*(1-2*ease);
+   const yaw=sign*(1.12-2.24*ease),yawRate=-sign*2.24*6*u*(1-u)/fire;
+   bat.turnOffset=sign*.13*(1-2*ease);
    const axis=this.driveBatArm(bat,torso,forward,yaw,.68+.17*Math.sin(Math.PI*u),.02+.08*Math.sin(Math.PI*u),strength,true);
    // Orientation assist is secondary to the proximal arm drive.
    bat.steer(add(axis,v(0,.12,0)),strength*.85,true,v(0,yawRate*.65,0),true);
