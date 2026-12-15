@@ -69,5 +69,5 @@ test('repeated fighter placement on one point finds nearby positions and does no
  }finally{l.dispose();}
 });
 test('placement on static fort structures and beyond map edges is allowed',()=>{
- const l=new RagdollLab();try{l.reset('standing',42,true,'timber');assert.ok(resolvePlacement(l,'crate',v(17,0,0)).y>2);assert.ok(resolvePlacement(l,'plain',v(12.2,0,-13.1)).y>2);assert.deepEqual(resolvePlacement(l,'crate',v(24,0,0)),v(24,0,0));}finally{l.dispose();}
+ const l=new RagdollLab();try{l.reset('standing',42,true,'timber');assert.ok(resolvePlacement(l,'crate',v(17.5,0,0)).y>2);assert.ok(resolvePlacement(l,'plain',v(7.3,0,-12.1)).y>2);assert.deepEqual(resolvePlacement(l,'crate',v(24,0,0)),v(24,0,0));}finally{l.dispose();}
 });
