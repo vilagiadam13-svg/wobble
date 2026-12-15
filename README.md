@@ -43,3 +43,6 @@ Default FFA posture is arms down beside the hips, with slight elbow flex and con
 
 ## v0.5.0 — Thunder Wobbler
 Optional armed FFA fighter with the approved V2 bat profiles, scaled to .82 for the current rig. The bat is its own CCD dynamic body with a spherical grip joint and physically steered swing. The four core segments show the two-second (120 fixed ticks) recharge. First valid damaging weapon collision discharges a large game-tuned whole-body recoil and one-second stagger; misses do not spend charge. Uncharged contacts still use ordinary impact damage. KO releases the grip without changing velocity; cleanup removes the dropped weapon along with its owner's slot. No real-world electrical or injury simulation.
+
+## v0.5.1 — Thunder swing
+Alternating side-to-side swing arcs, raised carry pose, follow-through and separate solid handle/barrel colliders. Only the barrel scores weapon damage. Charged recoil impulse doubled; four lights switch off on discharge and return one per 30 fixed ticks.

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {BAT_SCALE} from './thunder-bat.ts';
+import {BAT_SCALE,litSegments} from './thunder-bat.ts';
 // Exact V2 design profiles from the approved render. Same vertices, facets,
 // grip-relative origin and 4 separate core segments; no replacement asset.
 const palette:Record<string,[string,number,number]>={shell:['#d7e5df',.84,.04],edge:['#8baeb5',.7,.14],grip:['#344d60',.94,0],wrap:['#415c6b',.94,0],cyan:['#45dcff',.4,.04],ceramic:['#408fba',.78,.03],recess:['#1c4d69',.77,.05]};
@@ -47,5 +47,5 @@ export function makeThunderBat(){
   const m=new THREE.Mesh(geo,mat);m.name=key;m.castShadow=true;group.add(m);
   if(key.startsWith('charge'))charges[Number(key.slice(6))]=mat;if(key==='tip')tip=mat;
  }
- return {group,update(charge:number){for(let i=0;i<4;i++){const n=Math.max(0,Math.min(1,charge*4-i));charges[i].color.setHex(0x1c4d69).lerp(new THREE.Color(0x45dcff),n);charges[i].emissiveIntensity=.08+n*1.27;}if(tip)tip.emissiveIntensity=charge>=1?1.8:.10;}};
+ return {group,update(charge:number){for(let i=0;i<4;i++){const on=i<litSegments(charge);charges[i].color.setHex(on?0x45dcff:0x1c4d69);charges[i].emissiveIntensity=on?1.35:0;}if(tip)tip.emissiveIntensity=charge>=1?1.8:0;}};
 }
