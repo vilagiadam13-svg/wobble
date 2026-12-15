@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import {FIXED_DT} from './clock.ts';
 import {add,sub,mul,v,rotate,snapshot,mulQ,inv,type V,type Pose,type RagdollLab,type Part} from './ragdoll.ts';
 export const BAT_SCALE=.82;
+export const BAT_BARREL_MASS=.62,BAT_GRIP_MASS=.22;
 export const BAT_RETREAT_DISTANCE=1.38,BAT_APPROACH_DISTANCE=1.90;
 export const RECHARGE_TICKS=120;
 export const GRIP_ROTATION={x:Math.SQRT1_2,y:0,z:0,w:Math.SQRT1_2};
@@ -22,13 +23,13 @@ export class ThunderBat{
  constructor(lab:RagdollLab,owner:number){
   this.lab=lab;this.owner=owner;lab.enableWeaponWrist(owner);this.hand=lab.get('right hand',owner);
   const p=this.hand.body.translation();
-  this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(mulQ(this.hand.body.rotation(),GRIP_ROTATION)).setGravityScale(1).setLinearDamping(.18).setAngularDamping(2.4).setCcdEnabled(true).setAdditionalSolverIterations(4));
+  this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(mulQ(this.hand.body.rotation(),GRIP_ROTATION)).setGravityScale(1).setLinearDamping(.18).setAngularDamping(.95).setCcdEnabled(true).setAdditionalSolverIterations(4));
   const bit=1<<owner;
   // Two solid colliders; only the distal barrel can score attack damage.
   const groups=(bit<<16)|(0xffff^bit),radius=.102*BAT_SCALE;
-  this.collider=lab.world.createCollider(RAPIER.ColliderDesc.capsule((STRIKE_MAX-STRIKE_MIN)/2-radius,radius).setTranslation(0,(STRIKE_MIN+STRIKE_MAX)/2,0).setMass(1.25).setFriction(.6).setRestitution(.12).setCollisionGroups(groups),this.body);
+  this.collider=lab.world.createCollider(RAPIER.ColliderDesc.capsule((STRIKE_MAX-STRIKE_MIN)/2-radius,radius).setTranslation(0,(STRIKE_MIN+STRIKE_MAX)/2,0).setMass(BAT_BARREL_MASS).setFriction(.6).setRestitution(.12).setCollisionGroups(groups),this.body);
   const low=-.205*BAT_SCALE,high=STRIKE_MIN,gr=.065*BAT_SCALE;
-  this.handleCollider=lab.world.createCollider(RAPIER.ColliderDesc.capsule((high-low)/2-gr,gr).setTranslation(0,(low+high)/2,0).setMass(.45).setFriction(.6).setRestitution(.08).setCollisionGroups(groups),this.body);
+  this.handleCollider=lab.world.createCollider(RAPIER.ColliderDesc.capsule((high-low)/2-gr,gr).setTranslation(0,(low+high)/2,0).setMass(BAT_GRIP_MASS).setFriction(.6).setRestitution(.08).setCollisionGroups(groups),this.body);
   this.joint=lab.world.createImpulseJoint(RAPIER.JointData.fixed(v(0,0,0),GRIP_ROTATION,v(0,0,0),{x:0,y:0,z:0,w:1}),this.hand.body,this.body,true);
   this.joint.setContactsEnabled(false);
   this.previous=this.current=snapshot(this.body);
