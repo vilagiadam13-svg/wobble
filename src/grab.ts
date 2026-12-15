@@ -6,7 +6,7 @@ const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 export function worldToLocal(p:Part,point:V){return rotate(sub(point,p.body.translation()),inv(p.body.rotation()));}
 export function localToWorld(p:Part,local:V){return add(p.body.translation(),rotate(local,p.body.rotation()));}
 export function limitTarget(p:V){return v(clamp(p.x,-10.5,10.5),clamp(p.y,.035,10),clamp(p.z,-10.5,10.5));}
-export function clearance(p:Part,local:V,normal:V){const n=rotate(normal,inv(p.body.rotation())),s=p.def.size;const radius=p.def.form==='ball'?s.x/2:p.def.form==='capsule'?s.x/2+Math.abs(n.y)*(s.y-s.x)/2:(Math.abs(n.x)*s.x+Math.abs(n.y)*s.y+Math.abs(n.z)*s.z)/2;return Math.max(.02,radius+local.x*n.x+local.y*n.y+local.z*n.z+.035);}
+export function clearance(p:Part,local:V,normal:V){const n=rotate(normal,inv(p.body.rotation())),s=p.def.size;const radius=p.def.form==='ball'?s.x/2:p.def.form==='capsule'?s.x/2+Math.abs(n.y)*(s.y-s.x)/2:p.def.form==='cylinder'?Math.hypot(n.x,n.z)*s.x/2+Math.abs(n.y)*s.y/2:(Math.abs(n.x)*s.x+Math.abs(n.y)*s.y+Math.abs(n.z)*s.z)/2;return Math.max(.02,radius+local.x*n.x+local.y*n.y+local.z*n.z+.035);}
 export class MouseGrab{
  private active:{part:Part;local:V;target:V;previous:V;filtered:V;normal:V|null;orientation:Q|null}|null=null;
  get part(){return this.active?.part??null;}
