@@ -23,8 +23,15 @@ export function logCentres(){
 export const LANDMARKS={
  centralRock:v(-.4,0,3.0),smallRock:v(3.9,0,9.0),
  workshop:v(-12.7,0,10.0),camp:v(11.9,0,11.0),
- mine:v(17.6,0,6.8),crane:v(-14,0,3.5)
+ mine:v(17.5,0,.3),crane:v(-14,0,3.5)
 };
+// The entrance local +Z axis points diagonally inward toward the yard.
+export const MINE_YAW=-55*Math.PI/180;
+export const RIGHT_LOOKOUT=v(16.1,3.25,-3.9);
+export function minePoint(x:number,y:number,z:number):V{
+ const m=LANDMARKS.mine,c=Math.cos(MINE_YAW),s=Math.sin(MINE_YAW);
+ return v(m.x+x*c+z*s,m.y+y,m.z-x*s+z*c);
+}
 export const TIMBER_PROP_LAYOUT:{kind:'crate'|'barrel';x:number;z:number;yaw:number;level?:number}[]=[
  {kind:'crate',x:-8.6,z:2.1,yaw:-.18},
  {kind:'crate',x:-2.7,z:-9.1,yaw:.12},{kind:'crate',x:-2.7,z:-9.1,yaw:.12,level:1},
@@ -35,7 +42,7 @@ export const TIMBER_PROP_LAYOUT:{kind:'crate'|'barrel';x:number;z:number;yaw:num
  {kind:'barrel',x:-13.5,z:-6.9,yaw:0},{kind:'barrel',x:3.9,z:-6.2,yaw:0},
  {kind:'barrel',x:6.4,z:-5.6,yaw:0},{kind:'barrel',x:-3.8,z:4.6,yaw:0},
  {kind:'barrel',x:2.6,z:4.0,yaw:0},{kind:'barrel',x:5.8,z:9.4,yaw:0},
- {kind:'barrel',x:10.1,z:11.3,yaw:0},{kind:'barrel',x:15.5,z:8.7,yaw:0}
+ {kind:'barrel',x:10.1,z:11.3,yaw:0},{kind:'barrel',x:17.2,z:3.85,yaw:0}
 ];
 export function timberLayout(){
  const blocks:ArenaBlock[]=[],decor:ArenaDecoration[]=[];
@@ -45,7 +52,7 @@ export function timberLayout(){
  const collider=(p:V,size:V,walkable=false,q=identity)=>blocks.push({p,size,q,walkable});
  // Reference silhouette: the gate sits between two dominant towers;
  // the palisade bends outward and forward on either side of the clearing.
- const wallPoints=[[-17.2,3.8],[-17.8,-4.8],[-14.5,-11.2],[-8,-14],[-2.65,-14],[2.65,-14],[8,-14],[14.5,-11.2],[17.8,-4.8],[17.2,3.8]];
+ const wallPoints=[[-17.2,3.8],[-17.8,-4.8],[-14.5,-11.2],[-8,-14],[-2.65,-14],[2.65,-14],[8,-14],[14.5,-11.2],[17.8,-4.8],[17.6,-3.0]];
  const segment=(ax:number,az:number,bx:number,bz:number,y:number,h:number,w:number,color:number,physical=true,walkable=false)=>{
   const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz),q=yaw(Math.atan2(dx,dz)),p=v((ax+bx)/2,y,(az+bz)/2),size=v(w,h,len);
   if(physical)collider(p,size,walkable,q);visual('box',p,size,color,q);
@@ -91,7 +98,7 @@ export function timberLayout(){
  // Reference asymmetry: two rear gate towers, an isolated foreground
  // left lookout and a right lookout terminating the long raised gallery.
  tower(-7.3,-12.1,3.25,3.35,true);tower(7.3,-12.1,3.25,3.35,true);
- tower(-16.1,5.6,2.7,2.65,false);tower(16.1,3.7,3.25,2.65,false);
+ tower(-16.1,5.6,2.7,2.65,false);tower(RIGHT_LOOKOUT.x,RIGHT_LOOKOUT.z,RIGHT_LOOKOUT.y,2.65,false);
  // Each path is specified by its actual deck top endpoints. Rotate slope
  // around local X, then yaw into the plan direction. No separate invisible
  // staircase: the blockout mesh and collision use the same transform.
@@ -134,7 +141,7 @@ export function timberLayout(){
  gallery(v(7.3,3.25,-12.1),v(11.9,3.25,-9.3),2.65);
  gallery(v(11.9,3.25,-9.3),v(15.7,3.25,-5.7),2.65);
  landing(15.7,-5.7,3.25,2.9,2.9);
- gallery(v(15.7,3.25,-5.7),v(16.1,3.25,3.7),2.65);
+ gallery(v(15.7,3.25,-5.7),RIGHT_LOOKOUT,2.65);
  gallery(v(15.7,3.25,-5.7),v(13.2,0,1.1),2.35);
  // Right access ramp ends near, but outside, the log trap's roll lane.
  // Low timber ramp for the log trap: the released logs roll into the yard.
@@ -240,20 +247,26 @@ export function timberLayout(){
  for(const side of [-1,1])box(camp.x,2.96,camp.z+side*.72,4.15,.10,1.62,0xa54e3e,pitch(side*.32));
  block(v(camp.x,.68,camp.z-.50),v(2.7,.16,.85),wood[2],true);
  for(const dx of [-1.1,1.1])for(const dz of [-.78,-.22])box(camp.x+dx,.30,camp.z+dz,.13,.60,.13,dark);
- // Mine faces the foreground. Walk-in alcove (2.55m wide, 3m deep)
- // has a real roof and side/back colliders, never a solid black front wall.
- const mine=LANDMARKS.mine,mx=mine.x,mz=mine.z;
+ // Reference mine: yaw the complete entrance, including its physical
+ // side/back walls, roof, trim and markers. Local +Z faces the yard.
+ const mineQ=yaw(MINE_YAW);
+ const mineBox=(x:number,y:number,z:number,w:number,h:number,d:number,color:number,physical=false)=>{
+  const p=minePoint(x,y,z),size=v(w,h,d);
+  if(physical)collider(p,size,false,mineQ);visual('box',p,size,color,mineQ);
+ };
  for(const side of [-1,1]){
-  const x=mx+side*1.65;
-  block(v(x,1.7,mz),v(.78,3.4,3.7),0x777e7a);
-  for(const dz of [-1.3,.2,1.6])visual('rock',v(x,1.55,mz+dz),v(1.05,3.6,1.8),0x92908a,yaw(side*.13));
-  box(mx+side*1.28,1.48,mz+1.9,.25,2.96,.32,dark);
-  box(mx+side*1.32,1.95,mz+2.10,.15,.22,.15,0xd49448);
+  const x=side*1.65;
+  mineBox(x,1.7,0,.78,3.4,3.7,0x777e7a,true);
+  for(const z of [-1.3,.2,1.6])visual('rock',minePoint(x,1.55,z),v(1.05,3.6,1.8),0x92908a,yaw(MINE_YAW+side*.13));
+  mineBox(side*1.28,1.48,1.9,.25,2.96,.32,dark);
+  mineBox(side*1.32,1.95,2.10,.15,.22,.15,0xd49448);
  }
- block(v(mx,1.65,mz-1.85),v(3.1,3.3,.32),0x302a25);
- block(v(mx,3.24,mz),v(4.0,.48,3.85),0x777e7a);
- for(const dx of [-1.35,0,1.35])visual('rock',v(mx+dx,3.66,mz-.15),v(1.65,1.1,3.7),0x92908a,yaw(dx*.12));
- box(mx,3.03,mz+1.9,3.1,.28,.35,dark);
+ mineBox(0,1.65,-1.85,3.1,3.3,.32,0x302a25,true);
+ mineBox(0,3.24,0,4,.48,3.85,0x777e7a,true);
+ for(const x of [-1.35,0,1.35])visual('rock',minePoint(x,3.66,-.15),v(1.65,1.1,3.7),0x92908a,yaw(MINE_YAW+x*.12));
+ mineBox(0,3.03,1.9,3.1,.28,.35,dark);
+ // Cliff mass behind the recess, entirely outside the walk-in volume.
+ visual('rock',minePoint(0,2.0,-3.0),v(4.5,4.0,2.4),0x92908a,mineQ);
  // Reference crane footprint only, no revived swing-ram or new trap.
  const crane=LANDMARKS.crane;
  block(v(crane.x,1.9,crane.z),v(.36,3.8,.36),dark);
