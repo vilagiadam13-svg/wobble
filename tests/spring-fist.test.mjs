@@ -4,13 +4,16 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,v} from '../src/ragdoll.ts';
 import {BoxingMatch} from '../src/boxing.ts';
 import {ActiveRagdollController} from '../src/active-ragdoll.ts';
+import {TRAVEL,gloveScale,fistKnockback} from '../src/spring-fist.ts';
 await RAPIER.init();
 test('spring glove extends and retracts through physical prismatic constraint',()=>{
- const l=new RagdollLab();try{l.reset('standing');l.setGravity(0);const m=new BoxingMatch(l,true),w=m.equipFist(0);assert.ok(w.ready);assert.ok(w.fire(v(0,0,1)));assert.equal(w.fire(v(0,0,1)),false);let max=0;for(let i=0;i<100;i++){l.step();max=Math.max(max,w.extension);}console.log('SPRING',JSON.stringify({max,end:w.extension,ready:w.ready}));assert.ok(max>.45);assert.ok(w.extension<.12);assert.ok(w.ready);w.drop();assert.equal(w.joint,null);l.removeDummy(0);assert.equal(l.fists.size,0);}finally{l.dispose();}
+ const l=new RagdollLab();try{l.reset('standing');l.setGravity(0);const m=new BoxingMatch(l,true),w=m.equipFist(0);assert.ok(w.ready);assert.ok(w.fire(v(0,0,1)));assert.equal(w.fire(v(0,0,1)),false);let max=0,maxSize=1;for(let i=0;i<150;i++){l.step();max=Math.max(max,w.extension);maxSize=Math.max(maxSize,w.currentScale);}console.log('SPRING',JSON.stringify({max,maxSize,end:w.extension,ready:w.ready}));assert.ok(max>1.4);assert.ok(maxSize>1.70);assert.ok(w.currentScale<1.02);assert.ok(w.extension<.12);assert.ok(w.ready);w.drop();assert.equal(w.joint,null);l.removeDummy(0);assert.equal(l.fists.size,0);}finally{l.dispose();}
 });
 test('Spring Fist autonomous fight lands physical glove contact',()=>{
  const l=new RagdollLab();try{l.reset('standing');l.addDummy('standing',true);const cs=l.units.map((_,i)=>new ActiveRagdollController(l,i)),m=new BoxingMatch(l,true),w=m.equipFist(0);
  for(let i=0;i<4800&&!m.finished;i++){for(const c of cs)c.step({enabled:m.alive(c.unit),brawlPose:m.stance(c.unit),strength:m.power(c.unit),goal:m.goal(c.unit),combatTarget:m.target(c.unit),defensiveLean:m.lean(c.unit)});m.beforeStep(cs);l.step();m.afterStep(cs);}
- console.log('FIST_FFA',JSON.stringify({shots:w.shots,fistHits:w.hits,health:m.health,finished:m.finished}));assert.ok(w.shots>0);assert.ok(w.hits>0);assert.ok(w.hits<=w.shots);assert.ok(l.parts.every(p=>Number.isFinite(p.current.p.y)));
+ console.log('FIST_FFA',JSON.stringify({shots:w.shots,fistHits:w.hits,range:w.shotRange,aimDot:w.minAimDot,health:m.health,finished:m.finished}));assert.ok(w.shots>0);assert.ok(w.shotRange>=1.12&&w.shotRange<=2.47);assert.ok(w.minAimDot>.90);assert.ok(w.hits>0);assert.ok(w.hits<=w.shots);assert.ok(l.parts.every(p=>Number.isFinite(p.current.p.y)));
  }finally{l.dispose();}
 });
+
+test('comic scale and knockback have bounded values',()=>{assert.equal(gloveScale(0),1);assert.equal(gloveScale(TRAVEL),1.85);assert.equal(gloveScale(10),1.85);assert.ok(fistKnockback(10)>320);assert.equal(fistKnockback(1000),490);});

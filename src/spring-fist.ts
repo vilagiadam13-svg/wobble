@@ -3,12 +3,15 @@ import {v,add,sub,mul,rotate,inv,mulQ,snapshot,type V,type Pose,type RagdollLab,
 import {FIXED_DT} from './clock.ts';
 const len=(a:V)=>Math.hypot(a.x,a.y,a.z),dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z,cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
 const unit=(a:V)=>len(a)>1e-6?mul(a,1/len(a)):v(0,0,1),cap=(a:V,n:number)=>len(a)>n?mul(a,n/len(a)):a;
-export const REST=.33,TRAVEL=.87;
+export const REST=.33,TRAVEL=1.65,SHOT_TIME=1.60,FIRE_TIME=.29;
+export const AIM_TIME=.14;
+export const gloveScale=(extension:number)=>{const u=Math.max(0,Math.min(1,extension/TRAVEL));return 1+.85*u;};
+export const fistKnockback=(impulse:number)=>Math.min(490,320+impulse*5);
 export class SpringFist{
  readonly owner:number;readonly hand:Part;readonly lab:RagdollLab;readonly body:RAPIER.RigidBody;readonly glove:RAPIER.RigidBody;readonly collider:RAPIER.Collider;readonly housingCollider:RAPIER.Collider;
  joint:RAPIER.ImpulseJoint|null;rail:RAPIER.PrismaticImpulseJoint;
  previous:Pose;current:Pose;glovePrevious:Pose;gloveCurrent:Pose;
- age=0;firing=false;hit=false;shots=0;hits=0;private aim:V|null=null;
+ age=0;firing=false;hit=false;shots=0;hits=0;aimTime=0;aimTarget=-1;shotRange=0;minAimDot=1;previousScale=1;currentScale=1;private aim:V|null=null;
  constructor(lab:RagdollLab,owner:number){
  this.lab=lab;this.owner=owner;lab.enableWeaponWrist(owner);this.hand=lab.get('right hand',owner);
  const p=this.hand.body.translation(),q=this.hand.body.rotation(),g=add(p,rotate(v(0,0,REST),q));
@@ -25,13 +28,15 @@ export class SpringFist{
  get axis(){return rotate(v(0,0,1),this.body.rotation());}
  get extension(){return Math.max(0,Math.min(TRAVEL,dot(sub(this.glove.translation(),this.body.translation()),this.axis)-REST));}
  get ready(){return this.age<=0&&this.extension<.12&&!!this.joint;}
- fire(dir:V){if(!this.ready)return false;this.age=1.08;this.aim=unit(dir);this.hit=false;this.shots++;return true;}
+ fire(dir:V){if(!this.ready)return false;this.age=SHOT_TIME;this.aim=unit(dir);this.hit=false;this.shots++;this.aimTime=0;this.firing=true;return true;}
+ get outgoing(){return !!this.joint&&this.age>0&&SHOT_TIME-this.age<FIRE_TIME&&!this.hit;}
+ get scale(){return gloveScale(this.extension);}
  steer(desired:V,strength:number){if(!this.joint)return;const axis=this.axis,want=unit(this.aim??desired),err=cross(axis,want),angle=Math.acos(Math.max(-1,Math.min(1,dot(axis,want)))),e=mul(len(err)>.0001?unit(err):v(0,1,0),angle);
  const target=cap(mul(e,10),9),delta=cap(mul(sub(target,this.body.angvel()),.65),3.5*strength),frame=mulQ(this.body.rotation(),this.body.principalInertiaLocalFrame()),local=rotate(delta,inv(frame)),I=this.body.principalInertia();
  const impulse=cap(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),.6*strength);this.body.applyTorqueImpulse(impulse,true);this.lab.get('torso',this.owner).body.applyTorqueImpulse(mul(impulse,-1),true);}
- drive(){if(!this.joint)return;const elapsed=1.08-this.age;this.firing=this.age>0&&elapsed<.18&&!this.hit;const target=this.firing?TRAVEL:0,axis=this.axis,vel=dot(sub(this.glove.linvel(),this.body.linvel()),axis),desired=Math.max(-5,Math.min(12,(target-this.extension)*28)),impulse=mul(axis,Math.max(-5,Math.min(7,(desired-vel)*.85)));this.glove.applyImpulse(impulse,true);this.body.applyImpulse(mul(impulse,-1),true);}
- tick(){this.age=Math.max(0,this.age-FIXED_DT);if(this.age===0)this.aim=null;}
+ drive(){this.previousScale=this.currentScale;this.currentScale=this.scale;this.collider.setRadius(.17*this.currentScale);if(!this.joint)return;this.firing=this.outgoing;const target=this.firing?TRAVEL:0,axis=this.axis,vel=dot(sub(this.glove.linvel(),this.body.linvel()),axis),desired=Math.max(-7,Math.min(15,(target-this.extension)*32)),impulse=mul(axis,Math.max(-5,Math.min(8,(desired-vel)*.85)));this.glove.applyImpulse(impulse,true);this.body.applyImpulse(mul(impulse,-1),true);}
+ tick(){this.age=Math.max(0,this.age-FIXED_DT);if(this.age===0)this.aim=null;this.firing=this.outgoing;}
  contactMotion(part:Part){const delta=sub(part.body.translation(),this.glove.translation()),normal=unit(delta),rel=sub(this.glove.linvel(),part.body.linvel());return {speed:Math.max(0,dot(rel,normal)),direction:unit(rel),distance:len(delta)};}
- drop(){if(!this.joint)return;this.lab.world.removeImpulseJoint(this.joint,true);this.joint=null;this.firing=false;this.age=0;this.aim=null;this.body.wakeUp();this.glove.wakeUp();}
+ drop(){if(!this.joint)return;this.lab.world.removeImpulseJoint(this.joint,true);this.joint=null;this.firing=false;this.age=0;this.aim=null;this.aimTime=0;this.body.wakeUp();this.glove.wakeUp();}
  dispose(){this.drop();this.lab.world.removeRigidBody(this.glove);this.lab.world.removeRigidBody(this.body);}
 }

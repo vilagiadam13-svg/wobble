@@ -55,3 +55,6 @@ Larger independently sized eyes and pupils, individual deterministic blinking an
 
 ## v0.5.4 — Spring Fist prototype
 Low-poly red glove, blue-gray launcher, gold star and exposed seven-turn spring. Two dynamic bodies, fixed hand grip, constrained prismatic travel and reciprocal extension/retraction forces. Glove-only collision damage while firing, one hit per shot. Drops on KO, removed with owner slot. Based on concept art, not exact image geometry.
+
+## v0.5.5 — Comic Spring Fist
+Ranged melee spacing with retreat at close range, consecutive aimed ticks before firing, 1.65m physical travel, extension-dependent glove size (up to 1.85x) and matching spherical collider. Stronger capped arcade recoil on confirmed glove hits and pooled BANG! sprites. 1.60s attack cycle. Thunder and plain Wobblers unchanged.

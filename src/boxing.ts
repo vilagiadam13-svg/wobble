@@ -1,6 +1,6 @@
 import {FIXED_DT} from './clock.ts';
 import {add,sub,mul,v,rotate,type V,type Part,type RagdollLab} from './ragdoll.ts';
-import {SpringFist} from './spring-fist.ts';
+import {SpringFist,AIM_TIME,fistKnockback} from './spring-fist.ts';
 import {ThunderBat,electricKnockback} from './thunder-bat.ts';
 import type {ActiveRagdollController} from './active-ragdoll.ts';
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
@@ -21,13 +21,13 @@ type Fighter={hp:number;phase:number;side:number;striking:boolean;hit:boolean;co
 type Candidate={attacker:number;victim:number;hand:Part;part:Part;speed:number;direction:V;weapon?:ThunderBat;fist?:SpringFist};
 export class BoxingMatch{
  fighters:Fighter[]=[];hits=0;blocks=0;dodgeAttempts=0;blockAttempts=0;counters=0;defensiveReactions=0;lastDamage=0;lastImpulse=0;lastSpeed=0;lastZone='';winner:number|null=null;finished=false;private pending:Candidate[]=[];private lab:RagdollLab;
- private continuous:boolean;eliminations=0;electricHits=0;batHits=0;fistHits=0;launches=0;heavyHits=0;comboAttempts=0;staggerEvents=0;repositions=0;moveCounts:Record<Punch,number>={jab:0,hook:0,uppercut:0,haymaker:0};lastImpact:{point:V;direction:V;power:number;electric?:boolean}|null=null;private serialSeed=0;
+ private continuous:boolean;eliminations=0;electricHits=0;batHits=0;fistHits=0;launches=0;heavyHits=0;comboAttempts=0;staggerEvents=0;repositions=0;moveCounts:Record<Punch,number>={jab:0,hook:0,uppercut:0,haymaker:0};lastImpact:{point:V;direction:V;power:number;electric?:boolean;comic?:boolean}|null=null;private serialSeed=0;
  constructor(lab:RagdollLab,continuous=false){this.lab=lab;this.continuous=continuous;for(let i=0;i<lab.units.length;i++)if(lab.units[i].size)this.addFighter(i);}
  addFighter(i:number){if(!this.lab.units[i]?.size)return;this.fighters[i]={hp:100,phase:i*.27,side:i%2,striking:false,hit:false,cooldown:0,action:'approach',defense:0,defenseCooldown:0,counterWindow:0,countering:false,dodgeSign:i%2?1:-1,seenThreat:-1,serial:0,deadAge:0,targetId:null,move:punches[(i+this.serialSeed++)%punches.length],aim:null,launchDir:null,launchAt:-1,lunge:false,stun:0};this.finished=false;this.winner=null;for(const f of this.fighters)if(f){f.targetId=null;f.seenThreat=-1;}}
  equipThunder(i:number){if(!this.alive(i)||this.lab.weapons.has(i))return null;const bat=new ThunderBat(this.lab,i);this.lab.weapons.set(i,bat);return bat;}
  equipFist(i:number){if(!this.alive(i)||this.lab.weapons.has(i)||this.lab.fists.has(i))return null;const w=new SpringFist(this.lab,i);this.lab.fists.set(i,w);return w;}
  power(i:number){const f=this.fighters[i];return this.continuous&&f&&f.stun>0?clamp(.24+(1-f.stun/.65)*.32,.24,.56):1;}
- stance(i:number):'ready'|'engaged'|'stagger'|null{const f=this.fighters[i];if(!this.continuous||!f||!this.alive(i))return null;if(f.stun>0)return 'stagger';const target=this.target(i);if(!target)return 'ready';const torso=this.lab.get('torso',i),p=torso.body.translation(),delta=sub(target,p),facing=flat(rotate(v(0,0,1),torso.body.rotation()));if(Math.hypot(delta.x,delta.z)>(this.lab.weapons.get(i)?.joint?2.16:1.72)||dot(flat(delta),facing)<.45)return 'ready';return f.action==='approach'||f.action==='guard'||f.action==='down'?'ready':'engaged';}
+ stance(i:number):'ready'|'engaged'|'stagger'|null{const f=this.fighters[i];if(!this.continuous||!f||!this.alive(i))return null;if(f.stun>0)return 'stagger';const target=this.target(i);if(!target)return 'ready';const torso=this.lab.get('torso',i),p=torso.body.translation(),delta=sub(target,p),facing=flat(rotate(v(0,0,1),torso.body.rotation()));if(Math.hypot(delta.x,delta.z)>(this.lab.weapons.get(i)?.joint?2.16:this.lab.fists.get(i)?.joint?2.70:1.72)||dot(flat(delta),facing)<.45)return 'ready';return f.action==='approach'||f.action==='guard'||f.action==='down'?'ready':'engaged';}
  get living(){return this.fighters.reduce((n,f,i)=>n+(f&&this.alive(i)?1:0),0);}
  removeDefeated(held:number|null=null,delay=1.5){
   const removed:number[]=[];
@@ -43,7 +43,7 @@ export class BoxingMatch{
  goal(i:number):V|null{const t=this.target(i);if(!t)return null;const p=this.lab.get('pelvis',i).body.translation(),d=Math.hypot(t.x-p.x,t.z-p.z);
   if(!this.continuous)return d>1.0?v(t.x,0,t.z):null;
   const f=this.fighters[i];if(f.stun>0)return null;
-  if(this.lab.fists.get(i)?.joint)return d>1.15?v(t.x,0,t.z):null;
+  const fist=this.lab.fists.get(i);if(fist?.joint){if(fist.outgoing)return null;if(d<1.38){const away=flat(sub(p,t)),dest=add(p,mul(away,1.35));return v(clamp(dest.x,-10,10),0,clamp(dest.z,-10,10));}return d>2.08?v(t.x,0,t.z):null;}
   if(this.lab.weapons.get(i)?.joint){if(d<.90){const dir=flat(sub(t,p));const dest=add(p,mul(dir,-1.15));return v(clamp(dest.x,-10,10),0,clamp(dest.z,-10,10));}return d>1.43?v(t.x,0,t.z):null;}
   if(f.defense>0&&d<1.38)return null;
   if(f.action==='recover'&&f.serial%3===2&&d> .83&&d<1.55){const dir=flat(sub(t,p)),side=f.side?1:-1;return v(clamp(p.x+dir.z*side*.98-dir.x*.20,-10,10),0,clamp(p.z-dir.x*side*.98-dir.z*.20,-10,10));}
@@ -77,12 +77,12 @@ export class BoxingMatch{
    const f=this.fighters[i];if(!f||!this.alive(i))continue;f.striking=false;f.cooldown=Math.max(0,f.cooldown-FIXED_DT);
    f.defenseCooldown=Math.max(0,f.defenseCooldown-FIXED_DT);f.counterWindow=Math.max(0,f.counterWindow-FIXED_DT);
    const j=this.opponent(i),c=controllers[i];
-   if(this.continuous&&f.stun>0){f.action='down';f.defense=0;f.phase=0;f.aim=null;f.countering=false;continue;}
+   if(this.continuous&&f.stun>0){const w=this.lab.fists.get(i);if(w)w.aimTime=0;f.action='down';f.defense=0;f.phase=0;f.aim=null;f.countering=false;continue;}
    if(j===null||!c||c.state!=='balancing'||held===i||c.tiltDegrees>55){f.action=j===null?'guard':'down';f.defense=0;f.phase=0;f.countering=false;continue;}
    const torso=this.lab.get('torso',i),p=torso.body.translation(),enemy=this.lab.get('torso',j),q=enemy.body.translation(),d=Math.hypot(q.x-p.x,q.z-p.z),dir=flat(sub(q,p));
    const facing=flat(rotate(v(0,0,1),torso.body.rotation()));
    const bat=this.lab.weapons.get(i),fist=this.lab.fists.get(i);
-   if(d>(bat?.joint?2.16:fist?.joint?1.90:this.continuous?1.72:1.38)||dot(dir,facing)<(bat?.joint?.15:.45)){f.phase=i%2?-.23:0;f.aim=null;f.launchDir=null;f.hit=false;f.lunge=false;f.defense=0;f.countering=false;f.action='approach';if(bat?.joint)this.carryBat(bat,strength);if(fist?.joint)this.carryFist(fist,strength);continue;}
+   if(d>(bat?.joint?2.16:fist?.joint?2.70:this.continuous?1.72:1.38)||dot(dir,facing)<(bat?.joint?.15:.45)){f.phase=i%2?-.23:0;f.aim=null;f.launchDir=null;f.hit=false;f.lunge=false;f.defense=0;f.countering=false;f.action='approach';if(bat?.joint)this.carryBat(bat,strength);if(fist?.joint){fist.aimTime=0;this.carryFist(fist,strength);}continue;}
    if(f.targetId!==j){f.targetId=j;f.seenThreat=-1;}
    if(fist?.joint){this.fireFist(i,j,f,fist,torso,dir,d,strength);continue;}
    if(bat?.joint){this.swingBat(i,j,f,bat,torso,dir,d,strength);continue;}
@@ -190,13 +190,22 @@ export class BoxingMatch{
  const torso=this.lab.get('torso',w.owner),p=torso.body.translation(),q=torso.body.rotation();this.pullHand(w.hand,torso,add(p,rotate(v(.42,-.43,.20),q)),200*strength,420,24);w.steer(rotate(v(0,0,1),q),strength);
  }
  private fireFist(i:number,j:number,f:Fighter,w:SpringFist,torso:Part,dir:V,d:number,strength:number){
- const p=torso.body.translation(),right=v(dir.z,0,-dir.x),q=this.lab.get('torso',j).body.translation(),target=add(p,add(mul(dir,.38),add(mul(right,.25),v(0,-.08,0))));
- this.pullHand(w.hand,torso,target,240*strength,520,22);
- const delta=sub(q,w.hand.body.translation()),n=len(delta),aim=n>.001?mul(delta,1/n):dir;
+ const p=torso.body.translation(),right=v(dir.z,0,-dir.x),enemy=this.lab.get('torso',j),q=enemy.body.translation();
+ const target=add(p,add(mul(dir,.42),add(mul(right,.24),v(0,-.045,0))));
+ this.pullHand(w.hand,torso,target,280*strength,570,25);
+ const aimPoint=add(q,bound(mul(enemy.body.linvel(),.055),.11)),delta=sub(aimPoint,w.body.translation()),n=len(delta),aim=n>.001?mul(delta,1/n):dir;
  w.steer(aim,strength);f.side=1;
- if(w.ready&&d<1.78&&dot(w.axis,aim)>.72){w.fire(aim);f.serial++;}
- f.action=w.firing?'strike':w.age>0?'recover':'windup';f.striking=w.firing;
- if(w.age>0&&1.08-w.age<.20&&!w.hit)for(let k=0;k<this.fighters.length;k++)if(k!==i&&this.alive(k))for(const part of this.lab.units[k].values()){const m=w.contactMotion(part);if(m.distance<.75)this.pending.push({attacker:i,victim:k,hand:w.hand,part,speed:m.speed,direction:m.direction,fist:w});}
+ const alignment=dot(w.axis,aim);
+ if(w.aimTarget!==j){w.aimTarget=j;w.aimTime=0;}
+ // Aim must remain lined up for consecutive physics ticks before release.
+ if(w.ready&&d>=1.12&&d<=2.47&&alignment>.90&&n<2.30){
+  w.aimTime+=FIXED_DT;
+  if(w.aimTime>=AIM_TIME){w.shotRange=d;w.minAimDot=alignment;w.fire(aim);f.serial++;}
+ }else w.aimTime=0;
+ f.action=w.outgoing?'strike':w.age>0?'recover':'windup';f.striking=w.outgoing;
+ if(w.outgoing)for(let k=0;k<this.fighters.length;k++)if(k!==i&&this.alive(k))for(const part of this.lab.units[k].values()){
+  const m=w.contactMotion(part);if(m.distance<1.05)this.pending.push({attacker:i,victim:k,hand:w.hand,part,speed:m.speed,direction:m.direction,fist:w});
+ }
  }
  private carryBat(bat:ThunderBat,strength:number){
   const torso=this.lab.get('torso',bat.owner),p=torso.body.translation(),q=torso.body.rotation();
@@ -260,12 +269,12 @@ export class BoxingMatch{
    const previousHp=victim.hp;victim.hp=Math.max(0,victim.hp-h.damage);if(previousHp>0&&victim.hp===0){this.eliminations++;victim.action='down';victim.deadAge=0;}f.hit=true;f.cooldown=.25;this.hits++;
    this.lastDamage=h.damage;this.lastImpulse=h.impulse;this.lastSpeed=h.speed;this.lastZone=h.zone;
    if(this.continuous){
-    const point=h.part.body.translation();this.lastImpact={point,direction:h.direction,power:h.damage,electric};
+    const point=h.part.body.translation();this.lastImpact={point,direction:h.direction,power:h.damage,electric,comic:!!h.fist};
     if(h.fist||electric||(h.impulse>=1.8&&h.damage>=7)||victim.hp===0){
      // Arcade amplification only AFTER a genuine damaging collision. It changes
      // physical velocity, never HP, and is capped to avoid explosive instability.
-     const n=bound(v(h.direction.x,h.direction.y*.55+.20,h.direction.z),1);
-     const total=h.fist?Math.min(235,100+h.impulse*5):electric?electricKnockback(h.impulse):Math.min(125,12+h.impulse*3.1+h.damage*1.45)*(victim.hp===0?1.12:1);
+     const n=h.fist?bound(add(mul(flat(h.direction),.94),v(0,.34,0)),1):bound(v(h.direction.x,h.direction.y*.55+.20,h.direction.z),1);
+     const total=h.fist?fistKnockback(h.impulse):electric?electricKnockback(h.impulse):Math.min(125,12+h.impulse*3.1+h.damage*1.45)*(victim.hp===0?1.12:1);
      const impulse=mul(n,total),parts=[...this.lab.units[h.victim].values()],mass=parts.reduce((m,p)=>m+p.body.mass(),0);
      // Share the recoil across the rig so the entire fighter travels, with a
      // local component retaining the twist of the contact. Arcade amplification.
