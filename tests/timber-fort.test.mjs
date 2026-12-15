@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,v} from '../src/ragdoll.ts';
-import {TIMBER,LOG_TRAP,logCentres} from '../src/arena-layout.ts';
+import {TIMBER,TIMBER_PROP_LAYOUT,LOG_TRAP,logCentres} from '../src/arena-layout.ts';
 import {makeTimberFort} from '../src/arena-map-model.ts';
 import {makeArenaProp,makeCrateFragment} from '../src/arena-prop-models.ts';
 import {cratePanels,fractureGroups,panelVolume} from '../src/crate-shell.ts';
@@ -18,7 +18,7 @@ test('Timber Fort has batched geometry, actual walls and safe ground placement',
  const l=new RagdollLab();try{
  l.reset('standing',42,true,'timber');
  assert.equal(l.staticColliders.length,TIMBER.blocks.length);assert.ok(l.staticColliders.every(c=>c.parent().isFixed()));
- assert.equal(l.props.filter(p=>p.def.name==='Log').length,5);assert.equal(l.props.filter(p=>p.def.name==='Crate').length,2);
+ assert.equal(l.props.filter(p=>p.def.name==='Log').length,5);assert.equal(l.props.filter(p=>p.def.name==='Crate').length,TIMBER_PROP_LAYOUT.filter(p=>p.kind==='crate').length);
  assert.equal(placementStatus(l,'plain',v(0,0,2)),null);
  assert.equal(placementStatus(l,'plain',v(8.15,0,-8.5)),null);
  assert.equal(placementStatus(l,'plain',v(11,0,0)),null);
