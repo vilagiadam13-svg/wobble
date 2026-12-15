@@ -1,5 +1,5 @@
 import {v,rotate,add,MAX_DUMMIES,MAX_PROPS,MAX_WEAPON_SLOTS,type V,type RagdollLab,type PropKind} from './ragdoll.ts';
-import {arenaPlacementBlocked} from './arena-layout.ts';
+import {TIMBER} from './arena-layout.ts';
 export type CatalogKind='plain'|'thunder'|'fist'|'crate'|'barrel'|'block'|'loose-bat'|'loose-fist';
 export type CatalogEntry={kind:CatalogKind;label:string;category:'Wobblers'|'Weapons'|'Props';radius:number;height:number;offset:number;size:V;button:string};
 export const CATALOG:CatalogEntry[]=[
@@ -25,18 +25,16 @@ export function capacity(lab:RagdollLab,kind:CatalogKind){
 export function placementStatus(lab:RagdollLab,kind:CatalogKind,point:V|null):string|null{
  if(!capacity(lab,kind))return 'Entity limit reached';
  if(!point||!Number.isFinite(point.x)||!Number.isFinite(point.z))return 'Move cursor over arena';
- const r=entry(kind).radius;
- const bound=lab.arena==='timber'?10.25:11.8;if(Math.abs(point.x)+r>bound||Math.abs(point.z)+r>bound)return 'Outside arena';
- if(arenaPlacementBlocked(lab.arena,point,r))return 'Static structure · choose the yard';
  return null;
 }
 type Footprint={x:number;z:number;rx:number;rz:number;top:number};
-function occupied(lab:RagdollLab):Footprint[]{
+function occupied(lab:RagdollLab,structures=false):Footprint[]{
  const items:Footprint[]=[];
  const box=(p:V,s:V,q:{x:number;y:number;z:number;w:number})=>{
   const a=rotate(v(s.x/2,0,0),q),b=rotate(v(0,s.y/2,0),q),c=rotate(v(0,0,s.z/2),q);
   items.push({x:p.x,z:p.z,rx:Math.abs(a.x)+Math.abs(b.x)+Math.abs(c.x),rz:Math.abs(a.z)+Math.abs(b.z)+Math.abs(c.z),top:p.y+Math.abs(a.y)+Math.abs(b.y)+Math.abs(c.y)});
  };
+ if(structures){if(lab.arena==='timber')for(const b of TIMBER.blocks)box(b.p,b.size,b.q);return items;}
  for(const p of [...lab.parts,...lab.props])box(p.body.translation(),p.def.size,p.body.rotation());
  for(const w of lab.weapons.values()){const p=add(w.body.translation(),rotate(v(0,.50,0),w.body.rotation()));box(p,v(.20,1.37,.20),w.body.rotation());}
  for(const w of lab.fists.values()){box(w.body.translation(),v(.36,.40,.65),w.body.rotation());box(w.glove.translation(),v(.4,.4,.4),w.glove.rotation());}
@@ -46,21 +44,24 @@ function occupied(lab:RagdollLab):Footprint[]{
 // Props stack vertically; fighters use the closest viable ground position.
 export function resolvePlacement(lab:RagdollLab,kind:CatalogKind,point:V,yaw=0):V|null{
  if(placementStatus(lab,kind,point))return null;
- const items=occupied(lab),e=entry(kind);
+ const items=occupied(lab),structures=occupied(lab,true),e=entry(kind);
  if(!isFighter(kind)){
   const pos=placementPosition(kind,point,yaw),a=rotate(v(e.size.x/2,0,0),yawRotation(yaw)),b=rotate(v(0,0,e.size.z/2),yawRotation(yaw));
   const rx=Math.abs(a.x)+Math.abs(b.x),rz=Math.abs(a.z)+Math.abs(b.z);
-  let base=0;for(const o of items)if(Math.abs(o.x-pos.x)<o.rx+rx&&Math.abs(o.z-pos.z)<o.rz+rz)base=Math.max(base,o.top+.025);
+  let base=0;for(const o of [...items,...structures])if(Math.abs(o.x-pos.x)<o.rx+rx&&Math.abs(o.z-pos.z)<o.rz+rz)base=Math.max(base,o.top+.025);
   return v(point.x,base,point.z);
  }
- const clear=(p:V)=>items.every(o=>o.top<.12||Math.abs(o.x-p.x)>=o.rx+.48||Math.abs(o.z-p.z)>=o.rz+.48);
+ const overlaps=(o:Footprint,p:V)=>Math.abs(o.x-p.x)<o.rx+.48&&Math.abs(o.z-p.z)<o.rz+.48;
+ const roof=structures.filter(o=>overlaps(o,point)).reduce((h,o)=>Math.max(h,o.top+.05),0);
+ if(roof>0){const base=items.filter(o=>overlaps(o,point)).reduce((h,o)=>Math.max(h,o.top+.05),roof);return v(point.x,base,point.z);}
+ const clear=(p:V)=>[...items,...structures].every(o=>o.top<.12||!overlaps(o,p));
  if(clear(point))return v(point.x,0,point.z);
  // Local deterministic rings keep repeated clicks in a tight crowd without
  // injecting overlapping-collider impulses or teleporting existing bodies.
  for(let ring=1;ring<=20;ring++){
   const radius=ring*.45,n=Math.max(12,Math.ceil(radius*2*Math.PI/.40));
   for(let k=0;k<n;k++){const a=yaw+k*2*Math.PI/n+ring*.31,p=v(point.x+Math.sin(a)*radius,0,point.z+Math.cos(a)*radius);
-   if(!placementStatus(lab,kind,p)&&clear(p))return p;
+   if(clear(p))return p;
   }
  }
  // Extremely crowded yard: let gravity settle a new fighter from above.
