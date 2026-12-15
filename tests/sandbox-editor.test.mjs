@@ -44,3 +44,30 @@ test('catalog limits prevent overspawning',()=>{
  assert.equal(capacity(l,'plain'),false);assert.equal(placementStatus(l,'plain',v(0,0,0)),'Entity limit reached');
  }finally{l.dispose();}
 });
+
+test('repeated crate placement stacks intact hollow crates without interpenetration',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing',42,true);const p=v(0,0,0),crates=[];
+ for(let i=0;i<4;i++){const base=resolvePlacement(l,'crate',p),pos=placementPosition('crate',base,0);crates.push(l.spawnProp('crate',pos));assert.ok(Math.abs(pos.y-(.405+i*.805))<.003);}
+ for(let k=0;k<180;k++)l.step();
+ const heights=crates.map(c=>c.body.translation().y);
+ console.log('SPAWN_STACK',JSON.stringify(heights));
+ assert.ok(heights[3]>2.5);assert.ok(heights.every((y,i)=>i===0||y-heights[i-1]>.6));
+ }finally{l.dispose();}
+});
+test('repeated fighter placement on one point finds nearby positions and does not overlap rig centres',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing',42,true);const p=v(0,0,0),spots=[];
+ for(let i=0;i<12;i++){
+  const base=resolvePlacement(l,'plain',p);assert.ok(base&&base.y===0);assert.ok(Math.hypot(base.x,base.z)<3);
+  assert.ok(spots.every(q=>Math.hypot(q.x-base.x,q.z-base.z)>.65));spots.push(base);
+  const unit=l.addDummyAt(base,0,42,i%2?'red':'blue');l.spreadSpawn(unit);
+ }
+ const maxSpeed=Math.max(...l.parts.map(p=>{const q=p.body.linvel();return Math.hypot(q.x,q.y,q.z);}));
+ console.log('SPAWN_CROWD',JSON.stringify({spots:spots.length,maxSpeed}));assert.ok(maxSpeed<1);
+ for(let i=0;i<120;i++)l.step();assert.ok(l.currentGap<.15);
+ }finally{l.dispose();}
+});
+test('occupied placement still protects static fort and map boundaries',()=>{
+ const l=new RagdollLab();try{l.reset('standing',42,true,'timber');assert.equal(resolvePlacement(l,'crate',v(10.5,0,0)),null);assert.equal(resolvePlacement(l,'plain',v(8.15,0,-8.5)),null);}finally{l.dispose();}
+});
