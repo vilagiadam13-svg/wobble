@@ -1,5 +1,30 @@
 import {v,rotate,type V,type RagdollLab} from './ragdoll.ts';
 export type Obstacle={x:number;z:number;r:number};
+// Corpses are dynamic obstacles, not invisible walls. Measure the actual
+// horizontal footprint of the fallen head/torso/legs, not a standing capsule.
+export function corpseObstacles(lab:RagdollLab,unit=-1):Obstacle[]{
+ const result:Obstacle[]=[];
+ for(const i of lab.limpUnits){if(i===unit)continue;const rig=lab.units[i];if(!rig)continue;
+  for(const p of rig.values()){
+   if(!/head|torso|pelvis|thigh|shin/.test(p.def.name))continue;
+   const q=p.body.translation(),s=p.def.size,axis=rotate(v(0,1,0),p.body.rotation());
+   if(q.y>1.3||q.y<-.3)continue;
+   const r=p.def.form==='ball'?s.x/2:p.def.form==='capsule'?s.x/2+Math.hypot(axis.x,axis.z)*(s.y-s.x)/2:Math.hypot(s.x,s.z)/2+s.y/2*Math.hypot(axis.x,axis.z);
+   result.push({x:q.x,z:q.z,r:r+.28});
+  }
+ }return result;
+}
+export function lowObstacleAhead(lab:RagdollLab,unit:number,start:V,dir:V){
+ // Hop only for a nearby low corpse on the actual travel line. Tall props
+ // are detoured; a corpse too high to clear is likewise avoided.
+ for(const i of lab.limpUnits){if(i===unit)continue;for(const p of lab.units[i]?.values()??[]){
+  const q=p.body.translation(),s=p.def.size,axis=rotate(v(0,1,0),p.body.rotation());
+  const top=q.y+(p.def.form==='ball'?s.x/2:p.def.form==='capsule'?s.x/2+Math.abs(axis.y)*(s.y-s.x)/2:Math.abs(axis.y)*s.y/2+Math.hypot(axis.x,axis.z)*Math.hypot(s.x,s.z)/2);
+  if(top<.10||top>.58)continue;
+  const dx=q.x-start.x,dz=q.z-start.z,along=dx*dir.x+dz*dir.z,side=Math.abs(dx*dir.z-dz*dir.x);
+  if(along>.15&&along<.82&&side<.36)return true;
+ }}return false;
+}
 const distance=(a:V,b:V)=>Math.hypot(a.x-b.x,a.z-b.z);
 const clamp=(a:number,l:number,h:number)=>Math.max(l,Math.min(h,a));
 export function arenaObstacles(lab:RagdollLab):Obstacle[]{
@@ -59,8 +84,8 @@ export function routeAround(start:V,goal:V,obstacles:Obstacle[]):V[]{
 export class ArenaNavigation{
  private path:V[]=[];private goal:V|null=null;private refresh=0;
  reset(){this.path=[];this.goal=null;this.refresh=0;}
- steer(lab:RagdollLab,start:V,goal:V,dt:number){
-  const obstacles=arenaObstacles(lab);
+ steer(lab:RagdollLab,start:V,goal:V,dt:number,unit=-1){
+  const obstacles=[...arenaObstacles(lab),...corpseObstacles(lab,unit)];
   if(!obstacles.length||clearSegment(start,goal,obstacles)){this.reset();return goal;}
   this.refresh-=dt;
   if(this.refresh<=0||!this.goal||distance(this.goal,goal)>.8){this.path=routeAround(start,goal,obstacles);this.goal={...goal};this.refresh=.4;}
