@@ -296,7 +296,7 @@ export class ActiveRagdollController{
   const goal=route,detouring=!!goal&&!!options.goal&&goal!==options.goal,delta=goal?sub(goal,pelvis):v(0,0,0),distance=Math.hypot(delta.x,delta.z);
   const face=detouring?goal:options.combatTarget??goal;
   const canWalk=!!goal&&!grabbed&&!this.bracing&&!recovering&&this.state==='balancing'&&pelvis.y>.85&&upright>.73&&gravity>.1;
-  this.walking=canWalk&&distance>(detouring?.25:this.walking?.65:.85);
+  this.walking=canWalk&&distance>(options.pickup?.28:detouring?.25:this.walking?.65:.85);
   const forward=rotate(v(0,0,1),this.pelvis.body.rotation());
   let yawError=0;
   if((this.walking||this.boxing)&&face){
@@ -339,7 +339,7 @@ export class ActiveRagdollController{
   this.reaching=!!options.pickup&&!grabbed&&!recovering&&!this.bracing&&this.state==='balancing'&&feet.length>0&&upright>.73;
   const crouching=recovering&&this.phaseTime<.85;
   const blend=recovering?clamp((this.phaseTime-1.6)/1.4,0,1):0;
-  this.pose(crouching||this.reaching?'tuck':recovering?'rise':'stand',strength*(crouching?.7:1),this.reaching?.25:blend);
+  this.pose(crouching||this.reaching?'tuck':recovering?'rise':'stand',strength*(crouching?.7:1),this.reaching?0:blend);
   if(this.bracing)this.braceFall(strength);
   else if(this.brawlPose==='ready'&&this.state==='balancing'&&!grabbed&&!recovering&&!this.reaching)this.readyArms(strength);
   if(!anyGround||gravity<.1||hop)return;
@@ -348,7 +348,7 @@ export class ActiveRagdollController{
   const direction=v(Math.sin(travelHeading),0,Math.cos(travelHeading));
   // A walk should carry the torso over the stance leg, not lean into a
   // virtual towing force. Keep a small velocity-dependent forward lean.
-  const baseTarget=this.walking?normalized(v(direction.x*this.walkSpeed*.075,1,direction.z*this.walkSpeed*.075)):normalized(v(clamp(-offset.x*.7-com.velocity.x*.18,-.22,.22),1,clamp(-offset.z*.7-com.velocity.z*.18,-.22,.22)));
+  const baseTarget=this.walking?normalized(v(direction.x*this.walkSpeed*.035,1,direction.z*this.walkSpeed*.035)):normalized(v(clamp(-offset.x*.7-com.velocity.x*.18,-.22,.22),1,clamp(-offset.z*.7-com.velocity.z*.18,-.22,.22)));
   const lean=this.boxing&&!this.walking&&!grabbed&&!recovering?options.defensiveLean:null;
   const target=lean?normalized(add(baseTarget,lean)):baseTarget;
   if((this.walking||this.boxing)&&face&&feet.length){
@@ -375,7 +375,7 @@ export class ActiveRagdollController{
   this.align(this.torso,target,(lean?380:this.walking?340:240)*brace,20*brace,160*strength*brace);
   if(feet.length){
    const p=this.pelvis.body.linvel(),dx=centre.x-pelvis.x,dz=centre.z-.05-pelvis.z;
-   const targetHeight=this.reaching?.82:crouching?.72:recovering?(.86+.35*blend):this.walking?1.12:1.20;
+   const targetHeight=this.reaching?.65:crouching?.72:recovering?(.86+.35*blend):this.walking?1.12:1.20;
    const lift=clamp(com.mass*(gravity+24*(targetHeight-pelvis.y)-7*p.y),0,com.mass*gravity*1.65*strength);
    const ahead=(pelvis.x-centre.x)*direction.x+(pelvis.z-centre.z)*direction.z;
    const side=v(direction.z,0,-direction.x);
