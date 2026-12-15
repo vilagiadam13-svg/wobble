@@ -3,7 +3,7 @@ import {RagdollView} from './ragdoll-view.ts';import {MouseGrab,applySeed} from 
 import {ActiveRagdollController} from './active-ragdoll.ts';
 import {BoxingMatch} from './boxing.ts';
 import {CONFIG_KEY,normalizeConfig,encodeConfig,decodeConfig,type SandboxConfig} from './sandbox-config.ts';
-import {CATALOG,entry,capacity,isFighter,isProp,placementStatus,placementPosition,type CatalogKind} from './sandbox-catalog.ts';
+import {CATALOG,entry,capacity,isFighter,isProp,placementStatus,placementPosition,resolvePlacement,type CatalogKind} from './sandbox-catalog.ts';
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>{const e=document.getElementById(id);if(!e)throw new Error('Missing '+id);return e as T;};const btn=(id:string)=>el<HTMLButtonElement>(id),inp=(id:string)=>el<HTMLInputElement>(id);const set=(id:string,s:string)=>{el(id).textContent=s;};
 let failed=false;function fail(e:unknown){failed=true;console.error(e);set('status','Error');el('loading').hidden=false;el('loading').textContent=String(e);document.querySelectorAll<HTMLButtonElement|HTMLInputElement|HTMLSelectElement>('button,input,select').forEach(e=>e.disabled=true);}
 const sample=(a:number[],n:number)=>{a.push(n);if(a.length>90)a.shift();};const mean=(a:number[])=>a.length?a.reduce((s,n)=>s+n,0)/a.length:0;
@@ -37,13 +37,13 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
  function place(point:V,yaw:number){
   const kind=selectedKind;if(!match||!kind)return;
   const reason=placementStatus(lab,kind,point);if(reason){set('placement-status',reason);return;}
-  const pos=placementPosition(kind,point,yaw);
+  const base=resolvePlacement(lab,kind,point,yaw);if(!base)return;const pos=placementPosition(kind,base,yaw);
   if(isFighter(kind)){
    const unit=lab.addDummyAt(pos,yaw,(seed+Math.imul(++spawnSerial,2654435761))>>>0,selectedTeam());if(unit===null)return;
-   controllers[unit]=new ActiveRagdollController(lab,unit);match.addFighter(unit);if(kind==='thunder')match.equipThunder(unit);if(kind==='fist')match.equipFist(unit);
+   controllers[unit]=new ActiveRagdollController(lab,unit);match.addFighter(unit);if(kind==='thunder')match.equipThunder(unit);if(kind==='fist')match.equipFist(unit);lab.spreadSpawn(unit);
   }else if(isProp(kind)){if(!lab.spawnProp(kind,pos,yaw))return;}
   else if(!match.spawnLoose(kind==='loose-bat'?'thunder':'fist',pos,yaw))return;
-  lab.collapse();dirty=true;controls();metrics();set('last-hit','Placed '+entry(kind).label);
+  view.spawnEffect(base,entry(kind).radius,isFighter(kind)?(selectedTeam()==='red'?0xd55444:0x367dd5):0xd8c39c);lab.collapse();dirty=true;controls();metrics();set('last-hit','Placed '+entry(kind).label);
  }
  for(const e of CATALOG)on(e.button,()=>selectKind(e.kind));
  for(const team of ['red','blue'] as const)on('team-'+team,()=>{inp('spawn-team').value=team;teamControls();save();if(selectedKind)view.focusArena();});
