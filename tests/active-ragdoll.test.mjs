@@ -160,3 +160,22 @@ test('fall brace reacts to a descending tilt but not a stable stance, grab or KO
  c.step({...opts,grabbed:true});assert.equal(c.bracing,false);
  c.goLimp();c.step(opts);assert.equal(c.bracing,false);
 }));
+
+test('grounded shove triggers a physical catch step; grabbing cancels it',()=>run('standing',(l,c)=>{
+ tick(l,c,120);
+ for(const p of l.parts)p.body.applyImpulse(v(p.body.mass()*2.8,0,0),true);
+ c.step();
+ assert.equal(c.catchingStep,true);assert.equal(c.walking,true);
+ let steps=0;
+ for(let k=0;k<24;k++){l.step();c.step();if(c.swingIndex>=0)steps++;}
+ console.log('CATCH_STEP',JSON.stringify({steps,...metrics(l,c)}));
+ assert.ok(steps>0,'a real swing phase must occur');
+ c.step({grabbed:true});assert.equal(c.catchingStep,false);assert.equal(c.walking,false);
+}));
+test('airborne fighter does not start a swing-foot target without stance support',()=>run('standing',(l,c)=>{
+ tick(l,c,120);
+ for(const p of l.parts){const q=p.body.translation();p.body.setTranslation(v(q.x,q.y+3,q.z),true);}
+ l.step();
+ const p=l.get('pelvis').body.translation();
+ for(let k=0;k<10;k++){c.step({goal:v(p.x,0,p.z+5)});assert.equal(c.swingIndex,-1);assert.equal(c.stepFoot,null);l.step();}
+}));
