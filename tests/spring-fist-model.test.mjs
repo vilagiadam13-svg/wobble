@@ -1,18 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import {makeSpringFist} from '../src/spring-fist-model.ts';
 
-test('Spring Fist bandage X is centred and lies on the glove front',()=>{
+test('Spring Fist bandage X follows the real faceted glove surface',()=>{
  const {glove}=makeSpringFist();
- const patch=glove.getObjectByName('glove-bandage-x');
- assert.ok(patch,'visible bandage group exists');
+ const patch=glove.getObjectByName('glove-bandage-x'),knuckles=glove.getObjectByName('glove-knuckles');
+ assert.ok(patch&&knuckles);
  assert.equal(patch.children.length,2);
- assert.ok(Math.abs(patch.position.x)<1e-8,'X is centred left-to-right');
- assert.ok(Math.abs(patch.position.y-.018)<1e-8,'X is centred vertically');
- assert.ok(Math.abs(patch.position.z-.205)<1e-8,'X sits on the front face');
- for(const strip of patch.children){
-  assert.ok(Math.abs(strip.position.x)<1e-8&&Math.abs(strip.position.y)<1e-8);
-  assert.ok(Math.abs(Math.abs(strip.rotation.z)-Math.PI/4)<1e-8);
-  assert.ok(Math.abs(strip.scale.z-.009)<1e-8,'bandage is a thin surface detail');
+ glove.updateMatrixWorld(true);
+ const normal=new THREE.Vector3(.8,.26,.7).normalize(),ray=new THREE.Raycaster();
+ for(const [index,strip] of patch.children.entries()){
+  const verts=strip.geometry.getAttribute('position');
+  assert.ok(verts.count>40);
+  for(let i=0;i<verts.count;i++){
+   const p=new THREE.Vector3().fromBufferAttribute(verts,i);
+   ray.set(p.clone().addScaledVector(normal,.08),normal.clone().negate());
+   const surface=ray.intersectObject(knuckles,false)[0];
+   assert.ok(surface,'all patch vertices project onto the glove');
+   const gap=p.clone().sub(surface.point).dot(normal);
+   assert.ok(Math.abs(gap-(.002+index*.0012))<.0001,'strip must hug the surface');
+  }
+  assert.ok(new THREE.Vector3().fromBufferAttribute(strip.geometry.getAttribute('normal'),0).dot(normal)>0,'outward-facing strip');
  }
 });
