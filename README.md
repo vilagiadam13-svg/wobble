@@ -65,3 +65,7 @@ Confirmed Spring Fist hits trigger one radial splash pulse (1.85m radius, fallof
 
 ## v0.5.7 preview — Full-arm Thunder swing
 Shoulder-centred physical swing targets for upper arm, forearm and hand, with reciprocal torso reactions and secondary bat orientation assist. Fall-bracing reflex for unoccupied hands in combat. Preview UI version is explicit. No changes to electrical damage or recharge.
+
+
+## v0.5.8 preview — Stable Thunder grip
+Three-axis grip orientation servo with axial roll damping, revised carry pose, weapon-distance approach/retreat band, close-range windup cancellation and coordinated grounded body turn during windup/release. Barrel-only hit rules and real collision remain unchanged.
