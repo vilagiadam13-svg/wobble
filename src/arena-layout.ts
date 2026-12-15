@@ -6,13 +6,13 @@ const v=(x:number,y:number,z:number):V=>({x,y,z});
 const identity={x:0,y:0,z:0,w:1};
 const pitch=(a:number):Q=>({x:Math.sin(a/2),y:0,z:0,w:Math.cos(a/2)});
 const yaw=(a:number):Q=>({x:0,y:Math.sin(a/2),z:0,w:Math.cos(a/2)});
-export const LOG_TRAP={angle:.52,length:4,width:3.85,p:v(0,1.10,-5.7),radius:.39,logLength:3.30,mass:250};
+export const LOG_TRAP={angle:.60,length:5.8,width:3.85,p:v(0,1.80,-5.1),stackOffset:-1.64,radius:.39,logLength:3.30,mass:250};
 // Close-packed triangular stack in ramp coordinates. Upper logs sit in
 // the valleys of the lower row, with a small solver clearance.
 export function logCentres(){
  const {angle,p,radius}=LOG_TRAP,c=Math.cos(angle),s=Math.sin(angle),spacing=2*radius+.008;
  return [[-spacing,0],[0,0],[spacing,0],[-spacing/2,spacing*Math.sqrt(3)/2],[spacing/2,spacing*Math.sqrt(3)/2]].map(([t,h])=>{
-  const n=.12+radius+h;return v(p.x,p.y-t*s+n*c,p.z+t*c+n*s);
+  const n=.12+radius+h,u=t+LOG_TRAP.stackOffset;return v(p.x,p.y-u*s+n*c,p.z+u*c+n*s);
  });
 }
 export function timberLayout(){
@@ -71,13 +71,13 @@ export function timberLayout(){
  const {angle,length,width,p}=LOG_TRAP;
  const ramp={p,size:v(width,.24,length),q:pitch(angle),walkable:true};
  blocks.push(ramp);
- for(let i=0;i<16;i++){const z=(i-7.5)*length/16;box(0,p.y-Math.sin(angle)*z,p.z+Math.cos(angle)*z,width,.24,length/16-.002,wood[i%5],ramp.q);}
+ for(let i=0;i<23;i++){const z=(i-11)*length/23;box(0,p.y-Math.sin(angle)*z,p.z+Math.cos(angle)*z,width,.24,length/23-.002,wood[i%5],ramp.q);}
  // Continuous underside beams and posts meet the actual inclined underside.
  const c=Math.cos(angle),sn=Math.sin(angle);
  for(const x of [-1.56,1.56]){
   const beam=v(x,p.y-.22*c,p.z-.22*sn);
   box(beam.x,beam.y,beam.z,.22,.20,length,dark,ramp.q);
-  for(const t of [-1.68,-.46,.75]){
+  for(const t of [-2.62,-1.30,0,1.32,2.4]){
    const z=p.z+t*c-.32*sn,top=p.y-t*sn-.32*c;
    if(top>.10){box(x,top/2,z,.30,top,.34,dark);collider(v(x,top/2,z),v(.30,top,.34));}
   }
