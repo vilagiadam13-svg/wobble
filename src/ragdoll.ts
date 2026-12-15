@@ -3,7 +3,7 @@ import {FIXED_DT} from './clock.ts';
 import {TIMBER,type ArenaId} from './arena-layout.ts';
 import {ArenaDestruction} from './arena-destruction.ts';
 import {cratePanels,panelVolume,type CratePanel} from './crate-shell.ts';
-import {personality,type Face,type Personality} from './personality.ts';
+import {personality,beginDeathFace,type Face,type Personality} from './personality.ts';
 import type {SpringFist} from './spring-fist.ts';
 import type {ThunderBat} from './thunder-bat.ts';
 export type V={x:number;y:number;z:number};export type Q=V&{w:number};
@@ -82,7 +82,7 @@ export class RagdollLab{
   const p=position??this.findObjectSpot();if(!p)return null;
   const barrel=kind==='barrel',heavy=kind==='block';
   const size=barrel?v(.72,.90,.72):heavy?v(1.25,.78,.85):v(.78,.78,.78);
-  const def:PartDef={name:barrel?'Barrel':heavy?'Heavy block':'Crate',form:barrel?'cylinder':'box',at:v(0,0,0),size,mass:barrel?12:heavy?45:8,color:barrel?0xb87349:heavy?0x82919b:0xc39a62};
+  const def:PartDef={name:barrel?'Barrel':heavy?'Heavy block':'Crate',form:barrel?'cylinder':'box',at:v(0,0,0),size,mass:barrel?12:heavy?250:8,color:barrel?0xb87349:heavy?0x82919b:0xc39a62};
   return this.spawnCustomProp(def.name,def.form,def.size,def.mass,def.color,p,{x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)},kind==='crate'?cratePanels(def.size):undefined);
  }
  spawnCustomProp(name:string,form:Form,size:V,mass:number,color:number,p:V,q:Q,shell?:CratePanel[]){
@@ -97,7 +97,7 @@ export class RagdollLab{
   this.props.push(part);return part;
  }
  removeProp(p:Part){const i=this.props.indexOf(p);if(i<0)return false;this.props.splice(i,1);this.world.removeRigidBody(p.body);return true;}
- resolveDestruction(held?:Part|null){if(this.arena==='timber')this.destruction.resolve(this,held);}
+ resolveDestruction(held?:Part|null){this.destruction.resolve(this,held);}
  addDummyAt(position:V,yaw=0,variationSeed?:number,team?:Team){
   if(this.dummyCount>=MAX_DUMMIES||!Number.isFinite(position.x)||!Number.isFinite(position.z))return null;
   const slot=this.units.findIndex(m=>m.size===0),i=slot<0?this.units.length:slot;
@@ -168,7 +168,7 @@ export class RagdollLab{
  // warm-started motor impulses. Keep every body, anchor, pose and velocity.
  makeLimp(unit:number){
   const rig=this.units[unit];if(!rig?.size)return;
-  this.limpUnits.add(unit);if(this.releasedRigs.has(rig))return;
+  this.limpUnits.add(unit);const face=this.faces.get(unit);if(face)beginDeathFace(face);if(this.releasedRigs.has(rig))return;
   this.releasedRigs.add(rig);
   for(const c of this.joints){
    if(c.a.unit!==unit)continue;
@@ -186,13 +186,13 @@ export class RagdollLab{
  }
  get(name:string,unit=0){const p=this.units[unit]?.get(name);if(!p)throw new Error('Unknown body '+name);return p;}
  private updateFaces(){
-  for(const [i,f] of this.faces){if(this.limpUnits.has(i))continue;f.age+=FIXED_DT;const h=this.get('head',i),p=h.body.translation();let best=64,nearest:Part|null=null;
+  for(const [i,f] of this.faces){if(this.limpUnits.has(i)){beginDeathFace(f);f.death!.age=Math.min(f.style.deathDuration,f.death!.age+FIXED_DT);continue;}f.age+=FIXED_DT;const h=this.get('head',i),p=h.body.translation();let best=64,nearest:Part|null=null;
    for(const [j,g] of this.units.entries()){if(i===j||this.limpUnits.has(j))continue;const other=g.get('head');if(!other)continue;const d=sub(other.body.translation(),p),n=d.x*d.x+d.y*d.y+d.z*d.z;if(n<best){best=n;nearest=other;}}
    let x=0,y=0;if(nearest){const d=rotate(sub(nearest.body.translation(),p),inv(h.body.rotation()));const n=Math.max(.35,Math.hypot(d.x,d.z));x=Math.max(-.92,Math.min(.92,d.x/n));y=Math.max(-.8,Math.min(.8,d.y/n));}
    f.x+=(x-f.x)*.11;f.y+=(y-f.y)*.11;
   }
  }
- step(){for(const w of this.fists.values()){w.previous=w.current;w.glovePrevious=w.gloveCurrent;w.drive();}for(const w of this.weapons.values())w.previous=w.current;for(const p of [...this.parts,...this.props])p.previous=p.current;for(const n of this.necks)if(!this.limpUnits.has(n.a.unit))neckElasticity(n.b,n.a);if(this.arena==='timber')this.destruction.capture(this);this.world.step(undefined,this.hooks);for(const w of this.fists.values()){w.current=snapshot(w.body);w.gloveCurrent=snapshot(w.glove);w.tick();}for(const w of this.weapons.values()){w.current=snapshot(w.body);w.tick();}for(const p of [...this.parts,...this.props])p.current=snapshot(p.body);this.updateFaces();this.measure();}
+ step(){for(const w of this.fists.values()){w.previous=w.current;w.glovePrevious=w.gloveCurrent;w.drive();}for(const w of this.weapons.values())w.previous=w.current;for(const p of [...this.parts,...this.props])p.previous=p.current;for(const n of this.necks)if(!this.limpUnits.has(n.a.unit))neckElasticity(n.b,n.a);this.destruction.capture(this);this.world.step(undefined,this.hooks);for(const w of this.fists.values()){w.current=snapshot(w.body);w.gloveCurrent=snapshot(w.glove);w.tick();}for(const w of this.weapons.values()){w.current=snapshot(w.body);w.tick();}for(const p of [...this.parts,...this.props])p.current=snapshot(p.body);this.updateFaces();this.measure();}
  collapse(){for(const w of this.fists.values()){w.previous=w.current;w.glovePrevious=w.gloveCurrent;}for(const p of [...this.parts,...this.props])p.previous=p.current;for(const w of this.weapons.values())w.previous=w.current;}
  endpoints(j:Connection):[V,V]{return [add(j.a.current.p,rotate(j.la,j.a.current.q)),add(j.b.current.p,rotate(j.lb,j.b.current.q))];}
  measure(){this.currentGap=0;for(const j of this.joints){const [a,b]=this.endpoints(j);this.currentGap=Math.max(this.currentGap,Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z));}this.peakGap=Math.max(this.peakGap,this.currentGap);}
