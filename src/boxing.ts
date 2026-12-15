@@ -28,11 +28,11 @@ export class BoxingMatch{
  addFighter(i:number){if(!this.lab.units[i]?.size)return;this.fighters[i]={hp:100,phase:i*.27,side:i%2,striking:false,hit:false,cooldown:0,action:'approach',defense:0,defenseCooldown:0,counterWindow:0,countering:false,dodgeSign:i%2?1:-1,seenThreat:-1,serial:0,deadAge:0,targetId:null,move:punches[(i+this.serialSeed++)%punches.length],aim:null,launchDir:null,launchAt:-1,lunge:false,stun:0};this.finished=false;this.winner=null;for(const f of this.fighters)if(f){f.targetId=null;f.seenThreat=-1;}}
  equipThunder(i:number){if(!this.alive(i)||this.lab.weapons.has(i)||this.lab.fists.has(i))return null;const bat=new ThunderBat(this.lab,i);this.lab.weapons.set(i,bat);return bat;}
  equipFist(i:number){if(!this.alive(i)||this.lab.weapons.has(i)||this.lab.fists.has(i))return null;const w=new SpringFist(this.lab,i);this.lab.fists.set(i,w);return w;}
- spawnLoose(kind:'thunder'|'fist',position?:V){
+ spawnLoose(kind:'thunder'|'fist',position?:V,yaw=0){
   let i=MAX_DUMMIES;while(i<MAX_WEAPON_SLOTS&&(this.lab.weapons.has(i)||this.lab.fists.has(i)))i++;
   const p=position??this.lab.findObjectSpot();if(i===MAX_WEAPON_SLOTS||!p)return null;
-  if(kind==='thunder'){const w=new ThunderBat(this.lab,i,p);this.lab.weapons.set(i,w);return w;}
-  const w=new SpringFist(this.lab,i,p);this.lab.fists.set(i,w);return w;
+  if(kind==='thunder'){const w=new ThunderBat(this.lab,i,p,yaw);this.lab.weapons.set(i,w);return w;}
+  const w=new SpringFist(this.lab,i,p,yaw);this.lab.fists.set(i,w);return w;
  }
  power(i:number){const f=this.fighters[i];return this.continuous&&f&&f.stun>0?clamp(.24+(1-f.stun/.65)*.32,.24,.56):1;}
  stance(i:number):'ready'|'engaged'|'stagger'|null{const f=this.fighters[i];if(!this.continuous||!f||!this.alive(i))return null;if(f.stun>0)return 'stagger';const target=this.target(i);if(!target)return 'ready';const torso=this.lab.get('torso',i),p=torso.body.translation(),delta=sub(target,p),facing=flat(rotate(v(0,0,1),torso.body.rotation()));if(Math.hypot(delta.x,delta.z)>(this.lab.weapons.get(i)?.joint?2.16:this.lab.fists.get(i)?.joint?2.70:1.72)||dot(flat(delta),facing)<.45)return 'ready';return f.action==='approach'||f.action==='guard'||f.action==='down'?'ready':'engaged';}
