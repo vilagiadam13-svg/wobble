@@ -43,11 +43,20 @@ export class ThunderBat{
   let error=cross(axis,want);const angle=Math.acos(Math.max(-1,Math.min(1,dot(axis,want))));
   if(norm(error)<.02&&dot(axis,want)<-.9)error=cross(axis,Math.abs(axis.y)<.8?v(0,1,0):v(1,0,0));
   error=mul(unit(error),angle);
+  // Control the third rotational axis too: a directional vector alone leaves
+  // free roll about the barrel. Keep the local back of the grip facing down.
+  const back=rotate(v(0,0,1),this.body.rotation()),down=v(0,-1,0);
+  const desiredBack=sub(down,mul(axis,dot(down,axis)));
+  const rollError=norm(desiredBack)>.15?Math.atan2(dot(axis,cross(back,unit(desiredBack))),dot(back,unit(desiredBack))):0;
+  error=add(error,mul(axis,rollError*.85));
   // Angular velocity servo in the principal inertia frame. A slender bat has
   // very little axial inertia: a uniform torque gain causes violent spin.
   // Limit commanded speed and acceleration, then scale impulse by inertia.
-  const goal=cap(add(mul(error,powerSwing?17:attack?13:7),attack?cap(feed,powerSwing?16:10):torso.body.angvel()),powerSwing?21:attack?15:7);
-  const delta=cap(mul(sub(goal,omega),.66),powerSwing?7.5*strength:attack?5*strength:2.5*strength);
+  const rawFeed=attack?cap(feed,powerSwing?16:10):torso.body.angvel();
+  const transverse=sub(rawFeed,mul(axis,dot(rawFeed,axis)));
+  const goal=cap(add(mul(error,powerSwing?17:attack?13:9),transverse),powerSwing?21:attack?15:9);
+  const change=sub(goal,omega),axial=mul(axis,dot(change,axis));
+  const delta=add(cap(mul(sub(change,axial),.66),powerSwing?7.5*strength:attack?5*strength:3.5*strength),cap(axial,18*strength));
   const frame=mulQ(this.body.rotation(),this.body.principalInertiaLocalFrame());
   const local=rotate(delta,inv(frame)),inertia=this.body.principalInertia();
   const impulse=cap(rotate(v(local.x*inertia.x,local.y*inertia.y,local.z*inertia.z),frame),powerSwing?2.0*strength:attack?1.4*strength:.65*strength);
