@@ -1,5 +1,6 @@
 import {v,rotate,type V,type RagdollLab} from './ragdoll.ts';
 import {TIMBER,arenaHalf} from './arena-layout.ts';
+import {CROSSINGS,BRIDGE_WIDTH,BANK_START,BANK_END} from './timber-terrain.ts';
 export type Obstacle={x:number;z:number;r:number};
 // Corpses are dynamic obstacles, not invisible walls. Measure the actual
 // horizontal footprint of the fallen head/torso/legs, not a standing capsule.
@@ -31,10 +32,19 @@ const clamp=(a:number,l:number,h:number)=>Math.max(l,Math.min(h,a));
 export function arenaObstacles(lab:RagdollLab):Obstacle[]{
  const result:Obstacle[]=[];
  if(lab.arena==='timber')for(const b of TIMBER.blocks){
+  if(b.bridge)continue;
   // Include perimeter walls in the expanded navigation grid. The coarse
   // disc approximation intentionally avoids unfinished elevated routes.
   const longX=b.size.x>b.size.z,long=Math.max(b.size.x,b.size.z),short=Math.min(b.size.x,b.size.z),n=Math.max(1,Math.ceil(long/Math.max(short,.9)));
   for(let i=0;i<n;i++){const d=(i+.5)*long/n-long/2;result.push({x:b.p.x+(longX?d:0),z:b.p.z+(longX?0:d),r:Math.hypot(short/2,long/n/2)+.32});}
+ }
+ if(lab.arena==='timber'){
+  // Reserve two passable lanes across the creek. Avoid water without an
+  // invisible physics wall, so thrown bodies can still fall into the bed.
+  for(let x=-19.5;x<=19.5;x+=1){
+   if(CROSSINGS.some(c=>Math.abs(x-c)<BRIDGE_WIDTH/2+.24))continue;
+   for(let z=BANK_START+.8;z<BANK_END;z+=1.25)result.push({x,z,r:.78});
+  }
  }
  for(const p of lab.props){
   const pos=p.body.translation(),size=p.def.size,axis=rotate(v(0,1,0),p.body.rotation());
