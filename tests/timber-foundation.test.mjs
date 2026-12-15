@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
+import {RagdollLab,v} from '../src/ragdoll.ts';
+import {TIMBER,TIMBER_HALF,LOG_TRAP,logCentres} from '../src/arena-layout.ts';
+import {makeTimberFort} from '../src/arena-map-model.ts';
+import {arenaObstacles,routeAround,clearSegment} from '../src/arena-navigation.ts';
+import {resolvePlacement} from '../src/sandbox-catalog.ts';
+await RAPIER.init();
+test('expanded battlefield has physical ground at its new edges and retains the grid dimensions',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing',42,true,'timber');assert.equal(TIMBER_HALF,20);assert.equal(l.ground.shape.halfExtents.x,20);
+ const rock=l.spawnProp('block',v(16,3,18));
+ for(let i=0;i<180;i++)l.step();
+ assert.ok(rock.body.translation().y>.2&&rock.body.translation().y<.7);
+ assert.ok(l.staticColliders.length>25);assert.equal(l.staticColliders.length,TIMBER.blocks.length);
+ assert.ok(resolvePlacement(l,'plain',v(17,0,-1)).y>2);
+ l.reset('standing',42,true,'grid');assert.equal(l.ground.shape.halfExtents.x,12);
+ }finally{l.dispose();}
+});
+test('log art and physics moved together without changing the approved trap geometry',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing',42,true,'timber');
+ const positions=logCentres(),logs=l.props.filter(p=>p.def.name==='Log');
+ assert.equal(logs.length,5);assert.equal(LOG_TRAP.p.x,9);
+ logs.forEach((p,i)=>{assert.ok(Math.abs(p.body.translation().x-positions[i].x)<.001);assert.ok(Math.abs(p.body.mass()-250)<.001);});
+ const fort=makeTimberFort(),bounds=new THREE.Box3().setFromObject(fort.lashings);
+ assert.ok(Math.abs(bounds.getCenter(new THREE.Vector3()).x-9)<.02);
+ assert.ok(TIMBER.blocks.some(b=>b.walkable&&b.p.x===9&&b.size.z===5.8));
+ }finally{l.dispose();}
+});
+test('expanded planar navigation can route around cover outside the old yard',()=>{
+ const start=v(-12,0,9),goal=v(-12,0,-9),obstacles=[{x:-12,z:0,r:2.4}];
+ const route=routeAround(start,goal,obstacles,TIMBER_HALF);
+ assert.ok(route.length>=2);assert.ok(route.some(p=>p.x<-12||p.x>-9.6));
+ assert.ok(route.every((p,i)=>clearSegment(i?route[i-1]:start,p,obstacles)));
+ const l=new RagdollLab();try{l.reset('standing',42,true,'timber');assert.ok(arenaObstacles(l).some(o=>o.x<-15));}finally{l.dispose();}
+});
