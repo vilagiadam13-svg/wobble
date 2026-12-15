@@ -1,4 +1,5 @@
 import {v,rotate,add,MAX_DUMMIES,MAX_PROPS,MAX_WEAPON_SLOTS,type V,type RagdollLab,type PropKind} from './ragdoll.ts';
+import {arenaPlacementBlocked} from './arena-layout.ts';
 export type CatalogKind='plain'|'thunder'|'fist'|'crate'|'barrel'|'block'|'loose-bat'|'loose-fist';
 export type CatalogEntry={kind:CatalogKind;label:string;category:'Wobblers'|'Weapons'|'Props';radius:number;height:number;offset:number;size:V;button:string};
 export const CATALOG:CatalogEntry[]=[
@@ -25,7 +26,8 @@ export function placementStatus(lab:RagdollLab,kind:CatalogKind,point:V|null):st
  if(!capacity(lab,kind))return 'Entity limit reached';
  if(!point||!Number.isFinite(point.x)||!Number.isFinite(point.z))return 'Move cursor over arena';
  const r=entry(kind).radius;
- if(Math.abs(point.x)+r>11.8||Math.abs(point.z)+r>11.8)return 'Outside arena';
+ const bound=lab.arena==='timber'?10.25:11.8;if(Math.abs(point.x)+r>bound||Math.abs(point.z)+r>bound)return 'Outside arena';
+ if(arenaPlacementBlocked(lab.arena,point,r))return 'Static structure · choose the yard';
  const near=(p:V,rad:number)=>Math.hypot(p.x-point.x,p.z-point.z)<r+rad+.04;
  for(const p of [...lab.parts,...lab.props]){
   const pos=p.body.translation(),s=p.def.size,axis=rotate(v(0,1,0),p.body.rotation());
