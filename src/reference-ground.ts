@@ -1,0 +1,38 @@
+import * as THREE from 'three';
+import {BANK_START} from './timber-terrain.ts';
+// Broad continuous dirt routes, rather than randomly scattered patches.
+// These are layout colours, not final grass or terrain materials.
+const paths=[
+ [[0,-13],[0,-8],[1,-3],[2,1],[2,7],[2.5,12]],
+ [[0,-6],[-5,-4],[-7,1],[-9,7],[-13,10]],
+ [[2,4],[7,4],[10,2],[13,-1],[15.3,.3]],
+ [[2,7],[7,9],[12,10.5]],
+ [[-8,7],[-10,11],[-10,12.4]],
+ [[-12,-6],[-9,-3],[-5,-4]]
+];
+function pathDistance(x:number,z:number){
+ let best=Infinity;
+ for(const path of paths)for(let i=1;i<path.length;i++){
+  const [ax,az]=path[i-1],[bx,bz]=path[i],dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));
+  best=Math.min(best,Math.hypot(x-ax-dx*t,z-az-dz*t));
+ }return best;
+}
+export function paintGround(g:THREE.BufferGeometry){
+ const p=g.getAttribute('position'),colors=new Float32Array(p.count*3),grass=new THREE.Color(0x9ca85f),dirt=new THREE.Color(0xc9a078),bed=new THREE.Color(0x817e65);
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),z=p.getZ(i),y=p.getY(i),noise=.25*Math.sin(x*1.73+z*.81)+.17*Math.cos(z*2.7-x*.93);
+  const t=THREE.MathUtils.smoothstep(pathDistance(x,z)+noise,1.15,2.1);
+  const c=dirt.clone().lerp(grass,t);if(y<-.03)c.lerp(bed,Math.min(1,-y*1.7));c.multiplyScalar(1+noise*.09);
+  colors.set([c.r,c.g,c.b],i*3);
+ }g.setAttribute('color',new THREE.BufferAttribute(colors,3));return g;
+}
+export function makeReferenceGround(){
+ const group=new THREE.Group(),g=new THREE.PlaneGeometry(40,BANK_START+20,80,56);
+ g.rotateX(-Math.PI/2);g.translate(0,.006,(BANK_START-20)/2);paintGround(g);
+ const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true});
+ const yard=new THREE.Mesh(g,mat);yard.receiveShadow=true;group.add(yard);
+ // Distant forest floor is scenery only, below the playable terrain.
+ const scenery=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.MeshStandardMaterial({color:0x738a55,roughness:1}));
+ scenery.rotation.x=-Math.PI/2;scenery.position.y=-1.25;scenery.receiveShadow=true;group.add(scenery);
+ group.visible=false;return group;
+}
