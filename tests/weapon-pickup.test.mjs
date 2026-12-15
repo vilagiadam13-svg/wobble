@@ -41,3 +41,21 @@ test('autonomous fighter approaches and attempts to collect a grounded weapon',(
  assert.equal(w.owner,0,'fighter must actually collect weapon');assert.ok(w.joint);
  }finally{l.dispose();}
 });
+
+test('peaceful allies receive bounded roam destinations and cancel when an enemy appears',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing',42,true);l.addDummyAt(v(0,0,0),0,42,'red');l.addDummyAt(v(3,0,0),0,42,'red');
+ const m=new BoxingMatch(l,true);
+ for(let k=0;k<200;k++)m.prepareRoam(true);
+ assert.ok(m.roamGoal(0));assert.ok(Math.abs(m.roamGoal(0).x)<=8.5&&Math.abs(m.roamGoal(0).z)<=8.5);
+ const i=l.addDummyAt(v(0,0,7),0,42,'blue');m.addFighter(i);m.prepareRoam(true);assert.equal(m.roamGoal(0),null);
+ }finally{l.dispose();}
+});
+test('newly spawned rotated Thunder keeps grip attached to hand through immediate turn',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing',42,true);l.addDummyAt(v(0,0,0),Math.PI,42,'red');l.addDummyAt(v(0,0,5),0,42,'blue');
+ const m=new BoxingMatch(l,true),w=m.equipThunder(0),c=new ActiveRagdollController(l,0);let gap=0;
+ for(let k=0;k<180;k++){c.step({goal:m.goal(0),combatTarget:m.target(0),brawlPose:m.stance(0)});m.beforeStep([c]);l.step();const a=w.body.translation(),b=w.hand.body.translation();gap=Math.max(gap,Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z));}
+ console.log('ROTATED_GRIP',gap);assert.ok(gap<.15);
+ }finally{l.dispose();}
+});
