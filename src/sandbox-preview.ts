@@ -31,7 +31,7 @@ export class SandboxPreview{
   this.root.visible=!!kind&&!!point;if(!kind||!point)return;
   const model=this.model(kind);for(const g of this.models.values())g.visible=g===model;
   const radius=entry(kind).radius;
-  this.root.position.set(point.x,0,point.z);this.root.rotation.y=yaw;
+  this.root.position.set(point.x,point.y,point.z);this.root.rotation.y=yaw;
   this.ring.scale.setScalar(radius);this.arrow.position.z=radius+.08;
   const color=valid?0x26784b:0xc43e35;this.ring.material.color.setHex(color);this.arrow.material.color.setHex(color);this.fill.color.setHex(valid?0x68d49b:0xe75e52);
  }
