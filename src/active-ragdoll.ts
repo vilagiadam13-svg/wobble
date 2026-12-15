@@ -142,6 +142,7 @@ export class ActiveRagdollController{
    const firmWrist=!!this.lab.weapons.get(this.unit)?.joint&&name==='right wrist';
    const armed=!!this.lab.fists.get(this.unit)?.joint&&name==='right wrist';
    if(firmWrist){angle=0;yaw=0;roll=0;}
+   if(this.reaching&&m.role==='spine')angle=.36;
    const drivenArm=!!this.lab.weapons.get(this.unit)?.joint&&(this.brawlPose==='engaged'||this.brawlPose==='ready')&&phase==='stand'&&name.startsWith('right ')&&(m.role==='shoulder'||m.role==='elbow');
    const reachArm=this.reaching&&name.startsWith('right ')&&/^(shoulder|elbow|wrist)$/.test(m.role);
    const g=gain*m.yieldGain*swingGain*(reachArm?.10:firmWrist?4.5:armed?.10:drivenArm?.13:armGain)*(m.role==='neck'&&(this.walking||this.boxing)?4:1);
@@ -242,7 +243,7 @@ export class ActiveRagdollController{
   let feet=this.feet.filter(f=>this.contact(f)&&this.chain(f)!==heldChain);this.supportCount=feet.length;this.handSupportCount=0;
   const pelvis=this.pelvis.body.translation(),torso=this.torso.body.translation();
   const upright=Math.min(up(this.pelvis).y,up(this.torso).y);
-  const down=pelvis.y<.69||(torso.y<1.10&&upright<.55);
+  const down=(!options.pickup&&pelvis.y<.69)||(torso.y<1.10&&upright<.55);
   const stable=feet.length>0&&pelvis.y>1.0&&torso.y>1.38&&upright>.88;
   // Combat-only, and only during a genuine descending, severe tilt.
   this.bracing=!!this.brawlPose&&!grabbed&&this.state==='balancing'&&upright<.55&&upright>-.35&&torso.y>.70&&torso.y<1.65&&this.torso.body.linvel().y<-.65;
@@ -381,10 +382,12 @@ export class ActiveRagdollController{
   }
   const brace=legHeld?.52:1;
   this.align(this.pelvis,target,(this.walking?300:210)*brace,15*brace,145*strength*brace);
-  this.align(this.torso,target,(lean?380:this.walking?340:240)*brace,20*brace,160*strength*brace);
+  const reachDir=options.pickup?normalized(v(options.pickup.x-torso.x,0,options.pickup.z-torso.z)):v(0,0,1);
+  const torsoTarget=this.reaching?normalized(v(reachDir.x*.65,1,reachDir.z*.65)):target;
+  this.align(this.torso,torsoTarget,(this.reaching?340:lean?380:this.walking?340:240)*brace,20*brace,160*strength*brace);
   if(feet.length){
    const p=this.pelvis.body.linvel(),dx=centre.x-pelvis.x,dz=centre.z-.05-pelvis.z;
-   const targetHeight=this.reaching?.65:crouching?.72:recovering?(.86+.35*blend):this.walking?1.12:1.20;
+   const targetHeight=this.reaching?.59:crouching?.72:recovering?(.86+.35*blend):this.walking?1.12:1.20;
    const lift=clamp(com.mass*(gravity+24*(targetHeight-pelvis.y)-7*p.y),0,com.mass*gravity*1.65*strength);
    const ahead=(pelvis.x-centre.x)*direction.x+(pelvis.z-centre.z)*direction.z;
    const side=v(direction.z,0,-direction.x);
