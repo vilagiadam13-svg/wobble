@@ -3,11 +3,11 @@ import type {ArenaId} from './arena-layout.ts';
 // Fit the orthographic shadow camera to the whole battlefield rather than
 // the previous 20m window, which clipped the fort perimeter and towers.
 export function configureArenaSun(light:THREE.DirectionalLight,arena:ArenaId,coarse=false){
- const timber=arena==='timber',extent=timber?20:18;
- light.position.set(-12,19,10);light.target.position.set(0,0,0);
+ const timber=arena==='timber',extent=timber?32:18;
+ light.position.set(timber?-24:-12,timber?38:19,timber?20:10);light.target.position.set(0,0,0);
  light.intensity=2.7;
  const camera=light.shadow.camera;
- Object.assign(camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.5,far:65});
+ Object.assign(camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.5,far:timber?110:65});
  camera.updateProjectionMatrix();light.target.updateMatrixWorld(true);light.updateMatrixWorld(true);
  light.shadow.mapSize.set(coarse?1024:2048,coarse?1024:2048);
  light.shadow.bias=-.00012;light.shadow.normalBias=.018;
