@@ -46,3 +46,10 @@ Do not treat reference illustration as shipped game art.
 - Two 3.4m-wide fixed bridge decks span the channel, with low pitched approaches. Shift the workshop left to clear the western bridge entrance.
 - The active rig detects upward fixed-surface contacts and uses local support heights for standing, recovery and step targets. Planar navigation avoids the creek except at bridge openings. Full elevated fort routing and traversal are not yet implemented.
 - Preserve Grid behavior and all approved weapons, props, impacts and effects. Do not equate physical traversal tests with visual or mobile performance verification.
+
+## v0.9.3 — Reference fort layout, pass 1
+Use the selected forest-fort image as the composition target, not a generic symmetrical fortress. Coordinates below are estimated world-space positions from the single perspective image, not recovered source geometry.
+- Rear gate at (0,-13.55), separate opening between wall segments; rear towers at (-7.3,-12.1) and (7.3,-12.1), deck elevation 3.25m.
+- Left gallery bends toward the back-left cliff, climbs to a 4.35m terminal landing, and has an inward access ramp at (-8.1,-3.4). Foreground left lookout (-16.1,5.6) has its own short gallery and descent.
+- Right gallery extends from rear tower through (11.9,-9.3) and (15.7,-5.7) to the right lookout (16.1,3.7), all at 3.25m. Its inward ramp ends at (13.2,1.1), outside the approved log-trap lane.
+- Surface heights come from actual rotated physical slabs; art and collision share transforms. No final models, new traps, or full elevated AI navigation in this pass. Keep creek, rock cluster, forest and workshop layout intact for separate reference passes.
