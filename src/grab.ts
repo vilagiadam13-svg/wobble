@@ -3,20 +3,40 @@ import {v,rotate,inv,add,sub,mul,mulQ,type Q,type V,type Part,type RagdollLab} f
 const cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
 const bound=(a:V,max:number)=>{const n=Math.hypot(a.x,a.y,a.z);return n>max?mul(a,max/n):a;};
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
+const dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z;
+const isBat=(p:Part)=>p.def.name==='Thunder Bat';
+// Actual asymmetric bat collider: capsule from -.205 to 1.457, scaled .82.
+function batExtent(n:V){const low=-.205*.82,split=.54*.82,high=1.457*.82,gr=.065*.82,br=.102*.82;return Math.max(gr+Math.max((low+gr)*-n.y,(split-gr)*-n.y),br+Math.max((split+br)*-n.y,(high-br)*-n.y));}
 export function worldToLocal(p:Part,point:V){return rotate(sub(point,p.body.translation()),inv(p.body.rotation()));}
 export function localToWorld(p:Part,local:V){return add(p.body.translation(),rotate(local,p.body.rotation()));}
 export function limitTarget(p:V){return v(clamp(p.x,-10.5,10.5),clamp(p.y,.035,10),clamp(p.z,-10.5,10.5));}
-export function clearance(p:Part,local:V,normal:V){const n=rotate(normal,inv(p.body.rotation())),s=p.def.size;const radius=p.def.form==='ball'?s.x/2:p.def.form==='capsule'?s.x/2+Math.abs(n.y)*(s.y-s.x)/2:p.def.form==='cylinder'?Math.hypot(n.x,n.z)*s.x/2+Math.abs(n.y)*s.y/2:(Math.abs(n.x)*s.x+Math.abs(n.y)*s.y+Math.abs(n.z)*s.z)/2;return Math.max(.02,radius+local.x*n.x+local.y*n.y+local.z*n.z+.035);}
+export function clearance(p:Part,local:V,normal:V){const n=rotate(normal,inv(p.body.rotation())),s=p.def.size;const radius=isBat(p)?batExtent(n):p.def.form==='ball'?s.x/2:p.def.form==='capsule'?s.x/2+Math.abs(n.y)*(s.y-s.x)/2:p.def.form==='cylinder'?Math.hypot(n.x,n.z)*s.x/2+Math.abs(n.y)*s.y/2:(Math.abs(n.x)*s.x+Math.abs(n.y)*s.y+Math.abs(n.z)*s.z)/2;return Math.max(.02,radius+local.x*n.x+local.y*n.y+local.z*n.z+.035);}
 export class MouseGrab{
  private active:{part:Part;local:V;target:V;previous:V;filtered:V;normal:V|null;orientation:Q|null}|null=null;
  get part(){return this.active?.part??null;}
  private target(){const a=this.active!;const p=a.normal?add(a.target,mul(a.normal,clearance(a.part,a.local,a.normal))):a.target;return limitTarget(v(p.x,Math.max(p.y,clearance(a.part,a.local,v(0,1,0))),p.z));}
  get points():[V,V]|null{const a=this.active;return a?[localToWorld(a.part,a.local),this.target()]:null;}
- begin(part:Part,point:V){const target=limitTarget(point);this.active={part,local:worldToLocal(part,point),target,previous:target,filtered:v(0,0,0),normal:null,orientation:null};part.body.wakeUp();}
+ begin(part:Part,point:V){const target=limitTarget(point);this.active={part,local:worldToLocal(part,point),target,previous:target,filtered:v(0,0,0),normal:null,orientation:isBat(part)?part.body.rotation():null};part.body.wakeUp();}
  move(target:V,normal:V|null=null){if(this.active){this.active.target=target;this.active.normal=normal;}}
  rotateHeld(axis:V,angle:number){const a=this.active;if(!a)return;const n=Math.hypot(axis.x,axis.y,axis.z);if(n<1e-6)return;const t=Math.sin(angle/2)/n;a.orientation=mulQ({x:axis.x*t,y:axis.y*t,z:axis.z*t,w:Math.cos(angle/2)},a.orientation??a.part.body.rotation());}
  release(){this.active=null;}
- step(){const a=this.active;if(!a)return;const b=a.part.body,point=localToWorld(a.part,a.local),target=this.target(),velocity=add(b.linvel(),cross(b.angvel(),sub(point,b.translation())));const raw=bound(mul(sub(target,a.previous),1/FIXED_DT),16);a.filtered=add(mul(a.filtered,.45),mul(raw,.55));a.previous=target;const isLimb=a.part.unit>=0&&!/^(Thunder Bat|Spring Fist)$/.test(a.part.def.name);
+ step(){const a=this.active;if(!a)return;const b=a.part.body,point=localToWorld(a.part,a.local),target=this.target(),velocity=add(b.linvel(),cross(b.angvel(),sub(point,b.translation())));const raw=bound(mul(sub(target,a.previous),1/FIXED_DT),isBat(a.part)?10:16);a.filtered=add(mul(a.filtered,.45),mul(raw,.55));a.previous=target;
+ // A long light item grabbed at its handle has a large lever arm. Control
+ // translation at COM and orientation separately so the mouse spring cannot
+ // pump angular energy into the shaft. Maintain the selected local anchor.
+ if(isBat(a.part)&&a.orientation){
+  const q=b.rotation(),com=b.worldCom(),localCom=rotate(sub(com,b.translation()),inv(q));
+  const desiredCom=add(target,rotate(sub(localCom,a.local),a.orientation));
+  const accel=bound(add(mul(sub(desiredCom,com),65),mul(sub(a.filtered,b.linvel()),15)),75);
+  b.applyImpulse(mul(add(accel,v(0,8,0)),b.mass()*FIXED_DT),true);
+  const error=mulQ(a.orientation,inv(q)),sgn=error.w<0?-1:1;
+  const desiredOmega=bound(v(error.x*sgn*24,error.y*sgn*24,error.z*sgn*24),9);
+  const delta=bound(mul(sub(desiredOmega,b.angvel()),.70),12);
+  const frame=mulQ(q,b.principalInertiaLocalFrame()),local=rotate(delta,inv(frame)),I=b.principalInertia();
+  b.applyTorqueImpulse(bound(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),2.0),true);
+  return;
+ }
+ const isLimb=a.part.unit>=0&&!/^(Thunder Bat|Spring Fist)$/.test(a.part.def.name);
  const acceleration=bound(add(mul(sub(target,point),isLimb?85:55),mul(sub(a.filtered,velocity),isLimb?16:10)),isLimb?140:90);
  // The grabbed limb carries a whole interconnected rig, not just its own mass.
  const gripMass=Math.max(b.mass(),isLimb?24:2);b.applyImpulseAtPoint(mul(acceleration,gripMass*FIXED_DT),point,true);if(a.orientation){const q=mulQ(a.orientation,inv(b.rotation())),sign=q.w<0?-1:1,err=v(q.x*sign*2,q.y*sign*2,q.z*sign*2),delta=bound(sub(mul(err,14),b.angvel()),8),frame=mulQ(b.rotation(),b.principalInertiaLocalFrame()),local=rotate(delta,inv(frame)),I=b.principalInertia();b.applyTorqueImpulse(bound(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),Math.max(.5,b.mass()*.25)),true);}}
