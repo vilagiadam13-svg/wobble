@@ -5,7 +5,7 @@ import {blink,eyeLook} from './personality.ts';
 import {boingShape,BOING_TIME} from './spring-fist.ts';
 import {makeSpringFist} from './spring-fist-model.ts';
 import {makeThunderBat} from './thunder-bat-model.ts';
-import {makeArenaProp} from './arena-prop-models.ts';
+import {makeArenaProp,makeCrateFragment} from './arena-prop-models.ts';
 import {makeTimberFort} from './arena-map-model.ts';
 import {configureArenaSun,createOutdoorEnvironment} from './arena-lighting.ts';
 import type {ArenaId} from './arena-layout.ts';
@@ -104,7 +104,7 @@ export class RagdollView{
  setAnchors(b:boolean){this.dots.visible=b;}setDebug(b:boolean){this.debug.visible=b;}
  setShadows(b:boolean){this.renderer.shadowMap.enabled=b;this.sunlight.castShadow=b;this.scene.traverse(o=>{if(o instanceof THREE.Mesh){const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)m.needsUpdate=true;}});}
  sync(lab:RagdollLab,alpha:number,points:[V,V]|null){this.lab=lab;
- if(this.arena!==lab.arena){this.arena=lab.arena;const timber=this.arena==='timber';this.fort.group.visible=timber;this.grid.visible=!timber;configureArenaSun(this.sunlight,this.arena,matchMedia('(pointer:coarse)').matches);(this.floor.material as THREE.MeshStandardMaterial).color.setHex(timber?0xcfa77a:0x9eb59a);(this.scene.fog as THREE.Fog).near=timber?32:20;(this.scene.fog as THREE.Fog).far=timber?65:45;this.resetCamera();}this.fort.lashings.visible=!lab.destruction.logsReleased;
+ if(this.arena!==lab.arena){this.arena=lab.arena;const timber=this.arena==='timber';this.fort.group.visible=timber;this.grid.visible=!timber;configureArenaSun(this.sunlight,this.arena,matchMedia('(pointer:coarse)').matches);(this.floor.material as THREE.MeshStandardMaterial).color.setHex(timber?0xcfa77a:0x9eb59a);(this.scene.fog as THREE.Fog).near=timber?32:20;(this.scene.fog as THREE.Fog).far=timber?65:45;this.resetCamera();}this.fort.lashings.visible=!lab.destruction.logsReleased;this.fort.updateRam(lab.destruction.ram,alpha);
  for(let i=0;i<this.fists.length;i++){
  const m=this.fists[i],w=lab.fists.get(i);m.housing.visible=m.glove.visible=m.spring.visible=!!w;if(!w)continue;
  for(const [obj,a,b] of [[m.housing,w.previous,w.current],[m.glove,w.glovePrevious,w.gloveCurrent]] as const){obj.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);obj.quaternion.copy(a.q).slerp(this.q.copy(b.q),alpha);}
@@ -119,10 +119,10 @@ export class RagdollView{
  if(w.joint){const h=w.hand.previous,H=w.hand.current;model.group.position.set(h.p.x+(H.p.x-h.p.x)*alpha,h.p.y+(H.p.y-h.p.y)*alpha,h.p.z+(H.p.z-h.p.z)*alpha);}
  model.update(w.charge);}}
  const colorDirty=this.lastParts!==lab.parts[0]||this.lastCount!==lab.parts.length+lab.props.length||this.lastSelected!==this.selected;for(const arr of Object.values(this.lookup))arr.length=0;for(const e of this.eyes)e.visible=false;
- for(const [part,mesh] of this.propMeshes)if(!lab.props.includes(part)){this.scene.remove(mesh);this.propMeshes.delete(part);}
+ for(const [part,mesh] of this.propMeshes)if(!lab.props.includes(part)){this.scene.remove(mesh);if(part.def.name==='Wood fragment')mesh.geometry.dispose();this.propMeshes.delete(part);}
  for(const part of lab.props){
-  let mesh=this.propMeshes.get(part);if(!mesh){mesh=makeArenaProp(part.def.name==='Barrel'?'barrel':part.def.name==='Crate'?'crate':part.def.name==='Log'?'log':part.def.name==='Wood fragment'?'fragment':'block');this.propMeshes.set(part,mesh);this.scene.add(mesh);}
-  const a=part.previous,b=part.current;mesh.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);mesh.quaternion.copy(a.q).slerp(this.q.copy(b.q),alpha);mesh.scale.copy(part.def.size);mesh.updateMatrixWorld(true);
+  let mesh=this.propMeshes.get(part);if(!mesh){mesh=part.def.name==='Wood fragment'&&part.shell?makeCrateFragment(part.shell):makeArenaProp(part.def.name==='Barrel'?'barrel':part.def.name==='Crate'?'crate':part.def.name==='Log'?'log':part.def.name==='Swing ram'?'ram':part.def.name.endsWith('lever')?'lever':'block');this.propMeshes.set(part,mesh);this.scene.add(mesh);}
+  const a=part.previous,b=part.current;mesh.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);mesh.quaternion.copy(a.q).slerp(this.q.copy(b.q),alpha);if(part.def.name==='Wood fragment'&&part.shell)mesh.scale.setScalar(1);else mesh.scale.copy(part.def.size);mesh.updateMatrixWorld(true);
  }
  for(const p of lab.parts){const a=p.previous,b=p.current,d=p.def;this.tmp.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);this.tmp.quaternion.copy(a.q).slerp(this.q.copy(b.q),alpha);if(d.name==='head'){const e=this.eyes[p.unit];e.visible=true;e.position.copy(this.tmp.position);e.quaternion.copy(this.tmp.quaternion);e.scale.setScalar(d.size.x/.5);const face=lab.faces.get(p.unit);if(face){const dead=lab.limpUnits.has(p.unit),open=blink(face.age,face.style,dead),look=eyeLook(face.age,face.style,face.x,face.y);for(let k=0;k<2;k++){const eye=e.children[k],s=face.style.eyes[k],pupil=eye.children[1];eye.scale.set(s,s*open,s);pupil.scale.set(.034*face.style.pupils[k],.042*face.style.pupils[k],.016);pupil.position.set(.033*look.x,.032*look.y,.038-.008*(look.x*look.x+look.y*look.y));pupil.visible=open>.22;}}this.bars[p.unit].group.position.copy(this.tmp.position).add(new THREE.Vector3(0,d.size.y*.5+.20,0));const team=lab.team(p.unit);(this.bars[p.unit].fill.material as THREE.MeshBasicMaterial).color.setHex(team?TEAM_COLORS[team]:p.unit%2?0xd55444:0x367dd5);}if(d.form==='capsule')this.tmp.scale.set(d.size.x,d.size.y/2.5,d.size.z);else this.tmp.scale.copy(d.size);this.tmp.updateMatrix();const shape=d.name.endsWith('foot')?'shoe':d.form,list=this.lookup[shape],m=this.batches[shape],i=list.length;list.push(p);m.setMatrixAt(i,this.tmp.matrix);if(colorDirty)m.setColorAt(i,this.partColor(lab,p,p===this.selected));}
  for(const k of Object.keys(this.batches) as (Form|'shoe')[]){const m=this.batches[k];m.count=this.lookup[k].length;m.instanceMatrix.needsUpdate=true;if(colorDirty&&m.instanceColor)m.instanceColor.needsUpdate=true;m.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,3,0),100);}
