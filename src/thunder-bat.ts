@@ -5,7 +5,8 @@ export const BAT_SCALE=.82;
 export const BAT_BARREL_MASS=.62,BAT_GRIP_MASS=.22;
 export const BAT_RETREAT_DISTANCE=1.38,BAT_APPROACH_DISTANCE=1.90;
 export const RECHARGE_TICKS=240;
-export const GRIP_ROTATION={x:Math.SQRT1_2,y:0,z:0,w:Math.SQRT1_2};
+// Forward-angled grip: the barrel points away from the elbow without a bent wrist.
+export const GRIP_ROTATION={x:Math.sin(3*Math.PI/8),y:0,z:0,w:Math.cos(3*Math.PI/8)};
 export const STRIKE_MIN=.54*BAT_SCALE,STRIKE_MAX=1.457*BAT_SCALE;
 export const electricKnockback=(impulse:number)=>2*Math.min(290,200+impulse*4);
 export const litSegments=(charge:number)=>Math.max(0,Math.min(4,Math.floor(charge*4+1e-8)));
@@ -21,7 +22,7 @@ export class ThunderBat{
  turnOffset=0;
  previous:Pose;current:Pose;remaining=0;discharges=0;private releasedTicks=0;
  constructor(lab:RagdollLab,owner:number){
-  this.lab=lab;this.owner=owner;lab.enableWeaponWrist(owner);this.hand=lab.get('right hand',owner);
+  this.lab=lab;this.owner=owner;lab.enableFirmWrist(owner);this.hand=lab.get('right hand',owner);
   const p=this.hand.body.translation();
   this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(mulQ(this.hand.body.rotation(),GRIP_ROTATION)).setGravityScale(1).setLinearDamping(.18).setAngularDamping(.95).setCcdEnabled(true).setAdditionalSolverIterations(4));
   const bit=1<<owner;
