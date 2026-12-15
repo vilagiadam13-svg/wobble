@@ -74,8 +74,11 @@ function stone(){
  for(let i=0;i<8;i++){const k=(i+1)%8;tri([0,-.5,0],pts[0][i],pts[0][k],0x687470);tri([0,.5,0],pts[3][k],pts[3][i],colors[(i+3)%6]);}
  return b.finish();
 }
-const cache=new Map<PropKind,THREE.BufferGeometry>();
-export function makeArenaProp(kind:PropKind){
- let g=cache.get(kind);if(!g){g=kind==='barrel'?barrel():kind==='crate'?crate():stone();cache.set(kind,g);}
+function log(){const b=new Builder();b.add(new THREE.CylinderGeometry(.49,.50,.96,10),0x765034);for(let i=0;i<10;i++){const a=i*Math.PI/5;b.add(new THREE.BoxGeometry(.045,.92,.07),i%2?0x94613c:0x68472e,[Math.cos(a)*.475,0,Math.sin(a)*.475],[0,-a,0]);}for(const sign of [-1,1]){b.add(new THREE.CylinderGeometry(.44,.44,.022,10),0xd2a673,[0,sign*.489,0]);for(const r of [.13,.25,.35])b.add(new THREE.TorusGeometry(r,.012,4,10),0x93643d,[0,sign*.501,0],[Math.PI/2,0,0]);}return b.finish();}
+function fragment(){const b=new Builder();b.box(0,0,0,.94,.96,.94,0x96643e);for(const s of [-1,1]){b.box(0,0,s*.48,.96,.94,.035,0xc08b56);b.box(s*.48,0,0,.035,.94,.96,0xab7747);b.box(0,s*.48,0,.94,.035,.94,0xc99a65);}return b.finish();}
+type ModelKind=PropKind|'log'|'fragment';
+const cache=new Map<ModelKind,THREE.BufferGeometry>();
+export function makeArenaProp(kind:ModelKind){
+ let g=cache.get(kind);if(!g){g=kind==='barrel'?barrel():kind==='crate'?crate():kind==='log'?log():kind==='fragment'?fragment():stone();cache.set(kind,g);}
  const m=new THREE.Mesh(g,material);m.name='arena-'+kind;m.castShadow=true;m.receiveShadow=true;return m;
 }
