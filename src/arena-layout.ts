@@ -1,6 +1,7 @@
 import type {V,Q} from './ragdoll.ts';
+import {CROSSINGS,BRIDGE_WIDTH} from './timber-terrain.ts';
 export type ArenaId='grid'|'timber';
-export type ArenaBlock={p:V;size:V;q:Q;walkable:boolean};
+export type ArenaBlock={p:V;size:V;q:Q;walkable:boolean;bridge?:boolean};
 export type ArenaDecoration={shape:'box'|'cylinder'|'cone';p:V;size:V;q:Q;color:number};
 const v=(x:number,y:number,z:number):V=>({x,y,z});
 const identity={x:0,y:0,z:0,w:1};
@@ -101,12 +102,17 @@ export function timberLayout(){
  // Central rock cover: deliberately asymmetric, open routes both sides.
  for(const [x,z,w,h,d] of [[-3.9,2.3,2.2,1.7,2],[-5.0,1.1,1.5,2.5,1.6],[-3.4,3.8,1.45,.85,1.4],[5.3,8.4,2.1,1.35,1.8]])
   block(v(x,h/2,z),v(w,h,d),0x8c9190);
- // Front stream reservation. Blue is a layout marker, not water physics.
- // The continuous ground remains flat for the current active-ragdoll gait.
- box(0,.012,14.5,39.6,.024,3.6,0x679da8);
- for(const x of [-10,2.5]){
-  block(v(x,.24,14.5),v(3.4,.48,4.0),wood[1],true);
-  for(const z of [11.8,17.2])block(v(x,.13,z),v(3.4,.22,1.5),wood[2],true,pitch(z<14.5?-.30:.30));
+ // Physical bridge decks span the cut channel. Small smooth approaches
+ // meet flat banks. The underside is open; no invisible solid river fill.
+ for(const x of CROSSINGS){
+  const bridge=(p:V,size:V,q=identity)=>{
+   blocks.push({p,size,q,walkable:true,bridge:true});visual('box',p,size,wood[1],q);
+  };
+  bridge(v(x,-.025,15),v(BRIDGE_WIDTH,.21,5.2));
+  for(let i=0;i<20;i++)box(x,.086,12.53+i*.26,BRIDGE_WIDTH,.012,.25,wood[i%5]);
+  const a=Math.atan2(.08,.75),len=Math.hypot(.08,.75);
+  for(const z of [12.025,17.975])bridge(v(x,-.06,z),v(BRIDGE_WIDTH,.20,len),pitch(z<15?-a:a));
+  for(const dx of [-1.4,1.4])box(x+dx,-.20,15,.20,.16,5.3,dark);
  }
  // Workshop, camp, and mine entrance reserved volumes.
  for(const x of [-13,-9.6])for(const z of [8.8,11.8])block(v(x,1.5,z),v(.30,3,.30),dark);
