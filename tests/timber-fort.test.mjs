@@ -52,8 +52,8 @@ test('a physical hit breaks the timber lashings and frees all three logs to roll
  const l=new RagdollLab();try{
  l.reset('standing',42,true,'timber');tick(l,120);
  const logs=l.props.filter(p=>p.def.name==='Log'),start=logs.map(p=>p.body.translation());
- const p=logs[0].body.translation(),hammer=l.spawnProp('block',v(p.x,p.y,p.z-2.0));
- hammer.body.setLinvel(v(0,0,13),true);tick(l,120);
+ const p=logs[0].body.translation(),hammer=l.spawnProp('block',v(p.x,p.y+2.2,p.z));
+ hammer.body.setLinvel(v(0,-12,0),true);tick(l,150);
  const moved=logs.map((p,i)=>Math.hypot(p.body.translation().x-start[i].x,p.body.translation().z-start[i].z));
  console.log('FORT_LOGS',JSON.stringify({released:l.destruction.logsReleased,moved}));
  assert.equal(l.destruction.logsReleased,true);assert.ok(Math.max(...moved)>.65);
