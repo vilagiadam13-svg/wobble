@@ -95,7 +95,7 @@ export class RagdollView{
  focusArena(){this.renderer.domElement.focus({preventScroll:true});}
  setPlacement(kind:CatalogKind){this.setMode('place');this.placing=kind;this.placementYaw=0;this.renderer.domElement.focus({preventScroll:true});}
  rotatePlacement(direction:number){if(this.placing)this.placementYaw+=direction*Math.PI/12;this.renderer.domElement.focus({preventScroll:true});}
- private placementPoint():V|null{if(!this.overArena)return null;this.ray(this.client.x,this.client.y);const p=this.rays.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());return p&&Math.abs(p.x)<14&&Math.abs(p.z)<14?p:null;}
+ private placementPoint():V|null{if(!this.overArena)return null;this.ray(this.client.x,this.client.y);const p=this.rays.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());return p&&p.distanceTo(this.rays.ray.origin)<this.camera.far?p:null;}
  private refreshPlacement(){if(!this.placing||!this.lab)return;const p=this.placementPoint(),reason=placementStatus(this.lab,this.placing,p);this.placement.show(this.placing,p&&!reason?resolvePlacement(this.lab,this.placing,p,this.placementYaw):p,this.placementYaw,!reason);this.events.placementHint(reason);}
  private confirmPlacement(){if(!this.placing||!this.lab)return;const p=this.placementPoint(),reason=placementStatus(this.lab,this.placing,p);if(p&&!reason)this.events.place(p,this.placementYaw);else this.events.placementHint(reason);this.refreshPlacement();}
  timberImpact(e:TimberEffect){this.timberFX.emit(e,this.camera.position);}
