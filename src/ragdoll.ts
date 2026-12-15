@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import {FIXED_DT} from './clock.ts';
 import {TIMBER,type ArenaId} from './arena-layout.ts';
 import {ArenaDestruction} from './arena-destruction.ts';
+import {cratePanels,panelVolume,type CratePanel} from './crate-shell.ts';
 import {personality,type Face,type Personality} from './personality.ts';
 import type {SpringFist} from './spring-fist.ts';
 import type {ThunderBat} from './thunder-bat.ts';
@@ -37,7 +38,7 @@ for(const side of ['left','right']){
 }
 export function rotate(p:V,q:Q):V{const x=2*(q.y*p.z-q.z*p.y),y=2*(q.z*p.x-q.x*p.z),z=2*(q.x*p.y-q.y*p.x);return v(p.x+q.w*x+q.y*z-q.z*y,p.y+q.w*y+q.z*x-q.x*z,p.z+q.w*z+q.x*y-q.y*x);}
 export function snapshot(b:RAPIER.RigidBody):Pose{const p=b.translation(),q=b.rotation();return {p:{x:p.x,y:p.y,z:p.z},q:{x:q.x,y:q.y,z:q.z,w:q.w}};}
-export type Part={def:PartDef;body:RAPIER.RigidBody;collider:RAPIER.Collider;previous:Pose;current:Pose;unit:number};
+export type Part={def:PartDef;body:RAPIER.RigidBody;collider:RAPIER.Collider;previous:Pose;current:Pose;unit:number;colliders?:RAPIER.Collider[];shell?:CratePanel[]};
 export type Connection={def:JointDef;a:Part;b:Part;la:V;lb:V;joint:RAPIER.ImpulseJoint};
 export const adjacentContacts=(name:string)=>name==='neck'||name.endsWith('shoulder');
 export function headTorsoGap(head:Part,torso:Part){const p=rotate(sub(head.body.translation(),torso.body.translation()),inv(torso.body.rotation())),s=torso.def.size,x=Math.abs(p.x)-s.x/2,y=Math.abs(p.y)-s.y/2,z=Math.abs(p.z)-s.z/2;return Math.hypot(Math.max(x,0),Math.max(y,0),Math.max(z,0))+Math.min(Math.max(x,y,z),0)-head.def.size.x/2;}
@@ -64,11 +65,11 @@ export class RagdollLab{
  unregisterWeaponCollider(c:RAPIER.Collider){this.weaponOwners.delete(c.handle);c.setActiveHooks(RAPIER.ActiveHooks.NONE);}
  team(unit:number){return this.teams.get(unit)??null;}
  enemies(a:number,b:number){if(a===b)return false;const t=this.team(a);return t===null||t!==this.team(b);}
- fists=new Map<number,SpringFist>();faces=new Map<number,Face>();weapons=new Map<number,ThunderBat>();limpUnits=new Set<number>();world:RAPIER.World;ground:RAPIER.Collider|null=null;parts:Part[]=[];props:Part[]=[];arena:ArenaId='grid';staticColliders:RAPIER.Collider[]=[];destruction=new ArenaDestruction();private propSerial=0;joints:Connection[]=[];necks:Connection[]=[];units:Map<string,Part>[]=[];gravity=9.81;iterations=4;currentGap=0;peakGap=0;
+ fists=new Map<number,SpringFist>();faces=new Map<number,Face>();weapons=new Map<number,ThunderBat>();limpUnits=new Set<number>();world:RAPIER.World;ground:RAPIER.Collider|null=null;parts:Part[]=[];props:Part[]=[];arena:ArenaId='grid';staticColliders:RAPIER.Collider[]=[];destruction=new ArenaDestruction();private propSerial=0;sceneSeed=0;joints:Connection[]=[];necks:Connection[]=[];units:Map<string,Part>[]=[];gravity=9.81;iterations=4;currentGap=0;peakGap=0;
  constructor(){this.world=this.makeWorld();}
  private makeWorld(){const w=new RAPIER.World(v(0,-this.gravity,0));w.timestep=FIXED_DT;w.numSolverIterations=this.iterations;return w;}
  get dummyCount(){return this.units.filter(m=>m.size>0).length;}
- reset(mode:DropPose='upright',variationSeed?:number,empty=false,arena:ArenaId='grid'){this.world.free();this.world=this.makeWorld();this.arena=arena;this.staticColliders=[];this.destruction.reset();this.propSerial=0;this.limpUnits.clear();this.teams.clear();this.rigOwners.clear();this.weaponOwners.clear();this.props=[];this.weapons.clear();this.fists.clear();this.faces.clear();this.parts=[];this.joints=[];this.necks=[];this.units=[];this.currentGap=0;this.peakGap=0;const g=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.5,0));this.ground=this.world.createCollider(RAPIER.ColliderDesc.cuboid(12,.5,12).setFriction(.85),g);if(arena==='timber'){for(const b of TIMBER.blocks){const body=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(b.p.x,b.p.y,b.p.z).setRotation(b.q));this.staticColliders.push(this.world.createCollider(RAPIER.ColliderDesc.cuboid(b.size.x/2,b.size.y/2,b.size.z/2).setFriction(.82),body));}this.spawnProp('crate',v(-5.3,.40,-3.5));this.spawnProp('crate',v(4.5,.40,3.8),.3);this.spawnProp('barrel',v(5.2,.46,-5.0));this.spawnProp('barrel',v(-6.0,.46,4.2));this.destruction.installLogs(this);}if(!empty)this.spawn(mode,0,0,0,variationSeed);}
+ reset(mode:DropPose='upright',variationSeed?:number,empty=false,arena:ArenaId='grid'){this.world.free();this.world=this.makeWorld();this.arena=arena;this.staticColliders=[];this.destruction.reset();this.propSerial=0;this.sceneSeed=variationSeed??0;this.limpUnits.clear();this.teams.clear();this.rigOwners.clear();this.weaponOwners.clear();this.props=[];this.weapons.clear();this.fists.clear();this.faces.clear();this.parts=[];this.joints=[];this.necks=[];this.units=[];this.currentGap=0;this.peakGap=0;const g=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.5,0));this.ground=this.world.createCollider(RAPIER.ColliderDesc.cuboid(12,.5,12).setFriction(.85),g);if(arena==='timber'){for(const b of TIMBER.blocks){const body=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(b.p.x,b.p.y,b.p.z).setRotation(b.q));this.staticColliders.push(this.world.createCollider(RAPIER.ColliderDesc.cuboid(b.size.x/2,b.size.y/2,b.size.z/2).setFriction(.82),body));}this.spawnProp('crate',v(-5.3,.40,-3.5));this.spawnProp('crate',v(4.5,.40,3.8),.3);this.spawnProp('barrel',v(5.2,.46,-5.0));this.spawnProp('barrel',v(-6.0,.46,4.2));this.destruction.installLogs(this);}if(!empty)this.spawn(mode,0,0,0,variationSeed);}
  findObjectSpot():V|null{
   const occupied=[...this.parts.map(p=>p.body),...this.props.map(p=>p.body),...Array.from(this.weapons.values(),w=>w.body),...Array.from(this.fists.values(),w=>w.body)];
   for(const z of [-2.5,2.5,-5,5,-7.5,7.5])for(const x of [0,2.5,-2.5,5,-5,7.5,-7.5]){
@@ -82,15 +83,17 @@ export class RagdollLab{
   const barrel=kind==='barrel',heavy=kind==='block';
   const size=barrel?v(.72,.90,.72):heavy?v(1.25,.78,.85):v(.78,.78,.78);
   const def:PartDef={name:barrel?'Barrel':heavy?'Heavy block':'Crate',form:barrel?'cylinder':'box',at:v(0,0,0),size,mass:barrel?12:heavy?45:8,color:barrel?0xb87349:heavy?0x82919b:0xc39a62};
-  return this.spawnCustomProp(def.name,def.form,def.size,def.mass,def.color,p,{x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)});
+  return this.spawnCustomProp(def.name,def.form,def.size,def.mass,def.color,p,{x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)},kind==='crate'?cratePanels(def.size):undefined);
  }
- spawnCustomProp(name:string,form:Form,size:V,mass:number,color:number,p:V,q:Q){
+ spawnCustomProp(name:string,form:Form,size:V,mass:number,color:number,p:V,q:Q,shell?:CratePanel[]){
   if(this.props.length>=MAX_PROPS)return null;
   const def:PartDef={name,form,at:v(0,0,0),size,mass,color};
   const b=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setLinearDamping(.12).setAngularDamping(.24).setCcdEnabled(true).setAdditionalSolverIterations(2));
   const shape=form==='cylinder'?RAPIER.ColliderDesc.cylinder(size.y/2,size.x/2):RAPIER.ColliderDesc.cuboid(size.x/2,size.y/2,size.z/2);
-  const collider=this.world.createCollider(shape.setMass(mass).setFriction(.65).setRestitution(.12).setCollisionGroups((0x4000<<16)|0xffff),b);
-  const pose=snapshot(b),part:Part={def,body:b,collider,unit:-(++this.propSerial),previous:pose,current:pose};
+  const make=(desc:RAPIER.ColliderDesc,m:number)=>this.world.createCollider(desc.setMass(m).setFriction(.65).setRestitution(.12).setCollisionGroups((0x4000<<16)|0xffff),b);
+  const volume=shell?.reduce((sum,p)=>sum+panelVolume(p),0)??1;
+  const colliders=shell?shell.map(p=>make(RAPIER.ColliderDesc.cuboid(p.size.x*.495,p.size.y*.495,p.size.z*.495).setTranslation(p.p.x,p.p.y,p.p.z).setRotation(p.q),mass*panelVolume(p)/volume)):[make(shape,mass)];
+  const pose=snapshot(b),part:Part={def,body:b,collider:colliders[0],colliders,shell,unit:-(++this.propSerial),previous:pose,current:pose};
   this.props.push(part);return part;
  }
  removeProp(p:Part){const i=this.props.indexOf(p);if(i<0)return false;this.props.splice(i,1);this.world.removeRigidBody(p.body);return true;}
