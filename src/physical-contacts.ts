@@ -20,7 +20,7 @@ export class PhysicalContacts{
   this.tick++;for(const [k,t] of this.cooling)if(t<=this.tick)this.cooling.delete(k);
   this.entries.clear();
   const addEntry=(collider:RAPIER.Collider,body:RAPIER.RigidBody|null,extra:Partial<ObjectInfo>={})=>{
-   this.entries.set(collider.handle,{collider,body,pos:body?.translation()??collider.translation(),com:body?.worldCom()??collider.translation(),vel:body?.linvel()??v(0,0,0),omega:body?.angvel()??v(0,0,0),rot:body?.rotation()??{x:0,y:0,z:0,w:1},...extra});
+   this.entries.set(collider.handle,{collider,body,pos:collider.translation(),com:body?.worldCom()??collider.translation(),vel:body?.linvel()??v(0,0,0),omega:body?.angvel()??v(0,0,0),rot:collider.rotation(),...extra});
   };
   if(lab.ground)addEntry(lab.ground,null);
   for(const p of lab.parts)addEntry(p.collider,p.body,{part:p});
@@ -33,7 +33,9 @@ export class PhysicalContacts{
    if(!a.part)continue;
    lab.world.contactPairsWith(a.collider,col=>{
     const b=this.entries.get(col.handle);if(!b||a.body===b.body)return;
-    if(b.part?.unit===a.part!.unit&&lab.joints.some(j=>(j.a===a.part&&j.b===b.part)||(j.b===a.part&&j.a===b.part)))return;
+    // Internal rig contacts are joint/pose corrections, not external impacts.
+    if(b.part?.unit===a.part!.unit)return;
+    if(!b.body&&a.vel.y> -3.2)return;
     if(b.bat?.joint&&b.bat.owner===a.part!.unit||b.fist?.joint&&b.fist.owner===a.part!.unit)return;
     const source=b.part?'unit:'+b.part.unit:b.bat?'bat:'+b.bat.owner:b.fist?'fist:'+b.fist.owner:'object:'+b.collider.handle;
     const key=a.part!.unit+'/'+source;if(this.cooling.has(key))return;
@@ -52,6 +54,7 @@ export class PhysicalContacts{
       if(closing>speed){speed=closing;direction=mul(normal,-1);}
      }
     });
+    if(!b.body)speed=Math.min(speed,Math.max(0,-a.vel.y));
     const damage=collisionDamage(impulse,speed,a.part!.def.name);
     const electric=b.barrel&&b.bat?.charged&&impulse>=.65&&speed>=.8;
     if(damage>0||electric)results.push({part:a.part!,impulse,speed,direction,damage,bat:b.barrel?b.bat:undefined,fist:b.glove?b.fist:undefined,key});
