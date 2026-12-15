@@ -32,7 +32,7 @@ export class ArenaDestruction{
  }
  capture(lab:RagdollLab){
   this.motion.clear();this.colliderPose.clear();
-  if(!lab.props.some(p=>p.def.name==='Crate')&&!this.logs.length)return;
+  if(!lab.props.some(p=>p.def.name==='Crate'||p.def.name==='Heavy block')&&!this.logs.length)return;
   lab.world.forEachRigidBody(b=>{if(!b.isDynamic())return;this.motion.set(b.handle,{p:b.translation(),q:b.rotation(),com:b.worldCom(),vel:b.linvel(),omega:b.angvel()});
    for(let i=0;i<b.numColliders();i++){const c=b.collider(i);this.colliderPose.set(c.handle,{p:c.translation(),q:c.rotation()});}
   });
@@ -55,8 +55,9 @@ export class ArenaDestruction{
   });return total;
  }
  private groundEffects(lab:RagdollLab){
-  this.effectTick++;if(!this.logsReleased||!lab.ground)return;
-  for(const p of this.logs){
+  this.effectTick++;if(!lab.ground)return;
+  const heavy=lab.props.filter(p=>p.def.name==='Heavy block'||this.logsReleased&&p.def.name==='Log');
+  for(const p of heavy){
    const motion=this.motion.get(p.body.handle);if(!motion)continue;
    let impulse=0,closing=0,point:V|null=null,contact=false;
    lab.world.contactPair(p.collider,lab.ground,(m,flip)=>{
