@@ -231,28 +231,48 @@ export class BoxingMatch{
   this.pullHand(bat.hand,torso,add(p,rotate(v(.46,-.34,.27),q)),215*strength,420,26);
   bat.steer(rotate(v(.32,.38,.86),q),strength);
  }
+ // Drive the whole arm along a shoulder-centred arc. Each segment receives
+ // its own physical target; the torso takes the equal/opposite reaction at
+ // the same point. The wrist no longer supplies the main swing.
+ private driveBatArm(bat:ThunderBat,torso:Part,forward:V,yaw:number,reach:number,height:number,strength:number,fast:boolean){
+  const right=v(forward.z,0,-forward.x),p=torso.body.translation();
+  const shoulder=add(p,rotate(v(.39,.16,0),torso.body.rotation()));
+  const radial=add(mul(forward,Math.cos(yaw)),mul(right,Math.sin(yaw)));
+  const handGoal=add(shoulder,add(mul(radial,reach),v(0,height,0)));
+  const offset=sub(handGoal,shoulder),distance=clamp(len(offset),.36,.88),axis=mul(offset,1/Math.max(.001,len(offset)));
+  const a=.45,b=.47,along=(a*a-b*b+distance*distance)/(2*distance);
+  const down=v(0,-1,0),perp=sub(down,mul(axis,dot(down,axis))),bend=mul(perp,1/Math.max(.01,len(perp)));
+  const elbow=add(shoulder,add(mul(axis,along),mul(bend,Math.sqrt(Math.max(0,a*a-along*along)))));
+  const upper=this.lab.get('right upper arm',bat.owner),fore=this.lab.get('right forearm',bat.owner);
+  const targets:[Part,V,number][]=[[upper,mul(add(shoulder,elbow),.5),fast?430:235],[fore,add(elbow,mul(sub(handGoal,elbow),.40)),fast?350:195],[bat.hand,handGoal,fast?430:225]];
+  const q=torso.body.linvel(),omega=torso.body.angvel();
+  for(const [part,target,limit] of targets){
+   const h=part.body.translation(),r=sub(h,p),spin=v(omega.y*r.z-omega.z*r.y,omega.z*r.x-omega.x*r.z,omega.x*r.y-omega.y*r.x);
+   const relative=sub(part.body.linvel(),add(q,spin));
+   const impulse=mul(bound(sub(mul(sub(target,h),fast?850:560),mul(relative,fast?19:24)),limit*strength),FIXED_DT);
+   part.body.applyImpulse(impulse,true);torso.body.applyImpulseAtPoint(mul(impulse,-1),h,true);
+  }
+  return radial;
+ }
  private swingBat(i:number,j:number,f:Fighter,bat:ThunderBat,torso:Part,dir:V,d:number,strength:number){
   f.side=1;f.phase+=FIXED_DT;
   if(f.phase>=1.04){f.phase=-.05;f.serial++;f.hit=false;f.aim=null;f.launchDir=null;}
-  const p=torso.body.translation(),hand=bat.hand,sign=f.serial%2===0?1:-1;
-  const wind=.30,fire=.25,follow=.24;
+  const hand=bat.hand,sign=f.serial%2===0?1:-1;
+  const wind=.34,fire=.30,follow=.20;
   if(f.phase<0){f.action='recover';this.carryBat(bat,strength);return;}
   if(f.phase<wind){
    f.action='windup';f.striking=false;f.launchDir=null;
-   const right=v(dir.z,0,-dir.x),yaw=sign*1.30;
-   const chamber=add(p,add(mul(right,sign>0?.60:.03),add(mul(dir,.18),v(0,.06,0))));
-   this.pullHand(hand,torso,chamber,320*strength,620,26);
-   bat.steer(add(add(mul(dir,Math.cos(yaw)),mul(right,Math.sin(yaw))),v(0,.24,0)),strength,true);
+   const yaw=sign*1.20;
+   const axis=this.driveBatArm(bat,torso,dir,yaw,.66,.03,strength,false);
+   bat.steer(add(axis,v(0,.18,0)),strength,true);
   }else if(f.phase<wind+fire+follow){
    if(!f.launchDir){f.launchDir=dir;f.aim=this.lab.get('torso',j).body.translation();}
-   const forward=f.launchDir,right=v(forward.z,0,-forward.x);
+   const forward=f.launchDir;
    const u=clamp((f.phase-wind)/fire,0,1),ease=u*u*(3-2*u);
-   const yaw=sign*(1.30-2.60*ease),yawRate=-sign*2.60*6*u*(1-u)/fire;
-   const target=add(p,add(mul(forward,.30+.28*Math.sin(Math.PI*u)),add(mul(right,.30+sign*.29*(1-2*ease)),v(0,.02+.11*Math.sin(Math.PI*u),0))));
-   // Drive the swing through the hand and torso with a bounded reciprocal impulse.
-   this.pullHand(hand,torso,target,650*strength,1050,20);
-   const axis=add(add(mul(forward,Math.cos(yaw)),mul(right,Math.sin(yaw))),v(0,.14,0));
-   bat.steer(axis,strength,true,v(0,yawRate,0),true);
+   const yaw=sign*(1.20-2.40*ease),yawRate=-sign*2.40*6*u*(1-u)/fire;
+   const axis=this.driveBatArm(bat,torso,forward,yaw,.68+.17*Math.sin(Math.PI*u),.02+.08*Math.sin(Math.PI*u),strength,true);
+   // Orientation assist is secondary to the proximal arm drive.
+   bat.steer(add(axis,v(0,.12,0)),strength*.85,true,v(0,yawRate*.65,0));
    f.striking=f.phase<wind+fire+.08&&!f.hit&&d>.58;
    f.action=f.striking?'strike':'recover';
    if(f.striking&&f.cooldown<=0)for(let k=0;k<this.fighters.length;k++)if(k!==i&&this.alive(k))for(const part of this.lab.units[k].values()){
