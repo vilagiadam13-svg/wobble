@@ -22,7 +22,7 @@ test('empty arena supports exact placements, rotation and dynamic overlap placem
  const pelvis=l.get('pelvis',i).body;assert.ok(Math.abs(pelvis.translation().x-2)<.01&&Math.abs(pelvis.translation().z+3)<.01);
  assert.ok(rotate(v(0,0,1),pelvis.rotation()).x>.99);
  assert.equal(placementStatus(l,'crate',p),null);assert.ok(resolvePlacement(l,'crate',p).y>2);
- assert.equal(placementStatus(l,'plain',v(11.9,0,0)),'Outside arena');
+ assert.equal(placementStatus(l,'plain',v(11.9,0,0)),null);
  const q=v(-3,0,2);assert.equal(placementStatus(l,'crate',q),null);
  const c=l.spawnProp('crate',placementPosition('crate',q,Math.PI/4),Math.PI/4);
  assert.ok(Math.abs(c.body.translation().y-.405)<.001);assert.ok(Math.abs(rotate(v(0,0,1),c.body.rotation()).x-Math.SQRT1_2)<.001);
@@ -68,6 +68,6 @@ test('repeated fighter placement on one point finds nearby positions and does no
  for(let i=0;i<120;i++)l.step();assert.ok(l.currentGap<.15);
  }finally{l.dispose();}
 });
-test('occupied placement still protects static fort and map boundaries',()=>{
- const l=new RagdollLab();try{l.reset('standing',42,true,'timber');assert.equal(resolvePlacement(l,'crate',v(10.5,0,0)),null);assert.equal(resolvePlacement(l,'plain',v(8.15,0,-8.5)),null);}finally{l.dispose();}
+test('placement on static fort structures and beyond map edges is allowed',()=>{
+ const l=new RagdollLab();try{l.reset('standing',42,true,'timber');assert.ok(resolvePlacement(l,'crate',v(10.5,0,0)).y>2);assert.ok(resolvePlacement(l,'plain',v(8.15,0,-8.5)).y>2);assert.deepEqual(resolvePlacement(l,'crate',v(15,0,0)),v(15,0,0));}finally{l.dispose();}
 });
