@@ -74,7 +74,44 @@ function stone(){
  for(let i=0;i<8;i++){const k=(i+1)%8;tri([0,-.5,0],pts[0][i],pts[0][k],0x687470);tri([0,.5,0],pts[3][k],pts[3][i],colors[(i+3)%6]);}
  return b.finish();
 }
-function log(){const b=new Builder();b.add(new THREE.CylinderGeometry(.49,.50,.96,10),0x765034);for(let i=0;i<10;i++){const a=i*Math.PI/5;b.add(new THREE.BoxGeometry(.045,.92,.07),i%2?0x94613c:0x68472e,[Math.cos(a)*.475,0,Math.sin(a)*.475],[0,-a,0]);}for(const sign of [-1,1]){b.add(new THREE.CylinderGeometry(.44,.44,.022,10),0xd2a673,[0,sign*.489,0]);for(const r of [.13,.25,.35])b.add(new THREE.TorusGeometry(r,.012,4,10),0x93643d,[0,sign*.501,0],[Math.PI/2,0,0]);}return b.finish();}
+// A single closed, faceted trunk. Growth rings are coplanar vertex colours,
+// not raised toruses or inset caps. Axis/size match the original collider.
+export function makeLogGeometry(){
+ const n=12,verts:number[]=[],colors:number[]=[];
+ const bark=[0x86593f,0x956346,0xa36e4d,0x916045,0x80543d,0xa06c4c,0x936248,0x79513d,0x8c5c40,0xa57452,0x98674b,0x86563d];
+ const ring=(y:number,r:number,phase:number)=>Array.from({length:n},(_,i)=>{
+  const a=i*Math.PI*2/n,rr=r*(1+.035*Math.sin(i*2.7)+.018*Math.cos(i*4.3+phase));
+  return [Math.cos(a)*rr+.012*Math.sin(phase),y,Math.sin(a)*rr+.009*Math.cos(phase)];
+ });
+ const rows=[ring(-.5,.474,0),ring(-.465,.491,.2),ring(-.16,.486,.7),ring(.20,.497,1.3),ring(.465,.479,1.8),ring(.5,.46,2)];
+ const tri=(a:number[],b:number[],c:number[],ca:number,cb=ca,cc=ca)=>{
+  verts.push(...a,...b,...c);for(const hex of [ca,cb,cc]){const color=new THREE.Color(hex);colors.push(color.r,color.g,color.b);}
+ };
+ for(let j=0;j<rows.length-1;j++)for(let i=0;i<n;i++){
+  const k=(i+1)%n,shade=bark[i],other=bark[(i+1)%n];
+  tri(rows[j][i],rows[j+1][i],rows[j][k],shade);
+  tri(rows[j][k],rows[j+1][i],rows[j+1][k],j===0||j===4?other:shade);
+ }
+ // Flush cream-coloured end grain with subtle irregular nested growth lines.
+ // Every face lies exactly on y=±.5, including the dark outer bark rim.
+ const bands=[.14,.153,.29,.304,.46,.474,.62,.635,.77,.784,.91,1];
+ const grain=[0xe6c59b,0xcfa77d,0xe5c39a,0xd1ae85,0xe4c49d,0xd0ab82,0xe3c199,0xcfa980,0xe7c69f,0xd2ac83,0xe8c9a3,0x8e6044];
+ for(const sign of [-1,1]){
+  const outer=rows[sign<0?0:rows.length-1],centre=[sign*.025,sign*.5,-.018];
+  const bandPoints=(r:number)=>outer.map((p,i)=>{
+   const t=r===1?1:r*(1+.027*Math.sin(i*2.1+sign));
+   return [centre[0]+(p[0]-centre[0])*t,sign*.5,centre[2]+(p[2]-centre[2])*t];
+  });
+  const face=(a:number[],b:number[],c:number[],color:number)=>sign>0?tri(a,c,b,color):tri(a,b,c,color);
+  let inner=bandPoints(bands[0]);
+  for(let i=0;i<n;i++)face(centre,inner[i],inner[(i+1)%n],grain[0]);
+  for(let j=1;j<bands.length;j++){const outerBand=bandPoints(bands[j]);for(let i=0;i<n;i++){
+   const k=(i+1)%n;face(inner[i],outerBand[i],outerBand[k],grain[j]);face(inner[i],outerBand[k],inner[k],grain[j]);
+  }inner=outerBand;}
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();return g;
+}
+function log(){return makeLogGeometry();}
 function fragment(){const b=new Builder();b.box(0,0,0,.94,.96,.94,0x96643e);for(const s of [-1,1]){b.box(0,0,s*.48,.96,.94,.035,0xc08b56);b.box(s*.48,0,0,.035,.94,.96,0xab7747);b.box(0,s*.48,0,.94,.035,.94,0xc99a65);}return b.finish();}
 type ModelKind=PropKind|'log'|'fragment';
 const cache=new Map<ModelKind,THREE.BufferGeometry>();
