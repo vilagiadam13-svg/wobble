@@ -12,13 +12,17 @@ export function impactDamage(impulse:number,closingSpeed:number,zone:string){
  return clamp(((impulse-.35)*2.8+Math.max(0,closingSpeed-.65)*.85)*factor,0,40);
 }
 export type CombatAction='approach'|'guard'|'windup'|'strike'|'recover'|'block'|'dodge'|'counter'|'down';
-type Fighter={hp:number;phase:number;side:number;striking:boolean;hit:boolean;cooldown:number;action:CombatAction;defense:number;defenseCooldown:number;counterWindow:number;countering:boolean;dodgeSign:number;seenThreat:number;serial:number;deadAge:number;targetId:number|null};
-type Candidate={attacker:number;victim:number;hand:Part;part:Part;speed:number};
+export type Punch='jab'|'hook'|'uppercut'|'haymaker';
+const punches:Punch[]=['jab','hook','uppercut','jab','haymaker'];
+const timing:Record<Punch,[number,number,number]>={jab:[.16,.19,.53],hook:[.25,.25,.72],uppercut:[.23,.23,.70],haymaker:[.34,.27,.91]};
+type Fighter={hp:number;phase:number;side:number;striking:boolean;hit:boolean;cooldown:number;action:CombatAction;defense:number;defenseCooldown:number;counterWindow:number;countering:boolean;dodgeSign:number;seenThreat:number;serial:number;deadAge:number;targetId:number|null;move:Punch;aim:V|null;launchDir:V|null;launchAt:number;lunge:boolean;stun:number;}
+type Candidate={attacker:number;victim:number;hand:Part;part:Part;speed:number;direction:V};
 export class BoxingMatch{
  fighters:Fighter[]=[];hits=0;blocks=0;dodgeAttempts=0;blockAttempts=0;counters=0;defensiveReactions=0;lastDamage=0;lastImpulse=0;lastSpeed=0;lastZone='';winner:number|null=null;finished=false;private pending:Candidate[]=[];private lab:RagdollLab;
- private continuous:boolean;eliminations=0;
+ private continuous:boolean;eliminations=0;launches=0;heavyHits=0;comboAttempts=0;staggerEvents=0;repositions=0;moveCounts:Record<Punch,number>={jab:0,hook:0,uppercut:0,haymaker:0};lastImpact:{point:V;direction:V;power:number}|null=null;private serialSeed=0;
  constructor(lab:RagdollLab,continuous=false){this.lab=lab;this.continuous=continuous;for(let i=0;i<lab.units.length;i++)if(lab.units[i].size)this.addFighter(i);}
- addFighter(i:number){if(!this.lab.units[i]?.size)return;this.fighters[i]={hp:100,phase:i*.27,side:i%2,striking:false,hit:false,cooldown:0,action:'approach',defense:0,defenseCooldown:0,counterWindow:0,countering:false,dodgeSign:i%2?1:-1,seenThreat:-1,serial:0,deadAge:0,targetId:null};this.finished=false;this.winner=null;for(const f of this.fighters)if(f){f.targetId=null;f.seenThreat=-1;}}
+ addFighter(i:number){if(!this.lab.units[i]?.size)return;this.fighters[i]={hp:100,phase:i*.27,side:i%2,striking:false,hit:false,cooldown:0,action:'approach',defense:0,defenseCooldown:0,counterWindow:0,countering:false,dodgeSign:i%2?1:-1,seenThreat:-1,serial:0,deadAge:0,targetId:null,move:punches[(i+this.serialSeed++)%punches.length],aim:null,launchDir:null,launchAt:-1,lunge:false,stun:0};this.finished=false;this.winner=null;for(const f of this.fighters)if(f){f.targetId=null;f.seenThreat=-1;}}
+ power(i:number){const f=this.fighters[i];return this.continuous&&f&&f.stun>0?clamp(.24+(1-f.stun/.65)*.32,.24,.56):1;}
  get living(){return this.fighters.reduce((n,f,i)=>n+(f&&this.alive(i)?1:0),0);}
  removeDefeated(held:number|null=null,delay=1.5){
   const removed:number[]=[];
@@ -33,9 +37,21 @@ export class BoxingMatch{
  target(i:number){const j=this.opponent(i);return j===null?null:this.lab.get('torso',j).body.translation();}
  goal(i:number):V|null{const t=this.target(i);if(!t)return null;const p=this.lab.get('pelvis',i).body.translation(),d=Math.hypot(t.x-p.x,t.z-p.z);
   if(!this.continuous)return d>1.0?v(t.x,0,t.z):null;
+  const f=this.fighters[i];if(f.stun>0)return null;
+  if(f.defense>0)return null;
+  if(f.action==='recover'&&f.serial%3===2&&d> .83&&d<1.55){const dir=flat(sub(t,p)),side=f.side?1:-1;return v(clamp(p.x+dir.z*side*.98-dir.x*.20,-10,10),0,clamp(p.z-dir.x*side*.98-dir.z*.20,-10,10));}
   // Actual backward steps at clinch range; body keeps facing the opponent.
   if(d<.82){const dir=flat(sub(t,p));const dest=add(p,mul(dir,-1.15));return v(clamp(dest.x,-10,10),0,clamp(dest.z,-10,10));}
-  return d>1.16?v(t.x,0,t.z):null;
+  return d>1.32?v(t.x,0,t.z):null;
+ }
+ private beginMove(f:Fighter,i:number){f.serial++;f.side=1-f.side;f.move=punches[(f.serial+i*2)%punches.length];f.aim=null;f.launchDir=null;f.hit=false;f.lunge=false;f.countering=false;}
+ private hop(i:number,dir:V,strength:number){
+  const feet=['left foot','right foot'].map(n=>this.lab.get(n,i));const g=this.lab.ground;if(!g||this.lab.gravity<.1)return false;
+  let grounded=false;for(const foot of feet)this.lab.world.contactPair(foot.collider,g,m=>{if(m.numSolverContacts()>0)grounded=true;});if(!grounded)return false;
+  // Deliberate arcade ground-reaction impulse, distributed by body mass. No teleportation.
+  const velocity=v(dir.x*.70*strength,.98*strength,dir.z*.70*strength);
+  for(const p of this.lab.units[i].values())p.body.applyImpulse(mul(velocity,p.body.mass()),true);
+  this.launches++;return true;
  }
  private pullHand(hand:Part,torso:Part,target:V,cap:number,kp:number,kd:number){
   const error=sub(target,hand.body.translation()),vel=sub(hand.body.linvel(),torso.body.linvel());
@@ -49,12 +65,14 @@ export class BoxingMatch{
   const snapshot=this.fighters.map(f=>({...f}));
   for(let i=0;i<this.fighters.length;i++){
    const f=this.fighters[i];if(!f||!this.alive(i))continue;f.striking=false;f.cooldown=Math.max(0,f.cooldown-FIXED_DT);
+   f.stun=Math.max(0,f.stun-FIXED_DT);
    f.defenseCooldown=Math.max(0,f.defenseCooldown-FIXED_DT);f.counterWindow=Math.max(0,f.counterWindow-FIXED_DT);
    const j=this.opponent(i),c=controllers[i];
+   if(this.continuous&&f.stun>0){f.action='down';f.defense=0;f.phase=0;f.aim=null;f.countering=false;continue;}
    if(j===null||!c||c.state!=='balancing'||held===i||c.tiltDegrees>55){f.action=j===null?'guard':'down';f.defense=0;f.phase=0;f.countering=false;continue;}
    const torso=this.lab.get('torso',i),p=torso.body.translation(),enemy=this.lab.get('torso',j),q=enemy.body.translation(),d=Math.hypot(q.x-p.x,q.z-p.z),dir=flat(sub(q,p));
    const facing=flat(rotate(v(0,0,1),torso.body.rotation()));
-   if(d>1.38||dot(dir,facing)<.45){f.phase=i%2?-.23:0;f.defense=0;f.countering=false;f.action='approach';continue;}
+   if(d>(this.continuous?1.72:1.38)||dot(dir,facing)<.45){f.phase=i%2?-.23:0;f.aim=null;f.lunge=false;f.defense=0;f.countering=false;f.action='approach';continue;}
    if(f.targetId!==j){f.targetId=j;f.seenThreat=-1;}
    // In FFA also defend against an attacker who is targeting this fighter.
    const attacking=this.continuous?snapshot.findIndex((a,k)=>a&&k!==i&&this.alive(k)&&a.targetId===i&&a.striking&&len(sub(this.lab.get(a.side?'right hand':'left hand',k).body.translation(),p))<1.2):-1;
@@ -69,7 +87,7 @@ export class BoxingMatch{
     f.seenThreat=threat.serial+threatId*100000;f.defense=.40;f.defenseCooldown=1.35;
     f.action=(threat.serial+i)%3===1?'dodge':'block';f.dodgeSign=dot(sub(incomingPos,p),v(dir.z,0,-dir.x))>0?-1:1;
     if(f.action==='dodge')this.dodgeAttempts++;else this.blockAttempts++;
-    f.phase=0;f.hit=false;this.defensiveReactions++;
+    f.phase=0;f.aim=null;f.lunge=false;f.hit=false;this.defensiveReactions++;
    }
    const right=v(dir.z,0,-dir.x);
    if(f.defense>0){
@@ -89,6 +107,7 @@ export class BoxingMatch{
     }
     continue;
    }
+   if(this.continuous){this.brawl(i,j,f,torso,enemy,dir,d,strength,c);continue;}
    if(f.counterWindow>0&&!f.countering&&f.phase<.19){f.phase=.19;f.countering=true;f.hit=false;f.serial++;f.counterWindow=0;this.counters++;}
    f.phase+=FIXED_DT;
    if(f.phase>=.78){f.phase-=.78;f.side=1-f.side;f.hit=false;f.countering=false;f.serial++;}
@@ -110,25 +129,88 @@ export class BoxingMatch{
     if(n>1.15)continue;
     const rel=sub(hand.body.linvel(),part.body.linvel());
     const speed=n>1e-6?Math.max(0,dot(rel,mul(delta,1/n))):len(rel);
-    this.pending.push({attacker:i,victim,hand,part,speed});
+    this.pending.push({attacker:i,victim,hand,part,speed,direction:n>1e-6?mul(delta,1/n):dir});
+   }
+  }
+ }
+ private brawl(i:number,j:number,f:Fighter,torso:Part,enemy:Part,dir:V,d:number,strength:number,c:ActiveRagdollController){
+  let [wind,fire,period]=timing[f.move];
+  if(f.counterWindow>0&&!f.countering){this.beginMove(f,i);f.move='jab';[wind,fire,period]=timing.jab;f.phase=wind-.035;f.countering=true;f.counterWindow=0;this.counters++;}
+  f.phase+=FIXED_DT;
+  if(f.phase>=period){
+   const wasCombo=f.serial%3===1;this.beginMove(f,i);[wind,fire,period]=timing[f.move];f.phase=wasCombo?-.02:-.09;
+   if(wasCombo)this.comboAttempts++;else if(f.serial%3===0)this.repositions++;
+  }
+  const p=torso.body.translation(),side=f.side?1:-1,right=v(dir.z,0,-dir.x),hand=this.lab.get(f.side?'right hand':'left hand',i),other=this.lab.get(f.side?'left hand':'right hand',i);
+  const guard=add(p,add(mul(dir,.32),add(mul(right,-side*.27),v(0,.27,0))));
+  this.pullHand(other,torso,guard,130*strength,320,19);
+  const winding=f.phase<wind,active=!winding&&f.phase<wind+fire&&d>.63;
+  f.action=active?(f.countering?'counter':'strike'):winding?'windup':'recover';f.striking=active;
+  const heavy=f.move==='haymaker'||f.move==='uppercut';
+  // Wide, visibly different chamber positions. Heavy attacks need time to build momentum.
+  const chamber=add(p,add(mul(dir,f.move==='jab'?.12:-.14),add(mul(right,side*(f.move==='hook'||f.move==='haymaker'?.66:.34)),v(0,f.move==='uppercut'?-.29:.04,0))));
+  if(winding){
+   f.aim=null;
+   this.pullHand(hand,torso,chamber,190*strength,380,19);
+   if(!f.lunge&&f.phase>wind*.50&&d>1.19&&d<1.68&&c.supportCount>0&&(heavy||f.serial%3===0)){f.lunge=this.hop(i,dir,strength);}
+   return;
+  }
+  if(active&&!f.aim){
+   // Commit to a world-space endpoint. A moving or ducking enemy can genuinely miss it.
+   const aim=(f.move==='jab'&&f.serial%2===0)?enemy:this.lab.get('head',j);
+   const target=aim.body.translation(),lead=bound(mul(aim.body.linvel(),.055),.10);
+   f.aim=add(add(target,lead),mul(dir,.16));f.launchDir=dir;f.launchAt=f.phase;this.moveCounts[f.move]++;
+  }
+  if(active&&f.aim&&f.launchDir&&!f.hit){
+   const u=clamp((f.phase-f.launchAt)/Math.max(.05,fire*.76),0,1),launch=f.launchDir,sweep=v(launch.z,0,-launch.x);
+   const arc=Math.sin(Math.PI*u),offset=f.move==='hook'||f.move==='haymaker'?mul(sweep,side*(.35*(1-u)-.21*u)):v(0,0,0);
+   const target=add(f.aim,add(offset,v(0,f.move==='uppercut'?-.42*(1-u)+.06*u:heavy?.12*arc:0,0)));
+   // These are bounded muscle-like actuator forces; fist and torso receive opposite impulses.
+   this.pullHand(hand,torso,target,(heavy?610:f.move==='hook'?520:450)*strength,heavy?1050:880,heavy?10:12);
+   if(f.cooldown<=0)this.collect(i,hand,launch);
+  }else{
+   // Snap back after contact, even before the nominal strike window ends.
+   this.pullHand(hand,torso,add(p,add(mul(dir,.24),add(mul(right,side*.35),v(0,.22,0)))),210*strength,470,21);
+  }
+ }
+ private collect(i:number,hand:Part,dir:V){
+  for(let j=0;j<this.fighters.length;j++)if(j!==i&&this.alive(j)){
+   for(const part of this.lab.units[j].values()){
+    const delta=sub(part.body.translation(),hand.body.translation()),n=len(delta);if(n>1.25)continue;
+    const rel=sub(hand.body.linvel(),part.body.linvel()),normal=n>1e-6?mul(delta,1/n):dir;
+    const speed=Math.max(0,dot(rel,normal));
+    // Capture the incoming motion before solver contact, for a directional arcade recoil.
+    const direction=len(rel)>.2?mul(rel,1/len(rel)):normal;
+    this.pending.push({attacker:i,victim:j,hand,part,speed,direction});
    }
   }
  }
  afterStep(){
   if(this.continuous){for(let i=0;i<this.fighters.length;i++){const f=this.fighters[i];if(!f||!this.lab.units[i]?.size)continue;if(f.hp>0&&this.lab.get('pelvis',i).body.translation().y< -3){f.hp=0;f.action='down';this.eliminations++;}if(f.hp<=0)f.deadAge+=FIXED_DT;}}
   if(this.finished)return;
-  const best=new Map<number,{victim:number;damage:number;impulse:number;speed:number;zone:string}>();
+  const best=new Map<number,{victim:number;damage:number;impulse:number;speed:number;zone:string;part:Part;direction:V}>();
   for(const a of this.pending){
    let impulse=0;
    this.lab.world.contactPair(a.hand.collider,a.part.collider,m=>{for(let k=0;k<m.numContacts();k++)impulse+=Math.max(0,m.contactImpulse(k));});
    const damage=impactDamage(impulse,a.speed,a.part.def.name);
-   if(damage>(best.get(a.attacker)?.damage??0))best.set(a.attacker,{victim:a.victim,damage,impulse,speed:a.speed,zone:a.part.def.name});
+   if(damage>(best.get(a.attacker)?.damage??0))best.set(a.attacker,{victim:a.victim,damage,impulse,speed:a.speed,zone:a.part.def.name,part:a.part,direction:a.direction});
   }
   for(const [i,h] of best){
    const f=this.fighters[i],victim=this.fighters[h.victim];
    if(victim.action==='block'&&/hand|forearm|upper arm/.test(h.zone))this.blocks++;
    const previousHp=victim.hp;victim.hp=Math.max(0,victim.hp-h.damage);if(previousHp>0&&victim.hp===0){this.eliminations++;victim.action='down';victim.deadAge=0;}f.hit=true;f.cooldown=.25;this.hits++;
    this.lastDamage=h.damage;this.lastImpulse=h.impulse;this.lastSpeed=h.speed;this.lastZone=h.zone;
+   if(this.continuous){
+    const point=h.part.body.translation();this.lastImpact={point,direction:h.direction,power:h.damage};
+    if(h.impulse>=2.0&&h.damage>=8){
+     // Arcade amplification only AFTER a genuine damaging collision. It changes
+     // physical velocity, never HP, and is capped to avoid explosive instability.
+     const n=bound(v(h.direction.x,h.direction.y*.65+.12,h.direction.z),1);
+     const impulse=mul(n,Math.min(38,h.impulse*1.65));
+     h.part.body.applyImpulse(impulse,true);this.lab.get('torso',i).body.applyImpulse(mul(impulse,-1),true);
+     victim.stun=Math.max(victim.stun,clamp(.16+h.damage*.012,.20,.65));this.staggerEvents++;if(h.damage>=18)this.heavyHits++;
+    }
+   }
   }
   const survivors=this.fighters.map((f,i)=>f&&this.alive(i)?i:-1).filter(i=>i>=0);
   if(this.fighters.length>=2&&survivors.length<=1){this.finished=true;this.winner=survivors[0]??null;}

@@ -77,3 +77,29 @@ test('FFA three fighters exchange physical hits, eliminate and retarget',()=>{
  assert.ok(m.hits>0&&m.eliminations>0);assert.ok(l.parts.every(p=>Number.isFinite(p.current.p.y)));assert.ok(engaged>0);
  }finally{l.dispose();}
 });
+
+test('wild FFA exercises different swings and actual heavy contact recoil',()=>{
+ const rows=[];
+ for(const seed of [7,42,12345]){
+  const l=new RagdollLab();try{
+   l.reset('standing');l.addDummy('standing',true);l.addDummy('standing',true);
+   for(let j=0;j<3;j++)applySeed(l,seed+j*1013,j);
+   const cs=l.units.map((_,i)=>new ActiveRagdollController(l,i)),m=new BoxingMatch(l,true);
+   let maxTilt=0,maxSpeed=0;
+   for(let i=0;i<7200&&!m.finished;i++){
+    for(const c of cs)c.step({enabled:m.alive(c.unit),strength:m.power(c.unit),goal:m.goal(c.unit),combatTarget:m.target(c.unit),defensiveLean:m.lean(c.unit)});
+    m.beforeStep(cs);l.step();m.afterStep();
+    maxTilt=Math.max(maxTilt,...cs.filter(c=>m.alive(c.unit)).map(c=>c.tiltDegrees));
+    maxSpeed=Math.max(maxSpeed,m.lastSpeed);
+   }
+   rows.push({seed,hits:m.hits,eliminations:m.eliminations,finished:m.finished,heavy:m.heavyHits,stagger:m.staggerEvents,launches:m.launches,combos:m.comboAttempts,moves:m.moveCounts,maxTilt,maxSpeed,health:m.health});
+   assert.ok(l.parts.every(p=>Number.isFinite(p.current.p.y)));
+  }finally{l.dispose();}
+ }
+ console.log('WILD',JSON.stringify(rows));
+ assert.ok(rows.every(r=>r.hits>0&&r.eliminations>0),'FFA must produce real eliminations');
+ assert.ok(rows.reduce((n,r)=>n+r.heavy,0)>0,'heavy physical contacts');
+ assert.ok(rows.reduce((n,r)=>n+r.launches,0)>0,'grounded lunges');
+ assert.ok(Object.keys(rows[0].moves).every(k=>rows.some(r=>r.moves[k]>0)),'all four attacks exercised');
+ assert.ok(rows.some(r=>r.combos>0));
+});

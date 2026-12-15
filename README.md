@@ -28,3 +28,6 @@ Fighters observe the opponent's incoming fist, choose a physical guard or a brie
 
 ## v0.4.2 — continuous FFA sandbox
 Auto fight defaults on; Add dummy joins the current fight and resumes simulation. Fighters retain HP between arrivals, retarget living opponents and score actual fist contacts even against bystanders. Optional removal after 1.5 simulated seconds frees bodies, colliders and slots for further spawns; held corpses are retained until release. Cap 12 concurrent ragdolls to bound mobile workload; this is not a measured mobile performance guarantee. Auto fight off resets to the walking sandbox. FFA uses earlier approach braking, backward steps at clinch range and shorter punch extension; the old duel controller remains available for regression tests. No fatigue.
+
+## v0.4.3 — wild brawling (FFA)
+Four different physical attack trajectories (jab, hook, uppercut, haymaker), staggered cadence and short combo sequences, grounded arcade lunges, recovery movement, and fixed strike endpoints that can miss. Real contact impulse and relative speed still determine HP damage. Strong confirmed hits also receive an explicitly arcade-tuned, bounded reciprocal recoil impulse and brief muscle weakness; not fatigue or a real injury model. Pooled contact rings visualize impacts. Legacy duel tests remain as regression coverage.
