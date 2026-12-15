@@ -95,6 +95,13 @@ export class RagdollLab{
   const binding=raw(c.joint);
   for(const [i,limit] of [55,70,50].entries())binding.jointSetLimits(c.joint.handle,i+3,rad(-limit),rad(limit));
  }
+ // Thunder uses a firm, nearly straight wrist hinge, unlike the free launcher wrist.
+ enableFirmWrist(unit:number){
+  const c=this.joints.find(j=>j.a.unit===unit&&j.def.name==='right wrist');if(!c)return;
+  const limits:[number,number]=[rad(-12),rad(12)];
+  if(!c.def.limits){this.world.removeImpulseJoint(c.joint,true);c.joint=this.world.createImpulseJoint(RAPIER.JointData.revolute(c.la,c.lb,v(1,0,0)),c.a.body,c.b.body,true);c.joint.setContactsEnabled(false);}
+  c.def={...c.def,limits};(c.joint as RAPIER.RevoluteImpulseJoint).setLimits(...limits);
+ }
  get(name:string,unit=0){const p=this.units[unit]?.get(name);if(!p)throw new Error('Unknown body '+name);return p;}
  private updateFaces(){
   for(const [i,f] of this.faces){if(this.limpUnits.has(i))continue;f.age+=FIXED_DT;const h=this.get('head',i),p=h.body.translation();let best=64,nearest:Part|null=null;
