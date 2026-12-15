@@ -1,8 +1,8 @@
 import type {V,Q} from './ragdoll.ts';
-import {CROSSINGS,BRIDGE_WIDTH} from './timber-terrain.ts';
+import {CROSSINGS,BRIDGE_WIDTH,creekCenter,terrainHeight} from './timber-terrain.ts';
 export type ArenaId='grid'|'timber';
 export type ArenaBlock={p:V;size:V;q:Q;walkable:boolean;bridge?:boolean};
-export type ArenaDecoration={shape:'box'|'cylinder'|'cone';p:V;size:V;q:Q;color:number};
+export type ArenaDecoration={shape:'box'|'cylinder'|'cone'|'rock';p:V;size:V;q:Q;color:number};
 const v=(x:number,y:number,z:number):V=>({x,y,z});
 const identity={x:0,y:0,z:0,w:1};
 const pitch=(a:number):Q=>({x:Math.sin(a/2),y:0,z:0,w:Math.cos(a/2)});
@@ -24,49 +24,74 @@ export function timberLayout(){
  const visual=(shape:ArenaDecoration['shape'],p:V,size:V,color:number,q=identity)=>decor.push({shape,p,size,color,q});
  const box=(x:number,y:number,z:number,w:number,h:number,d:number,c:number,q=identity)=>visual('box',v(x,y,z),v(w,h,d),c,q);
  const collider=(p:V,size:V,walkable=false,q=identity)=>blocks.push({p,size,q,walkable});
- // Continuous simple wall colliders; the individual pointed timbers are visual only.
+ // Reference silhouette: the gate sits between two dominant towers;
+ // the palisade bends outward and forward on either side of the clearing.
+ const wallPoints=[[-17.2,3.8],[-17.8,-4.8],[-14.5,-11.2],[-8,-14],[0,-14],[8,-14],[14.5,-11.2],[17.8,-4.8],[17.2,3.8]];
+ const segment=(ax:number,az:number,bx:number,bz:number,y:number,h:number,w:number,color:number,physical=true,walkable=false)=>{
+  const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz),q=yaw(Math.atan2(dx,dz)),p=v((ax+bx)/2,y,(az+bz)/2),size=v(w,h,len);
+  if(physical)collider(p,size,walkable,q);visual('box',p,size,color,q);
+ };
+ for(let i=1;i<wallPoints.length;i++){
+  const [ax,az]=wallPoints[i-1],[bx,bz]=wallPoints[i],len=Math.hypot(bx-ax,bz-az),n=Math.ceil(len/.58),q=yaw(Math.atan2(bx-ax,bz-az));
+  const mid=v((ax+bx)/2,1.52,(az+bz)/2);
+  collider(mid,v(.55,3.04,len+.12),false,q);
+  for(let k=0;k<n;k++){
+   const t=(k+.5)/n,x=ax+(bx-ax)*t,z=az+(bz-az)*t,h=2.85+.11*Math.sin((k+i*9)*2.1);
+   visual('cylinder',v(x,h/2,z),v(.63,h,.63),wood[(i+k)%5]);
+   visual('cone',v(x,h+.30,z),v(.64,.60,.64),0xc79962);
+  }
+  for(const y of [.64,2.1])segment(ax,az,bx,bz,y,.21,.76,dark,false);
+ }
+ // Main gate, deliberately closed like the concept; blue fort pennants.
+ for(let i=0;i<13;i++)box(-2.4+i*.4,1.70,-13.55,.38,3.4,.22,wood[(i+2)%5]);
+ for(const x of [-2.7,2.7]){box(x,2,-13.48,.46,4,.65,dark);box(x,4.05,-13.48,.65,.25,.78,wood[4]);box(x,2.8,-13.05,.62,1.3,.07,0x426db0);}
+ box(0,3.73,-13.48,6.1,.48,.60,dark);
+ for(const y of [.62,2.8])box(0,y,-13.38,4.9,.25,.23,dark);
+ const tower=(x:number,z:number,deck:number,width:number,main:boolean)=>{
+  const a=width/2-.23,top=deck+(main?2.45:2.05);
+  for(const dx of [-a,a])for(const dz of [-a,a]){
+   box(x+dx,top/2,z+dz,.30,top,.30,dark);
+   collider(v(x+dx,top/2,z+dz),v(.30,top,.30));
+   box(x+dx,.18,z+dz,.55,.36,.55,0x91806a);
+  }
+  collider(v(x,deck-.13,z),v(width,.26,width),true);box(x,deck-.13,z,width,.26,width,wood[2]);
+  for(let i=0;i<9;i++)box(x-width/2+(i+.5)*width/9,deck+.015,z,width/9-.012,.03,width,wood[i%5]);
+  for(const y of [deck+.44,deck+1.02]){
+   box(x,y,z+a,width,.12,.15,dark);box(x,y,z-a,width,.12,.15,dark);
+   for(const dx of [-a,a])box(x+dx,y,z,.15,.12,width,dark);
+  }
+  // X-braces on the lower frame, to establish the open timber silhouette.
+  const brace=Math.atan2(2*a,deck-.55),q1={x:0,y:0,z:Math.sin(brace/2),w:Math.cos(brace/2)},q2={...q1,z:-q1.z};
+  for(const dz of [-a,a])for(const q of [q1,q2])box(x,deck/2,z+dz,.17,Math.hypot(2*a,deck-.55),.18,wood[1],q);
+  box(x,top,z,width+.46,.22,width+.46,dark);
+  visual('cone',v(x,top+.88,z),v((width+1)*Math.SQRT2,1.76,(width+1)*Math.SQRT2),roof,yaw(Math.PI/4));
+  box(x,deck-.55,z+a+.20,.83,1.3,.06,0x416eb5);
+  if(main){box(x,top+2.1,z,.075,.9,.075,dark);box(x+.40,top+2.4,z,.85,.35,.05,0x416eb5);}
+ };
+ tower(-7.3,-12.1,3.25,3.35,true);tower(7.3,-12.1,3.25,3.35,true);
+ tower(-16.1,5.6,2.7,2.65,false);tower(16.1,3.7,2.7,2.65,false);
+ // Two connected elevated wings with diagonal wall-following decks.
  for(const side of [-1,1]){
-  collider(v(side*17,1.35,-4.5),v(.54,2.7,22));
-  for(let i=0;i<37;i++){const z=-15.3+i*.6,h=2.5+.13*Math.sin(i*3.1);
-   visual('cylinder',v(side*17,h/2,z),v(.62,h,.62),wood[i%5]);
-   visual('cone',v(side*17,h+.28,z),v(.64,.56,.64),wood[i%5]);
+  const pts=[[side*7.3,-12.1],[side*12.1,-10],[side*15.3,-6.8]];
+  for(let i=1;i<pts.length;i++){
+   const [ax,az]=pts[i-1],[bx,bz]=pts[i],dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz),q=yaw(Math.atan2(dx,dz)),nx=dz/len,nz=-dx/len;
+   segment(ax,az,bx,bz,3.12,.26,2.55,wood[2],true,true);
+   const n=Math.ceil(len/.30);
+   for(let j=0;j<n;j++){const t=(j+.5)/n;box(ax+dx*t,3.265,az+dz*t,2.55,.03,len/n-.008,wood[j%5],q);}
+   for(const t of [.18,.52,.86])for(const k of [-1,1]){
+    const x=ax+dx*t+nx*k*1.04,z=az+dz*t+nz*k*1.04;
+    box(x,1.48,z,.24,2.96,.24,dark);collider(v(x,1.48,z),v(.24,2.96,.24));
+    box(x,3.69,z,.14,.88,.14,dark);
+   }
+   for(const k of [-1,1])segment(ax+nx*k*1.13,az+nz*k*1.13,bx+nx*k*1.13,bz+nz*k*1.13,4.02,.12,.15,dark,false);
   }
-  for(const y of [.65,1.85])box(side*16.67,y,-4.5,.19,.23,22,dark);
+  // Real continuous access ramp; visible planks suggest steps without
+  // creating ankle-catching stair colliders at this blockout stage.
+  const x=side*15.3,back=-6.8,front=.3,run=front-back,a=Math.atan2(3.25,run),len=Math.hypot(3.25,run),q=pitch(a);
+  const mid=v(x,1.625-.10/Math.cos(a),(back+front)/2);
+  collider(mid,v(2.55,.20,len),true,q);visual('box',mid,v(2.55,.20,len),wood[1],q);
+  for(let j=0;j<25;j++){const t=(j+.5)/25-.5;box(x,mid.y-Math.sin(a)*t*len+.11*Math.cos(a),mid.z+Math.cos(a)*t*len+.11*Math.sin(a),2.55,.025,len/25-.006,wood[j%5],q);}
  }
- for(let i=0;i<57;i++){const x=-16.8+i*.6,h=2.7+.13*Math.cos(i*2.7);
-  visual('cylinder',v(x,h/2,-15.5),v(.62,h,.62),wood[(i+2)%5]);
-  visual('cone',v(x,h+.28,-15.5),v(.64,.56,.64),wood[(i+2)%5]);
- }
- collider(v(0,1.4,-15.5),v(34.6,2.8,.56));
- for(const y of [.7,1.9])box(0,y,-15.15,34.6,.24,.20,dark);
- // The front remains open toward the stream and workshop area.
- // Two timber watchtowers and a rear fighting deck. Solid support volumes
- // keep the prototype's planar AI out of unfinished elevated routes.
- for(const s of [-1,1]){
-  const x=s*12.2,z=-13.1;
-  collider(v(x,1.13,z),v(3.35,2.26,3.55));
-  for(const dx of [-1.48,1.48])for(const dz of [-1.52,1.52]){
-   box(x+dx,2.35,z+dz,.26,4.7,.26,dark);
-   box(x+dx,.18,z+dz,.48,.36,.48,0x91806a);
-  }
-  for(let i=0;i<10;i++)box(x-1.5+i*.33,2.27,z,.31,.24,3.6,wood[i%5]);
-  for(let i=0;i<9;i++)box(x-1.45+i*.36,1.03,z+1.57,.34,2.08,.17,wood[(i+1)%5]);
-  for(const y of [.38,1.87,2.93]){
-   box(x,y,z+1.73,3.5,.20,.22,dark);box(x,y,z-1.73,3.5,.20,.22,dark);
-  }
-  for(const dx of [-1.65,1.65])box(x+dx,2.93,z,.19,.18,3.5,dark);
-  // Four-sided peaked roof, carved beam ends and team-colored cloth.
-  visual('cone',v(x,4.95,z),v(4.35,1.65,4.35),roof,yaw(Math.PI/4));
-  box(x,4.17,z,3.95,.22,3.95,dark);
-  const c=s<0?0xc64e43:0x427fc2;
-  box(x,3.42,z+1.88,.83,1.18,.055,c);box(x,3.98,z+1.94,1.05,.10,.10,0xc5a064);
-  box(x,2.96,z+1.92,.76,.08,.07,0xd1ae70);
- }
- // Closed central gate, cross braces and iron fittings.
- for(let i=0;i<12;i++)box(-2.2+i*.4,1.50,-15.05,.38,3,.18,wood[(i+2)%5]);
- box(0,.65,-14.87,4.8,.24,.18,dark);box(0,2.35,-14.87,4.8,.24,.18,dark);
- for(const x of [-2.55,2.55])box(x,1.78,-14.87,.37,3.56,.45,dark);
- box(0,3.26,-14.86,5.55,.40,.48,dark);
  // Low timber ramp for the log trap: the released logs roll into the yard.
  const {angle,length,width,p}=LOG_TRAP;
  const ramp={p,size:v(width,.24,length),q:pitch(angle),walkable:true};
@@ -82,26 +107,18 @@ export function timberLayout(){
    if(top>.10){box(p.x+x,top/2,z,.30,top,.34,dark);collider(v(p.x+x,top/2,z),v(.30,top,.34));}
   }
  }
- // Side platforms: continuous 2.26m deck level, connected ramp lanes.
- // Placeholder structures use actual collision volumes; no final art.
+ // Landmark rock pile: central, layered silhouette with open lanes.
  const block=(p:V,size:V,color:number,walkable=false,q=identity)=>{collider(p,size,walkable,q);visual('box',p,size,color,q);};
- for(const side of [-1,1]){
-  const x=side*14.75;
-  block(v(x,1.16,-4.4),v(3,2.32,14.4),wood[1],true);
-  for(let i=0;i<44;i++)box(x,2.29,-11.45+i*.32,3.08,.12,.30,wood[i%5]);
-  // Rear connector meets the existing watchtower floor.
-  block(v(side*13.85,2.13,-11.95),v(3.2,.26,2.6),wood[2],true);
-  const a=Math.atan2(2.32,5.4),len=Math.hypot(2.32,5.4);
-  block(v(x,1.06,5.5),v(3,.22,len),wood[2],true,pitch(a));
-  for(let i=0;i<17;i++){const t=(i-8)*len/17;box(x,1.06+.16*Math.cos(a)-Math.sin(a)*t,5.5+.16*Math.sin(a)+Math.cos(a)*t,3.05,.10,len/17-.015,wood[i%5],pitch(a));}
-  // Smaller forward lookout footprint, intentionally simple.
-  block(v(side*17.65,1.55,7.1),v(2.5,3.1,2.5),dark,true);
-  box(side*17.65,4.0,7.1,2.9,.25,2.9,wood[2]);
-  visual('cone',v(side*17.65,4.65,7.1),v(3.3,1.15,3.3),roof,yaw(Math.PI/4));
- }
- // Central rock cover: deliberately asymmetric, open routes both sides.
- for(const [x,z,w,h,d] of [[-3.9,2.3,2.2,1.7,2],[-5.0,1.1,1.5,2.5,1.6],[-3.4,3.8,1.45,.85,1.4],[5.3,8.4,2.1,1.35,1.8]])
-  block(v(x,h/2,z),v(w,h,d),0x8c9190);
+ const rock=(x:number,z:number,w:number,h:number,d:number,angle=0)=>{
+  const y=terrainHeight(x,z),p=v(x,y+h/2,z),size=v(w,h,d),q=yaw(angle);
+  collider(p,v(w*.82,h*.88,d*.82),false,q);visual('rock',p,size,0x92908a,q);
+ };
+ for(const [x,z,w,h,d,a] of [[-1.6,2.9,2.1,2.4,2.1,.2],[-3.1,3.7,1.7,1.45,1.9,-.3],[-.2,4,1.9,1.9,1.9,.5],[-1.4,4.6,1.6,.88,1.3,.2],[-2.2,2.1,1.8,3.3,1.6,-.2],[5.3,8.4,1.9,1.35,1.8,.4]])rock(x,z,w,h,d,a);
+ // Natural cliff silhouettes wrap around the fort rather than forming
+ // a second rectangular wall. They also reserve future mine/waterfall art.
+ for(const [x,z,w,h,d,a] of [[-18,-10,3.8,5.3,4,.2],[-16.5,-14,4.1,6.2,4,-.3],[-12.8,-17.5,4.3,4.6,3,.3],[16.9,-13,4,5.3,4,-.1],[18.4,-8.5,2.7,4.5,4,.2],[18.2,7.8,3.4,4.0,4,.4],[-18.4,9.3,3.2,3.3,2.8,.1],[-18.8,12.5,2.1,2.5,2.7,.1],[18,18,3.8,2.6,3,.3],[-17.7,18.1,3.4,2.1,3,-.4]])rock(x,z,w,h,d,a);
+ // Waterfall head: simple turquoise face, not flowing water or gameplay.
+ box(-18.05,1.18,creekCenter(-18.05),1.9,3.0,.07,0x72aeb7);
  // Physical bridge decks span the cut channel. Small smooth approaches
  // meet flat banks. The underside is open; no invisible solid river fill.
  for(const x of CROSSINGS){
@@ -114,25 +131,33 @@ export function timberLayout(){
   for(const z of [12.025,17.975])bridge(v(x,-.06,z),v(BRIDGE_WIDTH,.20,len),pitch(z<15?-a:a));
   for(const dx of [-1.4,1.4])box(x+dx,-.20,15,.20,.16,5.3,dark);
  }
- // Workshop, camp, and mine entrance reserved volumes.
- for(const x of [-16,-12.6])for(const z of [8.8,11.8])block(v(x,1.5,z),v(.30,3,.30),dark);
- box(-14.3,3.1,10.3,4.2,.30,3.8,roof);
+ // Recognizable workshop and camp footprints, both facing the clearing.
+ for(const x of [-14.6,-11.4])for(const z of [8.8,11.0])block(v(x,1.25,z),v(.27,2.5,.27),dark);
+ for(const side of [-1,1])box(-13,2.76,9.9+side*.85,4.2,.22,2.0,roof,pitch(side*.30));
  for(const x of [10.5,14])for(const z of [9.5,12])block(v(x,1.15,z),v(.18,2.3,.18),dark);
  box(12.25,2.45,10.75,4.1,.20,3.2,0xa54e3e);
- block(v(17.6,1.5,-11),v(3.3,3,4),0x777e7a);
- box(16.0,1.2,-9.8,1.1,2.4,.16,dark);
- // Simple tree silhouettes and outer rock masses establish the forest boundary.
- // Keep background vegetation non-colliding until the dedicated foliage pass.
- for(let i=0;i<36;i++){
-  const side=i<12?-1:i<24?1:0,j=i%12,x=side?side*(18.9+.35*Math.sin(j*2.3)):-18.5+j*3.35,z=side?-17+j*3.15:-18.6;
-  const h=4.2+.65*Math.sin(i*1.9);
-  visual('cylinder',v(x,h*.22,z),v(.42,h*.44,.42),dark);
-  for(let k=0;k<3;k++)visual('cone',v(x,h*(.45+k*.22),z),v(2.5-k*.52,h*.60,2.5-k*.52),[0x557c48,0x648e50,0x779a57][k]);
+ // Mine mouth is a visual dark opening between solid side rocks; no cave yet.
+ rock(17.2,-2.5,2.5,3.8,2.0,.2);rock(17.2,1.2,2.8,4.1,2.2,-.25);
+ box(17.3,3.15,-.65,1.0,.6,3.3,dark);
+ box(17.6,1.55,-.65,.15,3.1,2.6,0x302a25);
+ collider(v(17.6,1.55,-.65),v(.25,3.1,2.6));
+ // Forest backdrop with irregular depth, height and spacing. Trees beyond
+ // the playable slab are scenery only; near silhouettes follow the terrain.
+ let seed=8147;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ for(let i=0;i<105;i++){
+  const side=i<35?-1:i<70?1:0,j=i%35;
+  const x=side?side*(19.5+rand()*8): -26+j*1.53+(rand()-.5)*1.6;
+  const z=side?-22+j*1.22+(rand()-.5)*1.8:-18.5-rand()*8;
+  const y=terrainHeight(x,z),h=4.4+rand()*3.2,r=2.0+rand()*1.25;
+  visual('cylinder',v(x,y+h*.23,z),v(.42,h*.46,.42),dark);
+  for(let k=0;k<3;k++)visual('cone',v(x,y+h*(.43+k*.23),z),v(r*(1-k*.19),h*.58,r*(1-k*.19)),[0x4d713e,0x658449,0x7e9856][k],yaw(rand()*6.28));
  }
- for(let i=0;i<74;i++){
-  const t=i*2.399963,x=Math.sin(t)*(4+(i%12)*1.12),z=Math.cos(t)*(4+(i%11)*1.15);
-  if(z>12.5)continue;
-  visual('cylinder',v(x,.008,z),v(.7+(i%4)*.43,.012,.4+(i%5)*.24),i%3===0?0xc6a67c:0xd9b78c,yaw(t));
+ // Grass/dirt shapes establish the landscape palette; final foliage later.
+ for(let i=0;i<125;i++){
+  const x=-16+rand()*32,z=-12+rand()*24;
+  if(Math.abs(x)<2.5||x>6.8&&x<11.2&&z<4)continue;
+  const y=terrainHeight(x,z);if(y<-.15||y>.02)continue;
+  visual('cylinder',v(x,y+.008,z),v(.8+rand()*2.2,.012,.6+rand()*1.8),i%4===0?0xc6a67c:[0x91a35e,0xa4ad65,0xaab071][i%3],yaw(rand()*6.28));
  }
  return {blocks,decor};
 }
