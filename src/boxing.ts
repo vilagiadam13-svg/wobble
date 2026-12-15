@@ -228,8 +228,8 @@ export class BoxingMatch{
   return true;
  }
  private carryBat(bat:ThunderBat,strength:number){
-  const torso=this.lab.get('torso',bat.owner),p=torso.body.translation(),q=torso.body.rotation();
-  this.pullHand(bat.hand,torso,add(p,rotate(v(.51,-.15,.42),q)),285*strength,520,30);
+  const torso=this.lab.get('torso',bat.owner),q=torso.body.rotation();
+  this.driveBatArm(bat,torso,flat(rotate(v(0,0,1),q)),.28,.45,-.30,strength,false);
   bat.steer(rotate(v(.18,.65,.76),q),strength);
   bat.brakeSwing(strength);
  }
