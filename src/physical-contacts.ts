@@ -45,6 +45,7 @@ export class PhysicalContacts{
    this.entries.set(collider.handle,{collider,body,pos:collider.translation(),com:body?.worldCom()??collider.translation(),vel:body?.linvel()??v(0,0,0),omega:body?.angvel()??v(0,0,0),rot:collider.rotation(),...extra});
   };
   if(lab.ground)addEntry(lab.ground,null);
+  if(lab.terrain)addEntry(lab.terrain,null);
   for(const collider of lab.staticColliders)addEntry(collider,collider.parent());
   for(const p of lab.parts)addEntry(p.collider,p.body,{part:p});
   for(const p of lab.props)for(const c of p.colliders??[p.collider])addEntry(c,p.body);
