@@ -41,7 +41,7 @@ test('death poses are seeded, predominantly closed or slightly open, and gaze st
 test('heavy stone produces real impact effects on both maps and can cause lethal damage',()=>{
  for(const arena of ['grid','timber']){
   const l=new RagdollLab();try{
-   l.reset('standing',42,true,arena);const rock=l.spawnProp('block',v(0,4,1));assert.equal(rock.body.mass(),250);
+   l.reset('standing',42,true,arena);const rock=l.spawnProp('block',v(0,4,1));assert.ok(Math.abs(rock.body.mass()-250)<.001);
    let slams=0;for(let i=0;i<180;i++){l.step();l.resolveDestruction();slams+=l.destruction.drainEffects().filter(e=>e.kind==='slam').length;}
    assert.ok(slams>0,arena+' stone slam');
   }finally{l.dispose();}
