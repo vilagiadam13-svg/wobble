@@ -1,5 +1,5 @@
 import {FIXED_DT} from './clock.ts';
-import {add,sub,mul,v,rotate,type V,type Part,type RagdollLab} from './ragdoll.ts';
+import {add,sub,mul,v,rotate,MAX_DUMMIES,MAX_WEAPON_SLOTS,type V,type Part,type RagdollLab} from './ragdoll.ts';
 import {SpringFist,AIM_TIME,fistKnockback,SPLASH_RADIUS,splashStrength} from './spring-fist.ts';
 import {ThunderBat,electricKnockback,BAT_RETREAT_DISTANCE,BAT_APPROACH_DISTANCE} from './thunder-bat.ts';
 import type {ActiveRagdollController} from './active-ragdoll.ts';
@@ -26,8 +26,14 @@ export class BoxingMatch{
  private continuous:boolean;eliminations=0;electricHits=0;batHits=0;fistHits=0;parries=0;splashHits=0;parryAttempts=0;impactSerial=0;launches=0;heavyHits=0;comboAttempts=0;staggerEvents=0;repositions=0;moveCounts:Record<Punch,number>={jab:0,hook:0,uppercut:0,haymaker:0};lastImpact:{point:V;direction:V;power:number;electric?:boolean;comic?:boolean;parry?:boolean}|null=null;private serialSeed=0;
  constructor(lab:RagdollLab,continuous=false){this.lab=lab;this.continuous=continuous;for(let i=0;i<lab.units.length;i++)if(lab.units[i].size)this.addFighter(i);}
  addFighter(i:number){if(!this.lab.units[i]?.size)return;this.fighters[i]={hp:100,phase:i*.27,side:i%2,striking:false,hit:false,cooldown:0,action:'approach',defense:0,defenseCooldown:0,counterWindow:0,countering:false,dodgeSign:i%2?1:-1,seenThreat:-1,serial:0,deadAge:0,targetId:null,move:punches[(i+this.serialSeed++)%punches.length],aim:null,launchDir:null,launchAt:-1,lunge:false,stun:0};this.finished=false;this.winner=null;for(const f of this.fighters)if(f){f.targetId=null;f.seenThreat=-1;}}
- equipThunder(i:number){if(!this.alive(i)||this.lab.weapons.has(i))return null;const bat=new ThunderBat(this.lab,i);this.lab.weapons.set(i,bat);return bat;}
+ equipThunder(i:number){if(!this.alive(i)||this.lab.weapons.has(i)||this.lab.fists.has(i))return null;const bat=new ThunderBat(this.lab,i);this.lab.weapons.set(i,bat);return bat;}
  equipFist(i:number){if(!this.alive(i)||this.lab.weapons.has(i)||this.lab.fists.has(i))return null;const w=new SpringFist(this.lab,i);this.lab.fists.set(i,w);return w;}
+ spawnLoose(kind:'thunder'|'fist',position?:V){
+  let i=MAX_DUMMIES;while(i<MAX_WEAPON_SLOTS&&(this.lab.weapons.has(i)||this.lab.fists.has(i)))i++;
+  const p=position??this.lab.findObjectSpot();if(i===MAX_WEAPON_SLOTS||!p)return null;
+  if(kind==='thunder'){const w=new ThunderBat(this.lab,i,p);this.lab.weapons.set(i,w);return w;}
+  const w=new SpringFist(this.lab,i,p);this.lab.fists.set(i,w);return w;
+ }
  power(i:number){const f=this.fighters[i];return this.continuous&&f&&f.stun>0?clamp(.24+(1-f.stun/.65)*.32,.24,.56):1;}
  stance(i:number):'ready'|'engaged'|'stagger'|null{const f=this.fighters[i];if(!this.continuous||!f||!this.alive(i))return null;if(f.stun>0)return 'stagger';const target=this.target(i);if(!target)return 'ready';const torso=this.lab.get('torso',i),p=torso.body.translation(),delta=sub(target,p),facing=flat(rotate(v(0,0,1),torso.body.rotation()));if(Math.hypot(delta.x,delta.z)>(this.lab.weapons.get(i)?.joint?2.16:this.lab.fists.get(i)?.joint?2.70:1.72)||dot(flat(delta),facing)<.45)return 'ready';return f.action==='approach'||f.action==='guard'||f.action==='down'?'ready':'engaged';}
  get living(){return this.fighters.reduce((n,f,i)=>n+(f&&this.alive(i)?1:0),0);}
@@ -72,8 +78,8 @@ export class BoxingMatch{
  manualStep(){this.pending=[];for(const f of this.fighters)if(f){f.stun=Math.max(0,f.stun-FIXED_DT);f.striking=false;f.cooldown=Math.max(0,f.cooldown-FIXED_DT);}}
  beforeStep(controllers:ActiveRagdollController[],strength=1,held:number|null=null){
   this.pending=[];for(const f of this.fighters)if(f)f.stun=Math.max(0,f.stun-FIXED_DT);
-  for(const [i,w] of this.lab.weapons){w.turnOffset=0;if(!this.alive(i)){w.drop();continue;}if(held!==i&&this.fighters[i].stun<=0&&controllers[i]?.state==='balancing'&&(this.finished||this.opponent(i)===null))this.carryBat(w,strength);}
-  for(const [i,w] of this.lab.fists){if(!this.alive(i)){w.drop();continue;}if(w.joint&&held!==i&&controllers[i]?.state==='balancing'&&this.fighters[i].stun<=0&&(this.finished||this.opponent(i)===null))this.carryFist(w,strength);}
+  for(const [i,w] of this.lab.weapons){w.turnOffset=0;if(!w.joint)continue;if(!this.alive(i)){w.drop();continue;}if(held!==i&&this.fighters[i].stun<=0&&controllers[i]?.state==='balancing'&&(this.finished||this.opponent(i)===null))this.carryBat(w,strength);}
+  for(const [i,w] of this.lab.fists){if(!w.joint)continue;if(!this.alive(i)){w.drop();continue;}if(w.joint&&held!==i&&controllers[i]?.state==='balancing'&&this.fighters[i].stun<=0&&(this.finished||this.opponent(i)===null))this.carryFist(w,strength);}
   if(this.finished)return;
   // Read a common snapshot before issuing commands: neither fighter gets a
   // one-tick advantage from array order. A defense reacts to an approaching fist.
