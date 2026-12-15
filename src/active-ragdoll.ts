@@ -139,7 +139,7 @@ export class ActiveRagdollController{
    }
    const armGain=/^(shoulder|elbow|wrist)$/.test(m.role)?(this.brawlPose==='ready'?1.8:this.brawlPose==='engaged'?.48:this.brawlPose==='stagger'?.30:this.boxing?.24:1):1;
    const armed=!!(this.lab.weapons.get(this.unit)?.joint||this.lab.fists.get(this.unit)?.joint)&&name==='right wrist';
-   const drivenArm=!!this.lab.weapons.get(this.unit)?.joint&&this.brawlPose==='engaged'&&phase==='stand'&&name.startsWith('right ')&&(m.role==='shoulder'||m.role==='elbow');
+   const drivenArm=!!this.lab.weapons.get(this.unit)?.joint&&(this.brawlPose==='engaged'||this.brawlPose==='ready')&&phase==='stand'&&name.startsWith('right ')&&(m.role==='shoulder'||m.role==='elbow');
    const g=gain*m.yieldGain*swingGain*(armed?.10:drivenArm?.13:armGain)*(m.role==='neck'&&(this.walking||this.boxing)?4:1);
    const targets=[angle,yaw,roll];
    if(m.lastTargets.length&&targets.every((t,i)=>Math.abs(t-m.lastTargets[i])<.0015)&&Math.abs(g-m.lastGain)<.003)continue;
@@ -272,7 +272,7 @@ export class ActiveRagdollController{
   const forward=rotate(v(0,0,1),this.pelvis.body.rotation());
   let yawError=0;
   if((this.walking||this.boxing)&&face){
-   this.heading=Math.atan2(face.x-pelvis.x,face.z-pelvis.z);yawError=Math.atan2(Math.sin(this.heading-Math.atan2(forward.x,forward.z)),Math.cos(this.heading-Math.atan2(forward.x,forward.z)));
+   this.heading=Math.atan2(face.x-pelvis.x,face.z-pelvis.z)+(this.boxing&&!this.walking?(this.lab.weapons.get(this.unit)?.turnOffset??0):0);yawError=Math.atan2(Math.sin(this.heading-Math.atan2(forward.x,forward.z)),Math.cos(this.heading-Math.atan2(forward.x,forward.z)));
   }
   const rush=!!this.brawlPose&&this.brawlPose!=='stagger'&&!!options.combatTarget;
   const moving=this.walking&&Math.abs(yawError)<(rush?1.12:.75);
