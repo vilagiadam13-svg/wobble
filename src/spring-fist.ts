@@ -4,7 +4,7 @@ import {FIXED_DT} from './clock.ts';
 const len=(a:V)=>Math.hypot(a.x,a.y,a.z),dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z,cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
 const unit=(a:V)=>len(a)>1e-6?mul(a,1/len(a)):v(0,0,1),cap=(a:V,n:number)=>len(a)>n?mul(a,n/len(a)):a;
 export const REST=.33,TRAVEL=1.65,SHOT_TIME=1.60,FIRE_TIME=.29;
-export const AIM_TIME=.14;
+export const AIM_TIME=.08;
 export const gloveScale=(extension:number)=>{const u=Math.max(0,Math.min(1,extension/TRAVEL));return 1+.85*u;};
 export const fistKnockback=(impulse:number)=>Math.min(490,320+impulse*5);
 export class SpringFist{
@@ -32,7 +32,7 @@ export class SpringFist{
  get outgoing(){return !!this.joint&&this.age>0&&SHOT_TIME-this.age<FIRE_TIME&&!this.hit;}
  get scale(){return gloveScale(this.extension);}
  steer(desired:V,strength:number){if(!this.joint)return;const axis=this.axis,want=unit(this.aim??desired),err=cross(axis,want),angle=Math.acos(Math.max(-1,Math.min(1,dot(axis,want)))),e=mul(len(err)>.0001?unit(err):v(0,1,0),angle);
- const target=cap(mul(e,10),9),delta=cap(mul(sub(target,this.body.angvel()),.65),3.5*strength),frame=mulQ(this.body.rotation(),this.body.principalInertiaLocalFrame()),local=rotate(delta,inv(frame)),I=this.body.principalInertia();
+ const target=cap(mul(e,13),11),delta=cap(mul(sub(target,this.body.angvel()),.72),4.5*strength),frame=mulQ(this.body.rotation(),this.body.principalInertiaLocalFrame()),local=rotate(delta,inv(frame)),I=this.body.principalInertia();
  const impulse=cap(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),.6*strength);this.body.applyTorqueImpulse(impulse,true);this.lab.get('torso',this.owner).body.applyTorqueImpulse(mul(impulse,-1),true);}
  drive(){this.previousScale=this.currentScale;this.currentScale=this.scale;this.collider.setRadius(.17*this.currentScale);if(!this.joint)return;this.firing=this.outgoing;const target=this.firing?TRAVEL:0,axis=this.axis,vel=dot(sub(this.glove.linvel(),this.body.linvel()),axis),desired=Math.max(-7,Math.min(15,(target-this.extension)*32)),impulse=mul(axis,Math.max(-5,Math.min(8,(desired-vel)*.85)));this.glove.applyImpulse(impulse,true);this.body.applyImpulse(mul(impulse,-1),true);}
  tick(){this.age=Math.max(0,this.age-FIXED_DT);if(this.age===0)this.aim=null;this.firing=this.outgoing;}

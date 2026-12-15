@@ -82,7 +82,7 @@ export class BoxingMatch{
    const torso=this.lab.get('torso',i),p=torso.body.translation(),enemy=this.lab.get('torso',j),q=enemy.body.translation(),d=Math.hypot(q.x-p.x,q.z-p.z),dir=flat(sub(q,p));
    const facing=flat(rotate(v(0,0,1),torso.body.rotation()));
    const bat=this.lab.weapons.get(i),fist=this.lab.fists.get(i);
-   if(d>(bat?.joint?2.16:fist?.joint?2.70:this.continuous?1.72:1.38)||dot(dir,facing)<(bat?.joint?.15:.45)){f.phase=i%2?-.23:0;f.aim=null;f.launchDir=null;f.hit=false;f.lunge=false;f.defense=0;f.countering=false;f.action='approach';if(bat?.joint)this.carryBat(bat,strength);if(fist?.joint){fist.aimTime=0;this.carryFist(fist,strength);}continue;}
+   if(d>(bat?.joint?2.16:fist?.joint?2.70:this.continuous?1.72:1.38)||dot(dir,facing)<((bat?.joint||fist?.joint)?.15:.45)){f.phase=i%2?-.23:0;f.aim=null;f.launchDir=null;f.hit=false;f.lunge=false;f.defense=0;f.countering=false;f.action='approach';if(bat?.joint)this.carryBat(bat,strength);if(fist?.joint){fist.aimTime=0;this.carryFist(fist,strength);}continue;}
    if(f.targetId!==j){f.targetId=j;f.seenThreat=-1;}
    if(fist?.joint){this.fireFist(i,j,f,fist,torso,dir,d,strength);continue;}
    if(bat?.joint){this.swingBat(i,j,f,bat,torso,dir,d,strength);continue;}
@@ -198,7 +198,7 @@ export class BoxingMatch{
  const alignment=dot(w.axis,aim);
  if(w.aimTarget!==j){w.aimTarget=j;w.aimTime=0;}
  // Aim must remain lined up for consecutive physics ticks before release.
- if(w.ready&&d>=1.12&&d<=2.47&&alignment>.90&&n<2.30){
+ if(w.ready&&d>=.93&&d<=2.47&&alignment>.84&&n<2.30){
   w.aimTime+=FIXED_DT;
   if(w.aimTime>=AIM_TIME){w.shotRange=d;w.minAimDot=alignment;w.fire(aim);f.serial++;}
  }else w.aimTime=0;
