@@ -69,3 +69,7 @@ Shoulder-centred physical swing targets for upper arm, forearm and hand, with re
 
 ## v0.5.8 preview — Stable Thunder grip
 Three-axis grip orientation servo with axial roll damping, revised carry pose, weapon-distance approach/retreat band, close-range windup cancellation and coordinated grounded body turn during windup/release. Barrel-only hit rules and real collision remain unchanged.
+
+
+## v0.5.9 preview — Spring Fist mark and Thunder handling
+Centred, flattened X-shaped glove bandage on the striking face. Thunder Bat mass reduced below 1 kg, rotational damping lowered, and the strike phase now uses the dedicated full-power orientation servo with stronger upper-arm, forearm and hand drive. Barrel-only contact and existing electrical damage/recharge rules are unchanged.
