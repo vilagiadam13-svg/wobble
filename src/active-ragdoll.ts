@@ -130,10 +130,10 @@ export class ActiveRagdollController{
     if(m.role==='wrist')angle=0;
    }
    if(this.brawlPose&&phase==='stand'){
-    const pump=this.walking?Math.sin(this.gait*Math.PI*2)*(side<0?1:-1)*.065:0;
-    if(m.role==='shoulder'){angle=-.38+pump;roll=side*.06;yaw=0;}
-    if(m.role==='elbow')angle=-1.35-pump*.35;
-    if(m.role==='wrist')angle=.02;
+    const pump=this.walking?Math.sin(this.gait*Math.PI*2)*(side<0?1:-1)*.14:0;
+    if(m.role==='shoulder'){angle=.025+pump;roll=side*.045;yaw=0;}
+    if(m.role==='elbow')angle=-.20-pump*.20;
+    if(m.role==='wrist')angle=0;
    }
    const armGain=/^(shoulder|elbow|wrist)$/.test(m.role)?(this.brawlPose==='ready'?1.8:this.brawlPose==='engaged'?.48:this.brawlPose==='stagger'?.30:this.boxing?.24:1):1;
    const g=gain*m.yieldGain*swingGain*armGain*(m.role==='neck'&&(this.walking||this.boxing)?4:1);
@@ -151,8 +151,8 @@ export class ActiveRagdollController{
   for(let k=0;k<2;k++){
    const side=k===0?-1:1,hand=this.hands[k],h=hand.body.translation();
    const phase=this.gait*Math.PI*2*-side;
-   const pump=this.walking?.055*Math.sin(phase):0;
-   const local=v(side*.39,-.27+pump*.25,.43+pump);
+   const pump=this.walking?.115*Math.sin(phase):0;
+   const local=v(side*.43,-.72+Math.abs(pump)*.12,.055+pump);
    const target=add(p,rotate(local,q));
    const offset=sub(h,p),relative=sub(hand.body.linvel(),add(vel,cross(omega,offset)));
    const force=bound(sub(mul(sub(target,h),310),mul(relative,24)),145*strength);

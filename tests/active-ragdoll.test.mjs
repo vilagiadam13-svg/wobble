@@ -133,16 +133,16 @@ test('FFA ready stance tracks torso-local hands during idle and pursuit',()=>run
  function capture(mode){
   const t=l.get('torso'),p=t.body.translation(),q=inv(t.body.rotation());
   for(const [k,side] of ['left','right'].entries()){
-   const h=l.get(side+' hand'),pos=rotate(sub(h.body.translation(),p),q),expectedX=k===0?-.39:.39;
-   samples.push({mode,side,x:pos.x,y:pos.y,z:pos.z,error:Math.hypot(pos.x-expectedX,pos.y+.27,pos.z-.43)});
+   const h=l.get(side+' hand'),pos=rotate(sub(h.body.translation(),p),q),expectedX=k===0?-.43:.43;
+   samples.push({mode,side,x:pos.x,y:pos.y,z:pos.z,error:Math.hypot(pos.x-expectedX,pos.y+.72,pos.z-.055)});
   }
  }
  for(let i=0;i<420;i++){tick(l,c,1,{brawlPose:'ready'});if(i>=120&&i%3===0)capture('idle');}
  const start=l.get('pelvis').body.translation(),goal=v(start.x+2,0,start.z+5);
  for(let i=0;i<420;i++){tick(l,c,1,{brawlPose:'ready',goal,combatTarget:goal});if(i>=30&&i%3===0&&c.walking)capture('walk');}
  const rows=['idle','walk'].map(mode=>{const a=samples.filter(s=>s.mode===mode),errors=a.map(s=>s.error).sort((a,b)=>a-b);
- return {mode,n:a.length,p95:errors[Math.floor(errors.length*.95)],max:Math.max(...errors),wrongSide:a.filter(s=>s.side==='left'?s.x>-.16:s.x<.16).length,
+ return {mode,n:a.length,p95:errors[Math.floor(errors.length*.95)],max:Math.max(...errors),wrongSide:a.filter(s=>s.side==='left'?s.x>-.16:s.x<.16).length,lowHands:a.filter(s=>s.y<-.50&&Math.abs(s.z)<.32).length/a.length,
   leftXRange:Math.max(...a.filter(s=>s.side==='left').map(s=>s.x))-Math.min(...a.filter(s=>s.side==='left').map(s=>s.x)),
   rightXRange:Math.max(...a.filter(s=>s.side==='right').map(s=>s.x))-Math.min(...a.filter(s=>s.side==='right').map(s=>s.x))};});
- console.log('READY_ARMS',JSON.stringify(rows));assert.ok(rows.every(r=>r.n>40));assert.ok(rows[0].p95<.20,'idle hands hold a consistent local pose');assert.ok(rows[1].p95<.30,'walking hands remain in controlled local pose');assert.ok(rows.every(r=>r.wrongSide===0),'hands must stay on their own side');assert.ok(l.currentGap<.10);
+ console.log('READY_ARMS',JSON.stringify(rows));assert.ok(rows.every(r=>r.n>40));assert.ok(rows[0].p95<.20,'idle hands hold a consistent local pose');assert.ok(rows[1].p95<.30,'walking hands remain in controlled local pose');assert.ok(rows.every(r=>r.wrongSide===0),'hands must stay on their own side');assert.ok(rows.every(r=>r.lowHands>.95),'default hands stay beside hips, not raised in boxing guard');assert.ok(l.currentGap<.10);
 }));

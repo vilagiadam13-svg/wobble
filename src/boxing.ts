@@ -142,8 +142,8 @@ export class BoxingMatch{
    if(wasCombo)this.comboAttempts++;else if(f.serial%3===0)this.repositions++;
   }
   const p=torso.body.translation(),side=f.side?1:-1,right=v(dir.z,0,-dir.x),hand=this.lab.get(f.side?'right hand':'left hand',i),other=this.lab.get(f.side?'left hand':'right hand',i);
-  const guard=add(p,add(mul(dir,.32),add(mul(right,-side*.27),v(0,.27,0))));
-  this.pullHand(other,torso,guard,130*strength,320,19);
+  const rest=(sign:number)=>add(p,rotate(v(sign*.43,-.72,.055),torso.body.rotation()));
+  this.pullHand(other,torso,rest(-side),145*strength,310,24);
   const winding=f.phase<wind,active=!winding&&f.phase<wind+fire&&d>.63;
   f.action=active?(f.countering?'counter':'strike'):winding?'windup':'recover';f.striking=active;
   const heavy=f.move==='haymaker'||f.move==='uppercut';
@@ -151,6 +151,7 @@ export class BoxingMatch{
   const chamber=add(p,add(mul(dir,f.move==='jab'?.12:-.14),add(mul(right,side*(f.move==='hook'||f.move==='haymaker'?.66:.34)),v(0,f.move==='uppercut'?-.29:.04,0))));
   if(winding){
    f.aim=null;
+   if(f.phase<0){this.pullHand(hand,torso,rest(side),145*strength,310,24);return;}
    this.pullHand(hand,torso,chamber,190*strength,380,19);
    if(!f.lunge&&f.phase>wind*.50&&d>1.19&&d<1.68&&c.supportCount>0&&(heavy||f.serial%3===0)){f.lunge=this.hop(i,dir,strength);}
    return;
@@ -170,7 +171,7 @@ export class BoxingMatch{
    if(f.cooldown<=0)this.collect(i,hand,launch);
   }else{
    // Snap back after contact, even before the nominal strike window ends.
-   this.pullHand(hand,torso,add(p,add(mul(dir,.24),add(mul(right,side*.35),v(0,.22,0)))),210*strength,470,21);
+   this.pullHand(hand,torso,rest(side),190*strength,390,24);
   }
  }
  private collect(i:number,hand:Part,dir:V){

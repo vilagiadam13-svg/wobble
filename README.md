@@ -37,3 +37,6 @@ FFA-ready arm pose uses stronger joint motors, small controlled gait swing and w
 
 ## v0.4.5 — controlled ready arms
 The FFA ready posture now tracks each fist in torso-local space with a bounded reciprocal physical actuator and relative angular-motion damping, rather than relying solely on shoulder and elbow angles. Idle and pursuit share a compact stance, with a small fore/aft gait pump. Attack and defense retain independent hand control. Grab, fall, stagger and KO bypass the ready-arm assist. New tests measure actual torso-local hand tracking in idle and turning pursuit.
+
+## v0.4.6 — relaxed wobblers
+Default FFA posture is arms down beside the hips, with slight elbow flex and controlled fore/aft swing in pursuit. The nonattacking hand stays low and the striking hand returns to rest after contact; raised guard is reserved for defensive reactions. Existing physics strikes, stagger and KO remain. Ready-stance tests verify low hands and lateral stability during standing and walking.
