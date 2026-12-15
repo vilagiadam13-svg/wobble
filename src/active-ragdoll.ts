@@ -115,7 +115,7 @@ export class ActiveRagdollController{
      const foot=this.feet[side<0?0:1],p=this.pelvis.body.translation();
      const point=swingLeg&&this.stepFoot?this.stepFoot:foot.body.translation();
      const local=rotate(sub(add(point,v(0,.10,-.075)),p),inv(this.pelvis.body.rotation()));
-     const y=Math.max(.24,-local.y-.02),z=clamp(local.z,-.46,.46);
+     const y=Math.max(.24,-local.y-.02),z=this.brawlPose?clamp(local.z,-.56,.56):local.z;
      const a=.55,b=.45,d=clamp(Math.hypot(y,z),.24,a+b-.005);
      const knee=Math.acos(clamp((d*d-a*a-b*b)/(2*a*b),-1,1));
      const hip=-Math.atan2(z,y)-Math.atan2(b*Math.sin(knee),a+b*Math.cos(knee));
@@ -281,7 +281,8 @@ export class ActiveRagdollController{
   const rawGoal=options.goal??(this.catchingStep?this.catchGoal:null);
   this.hopCooldown=Math.max(0,this.hopCooldown-FIXED_DT);
   const direct=rawGoal?normalized(v(rawGoal.x-pelvis.x,0,rawGoal.z-pelvis.z)):v(0,0,1);
-  const hop=!!options.goal&&!grabbed&&!recovering&&!this.bracing&&this.state==='balancing'&&feet.length===2&&upright>.88&&gravity>1&&this.hopCooldown===0&&lowObstacleAhead(this.lab,this.unit,pelvis,direct)&&norm(horizontal)>.30;
+  const plannedRoute=options.goal&&!grabbed&&!recovering?this.navigation.steer(this.lab,pelvis,options.goal,FIXED_DT,this.unit):rawGoal;
+  const hop=!!options.goal&&(!plannedRoute||Math.hypot(plannedRoute.x-pelvis.x,plannedRoute.z-pelvis.z)<.30)&&!grabbed&&!recovering&&!this.bracing&&this.state==='balancing'&&feet.length===2&&upright>.88&&gravity>1&&this.hopCooldown===0&&lowObstacleAhead(this.lab,this.unit,pelvis,direct);
   if(hop){
    // A small ground-reaction impulse, once per grounded obstacle encounter.
    // No teleporting, and no repeated airborne acceleration.
@@ -289,7 +290,7 @@ export class ActiveRagdollController{
    for(const p of this.members)p.body.applyImpulse(mul(velocity,p.body.mass()),true);
    this.hops++;this.hopCooldown=1.25;
   }
-  const route=options.goal&&!grabbed&&!recovering?this.navigation.steer(this.lab,pelvis,options.goal,FIXED_DT,this.unit):rawGoal;
+  const route=hop?rawGoal:plannedRoute;
   if(!options.goal||grabbed||recovering)this.navigation.reset();
   const goal=route,detouring=!!goal&&!!options.goal&&goal!==options.goal,delta=goal?sub(goal,pelvis):v(0,0,0),distance=Math.hypot(delta.x,delta.z);
   const face=detouring?goal:options.combatTarget??goal;
@@ -320,12 +321,12 @@ export class ActiveRagdollController{
      const side=this.swingIndex===0?-.18:.18;
      this.swingStart=foot.body.translation();
      // World-space landing target: do not drag the target along with the torso.
-     this.swingEnd=add(v(pelvis.x,.105,pelvis.z),add(v(Math.cos(this.heading)*side,0,-Math.sin(this.heading)*side),mul(dir,rush?Math.min(.42,.10+this.walkSpeed*.23):Math.min(.40,.075+this.walkSpeed*.32))));
+     this.swingEnd=add(v(pelvis.x,.105,pelvis.z),add(v(Math.cos(this.heading)*side,0,-Math.sin(this.heading)*side),mul(dir,rush?Math.min(.50,.10+this.walkSpeed*.28):.075+this.walkSpeed*.43)));
     }
     this.stepPhase=clamp((local-.08)/.83,0,1);
     const u=this.stepPhase,ease=u*u*(3-2*u);
     this.stepFoot=add(mul(this.swingStart,1-ease),mul(this.swingEnd,ease));
-    this.stepFoot.y=this.swingStart.y*(1-ease)+this.swingEnd.y*ease+(rush?.23:.20)*Math.sin(Math.PI*u);
+    this.stepFoot.y=.105+(rush?.27:.24)*Math.sin(Math.PI*u);
     if(feet.includes(stance))feet=feet.filter(f=>f!==foot);
    }else{this.swingStart=this.swingEnd=this.stepFoot=null;}
   }else{this.swingIndex=-1;this.swingStart=this.swingEnd=this.stepFoot=null;}
@@ -362,9 +363,9 @@ export class ActiveRagdollController{
   // assist for this game prototype, gated on floor contact; no aerial auto-uprighting.
   // Level the sole when lifting/landing instead of leaving a shoe planted
   // vertically on its front edge. Counter-torque stays inside the leg.
-  if(this.walking&&!grabbed&&!recovering)for(const foot of this.feet){
+  if(this.walking&&rush&&!grabbed&&!recovering)for(const foot of this.feet){
    const sole=up(foot),err=cross(sole,v(0,1,0)),omega=foot.body.angvel(),shin=this.lab.get(foot.def.name.replace('foot','shin'),this.unit);
-   const impulse=mul(bound(v(err.x*25-omega.x*3,0,err.z*25-omega.z*3),24*strength),FIXED_DT);
+   const impulse=mul(bound(v(err.x*12-omega.x*1.5,0,err.z*12-omega.z*1.5),12*strength),FIXED_DT);
    foot.body.applyTorqueImpulse(impulse,true);shin.body.applyTorqueImpulse(mul(impulse,-1),true);
   }
   const brace=legHeld?.52:1;
