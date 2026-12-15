@@ -16,9 +16,9 @@ export class SpringFist{
  joint:RAPIER.ImpulseJoint|null;rail:RAPIER.PrismaticImpulseJoint;
  previous:Pose;current:Pose;glovePrevious:Pose;gloveCurrent:Pose;
  age=0;firing=false;hit=false;shots=0;hits=0;parried=0;wasOutgoing=false;boingAge=BOING_TIME;boingStart=0;private boingDone=false;aimTime=0;aimTarget=-1;shotRange=0;minAimDot=1;previousScale=1;currentScale=1;private aim:V|null=null;private manual=false;
- constructor(lab:RagdollLab,owner:number,position?:V){
+ constructor(lab:RagdollLab,owner:number,position?:V,yaw=0){
  this.lab=lab;this.owner=owner;if(!position)lab.enableWeaponWrist(owner);
- const hand=position?null:lab.get('right hand',owner),p=position??hand!.body.translation(),q=hand?.body.rotation()??{x:0,y:0,z:0,w:1},g=add(p,rotate(v(0,0,REST),q));
+ const hand=position?null:lab.get('right hand',owner),p=position??hand!.body.translation(),q=hand?.body.rotation()??{x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)},g=add(p,rotate(v(0,0,REST),q));
  this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setGravityScale(1).setLinearDamping(.25).setAngularDamping(.8).setAdditionalSolverIterations(6));
  this.glove=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(g.x,g.y,g.z).setRotation(q).setGravityScale(1).setLinearDamping(.12).setAngularDamping(.7).setCcdEnabled(true).setAdditionalSolverIterations(6));
  const groups=position?(0x4000<<16)|0xffff:((1<<owner)<<16)|(0xffff^(1<<owner));
