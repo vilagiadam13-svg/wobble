@@ -39,15 +39,15 @@ export class ThunderBat{
  get tip(){return add(this.body.translation(),mul(this.axis,1.30*BAT_SCALE));}
  steer(desired:V,strength:number,attack=false,feed:V=v(0,0,0)){
   if(!this.joint)return;
-  const axis=this.axis,want=unit(desired),omega=this.body.angvel(),forearm=this.lab.get('right forearm',this.owner);
+  const axis=this.axis,want=unit(desired),omega=this.body.angvel(),torso=this.lab.get('torso',this.owner);
   let error=cross(axis,want);const angle=Math.acos(Math.max(-1,Math.min(1,dot(axis,want))));
   if(norm(error)<.02&&dot(axis,want)<-.9)error=cross(axis,Math.abs(axis.y)<.8?v(0,1,0):v(1,0,0));
   error=mul(unit(error),angle);
-  const relative=sub(omega,attack?cap(feed,11):forearm.body.angvel());
+  const relative=sub(omega,attack?cap(feed,14):torso.body.angvel());
   // Drive the gripped hand/weapon assembly, not an independently spinning bat.
-  const torque=cap(sub(mul(error,attack?105:45),mul(relative,attack?9:10)),(attack?78:35)*strength);
+  const torque=cap(sub(mul(error,attack?155:45),mul(relative,attack?8:10)),(attack?115:35)*strength);
   const impulse=mul(torque,FIXED_DT);
-  this.body.applyTorqueImpulse(impulse,true);forearm.body.applyTorqueImpulse(mul(impulse,-1),true);
+  this.body.applyTorqueImpulse(impulse,true);torso.body.applyTorqueImpulse(mul(impulse,-1),true);
  }
  contactMotion(part:Part){
   const origin=this.body.translation(),axis=this.axis,p=part.body.translation(),delta=sub(p,origin);
