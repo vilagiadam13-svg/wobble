@@ -1,6 +1,6 @@
 import {v,rotate,type V,type RagdollLab} from './ragdoll.ts';
 import {TIMBER,arenaHalf} from './arena-layout.ts';
-import {CROSSINGS,BRIDGE_WIDTH,creekCenter} from './timber-terrain.ts';
+import {CROSSINGS,BRIDGE_WIDTH,creekCenter,creekWidthScale} from './timber-terrain.ts';
 export type Obstacle={x:number;z:number;r:number};
 // Corpses are dynamic obstacles, not invisible walls. Measure the actual
 // horizontal footprint of the fallen head/torso/legs, not a standing capsule.
@@ -43,7 +43,7 @@ export function arenaObstacles(lab:RagdollLab):Obstacle[]{
   // invisible physics wall, so thrown bodies can still fall into the bed.
   for(let x=-19.5;x<=19.5;x+=1){
    if(CROSSINGS.some(c=>Math.abs(x-c)<BRIDGE_WIDTH/2+.24))continue;
-   for(let dz=-1.85;dz<=1.85;dz+=.92)result.push({x,z:creekCenter(x)+dz,r:.78});
+   for(let dz=-1.85;dz<=1.85;dz+=.92)result.push({x,z:creekCenter(x)+dz*creekWidthScale(x),r:.78});
   }
  }
  for(const p of lab.props){
