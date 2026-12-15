@@ -26,13 +26,13 @@ export function timberLayout(){
  const collider=(p:V,size:V,walkable=false,q=identity)=>blocks.push({p,size,q,walkable});
  // Reference silhouette: the gate sits between two dominant towers;
  // the palisade bends outward and forward on either side of the clearing.
- const wallPoints=[[-17.2,3.8],[-17.8,-4.8],[-14.5,-11.2],[-8,-14],[0,-14],[8,-14],[14.5,-11.2],[17.8,-4.8],[17.2,3.8]];
+ const wallPoints=[[-17.2,3.8],[-17.8,-4.8],[-14.5,-11.2],[-8,-14],[-2.65,-14],[2.65,-14],[8,-14],[14.5,-11.2],[17.8,-4.8],[17.2,3.8]];
  const segment=(ax:number,az:number,bx:number,bz:number,y:number,h:number,w:number,color:number,physical=true,walkable=false)=>{
   const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz),q=yaw(Math.atan2(dx,dz)),p=v((ax+bx)/2,y,(az+bz)/2),size=v(w,h,len);
   if(physical)collider(p,size,walkable,q);visual('box',p,size,color,q);
  };
  for(let i=1;i<wallPoints.length;i++){
-  const [ax,az]=wallPoints[i-1],[bx,bz]=wallPoints[i],len=Math.hypot(bx-ax,bz-az),n=Math.ceil(len/.58),q=yaw(Math.atan2(bx-ax,bz-az));
+  const [ax,az]=wallPoints[i-1],[bx,bz]=wallPoints[i];if(ax===-2.65&&bx===2.65)continue;const len=Math.hypot(bx-ax,bz-az),n=Math.ceil(len/.58),q=yaw(Math.atan2(bx-ax,bz-az));
   const mid=v((ax+bx)/2,1.52,(az+bz)/2);
   collider(mid,v(.55,3.04,len+.12),false,q);
   for(let k=0;k<n;k++){
@@ -42,7 +42,8 @@ export function timberLayout(){
   }
   for(const y of [.64,2.1])segment(ax,az,bx,bz,y,.21,.76,dark,false);
  }
- // Main gate, deliberately closed like the concept; blue fort pennants.
+ // Main gate fills the actual opening in the wall, not a second wall overlay.
+ collider(v(0,1.7,-13.55),v(5.3,3.4,.36));
  for(let i=0;i<13;i++)box(-2.4+i*.4,1.70,-13.55,.38,3.4,.22,wood[(i+2)%5]);
  for(const x of [-2.7,2.7]){box(x,2,-13.48,.46,4,.65,dark);box(x,4.05,-13.48,.65,.25,.78,wood[4]);box(x,2.8,-13.05,.62,1.3,.07,0x426db0);}
  box(0,3.73,-13.48,6.1,.48,.60,dark);
@@ -78,9 +79,7 @@ export function timberLayout(){
  const gallery=(a:V,b:V,width:number,posts=true)=>{
   const dx=b.x-a.x,dz=b.z-a.z,run=Math.hypot(dx,dz),dy=b.y-a.y,len=Math.hypot(run,dy),angle=-Math.atan2(dy,run),heading=Math.atan2(dx,dz);
   const c=Math.cos(heading/2),s=Math.sin(heading/2),u=Math.sin(angle/2),w=Math.cos(angle/2);
-  const q={x:c*u,y:s*w,z:-s*u,w:c*w},nx=dz/run,nz=-dx/run,normal=v(Math.sin(heading)*Math.sin(-angle),Math.cos(angle),Math.cos(heading)*Math.sin(-angle));
-  // Local upward normal after yaw * pitch.
-  normal.x=Math.sin(heading)*Math.sin(angle);normal.z=Math.cos(heading)*Math.sin(angle);
+  const q={x:c*u,y:s*w,z:-s*u,w:c*w},nx=dz/run,nz=-dx/run,normal=v(Math.sin(heading)*Math.sin(angle),Math.cos(angle),Math.cos(heading)*Math.sin(angle));
   const p=v((a.x+b.x)/2-normal.x*.13,(a.y+b.y)/2-normal.y*.13,(a.z+b.z)/2-normal.z*.13);
   const size=v(width,.26,len);collider(p,size,true,q);visual('box',p,size,wood[2],q);
   const n=Math.ceil(len/.31);
