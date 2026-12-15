@@ -1,4 +1,5 @@
 import {FIXED_DT} from './clock.ts';
+import {ArenaNavigation} from './arena-navigation.ts';
 import {add,inv,mul,rotate,sub,v,type Connection,type Part,type RagdollLab,type V} from './ragdoll.ts';
 
 export type BalanceState='passive'|'balancing'|'fallen'|'recovering';
@@ -25,7 +26,7 @@ const up=(p:Part)=>rotate(v(0,1,0),p.body.rotation());
 export class ActiveRagdollController{
  readonly unit:number;
  state:BalanceState='balancing';strength=1;supportCount=0;bracing=false;
- private lab:RagdollLab;private pelvis:Part;private torso:Part;private feet:Part[];private hands:Part[];private members:Part[];
+ private navigation=new ArenaNavigation();private lab:RagdollLab;private pelvis:Part;private torso:Part;private feet:Part[];private hands:Part[];private members:Part[];
  private motors:Motor[];private downTime=0;private phaseTime=0;private stableTime=0;private lastGain=-1;private age=0;private idleWeight=0;private gaze=0;private gazePitch=0;private held:Part|null=null;handSupportCount=0;private idleEnabled=true;walking=false;catchingStep=false;private catchTime=0;private catchGoal:V|null=null;private gait=0;private walkWeight=0;private swingIndex=-1;private heading=0;private walkSpeed=0;private boxing=false;private brawlPose:Options['brawlPose']=null;private swingStart:V|null=null;private swingEnd:V|null=null;private stepFoot:V|null=null;private stepPhase=0;
  constructor(lab:RagdollLab,unitIndex=0){
   this.lab=lab;this.unit=unitIndex;
@@ -45,7 +46,7 @@ export class ActiveRagdollController{
  }
  get label(){if(this.bracing)return 'Bracing';if(this.catchingStep)return 'Catching balance';return this.state==='passive'?'Passive':this.state==='fallen'?'Down':this.state==='recovering'?'Trying to stand':this.supportCount?'Balancing':'Airborne';}
  get tiltDegrees(){return Math.acos(clamp(Math.min(up(this.pelvis).y,up(this.torso).y),-1,1))*180/Math.PI;}
- reset(){this.bracing=false;this.catchingStep=false;this.catchTime=0;this.catchGoal=null;this.state='balancing';this.downTime=this.phaseTime=this.stableTime=0;this.supportCount=0;this.walking=false;this.gait=0;this.walkWeight=0;this.swingIndex=-1;}
+ reset(){this.navigation.reset();this.bracing=false;this.catchingStep=false;this.catchTime=0;this.catchGoal=null;this.state='balancing';this.downTime=this.phaseTime=this.stableTime=0;this.supportCount=0;this.walking=false;this.gait=0;this.walkWeight=0;this.swingIndex=-1;}
  // Release every active motor without changing any position, rotation or velocity.
  goLimp(){
   this.bracing=false;this.catchingStep=false;this.catchTime=0;this.catchGoal=null;
@@ -277,10 +278,13 @@ export class ActiveRagdollController{
    const dir=normalized(horizontal);this.catchGoal=add(v(pelvis.x,0,pelvis.z),mul(dir,1.10));this.catchTime=.44;
   }
   this.catchingStep=this.catchTime>0&&!!this.catchGoal;
-  const goal=options.goal??(this.catchingStep?this.catchGoal:null),delta=goal?sub(goal,pelvis):v(0,0,0),distance=Math.hypot(delta.x,delta.z);
-  const face=options.combatTarget??goal;
+  const rawGoal=options.goal??(this.catchingStep?this.catchGoal:null);
+  const route=options.goal&&!grabbed&&!recovering?this.navigation.steer(this.lab,pelvis,options.goal,FIXED_DT):rawGoal;
+  if(!options.goal||grabbed||recovering)this.navigation.reset();
+  const goal=route,detouring=!!goal&&!!options.goal&&goal!==options.goal,delta=goal?sub(goal,pelvis):v(0,0,0),distance=Math.hypot(delta.x,delta.z);
+  const face=detouring?goal:options.combatTarget??goal;
   const canWalk=!!goal&&!grabbed&&!this.bracing&&!recovering&&this.state==='balancing'&&pelvis.y>.85&&upright>.73&&gravity>.1;
-  this.walking=canWalk&&distance>(this.walking?.65:.85);
+  this.walking=canWalk&&distance>(detouring?.25:this.walking?.65:.85);
   const forward=rotate(v(0,0,1),this.pelvis.body.rotation());
   let yawError=0;
   if((this.walking||this.boxing)&&face){
@@ -289,7 +293,7 @@ export class ActiveRagdollController{
   const rush=!!this.brawlPose&&this.brawlPose!=='stagger'&&!!options.combatTarget;
   const moving=this.walking&&(this.catchingStep||Math.abs(yawError)<(rush?1.12:.75));
   const travelHeading=this.walking&&(options.combatTarget||this.catchingStep)?Math.atan2(delta.x,delta.z):this.heading;
-  this.walkSpeed=moving?(rush?Math.min(1.90,Math.max(.55,(distance-.35)*1.48)):Math.min(1.15,Math.max(.12,(distance-.5)*.95))):0;
+  this.walkSpeed=moving?(detouring?Math.min(1.05,Math.max(.35,distance*.9)):rush?Math.min(1.90,Math.max(.55,(distance-.35)*1.48)):Math.min(1.15,Math.max(.12,(distance-.5)*.95))):0;
   this.walkWeight+=( (this.walking?1:0)-this.walkWeight)*.08;
   if(this.walking){
    const old=this.swingIndex;
