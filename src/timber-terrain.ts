@@ -5,14 +5,20 @@ export const BANK_START=8, BANK_END=18.5, WATER_Y=-.34;
 export const CROSSINGS=[-10,2.5] as const;
 export const BRIDGE_WIDTH=3.4;
 const xs=Array.from({length:41},(_,i)=>i-20);
-const controls=[[-20,11.1],[-16,12.2],[-12,14.4],[-10,15],[-7,15.8],[-3,15.4],[2.5,15],[6,15.1],[11,16.3],[15,16.8],[20,15.8]];
+const controls=[[-20,10.95],[-18,11.6],[-16,12.7],[-13,14.1],[-10,15],[-7,15.65],[-4,15.7],[-1,15.25],[2.5,15],[6,15.1],[10,15.95],[15,16.65],[20,15.8]];
 export function creekCenter(x:number){
  for(let i=1;i<controls.length;i++){const [a,y]=controls[i-1],[b,z]=controls[i];if(x<=b){const u=Math.max(0,(x-a)/(b-a));return y+(z-y)*u;}}
  return controls.at(-1)![1];
 }
+export function creekWidthScale(x:number){
+ // Keep both approved bridge cross-sections at their original width.
+ const distance=Math.min(...CROSSINGS.map(c=>Math.abs(x-c)));
+ const blend=Math.min(1,distance/3.5);
+ return 1+blend*(.13*Math.sin(x*.48)-.07*Math.cos(x*.91));
+}
 function rowZ(x:number,j:number){
- const c=creekCenter(x);
- return [BANK_START,c-2.6,c-1.8,c-1,c+.25,c+1,c+1.8,c+2.6,20][j];
+ const c=creekCenter(x),w=creekWidthScale(x);
+ return [BANK_START,c-2.6*w,c-1.8*w,c-w,c+.25*w,c+w,c+1.8*w,Math.min(19.65,c+2.6*w),20][j];
 }
 function vertexY(x:number,j:number){
  const base=[0,0,-.38,-.86,-.90,-.82,-.38,0,.19][j];
@@ -41,7 +47,7 @@ export function terrainMeshData(){
 export function waterMeshData(){
  const vertices:number[]=[],indices:number[]=[];
  // Water extends slightly into the banks; depth testing clips the shoreline.
- for(const x of xs){const c=creekCenter(x);vertices.push(x,WATER_Y,c-2.15,x,WATER_Y,c+2.15);}
+ for(const x of xs){const c=creekCenter(x),w=creekWidthScale(x);vertices.push(x,WATER_Y,c-2.15*w,x,WATER_Y,c+2.15*w);}
  for(let i=0;i<xs.length-1;i++){const a=i*2;indices.push(a,a+1,a+2,a+2,a+1,a+3);}
  return {vertices:new Float32Array(vertices),indices:new Uint32Array(indices)};
 }
