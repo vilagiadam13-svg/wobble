@@ -216,6 +216,7 @@ export class ActiveRagdollController{
    this.heading=Math.atan2(face.x-pelvis.x,face.z-pelvis.z);yawError=Math.atan2(Math.sin(this.heading-Math.atan2(forward.x,forward.z)),Math.cos(this.heading-Math.atan2(forward.x,forward.z)));
   }
   const moving=this.walking&&Math.abs(yawError)<.75;
+  const travelHeading=this.walking&&options.combatTarget?Math.atan2(delta.x,delta.z):this.heading;
   this.walkSpeed=moving?Math.min(1.15,Math.max(.12,(distance-.5)*.95)):0;
   this.walkWeight+=( (this.walking?1:0)-this.walkWeight)*.08;
   if(this.walking){
@@ -226,7 +227,7 @@ export class ActiveRagdollController{
    if(this.swingIndex>=0){
     const foot=this.feet[this.swingIndex],stance=this.feet[1-this.swingIndex];
     if(old!==this.swingIndex||!this.swingStart||!this.swingEnd){
-     const dir=v(Math.sin(this.heading),0,Math.cos(this.heading));
+     const dir=v(Math.sin(travelHeading),0,Math.cos(travelHeading));
      const side=this.swingIndex===0?-.18:.18;
      this.swingStart=foot.body.translation();
      // World-space landing target: do not drag the target along with the torso.
@@ -250,7 +251,7 @@ export class ActiveRagdollController{
   if(!anyGround||gravity<.1)return;
   const centre=feet.length?this.midpoint(feet):handContacts.length?this.midpoint(handContacts):com.p;
   const offset=sub(com.p,centre);
-  const direction=v(Math.sin(this.heading),0,Math.cos(this.heading));
+  const direction=v(Math.sin(travelHeading),0,Math.cos(travelHeading));
   // A walk should carry the torso over the stance leg, not lean into a
   // virtual towing force. Keep a small velocity-dependent forward lean.
   const baseTarget=this.walking?normalized(v(direction.x*this.walkSpeed*.075,1,direction.z*this.walkSpeed*.075)):normalized(v(clamp(-offset.x*.7-com.velocity.x*.18,-.22,.22),1,clamp(-offset.z*.7-com.velocity.z*.18,-.22,.22)));

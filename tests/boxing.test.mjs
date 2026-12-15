@@ -53,3 +53,27 @@ test('seeded reactive fights: exercise both defenses, real arm interception and 
  assert.ok(rows.some(r=>r.dodgeFrames>5&&r.maxLean>.08),'physical lateral lean');
  assert.ok(rows.some(r=>r.counters>0));
 });
+
+test('continuous FFA accepts challengers after a winner and preserves survivor HP',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing');l.addDummy('standing',true);const m=new BoxingMatch(l,true);
+ m.fighters[0].hp=61;m.fighters[1].hp=0;m.afterStep();assert.ok(m.finished);
+ m.fighters[1].deadAge=2;assert.deepEqual(m.removeDefeated(1),[]);assert.deepEqual(m.removeDefeated(),[1]);assert.equal(m.health[1],-1);
+ const unit=l.addDummy('standing',true);assert.equal(unit,1);m.addFighter(unit);
+ assert.equal(m.finished,false);assert.equal(m.opponent(0),1);assert.equal(m.opponent(1),0);assert.deepEqual(m.health,[61,100]);
+ }finally{l.dispose();}
+});
+test('FFA three fighters exchange physical hits, eliminate and retarget',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing');l.addDummy('standing',true);l.addDummy('standing',true);
+ const cs=l.units.map((_,i)=>new ActiveRagdollController(l,i)),m=new BoxingMatch(l,true);
+ let close=0,engaged=0;
+ for(let i=0;i<7200&&!m.finished;i++){
+ for(const c of cs)if(c)c.step({enabled:m.alive(c.unit),goal:m.goal(c.unit),combatTarget:m.target(c.unit),defensiveLean:m.lean(c.unit)});
+ m.beforeStep(cs);l.step();m.afterStep();
+ for(const c of cs){if(!c||!m.alive(c.unit))continue;const t=m.target(c.unit);if(!t)continue;const p=l.get('pelvis',c.unit).body.translation(),d=Math.hypot(t.x-p.x,t.z-p.z);if(d<1.4){engaged++;if(d<.70)close++;}}
+ }
+ console.log('FFA',JSON.stringify({health:m.health,hits:m.hits,eliminations:m.eliminations,finished:m.finished,close,engaged}));
+ assert.ok(m.hits>0&&m.eliminations>0);assert.ok(l.parts.every(p=>Number.isFinite(p.current.p.y)));assert.ok(engaged>0);
+ }finally{l.dispose();}
+});

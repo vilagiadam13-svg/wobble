@@ -25,3 +25,6 @@ Two active dummies pursue each other, alternate guard and strike, and transfer r
 
 ## v0.4.1 — reactive boxing
 Fighters observe the opponent's incoming fist, choose a physical guard or a brief lateral lean, and may counter after defending. Real arm contacts absorb strikes; guard never grants invulnerability. Reactions have a short decision interval to prevent perpetual defense, not a stamina mechanic. Counters are attempts, blocks are counted from actual arm impacts, and dodge attempts are counted separately from confirmed blocks. No fatigue.
+
+## v0.4.2 — continuous FFA sandbox
+Auto fight defaults on; Add dummy joins the current fight and resumes simulation. Fighters retain HP between arrivals, retarget living opponents and score actual fist contacts even against bystanders. Optional removal after 1.5 simulated seconds frees bodies, colliders and slots for further spawns; held corpses are retained until release. Cap 12 concurrent ragdolls to bound mobile workload; this is not a measured mobile performance guarantee. Auto fight off resets to the walking sandbox. FFA uses earlier approach braking, backward steps at clinch range and shorter punch extension; the old duel controller remains available for regression tests. No fatigue.
