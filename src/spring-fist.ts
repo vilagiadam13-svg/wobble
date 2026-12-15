@@ -16,18 +16,19 @@ export class SpringFist{
  joint:RAPIER.ImpulseJoint|null;rail:RAPIER.PrismaticImpulseJoint;
  previous:Pose;current:Pose;glovePrevious:Pose;gloveCurrent:Pose;
  age=0;firing=false;hit=false;shots=0;hits=0;parried=0;wasOutgoing=false;boingAge=BOING_TIME;boingStart=0;private boingDone=false;aimTime=0;aimTarget=-1;shotRange=0;minAimDot=1;previousScale=1;currentScale=1;private aim:V|null=null;private manual=false;
- constructor(lab:RagdollLab,owner:number){
- this.lab=lab;this.owner=owner;lab.enableWeaponWrist(owner);this.hand=lab.get('right hand',owner);
- const p=this.hand.body.translation(),q=this.hand.body.rotation(),g=add(p,rotate(v(0,0,REST),q));
+ constructor(lab:RagdollLab,owner:number,position?:V){
+ this.lab=lab;this.owner=owner;if(!position)lab.enableWeaponWrist(owner);
+ const hand=position?null:lab.get('right hand',owner),p=position??hand!.body.translation(),q=hand?.body.rotation()??{x:0,y:0,z:0,w:1},g=add(p,rotate(v(0,0,REST),q));
  this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setGravityScale(1).setLinearDamping(.25).setAngularDamping(.8).setAdditionalSolverIterations(6));
  this.glove=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(g.x,g.y,g.z).setRotation(q).setGravityScale(1).setLinearDamping(.12).setAngularDamping(.7).setCcdEnabled(true).setAdditionalSolverIterations(6));
- const groups=((1<<owner)<<16)|(0xffff^(1<<owner));
+ const groups=position?(0x4000<<16)|0xffff:((1<<owner)<<16)|(0xffff^(1<<owner));
  this.housingCollider=lab.world.createCollider(RAPIER.ColliderDesc.cuboid(.14,.135,.16).setMass(.85).setCollisionGroups(groups),this.body);
  this.collider=lab.world.createCollider(RAPIER.ColliderDesc.ball(.17).setMass(.85).setRestitution(.12).setCollisionGroups(groups),this.glove);
  const id={x:0,y:0,z:0,w:1};
- this.joint=lab.world.createImpulseJoint(RAPIER.JointData.fixed(v(0,0,0),id,v(0,0,0),id),this.hand.body,this.body,true);this.joint.setContactsEnabled(false);
+ this.joint=hand?lab.world.createImpulseJoint(RAPIER.JointData.fixed(v(0,0,0),id,v(0,0,0),id),hand.body,this.body,true):null;this.joint?.setContactsEnabled(false);
  this.rail=lab.world.createImpulseJoint(RAPIER.JointData.prismatic(v(0,0,REST),v(0,0,0),v(0,0,1)),this.body,this.glove,true) as RAPIER.PrismaticImpulseJoint;this.rail.setLimits(0,TRAVEL);this.rail.setContactsEnabled(false);
  this.previous=this.current=snapshot(this.body);this.glovePrevious=this.gloveCurrent=snapshot(this.glove);
+ this.hand=hand??{unit:owner,body:this.body,collider:this.housingCollider,def:{name:'Spring Fist',form:'box',at:v(0,0,0),size:v(.29,.27,.36),mass:this.body.mass(),color:0xffffff},previous:this.previous,current:this.current};
  }
  get axis(){return rotate(v(0,0,1),this.body.rotation());}
  get extension(){return Math.max(0,Math.min(TRAVEL,dot(sub(this.glove.translation(),this.body.translation()),this.axis)-REST));}
@@ -44,7 +45,7 @@ export class SpringFist{
  // the glove's offset mass when applying a bounded angular correction.
  const extra=Math.min(.65,.075+this.glove.mass()*dot(offset,offset)*.55);
  const impulse=cap(add(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),mul(perp,extra)),.95*strength);this.body.applyTorqueImpulse(impulse,true);this.lab.get('torso',this.owner).body.applyTorqueImpulse(mul(impulse,-1),true);}
- drive(){this.previousScale=this.currentScale;this.currentScale=this.scale;this.collider.setRadius(.17*this.currentScale);this.wasOutgoing=this.outgoing;if(!this.joint&&!this.manual)return;this.firing=this.outgoing;
+ drive(){this.previousScale=this.currentScale;this.currentScale=this.scale;this.collider.setRadius(.17*this.currentScale);this.wasOutgoing=this.outgoing;this.firing=this.outgoing;
  if(this.age>0&&!this.boingDone&&!this.outgoing)this.startBoing();
  const t=Math.min(1,this.boingAge/BOING_TIME),bounce=this.boingAge<BOING_TIME?Math.max(0,this.boingStart*(1-t)+.20*boingShape(this.boingAge)):0;
  const target=this.firing?TRAVEL:bounce,axis=this.axis,vel=dot(sub(this.glove.linvel(),this.body.linvel()),axis),desired=Math.max(-7,Math.min(15,(target-this.extension)*32)),impulse=mul(axis,Math.max(-5,Math.min(8,(desired-vel)*.85)));this.glove.applyImpulse(impulse,true);this.body.applyImpulse(mul(impulse,-1),true);}
