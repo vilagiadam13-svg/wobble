@@ -235,23 +235,24 @@ export class BoxingMatch{
   f.side=1;f.phase+=FIXED_DT;
   if(f.phase>=1.04){f.phase=-.05;f.serial++;f.hit=false;f.aim=null;f.launchDir=null;}
   const p=torso.body.translation(),hand=bat.hand,sign=f.serial%2===0?1:-1;
-  const wind=.27,fire=.34,follow=.18;
+  const wind=.30,fire=.25,follow=.24;
   if(f.phase<0){f.action='recover';this.carryBat(bat,strength);return;}
   if(f.phase<wind){
    f.action='windup';f.striking=false;f.launchDir=null;
-   const right=v(dir.z,0,-dir.x),yaw=sign*1.15;
-   const chamber=add(p,add(mul(right,sign>0?.55:.06),add(mul(dir,.25),v(0,.01,0))));
-   this.pullHand(hand,torso,chamber,285*strength,560,24);
+   const right=v(dir.z,0,-dir.x),yaw=sign*1.30;
+   const chamber=add(p,add(mul(right,sign>0?.60:.03),add(mul(dir,.18),v(0,.06,0))));
+   this.pullHand(hand,torso,chamber,320*strength,620,26);
    bat.steer(add(add(mul(dir,Math.cos(yaw)),mul(right,Math.sin(yaw))),v(0,.24,0)),strength,true);
   }else if(f.phase<wind+fire+follow){
    if(!f.launchDir){f.launchDir=dir;f.aim=this.lab.get('torso',j).body.translation();}
    const forward=f.launchDir,right=v(forward.z,0,-forward.x);
    const u=clamp((f.phase-wind)/fire,0,1),ease=u*u*(3-2*u);
-   const yaw=sign*(1.15-2.40*ease),yawRate=-sign*2.40*6*u*(1-u)/fire;
-   const target=add(p,add(mul(forward,.30+.22*Math.sin(Math.PI*u)),add(mul(right,.30+sign*.25*(1-2*ease)),v(0,.02+.11*Math.sin(Math.PI*u),0))));
-   this.pullHand(hand,torso,target,475*strength,800,19);
+   const yaw=sign*(1.30-2.60*ease),yawRate=-sign*2.60*6*u*(1-u)/fire;
+   const target=add(p,add(mul(forward,.30+.28*Math.sin(Math.PI*u)),add(mul(right,.30+sign*.29*(1-2*ease)),v(0,.02+.11*Math.sin(Math.PI*u),0))));
+   // Drive the swing through the hand and torso with a bounded reciprocal impulse.
+   this.pullHand(hand,torso,target,650*strength,1050,20);
    const axis=add(add(mul(forward,Math.cos(yaw)),mul(right,Math.sin(yaw))),v(0,.14,0));
-   bat.steer(axis,strength,true,v(0,yawRate,0));
+   bat.steer(axis,strength,true,v(0,yawRate,0),true);
    f.striking=f.phase<wind+fire+.08&&!f.hit&&d>.58;
    f.action=f.striking?'strike':'recover';
    if(f.striking&&f.cooldown<=0)for(let k=0;k<this.fighters.length;k++)if(k!==i&&this.alive(k))for(const part of this.lab.units[k].values()){
