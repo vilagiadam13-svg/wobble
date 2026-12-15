@@ -55,7 +55,7 @@ export class RagdollLab{
  constructor(){this.world=this.makeWorld();}
  private makeWorld(){const w=new RAPIER.World(v(0,-this.gravity,0));w.timestep=FIXED_DT;w.numSolverIterations=this.iterations;return w;}
  get dummyCount(){return this.units.filter(m=>m.size>0).length;}
- reset(mode:DropPose='upright',variationSeed?:number){this.world.free();this.world=this.makeWorld();this.limpUnits.clear();this.props=[];this.weapons.clear();this.fists.clear();this.faces.clear();this.parts=[];this.joints=[];this.necks=[];this.units=[];this.currentGap=0;this.peakGap=0;const g=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.5,0));this.ground=this.world.createCollider(RAPIER.ColliderDesc.cuboid(12,.5,12).setFriction(.85),g);this.spawn(mode,0,0,0,variationSeed);}
+ reset(mode:DropPose='upright',variationSeed?:number,empty=false){this.world.free();this.world=this.makeWorld();this.limpUnits.clear();this.props=[];this.weapons.clear();this.fists.clear();this.faces.clear();this.parts=[];this.joints=[];this.necks=[];this.units=[];this.currentGap=0;this.peakGap=0;const g=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.5,0));this.ground=this.world.createCollider(RAPIER.ColliderDesc.cuboid(12,.5,12).setFriction(.85),g);if(!empty)this.spawn(mode,0,0,0,variationSeed);}
  findObjectSpot():V|null{
   const occupied=[...this.parts.map(p=>p.body),...this.props.map(p=>p.body),...Array.from(this.weapons.values(),w=>w.body),...Array.from(this.fists.values(),w=>w.body)];
   for(const z of [-2.5,2.5,-5,5,-7.5,7.5])for(const x of [0,2.5,-2.5,5,-5,7.5,-7.5]){
@@ -63,17 +63,22 @@ export class RagdollLab{
   }
   return null;
  }
- spawnProp(kind:PropKind,position?:V){
+ spawnProp(kind:PropKind,position?:V,yaw=0){
   if(this.props.length>=MAX_PROPS)return null;
   const p=position??this.findObjectSpot();if(!p)return null;
   const barrel=kind==='barrel',heavy=kind==='block';
   const size=barrel?v(.72,.90,.72):heavy?v(1.25,.78,.85):v(.78,.78,.78);
   const def:PartDef={name:barrel?'Barrel':heavy?'Heavy block':'Crate',form:barrel?'cylinder':'box',at:v(0,0,0),size,mass:barrel?12:heavy?45:8,color:barrel?0xb87349:heavy?0x82919b:0xc39a62};
-  const b=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setLinearDamping(.12).setAngularDamping(.24).setCcdEnabled(true).setAdditionalSolverIterations(2));
+  const b=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation({x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)}).setLinearDamping(.12).setAngularDamping(.24).setCcdEnabled(true).setAdditionalSolverIterations(2));
   const shape=barrel?RAPIER.ColliderDesc.cylinder(size.y/2,size.x/2):RAPIER.ColliderDesc.cuboid(size.x/2,size.y/2,size.z/2);
   const collider=this.world.createCollider(shape.setMass(def.mass).setFriction(.65).setRestitution(.12).setCollisionGroups((0x4000<<16)|0xffff),b);
   const pose=snapshot(b),part:Part={def,body:b,collider,unit:-1-this.props.length,previous:pose,current:pose};
   this.props.push(part);return part;
+ }
+ addDummyAt(position:V,yaw=0,variationSeed?:number){
+  if(this.dummyCount>=MAX_DUMMIES||!Number.isFinite(position.x)||!Number.isFinite(position.z))return null;
+  const slot=this.units.findIndex(m=>m.size===0),i=slot<0?this.units.length:slot;
+  return this.spawn('standing',position.x,position.z,i,variationSeed,yaw);
  }
  addDummy(mode:DropPose='upright',safe=false,variationSeed?:number){
   if(this.dummyCount>=MAX_DUMMIES)return null;
@@ -95,10 +100,10 @@ export class RagdollLab{
   for(const p of map.values())this.world.removeRigidBody(p.body);
   map.clear();this.faces.delete(unit);this.limpUnits.delete(unit);this.measure();return true;
  }
- private spawn(mode:DropPose,x:number,z:number,unit=this.units.length,variationSeed?:number){
+ private spawn(mode:DropPose,x:number,z:number,unit=this.units.length,variationSeed?:number,yaw=0){
   const style=personality(variationSeed??unit*1013+42);this.faces.set(unit,{style,age:0,x:0,y:0});
   const map=new Map<string,Part>();this.units[unit]=map;this.limpUnits.delete(unit);
-  const a=mode==='side'?rad(75):0,q:Q={x:0,y:0,z:Math.sin(a/2),w:Math.cos(a/2)},center=v(0,1.22,0),target=v(x,mode==='side'?2.5:mode==='standing'?1.23:1.55,z);
+  const a=mode==='side'?rad(75):0,q:Q=mulQ({x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)},{x:0,y:0,z:Math.sin(a/2),w:Math.cos(a/2)}),center=v(0,1.22,0),target=v(x,mode==='side'?2.5:mode==='standing'?1.23:1.55,z);
   for(const base of parts){const def=variationSeed===undefined?base:variedPart(base,style);const p=add(target,rotate(sub(def.at,center),q));const b=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setLinearDamping(.08).setAngularDamping(.28).setAdditionalSolverIterations(4));if(def.name==='head')b.enableCcd(true);const s=def.size,desc=def.form==='ball'?RAPIER.ColliderDesc.ball(s.x/2):def.form==='capsule'?RAPIER.ColliderDesc.capsule((s.y-s.x)/2,s.x/2):RAPIER.ColliderDesc.cuboid(s.x/2,s.y/2,s.z/2);const collider=this.world.createCollider(desc.setCollisionGroups(((1<<unit)<<16)|0xffff).setMass(def.mass).setFriction(def.name.endsWith('foot')?.85:.55).setRestitution(.03),b);const pose=snapshot(b),part={def,body:b,collider,previous:pose,current:pose,unit};this.parts.push(part);map.set(def.name,part);}
   for(const def of joints){const a=map.get(def.parent)!,b=map.get(def.child)!,la=sub(def.at,a.def.at),lb=sub(def.at,b.def.at),desc=def.limits?RAPIER.JointData.revolute(la,lb,v(1,0,0)):RAPIER.JointData.spherical(la,lb),joint=this.world.createImpulseJoint(desc,a.body,b.body,true);joint.setContactsEnabled(adjacentContacts(def.name));if(def.limits)(joint as RAPIER.RevoluteImpulseJoint).setLimits(...def.limits);const c={def,a,b,la,lb,joint};this.joints.push(c);if(def.name==='neck'){setNeck(joint);this.necks.push(c);}}
   if(mode==='upright'){const p=map.get('torso')!;p.body.applyImpulse(v(0,0,p.def.mass*.65),true);}this.measure();return unit;
