@@ -37,7 +37,7 @@ export class ThunderBat{
  discharge(){if(!this.charged||!this.joint)return false;this.remaining=RECHARGE_TICKS;this.discharges++;return true;}
  get axis(){return rotate(v(0,1,0),this.body.rotation());}
  get tip(){return add(this.body.translation(),mul(this.axis,1.30*BAT_SCALE));}
- steer(desired:V,strength:number,attack=false,feed:V=v(0,0,0)){
+ steer(desired:V,strength:number,attack=false,feed:V=v(0,0,0),powerSwing=false){
   if(!this.joint)return;
   const axis=this.axis,want=unit(desired),omega=this.body.angvel(),torso=this.lab.get('torso',this.owner);
   let error=cross(axis,want);const angle=Math.acos(Math.max(-1,Math.min(1,dot(axis,want))));
@@ -46,11 +46,11 @@ export class ThunderBat{
   // Angular velocity servo in the principal inertia frame. A slender bat has
   // very little axial inertia: a uniform torque gain causes violent spin.
   // Limit commanded speed and acceleration, then scale impulse by inertia.
-  const goal=cap(add(mul(error,attack?13:7),attack?cap(feed,10):torso.body.angvel()),attack?15:7);
-  const delta=cap(mul(sub(goal,omega),.66),attack?5*strength:2.5*strength);
+  const goal=cap(add(mul(error,powerSwing?17:attack?13:7),attack?cap(feed,powerSwing?16:10):torso.body.angvel()),powerSwing?21:attack?15:7);
+  const delta=cap(mul(sub(goal,omega),.66),powerSwing?7.5*strength:attack?5*strength:2.5*strength);
   const frame=mulQ(this.body.rotation(),this.body.principalInertiaLocalFrame());
   const local=rotate(delta,inv(frame)),inertia=this.body.principalInertia();
-  const impulse=cap(rotate(v(local.x*inertia.x,local.y*inertia.y,local.z*inertia.z),frame),attack?1.4*strength:.65*strength);
+  const impulse=cap(rotate(v(local.x*inertia.x,local.y*inertia.y,local.z*inertia.z),frame),powerSwing?2.0*strength:attack?1.4*strength:.65*strength);
   this.body.applyTorqueImpulse(impulse,true);torso.body.applyTorqueImpulse(mul(impulse,-1),true);
  }
  contactMotion(part:Part){
