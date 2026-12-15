@@ -6,7 +6,9 @@ const v=(x:number,y:number,z:number):V=>({x,y,z});
 const identity={x:0,y:0,z:0,w:1};
 const pitch=(a:number):Q=>({x:Math.sin(a/2),y:0,z:0,w:Math.cos(a/2)});
 const yaw=(a:number):Q=>({x:0,y:Math.sin(a/2),z:0,w:Math.cos(a/2)});
-export const LOG_TRAP={angle:.60,length:5.8,width:3.85,p:v(0,1.80,-5.1),stackOffset:-1.64,radius:.39,logLength:3.30,mass:250};
+export const TIMBER_HALF=20;
+export const arenaHalf=(arena:ArenaId)=>arena==='timber'?TIMBER_HALF:12;
+export const LOG_TRAP={angle:.60,length:5.8,width:3.85,p:v(9,1.80,-5.1),stackOffset:-1.64,radius:.39,logLength:3.30,mass:250};
 // Close-packed triangular stack in ramp coordinates. Upper logs sit in
 // the valleys of the lower row, with a small solver clearance.
 export function logCentres(){
@@ -23,27 +25,24 @@ export function timberLayout(){
  const collider=(p:V,size:V,walkable=false,q=identity)=>blocks.push({p,size,q,walkable});
  // Continuous simple wall colliders; the individual pointed timbers are visual only.
  for(const side of [-1,1]){
-  collider(v(side*10.6,1.35,0),v(.54,2.7,21.6));
-  for(let i=0;i<36;i++){const z=-10.5+i*.6,h=2.5+.13*Math.sin(i*3.1);
-   visual('cylinder',v(side*10.6,h/2,z),v(.62,h,.62),wood[i%5]);
-   visual('cone',v(side*10.6,h+.28,z),v(.64,.56,.64),wood[i%5]);
+  collider(v(side*17,1.35,-4.5),v(.54,2.7,22));
+  for(let i=0;i<37;i++){const z=-15.3+i*.6,h=2.5+.13*Math.sin(i*3.1);
+   visual('cylinder',v(side*17,h/2,z),v(.62,h,.62),wood[i%5]);
+   visual('cone',v(side*17,h+.28,z),v(.64,.56,.64),wood[i%5]);
   }
-  for(const y of [.65,1.85])box(side*10.27,y,0,.19,.23,21.6,dark);
+  for(const y of [.65,1.85])box(side*16.67,y,-4.5,.19,.23,22,dark);
  }
- for(let i=0;i<36;i++){const x=-10.5+i*.6,h=2.7+.13*Math.cos(i*2.7);
-  visual('cylinder',v(x,h/2,-10.65),v(.62,h,.62),wood[(i+2)%5]);
-  visual('cone',v(x,h+.28,-10.65),v(.64,.56,.64),wood[(i+2)%5]);
+ for(let i=0;i<57;i++){const x=-16.8+i*.6,h=2.7+.13*Math.cos(i*2.7);
+  visual('cylinder',v(x,h/2,-15.5),v(.62,h,.62),wood[(i+2)%5]);
+  visual('cone',v(x,h+.28,-15.5),v(.64,.56,.64),wood[(i+2)%5]);
  }
- collider(v(0,1.4,-10.65),v(21.6,2.8,.56));
- for(const y of [.7,1.9])box(0,y,-10.3,21.6,.24,.20,dark);
- // Low front fence leaves the battle readable from the default camera.
- collider(v(0,.48,10.65),v(21.6,.96,.48));
- for(let i=0;i<36;i++){const x=-10.5+i*.6;visual('cylinder',v(x,.48,10.65),v(.54,.96,.54),wood[i%5]);visual('cone',v(x,1.11,10.65),v(.55,.30,.55),wood[i%5]);}
- box(0,.58,10.34,21.6,.18,.18,dark);
+ collider(v(0,1.4,-15.5),v(34.6,2.8,.56));
+ for(const y of [.7,1.9])box(0,y,-15.15,34.6,.24,.20,dark);
+ // The front remains open toward the stream and workshop area.
  // Two timber watchtowers and a rear fighting deck. Solid support volumes
  // keep the prototype's planar AI out of unfinished elevated routes.
  for(const s of [-1,1]){
-  const x=s*8.15,z=-8.5;
+  const x=s*12.2,z=-13.1;
   collider(v(x,1.13,z),v(3.35,2.26,3.55));
   for(const dx of [-1.48,1.48])for(const dz of [-1.52,1.52]){
    box(x+dx,2.35,z+dz,.26,4.7,.26,dark);
@@ -63,41 +62,72 @@ export function timberLayout(){
   box(x,2.96,z+1.92,.76,.08,.07,0xd1ae70);
  }
  // Closed central gate, cross braces and iron fittings.
- for(let i=0;i<12;i++)box(-2.2+i*.4,1.50,-10.20,.38,3,.18,wood[(i+2)%5]);
- box(0,.65,-10.02,4.8,.24,.18,dark);box(0,2.35,-10.02,4.8,.24,.18,dark);
- for(const x of [-2.55,2.55])box(x,1.78,-10.02,.37,3.56,.45,dark);
- box(0,3.26,-10.01,5.55,.40,.48,dark);
+ for(let i=0;i<12;i++)box(-2.2+i*.4,1.50,-15.05,.38,3,.18,wood[(i+2)%5]);
+ box(0,.65,-14.87,4.8,.24,.18,dark);box(0,2.35,-14.87,4.8,.24,.18,dark);
+ for(const x of [-2.55,2.55])box(x,1.78,-14.87,.37,3.56,.45,dark);
+ box(0,3.26,-14.86,5.55,.40,.48,dark);
  // Low timber ramp for the log trap: the released logs roll into the yard.
  const {angle,length,width,p}=LOG_TRAP;
  const ramp={p,size:v(width,.24,length),q:pitch(angle),walkable:true};
  blocks.push(ramp);
- for(let i=0;i<23;i++){const z=(i-11)*length/23;box(0,p.y-Math.sin(angle)*z,p.z+Math.cos(angle)*z,width,.24,length/23-.002,wood[i%5],ramp.q);}
+ for(let i=0;i<23;i++){const z=(i-11)*length/23;box(p.x,p.y-Math.sin(angle)*z,p.z+Math.cos(angle)*z,width,.24,length/23-.002,wood[i%5],ramp.q);}
  // Continuous underside beams and posts meet the actual inclined underside.
  const c=Math.cos(angle),sn=Math.sin(angle);
  for(const x of [-1.56,1.56]){
-  const beam=v(x,p.y-.22*c,p.z-.22*sn);
+  const beam=v(p.x+x,p.y-.22*c,p.z-.22*sn);
   box(beam.x,beam.y,beam.z,.22,.20,length,dark,ramp.q);
   for(const t of [-2.62,-1.30,0,1.32,2.4]){
    const z=p.z+t*c-.32*sn,top=p.y-t*sn-.32*c;
-   if(top>.10){box(x,top/2,z,.30,top,.34,dark);collider(v(x,top/2,z),v(.30,top,.34));}
+   if(top>.10){box(p.x+x,top/2,z,.30,top,.34,dark);collider(v(p.x+x,top/2,z),v(.30,top,.34));}
   }
  }
- // Raised side decks behind solid retaining walls, reserved for later
- // multi-level pathfinding; the arena proper stays open and navigable.
- for(const s of [-1,1]){
-  const x=s*9.15;
-  collider(v(x,.63,-2.5),v(2.4,1.26,7.7));
-  for(let i=0;i<24;i++)box(x,1.24,-6.2+i*.32,2.5,.18,.30,wood[i%5]);
-  for(let i=0;i<8;i++){const z=-6+i;box(x-s*1.17,.54,z,.23,1.08,.22,dark);}
-  box(x-s*1.18,1.60,-2.5,.14,.14,7.7,dark);
+ // Side platforms: continuous 2.26m deck level, connected ramp lanes.
+ // Placeholder structures use actual collision volumes; no final art.
+ const block=(p:V,size:V,color:number,walkable=false,q=identity)=>{collider(p,size,walkable,q);visual('box',p,size,color,q);};
+ for(const side of [-1,1]){
+  const x=side*14.75;
+  block(v(x,1.13,-4.4),v(3,2.26,14.4),wood[1],true);
+  for(let i=0;i<44;i++)box(x,2.29,-11.45+i*.32,3.08,.12,.30,wood[i%5]);
+  // Rear connector meets the existing watchtower floor.
+  block(v(side*13.85,2.13,-11.95),v(3.2,.26,2.6),wood[2],true);
+  const a=Math.atan2(2.26,5.4),len=Math.hypot(2.26,5.4);
+  block(v(x,1.03,5.5),v(3,.22,len),wood[2],true,pitch(a));
+  for(let i=0;i<17;i++){const t=(i-8)*len/17;box(x,1.17-Math.sin(a)*t,5.5+Math.cos(a)*t,3.05,.10,len/17-.015,wood[i%5],pitch(a));}
+  // Smaller forward lookout footprint, intentionally simple.
+  block(v(side*17.65,1.55,7.1),v(2.5,3.1,2.5),dark,true);
+  box(side*17.65,4.0,7.1,2.9,.25,2.9,wood[2]);
+  visual('cone',v(side*17.65,4.65,7.1),v(3.3,1.15,3.3),roof,yaw(Math.PI/4));
  }
- // Ground accents: irregular flat dusty patches and small grass tufts at edges.
- for(let i=0;i<60;i++){
-  const t=i*2.399963,x=Math.sin(t)*(3+(i%9)*.74),z=Math.cos(t)*(3+(i%8)*.72);
-  visual('cylinder',v(x,.008,z),v(.40+(i%4)*.26,.012,.22+(i%5)*.11),i%3===0?0xcba778:0xd9b78c,yaw(t));
+ // Central rock cover: deliberately asymmetric, open routes both sides.
+ for(const [x,z,w,h,d] of [[-3.9,2.3,2.2,1.7,2],[-5.0,1.1,1.5,2.5,1.6],[-3.4,3.8,1.45,.85,1.4],[5.3,8.4,2.1,1.35,1.8]])
+  block(v(x,h/2,z),v(w,h,d),0x8c9190);
+ // Front stream reservation. Blue is a layout marker, not water physics.
+ // The continuous ground remains flat for the current active-ragdoll gait.
+ box(0,.012,14.5,39.6,.024,3.6,0x679da8);
+ for(const x of [-10,2.5]){
+  block(v(x,.24,14.5),v(3.4,.48,4.0),wood[1],true);
+  for(const z of [11.8,17.2])block(v(x,.13,z),v(3.4,.22,1.5),wood[2],true,pitch(z<14.5?-.30:.30));
  }
- for(let i=0;i<28;i++){const x=(i%2?1:-1)*(9.5+.3*Math.sin(i)),z=-9+(i%14)*1.3;
-  for(let j=0;j<3;j++)visual('cone',v(x+j*.09,.10,z+.05*j),v(.10,.20+.04*j,.10),0x8c9560);}
+ // Workshop, camp, and mine entrance reserved volumes.
+ for(const x of [-13,-9.6])for(const z of [8.8,11.8])block(v(x,1.5,z),v(.30,3,.30),dark);
+ box(-11.3,3.1,10.3,4.2,.30,3.8,roof);
+ for(const x of [10.5,14])for(const z of [9.5,12])block(v(x,1.15,z),v(.18,2.3,.18),dark);
+ box(12.25,2.45,10.75,4.1,.20,3.2,0xa54e3e);
+ block(v(17.6,1.5,-11),v(3.3,3,4),0x777e7a);
+ box(16.0,1.2,-9.8,1.1,2.4,.16,dark);
+ // Simple tree silhouettes and outer rock masses establish the forest boundary.
+ // Keep background vegetation non-colliding until the dedicated foliage pass.
+ for(let i=0;i<36;i++){
+  const side=i<12?-1:i<24?1:0,j=i%12,x=side?side*(18.9+.35*Math.sin(j*2.3)):-18.5+j*3.35,z=side?-17+j*3.15:-18.6;
+  const h=4.2+.65*Math.sin(i*1.9);
+  visual('cylinder',v(x,h*.22,z),v(.42,h*.44,.42),dark);
+  for(let k=0;k<3;k++)visual('cone',v(x,h*(.45+k*.22),z),v(2.5-k*.52,h*.60,2.5-k*.52),[0x557c48,0x648e50,0x779a57][k]);
+ }
+ for(let i=0;i<74;i++){
+  const t=i*2.399963,x=Math.sin(t)*(4+(i%12)*1.12),z=Math.cos(t)*(4+(i%11)*1.15);
+  if(z>12.5)continue;
+  visual('cylinder',v(x,.008,z),v(.7+(i%4)*.43,.012,.4+(i%5)*.24),i%3===0?0xc6a67c:0xd9b78c,yaw(t));
+ }
  return {blocks,decor};
 }
 export const TIMBER=timberLayout();
