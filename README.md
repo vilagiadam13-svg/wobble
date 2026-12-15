@@ -98,4 +98,4 @@ Choose Red or Blue above the entity catalog to assign new Wobblers. Team color a
 
 
 ## v0.7.2 preview — Combat Mobility
-Thunder chamber shortened to 160 ms with a committed release that is not reset by transient range and yaw changes. Walking foot targets are shorter, with physical rounded shoe colliders and bounded sole stabilization. Navigation includes fallen ragdoll footprints; a small grounded hop can assist a nearby low corpse crossing. Player possession is deferred in favor of combat and arena development.
+Thunder chamber shortened to 160 ms with a committed release that is not reset by transient range and yaw changes. Walking foot targets are shorter, with rounded shoe visuals, original stable colliders and bounded combat sole stabilization. Navigation includes fallen ragdoll footprints; a small grounded hop can assist a nearby low corpse crossing. Player possession is deferred in favor of combat and arena development.
