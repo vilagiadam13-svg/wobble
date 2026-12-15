@@ -33,7 +33,11 @@ export class SpringFist{
  get scale(){return gloveScale(this.extension);}
  steer(desired:V,strength:number){if(!this.joint)return;const axis=this.axis,want=unit(this.aim??desired),err=cross(axis,want),angle=Math.acos(Math.max(-1,Math.min(1,dot(axis,want)))),e=mul(len(err)>.0001?unit(err):v(0,1,0),angle);
  const target=cap(mul(e,13),11),delta=cap(mul(sub(target,this.body.angvel()),.72),4.5*strength),frame=mulQ(this.body.rotation(),this.body.principalInertiaLocalFrame()),local=rotate(delta,inv(frame)),I=this.body.principalInertia();
- const impulse=cap(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),.6*strength);this.body.applyTorqueImpulse(impulse,true);this.lab.get('torso',this.owner).body.applyTorqueImpulse(mul(impulse,-1),true);}
+ const offset=sub(this.glove.worldCom(),this.body.worldCom()),perp=sub(delta,mul(axis,dot(delta,axis)));
+ // The launcher and glove rotate as one constrained assembly. Account for
+ // the glove's offset mass when applying a bounded angular correction.
+ const extra=Math.min(.65,.075+this.glove.mass()*dot(offset,offset)*.55);
+ const impulse=cap(add(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),mul(perp,extra)),.95*strength);this.body.applyTorqueImpulse(impulse,true);this.lab.get('torso',this.owner).body.applyTorqueImpulse(mul(impulse,-1),true);}
  drive(){this.previousScale=this.currentScale;this.currentScale=this.scale;this.collider.setRadius(.17*this.currentScale);if(!this.joint)return;this.firing=this.outgoing;const target=this.firing?TRAVEL:0,axis=this.axis,vel=dot(sub(this.glove.linvel(),this.body.linvel()),axis),desired=Math.max(-7,Math.min(15,(target-this.extension)*32)),impulse=mul(axis,Math.max(-5,Math.min(8,(desired-vel)*.85)));this.glove.applyImpulse(impulse,true);this.body.applyImpulse(mul(impulse,-1),true);}
  tick(){this.age=Math.max(0,this.age-FIXED_DT);if(this.age===0)this.aim=null;this.firing=this.outgoing;}
  contactMotion(part:Part){const delta=sub(part.body.translation(),this.glove.translation()),normal=unit(delta),rel=sub(this.glove.linvel(),part.body.linvel());return {speed:Math.max(0,dot(rel,normal)),direction:unit(rel),distance:len(delta)};}

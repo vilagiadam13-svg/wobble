@@ -191,14 +191,14 @@ export class BoxingMatch{
  }
  private fireFist(i:number,j:number,f:Fighter,w:SpringFist,torso:Part,dir:V,d:number,strength:number){
  const p=torso.body.translation(),right=v(dir.z,0,-dir.x),enemy=this.lab.get('torso',j),q=enemy.body.translation();
- const target=add(p,add(mul(dir,.42),add(mul(right,.24),v(0,-.045,0))));
- this.pullHand(w.hand,torso,target,280*strength,570,25);
+ const target=add(p,add(mul(dir,.48),add(mul(right,.15),v(0,.01,0))));
+ this.pullHand(w.hand,torso,target,310*strength,620,30);
  const aimPoint=add(q,bound(mul(enemy.body.linvel(),.055),.11)),delta=sub(aimPoint,w.body.translation()),n=len(delta),aim=n>.001?mul(delta,1/n):dir;
  w.steer(aim,strength);f.side=1;
  const alignment=dot(w.axis,aim);
  if(w.aimTarget!==j){w.aimTarget=j;w.aimTime=0;}
  // Require a short alignment window; minor wobble decays rather than wipes it.
- if(w.ready&&d>=.93&&d<=2.47&&alignment>.84&&n<2.30){
+ if(w.ready&&d>=.93&&d<=2.47&&alignment>.90&&n<2.30){
   w.aimTime+=FIXED_DT;
   if(w.aimTime>=AIM_TIME){w.shotRange=d;w.minAimDot=alignment;w.fire(aim);f.serial++;}
  }else w.aimTime=w.ready&&d>=.93&&d<=2.47&&alignment>.70?Math.max(0,w.aimTime-FIXED_DT*.5):0;
