@@ -73,3 +73,7 @@ Three-axis grip orientation servo with axial roll damping, revised carry pose, w
 
 ## v0.5.9 preview — Spring Fist mark and Thunder handling
 Centred, flattened X-shaped glove bandage on the striking face. Thunder Bat mass reduced below 1 kg, rotational damping lowered, and the strike phase now uses the dedicated full-power orientation servo with stronger upper-arm, forearm and hand drive. Barrel-only contact and existing electrical damage/recharge rules are unchanged.
+
+
+## v0.6.0 preview — Physics sandbox
+Collision damage uses actual contact impulses and pre-solver closing velocity, independently of AI intent. Toggle Auto fight without resetting; toggle Collision damage independently. Grab a body or weapon with the mouse, Q/E to roll, R/T to tilt, F to fire a held Spring Fist, G to detach a held weapon. Detached Thunder Bat discharges on a physical barrel hit; same weapon recharge applies. The existing AI damage path is deduplicated against physical impacts per victim per tick. No standalone weapon spawning yet; spawn an armed unit and detach its weapon.
