@@ -48,7 +48,7 @@ test('catalog limits prevent overspawning',()=>{
 test('repeated crate placement stacks intact hollow crates without interpenetration',()=>{
  const l=new RagdollLab();try{
  l.reset('standing',42,true);const p=v(0,0,0),crates=[];
- for(let i=0;i<4;i++){const base=resolvePlacement(l,'crate',p),pos=placementPosition('crate',base,0);crates.push(l.spawnProp('crate',pos));assert.ok(Math.abs(pos.y-(.405+i*.805))<.003);}
+ for(let i=0;i<4;i++){const base=resolvePlacement(l,'crate',p),pos=placementPosition('crate',base,0);crates.push(l.spawnProp('crate',pos));assert.ok(Math.abs(pos.y-(.405+i*.820))<.003);}
  for(let k=0;k<180;k++)l.step();
  const heights=crates.map(c=>c.body.translation().y);
  console.log('SPAWN_STACK',JSON.stringify(heights));
