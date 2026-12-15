@@ -1,4 +1,5 @@
 import {v,rotate,type V,type RagdollLab} from './ragdoll.ts';
+import {TIMBER} from './arena-layout.ts';
 export type Obstacle={x:number;z:number;r:number};
 // Corpses are dynamic obstacles, not invisible walls. Measure the actual
 // horizontal footprint of the fallen head/torso/legs, not a standing capsule.
@@ -29,6 +30,13 @@ const distance=(a:V,b:V)=>Math.hypot(a.x-b.x,a.z-b.z);
 const clamp=(a:number,l:number,h:number)=>Math.max(l,Math.min(h,a));
 export function arenaObstacles(lab:RagdollLab):Obstacle[]{
  const result:Obstacle[]=[];
+ if(lab.arena==='timber')for(const b of TIMBER.blocks){
+  // Perimeter is outside the navigation grid; cover interior rectangles
+  // with overlapping discs. Avoid incomplete elevated routes for now.
+  if(b.size.x>20||b.size.z>20)continue;
+  const longX=b.size.x>b.size.z,long=Math.max(b.size.x,b.size.z),short=Math.min(b.size.x,b.size.z),n=Math.max(1,Math.ceil(long/short));
+  for(let i=0;i<n;i++){const d=(i+.5)*long/n-long/2;result.push({x:b.p.x+(longX?d:0),z:b.p.z+(longX?0:d),r:Math.hypot(short/2,long/n/2)+.32});}
+ }
  for(const p of lab.props){
   const pos=p.body.translation(),size=p.def.size,axis=rotate(v(0,1,0),p.body.rotation());
   // Ignore thrown objects well above head height. Include rolling barrels.
