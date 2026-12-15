@@ -179,3 +179,10 @@ test('airborne fighter does not start a swing-foot target without stance support
  const p=l.get('pelvis').body.translation();
  for(let k=0;k<10;k++){c.step({goal:v(p.x,0,p.z+5)});assert.equal(c.swingIndex,-1);assert.equal(c.stepFoot,null);l.step();}
 }));
+
+test('player can lift the complete active ragdoll by one hand',()=>run('standing',(l,c)=>{
+ tick(l,c,120);const hand=l.get('right hand'),g=new MouseGrab(),p=hand.body.translation();g.begin(hand,p);g.move(v(p.x,4,p.z));
+ let highest=0,footHeight=0;for(let i=0;i<180;i++){g.step();tick(l,c,1,{grabbedPart:hand});highest=Math.max(highest,l.get('pelvis').body.translation().y);footHeight=Math.max(footHeight,Math.min(l.get('left foot').body.translation().y,l.get('right foot').body.translation().y));}
+ console.log('PLAYER_LIFT',JSON.stringify({highest,footHeight,gap:l.currentGap}));assert.ok(highest>2.2);assert.ok(footHeight>.45);assert.ok(l.currentGap<.15);
+ g.release();
+}));
