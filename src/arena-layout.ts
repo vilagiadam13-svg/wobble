@@ -115,8 +115,8 @@ export function timberLayout(){
   for(const dx of [-1.4,1.4])box(x+dx,-.20,15,.20,.16,5.3,dark);
  }
  // Workshop, camp, and mine entrance reserved volumes.
- for(const x of [-13,-9.6])for(const z of [8.8,11.8])block(v(x,1.5,z),v(.30,3,.30),dark);
- box(-11.3,3.1,10.3,4.2,.30,3.8,roof);
+ for(const x of [-16,-12.6])for(const z of [8.8,11.8])block(v(x,1.5,z),v(.30,3,.30),dark);
+ box(-14.3,3.1,10.3,4.2,.30,3.8,roof);
  for(const x of [10.5,14])for(const z of [9.5,12])block(v(x,1.15,z),v(.18,2.3,.18),dark);
  box(12.25,2.45,10.75,4.1,.20,3.2,0xa54e3e);
  block(v(17.6,1.5,-11),v(3.3,3,4),0x777e7a);
