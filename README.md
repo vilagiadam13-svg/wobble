@@ -61,3 +61,7 @@ Ranged melee spacing with retreat at close range, consecutive aimed ticks before
 
 ## v0.5.6 — Crowd Pop
 Confirmed Spring Fist hits trigger one radial splash pulse (1.85m radius, falloff damage and launch), stronger direct launch and shorter recoil on the shooter. Thunder Bat reacts with a cross-body guard; an actual held-bat contact takes priority over simultaneous body damage, cancels the glove shot without arcade damage or launch and triggers CLANG! rather than BANG! Physical rail retraction gets a short damped bounce, with visual squash/stretch and roll. No changes to normal or electric damage values.
+
+
+## v0.5.7 preview — Full-arm Thunder swing
+Shoulder-centred physical swing targets for upper arm, forearm and hand, with reciprocal torso reactions and secondary bat orientation assist. Fall-bracing reflex for unoccupied hands in combat. Preview UI version is explicit. No changes to electrical damage or recharge.
