@@ -22,7 +22,7 @@ export function logCentres(){
 // coordinates are estimates, not an inverse reconstruction of its camera.
 export const LANDMARKS={
  centralRock:v(-.4,0,3.0),smallRock:v(3.9,0,9.0),
- workshop:v(-10.8,0,10.3),camp:v(11.9,0,11.0),
+ workshop:v(-12.7,0,10.0),camp:v(11.9,0,11.0),
  mine:v(17.6,0,6.8),crane:v(-12.2,0,3.5)
 };
 export const TIMBER_PROP_LAYOUT:{kind:'crate'|'barrel';x:number;z:number;yaw:number;level?:number}[]=[
@@ -241,7 +241,7 @@ export function timberLayout(){
  }
  collider(v(-6.7,.63,-5.1),v(2.4,1.25,1.4));
  // Front timber reserve from the reference, separate from the trap.
- logStack(3.7,18.75,1.65,.24);
+ logStack(7.9,19.05,1.65,.24);
  return {blocks,decor};
 }
 export const TIMBER=timberLayout();
