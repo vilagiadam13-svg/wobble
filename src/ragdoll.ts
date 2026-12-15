@@ -58,8 +58,8 @@ export type PropKind='crate'|'barrel'|'block';
 export class RagdollLab{
  teams=new Map<number,Team>();private rigOwners=new Map<number,number>();private weaponOwners=new Map<number,number>();
  private hooks:RAPIER.PhysicsHooks={filterContactPair:(a,b)=>{const wa=this.weaponOwners.get(a),wb=this.weaponOwners.get(b);return (wa!==undefined&&wa===this.rigOwners.get(b)||wb!==undefined&&wb===this.rigOwners.get(a))?null:RAPIER.SolverFlags.COMPUTE_IMPULSE;},filterIntersectionPair:()=>true};
- registerWeaponCollider(c:RAPIER.Collider,owner:number){if(owner<12||owner>=MAX_DUMMIES)return;this.weaponOwners.set(c.handle,owner);c.setActiveHooks(RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS);}
- unregisterWeaponCollider(c:RAPIER.Collider){this.weaponOwners.delete(c.handle);}
+ registerWeaponCollider(c:RAPIER.Collider,owner:number){if(owner<0||owner>=MAX_DUMMIES)return;this.weaponOwners.set(c.handle,owner);c.setActiveHooks(RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS);}
+ unregisterWeaponCollider(c:RAPIER.Collider){this.weaponOwners.delete(c.handle);c.setActiveHooks(RAPIER.ActiveHooks.NONE);}
  team(unit:number){return this.teams.get(unit)??null;}
  enemies(a:number,b:number){if(a===b)return false;const t=this.team(a);return t===null||t!==this.team(b);}
  fists=new Map<number,SpringFist>();faces=new Map<number,Face>();weapons=new Map<number,ThunderBat>();limpUnits=new Set<number>();world:RAPIER.World;ground:RAPIER.Collider|null=null;parts:Part[]=[];props:Part[]=[];joints:Connection[]=[];necks:Connection[]=[];units:Map<string,Part>[]=[];gravity=9.81;iterations=4;currentGap=0;peakGap=0;
