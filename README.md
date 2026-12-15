@@ -85,3 +85,7 @@ Thunder uses a stiff neutral wrist with a single ±12° hinge and a forward-angl
 
 ## v0.6.3 preview — Arena Workshop
 Original low-poly wood-and-iron barrel, braced plank crate and bevelled stone block, with shared mesh geometry and matching existing physics envelopes. Bat mouse control uses centre-of-mass translation and inertia-aware orientation control; Q/E and R/T still rotate it. Bat mass is 0.96 kg. Prop-aware ground navigation uses short cached grid detours for both combat and manual goals; no teleportation. Spring Fist and the powerful ragdoll grab remain unchanged.
+
+
+## v0.7.0 preview — Sandbox Editor
+Select an entity from the XP-style catalog; F or click places it at the ground cursor, Q/E rotates, Escape cancels. Green/red ghost and footprint indicate availability. Build a scene while paused, then Run. F still fires held Spring Fists outside placement mode. Configuration auto-saves under the existing localStorage key and can be exported/imported as a versioned JSON file. Use the same review hostname across releases to preserve browser-local settings; deployment-specific URLs have isolated storage.
