@@ -1,0 +1,71 @@
+import {v,rotate,type V,type RagdollLab} from './ragdoll.ts';
+export type Obstacle={x:number;z:number;r:number};
+const distance=(a:V,b:V)=>Math.hypot(a.x-b.x,a.z-b.z);
+const clamp=(a:number,l:number,h:number)=>Math.max(l,Math.min(h,a));
+export function arenaObstacles(lab:RagdollLab):Obstacle[]{
+ const result:Obstacle[]=[];
+ for(const p of lab.props){
+  const pos=p.body.translation(),size=p.def.size,axis=rotate(v(0,1,0),p.body.rotation());
+  // Ignore thrown objects well above head height. Include rolling barrels.
+  if(pos.y>2.2+size.y/2||pos.y<-.5)continue;
+  const r=p.def.form==='cylinder'?Math.max(size.x/2,Math.abs(axis.y)<.8?size.y/2:0):Math.hypot(size.x,size.z)/2;
+  result.push({x:pos.x,z:pos.z,r:r+.40});
+ }
+ return result;
+}
+export function clearSegment(a:V,b:V,obstacles:Obstacle[]){
+ const dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz;
+ return obstacles.every(o=>{
+  const ax=a.x-o.x,az=a.z-o.z;
+  // A body already in a clearance zone may walk out of it, not deeper in.
+  if(ax*ax+az*az<o.r*o.r&&ax*dx+az*dz>=0)return true;
+  const t=l>1e-8?clamp(((o.x-a.x)*dx+(o.z-a.z)*dz)/l,0,1):0;
+  return (a.x+dx*t-o.x)**2+(a.z+dz*t-o.z)**2>=o.r*o.r;
+ });
+}
+// A small deterministic A* route in the sandbox's ground plane. Used only
+// when an actual prop blocks a direct path; dynamic bodies stay physical.
+export function routeAround(start:V,goal:V,obstacles:Obstacle[]):V[]{
+ if(!obstacles.length||clearSegment(start,goal,obstacles))return [goal];
+ const step=.65,side=33,lo=-10.4,N=side*side;
+ const pos=(i:number)=>v(lo+(i%side)*step,0,lo+Math.floor(i/side)*step);
+ const nearest=(p:V)=>clamp(Math.round((p.x-lo)/step),0,side-1)+side*clamp(Math.round((p.z-lo)/step),0,side-1);
+ const free=new Uint8Array(N);
+ for(let i=0;i<N;i++){const p=pos(i);free[i]=obstacles.every(o=>(p.x-o.x)**2+(p.z-o.z)**2>=o.r*o.r)?1:0;}
+ const choose=(p:V,fromStart=false)=>{
+  const j=nearest(p);if(free[j]&&(!fromStart||clearSegment(p,pos(j),obstacles)))return j;
+  let best=-1,d=Infinity;for(let i=0;i<N;i++)if(free[i]){const q=pos(i),r=distance(p,q);if(r<d&&(!fromStart||clearSegment(p,q,obstacles))){best=i;d=r;}}return best;
+ };
+ const from=choose(start,true),to=choose(goal);if(from<0||to<0)return [];
+ const cost=new Float64Array(N).fill(Infinity),prev=new Int32Array(N).fill(-1),closed=new Uint8Array(N),open=new Set<number>([from]);
+ cost[from]=0;
+ const directions=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
+ while(open.size){
+  let node=-1,score=Infinity;for(const i of open){const f=cost[i]+distance(pos(i),pos(to));if(f<score){score=f;node=i;}}
+  if(node===to)break;open.delete(node);closed[node]=1;const x=node%side,z=Math.floor(node/side),a=pos(node);
+  for(const [dx,dz] of directions){const X=x+dx,Z=z+dz;if(X<0||X>=side||Z<0||Z>=side)continue;const i=X+side*Z;
+   if(!free[i]||closed[i]||!clearSegment(a,pos(i),obstacles))continue;
+   const g=cost[node]+step*Math.hypot(dx,dz);if(g<cost[i]){cost[i]=g;prev[i]=node;open.add(i);}
+  }
+ }
+ if(!Number.isFinite(cost[to]))return [];
+ const path:V[]=[];for(let i=to;i!==-1;i=prev[i])path.push(pos(i));path.reverse();
+ if(clearSegment(path[path.length-1],goal,obstacles))path.push(goal);
+ // Farther visible waypoints reduce twitchy sub-meter gait goals.
+ const smooth:V[]=[];let current=start,index=0;
+ while(index<path.length){let j=path.length-1;while(j>index&&!clearSegment(current,path[j],obstacles))j--;const p=path[j];if(distance(current,p)>.04)smooth.push(p);current=p;index=j+1;}
+ return smooth;
+}
+export class ArenaNavigation{
+ private path:V[]=[];private goal:V|null=null;private refresh=0;
+ reset(){this.path=[];this.goal=null;this.refresh=0;}
+ steer(lab:RagdollLab,start:V,goal:V,dt:number){
+  const obstacles=arenaObstacles(lab);
+  if(!obstacles.length||clearSegment(start,goal,obstacles)){this.reset();return goal;}
+  this.refresh-=dt;
+  if(this.refresh<=0||!this.goal||distance(this.goal,goal)>.8){this.path=routeAround(start,goal,obstacles);this.goal={...goal};this.refresh=.4;}
+  while(this.path.length>1&&distance(start,this.path[0])<.95&&clearSegment(start,this.path[1],obstacles))this.path.shift();
+  if(!this.path.length)return null;
+  return this.path[0];
+ }
+}
