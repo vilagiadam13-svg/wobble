@@ -26,10 +26,11 @@ export const LANDMARKS={
  mine:v(17.6,0,6.8),crane:v(-12.2,0,3.5)
 };
 export const TIMBER_PROP_LAYOUT:{kind:'crate'|'barrel';x:number;z:number;yaw:number;level?:number}[]=[
+ {kind:'crate',x:-8.6,z:2.1,yaw:-.18},
  {kind:'crate',x:-2.7,z:-9.1,yaw:.12},{kind:'crate',x:-2.7,z:-9.1,yaw:.12,level:1},
  {kind:'crate',x:4.7,z:-5.5,yaw:.20},{kind:'crate',x:5.6,z:-5.9,yaw:-.12},
  {kind:'crate',x:-2.7,z:4.9,yaw:.12},{kind:'crate',x:-4.8,z:9.6,yaw:.27},
- {kind:'crate',x:-8.6,z:2.1,yaw:-.18},{kind:'crate',x:9.5,z:10.1,yaw:.22},
+ {kind:'crate',x:9.5,z:10.1,yaw:.22},
  {kind:'crate',x:14.5,z:11.2,yaw:-.16},
  {kind:'barrel',x:-13.5,z:-6.9,yaw:0},{kind:'barrel',x:3.9,z:-6.2,yaw:0},
  {kind:'barrel',x:6.4,z:-5.6,yaw:0},{kind:'barrel',x:-3.8,z:4.6,yaw:0},
