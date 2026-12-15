@@ -41,6 +41,7 @@ export class PhysicalContacts{
  }
  read(lab:RagdollLab):PhysicalImpact[]{
   const results:PhysicalImpact[]=[];
+  const floorHits=new Map<number,{work:number;impulse:number;speed:number;part:Part;direction:V;key:string}>();
   for(const a of this.entries.values()){
    if(!a.part)continue;
    lab.world.contactPairsWith(a.collider,col=>{
@@ -72,7 +73,15 @@ export class PhysicalContacts{
       if(closing>speed){speed=closing;direction=mul(normal,-1);const inverse=inverseMassAt(a.body,sub(pointA,a.com),normal)+inverseMassAt(b.body,sub(pointB,b.com),normal);effectiveMass=inverse>0?1/inverse:0;}
      }
     });
-    if(!b.body)speed=Math.min(speed,Math.max(0,-a.vel.y));
+    if(!b.body){
+     speed=Math.min(speed,Math.max(0,-a.vel.y));
+     // A landing loads the connected body through multiple contacts. Sum the
+     // measured normal work instead of treating each foot as an isolated body.
+     if(speed>=3.2&&impulse>=1){const i=a.part!.unit,work=.5*impulse*speed,old=floorHits.get(i);
+      if(old){old.work+=work;old.impulse+=impulse;if(speed>old.speed){old.speed=speed;old.part=a.part!;old.direction=direction;}}
+      else floorHits.set(i,{work,impulse,speed,part:a.part!,direction,key});
+     }return;
+    }
     // A linked rig has additional effective inertia at impact which the single
     // rigid-body estimate cannot see. For hard external impacts use solver
     // work as an upper bound and allow a fraction of that coupled mass.
@@ -82,6 +91,11 @@ export class PhysicalContacts{
     const spring=b.glove&&b.fist?.wasOutgoing&&!b.fist.hit&&impulse>=1&&speed>=2.2;
     if(damage>0||electric||spring)results.push({part:a.part!,impulse,speed,direction,damage,bat:b.barrel?b.bat:undefined,fist:b.glove?b.fist:undefined,key});
    });
+  }
+  for(const [i,h] of floorHits){const rig=lab.units[i],mass=[...rig.values()].reduce((sum,p)=>sum+p.body.mass(),0),motion=this.groundMotion.get(i)!;
+   const down=Math.max(motion.down,motion.upright<.72?motion.torsoDown:0),energy=Math.min(h.work,.5*mass*down*down);
+   const damage=Math.min(42,Math.pow(Math.max(0,energy-10),.85)*.65);
+   if(damage>0)results.push({part:h.part,impulse:h.impulse,speed:h.speed,direction:h.direction,damage,key:h.key});
   }
   return results;
  }
