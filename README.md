@@ -89,3 +89,5 @@ Original low-poly wood-and-iron barrel, braced plank crate and bevelled stone bl
 
 ## v0.7.0 preview — Sandbox Editor
 Select an entity from the XP-style catalog; F or click places it at the ground cursor, Q/E rotates, Escape cancels. Green/red ghost and footprint indicate availability. Build a scene while paused, then Run. F still fires held Spring Fists outside placement mode. Configuration auto-saves under the existing localStorage key and can be exported/imported as a versioned JSON file. Use the same review hostname across releases to preserve browser-local settings; deployment-specific URLs have isolated storage.
+
+Accidental injury now uses normal contact effective mass (including rotational inertia), relative closing speed, and measured impulse work. Body-zone energy thresholds filter low-energy steps and bumps. Weapon-specific electrical and spring effects still require actual collisions. The existing intent-based combat scoring path is retained for compatibility; the ordinary damage calculation is an arcade calibration, not a medical model.
