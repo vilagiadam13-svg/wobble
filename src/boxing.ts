@@ -346,12 +346,14 @@ export class BoxingMatch{
    if(h.bat?.charged&&h.impulse>=.65&&h.speed>=.8&&h.damage+1>(electrical.get(h.bat)?.damage??-1))electrical.set(h.bat,h);
    if(h.damage>(best.get(i)?.damage??0))best.set(i,h);
   }
+  const electrified=new Set<number>();
   for(const h of electrical.values()){
-   const i=h.part.unit;if(this.scored.has(i)||!this.alive(i)||!h.bat?.discharge(true))continue;
+   const i=h.part.unit;if(this.scored.has(i)||electrified.has(i)||!this.alive(i)||!h.bat?.discharge(true))continue;
+   electrified.add(i);
    const old=best.get(i);if(old&&old!==h)best.set(i,{...h,damage:Math.max(h.damage,old.damage)});else best.set(i,h);
   }
   for(const [i,h] of best){
-   const electric=!!h.bat&&electrical.get(h.bat)?.part.unit===i&&!h.bat.charged;
+   const electric=electrified.has(i);
    const spring=!!h.fist?.wasOutgoing&&!h.fist.hit;
    const damage=Math.max(electric?2:0,h.damage);if(damage<=0&&!spring)continue;
    this.physical.consume(h.key);
