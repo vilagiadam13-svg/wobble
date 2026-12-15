@@ -21,7 +21,7 @@ export function makeTimberFort(){
  const centres=logCentres(),hull=[centres[0],centres[2],centres[4],centres[3]],s=Math.sin(LOG_TRAP.angle),c=Math.cos(LOG_TRAP.angle),r=LOG_TRAP.radius+.022;
  const snapped=new THREE.Group(),piecesRope:{mesh:THREE.Mesh;side:number}[]=[];
  const snapMaterial=rope.clone();snapMaterial.transparent=true;
- for(const x of [-1.10,1.10]){
+ for(const x of [LOG_TRAP.p.x-1.10,LOG_TRAP.p.x+1.10]){
   const pts:THREE.Vector3[]=[];
   // Convex polygon is counterclockwise in coordinates (downslope, normal).
   for(let i=0;i<hull.length;i++){
