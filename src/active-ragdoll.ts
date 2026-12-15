@@ -130,17 +130,37 @@ export class ActiveRagdollController{
     if(m.role==='wrist')angle=0;
    }
    if(this.brawlPose&&phase==='stand'){
-    const pump=this.walking?Math.sin(this.gait*Math.PI*2)*(side<0?1:-1)*.14:0;
-    if(m.role==='shoulder'){angle=-.48+pump;roll=side*.09;yaw=side*.035;}
-    if(m.role==='elbow')angle=-1.05-pump*.35;
+    const pump=this.walking?Math.sin(this.gait*Math.PI*2)*(side<0?1:-1)*.065:0;
+    if(m.role==='shoulder'){angle=-.38+pump;roll=side*.06;yaw=0;}
+    if(m.role==='elbow')angle=-1.35-pump*.35;
     if(m.role==='wrist')angle=.02;
    }
-   const armGain=/^(shoulder|elbow|wrist)$/.test(m.role)?(this.brawlPose==='ready'?1.55:this.brawlPose==='engaged'?.48:this.brawlPose==='stagger'?.30:this.boxing?.24:1):1;
+   const armGain=/^(shoulder|elbow|wrist)$/.test(m.role)?(this.brawlPose==='ready'?1.8:this.brawlPose==='engaged'?.48:this.brawlPose==='stagger'?.30:this.boxing?.24:1):1;
    const g=gain*m.yieldGain*swingGain*armGain*(m.role==='neck'&&(this.walking||this.boxing)?4:1);
    const targets=[angle,yaw,roll];
    if(m.lastTargets.length&&targets.every((t,i)=>Math.abs(t-m.lastTargets[i])<.0015)&&Math.abs(g-m.lastGain)<.003)continue;
    for(const axis of m.axes)m.raw.jointConfigureMotorPosition(m.joint.joint.handle,axis,targets[axis-3],m.kp*g,m.kd*Math.sqrt(g));
    m.lastTargets=targets;m.lastGain=g;
+  }
+ }
+ // A ready stance is a body-space hand pose, not just a pair of angular
+ // motor targets. Track the rotating torso and damp relative motion, so
+ // the hands do not lag and swing sideways whenever the body turns.
+ private readyArms(strength:number){
+  const q=this.torso.body.rotation(),p=this.torso.body.translation(),vel=this.torso.body.linvel(),omega=this.torso.body.angvel();
+  for(let k=0;k<2;k++){
+   const side=k===0?-1:1,hand=this.hands[k],h=hand.body.translation();
+   const phase=this.gait*Math.PI*2*-side;
+   const pump=this.walking?.055*Math.sin(phase):0;
+   const local=v(side*.39,-.27+pump*.25,.43+pump);
+   const target=add(p,rotate(local,q));
+   const offset=sub(h,p),relative=sub(hand.body.linvel(),add(vel,cross(omega,offset)));
+   const force=bound(sub(mul(sub(target,h),310),mul(relative,24)),145*strength);
+   const impulse=mul(force,FIXED_DT);
+   hand.body.applyImpulse(impulse,true);
+   // Internal actuator reaction at the same world point conserves net
+   // linear and angular impulse; no fixed anchor or kinematic attachment.
+   this.torso.body.applyImpulseAtPoint(mul(impulse,-1),h,true);
   }
  }
  private steadyHead(goal:V,strength:number){
@@ -263,6 +283,7 @@ export class ActiveRagdollController{
   const crouching=recovering&&this.phaseTime<.85;
   const blend=recovering?clamp((this.phaseTime-1.6)/1.4,0,1):0;
   this.pose(crouching?'tuck':recovering?'rise':'stand',strength*(crouching?.7:1),blend);
+  if(this.brawlPose==='ready'&&this.state==='balancing'&&!grabbed&&!recovering)this.readyArms(strength);
   if(!anyGround||gravity<.1)return;
   const centre=feet.length?this.midpoint(feet):handContacts.length?this.midpoint(handContacts):com.p;
   const offset=sub(com.p,centre);

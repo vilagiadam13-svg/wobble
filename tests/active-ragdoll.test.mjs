@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
-import {RagdollLab,v,rotate} from '../src/ragdoll.ts';
+import {RagdollLab,v,rotate,inv,sub} from '../src/ragdoll.ts';
 import {ActiveRagdollController} from '../src/active-ragdoll.ts';
 import {applySeed,MouseGrab} from '../src/grab.ts';
 await RAPIER.init();
@@ -126,4 +126,23 @@ test('walking posture stays over the feet, head looks forward and steps alternat
  assert.ok(pct('tilt',20)>.85,'torso must remain upright');assert.ok(pct('headPitch',20)>.85,'head must look forward');assert.ok(trailing<.25,'feet must not trail continuously');
  assert.ok(ahead.every(n=>n>8)&&lifted.every(n=>n>8),'both legs step ahead and lift');
  assert.ok(armFront.every(n=>n>5)&&armBack.every(n=>n>5),'both hands alternate ahead and behind');
+}));
+
+test('FFA ready stance tracks torso-local hands during idle and pursuit',()=>run('standing',(l,c)=>{
+ const samples=[];
+ function capture(mode){
+  const t=l.get('torso'),p=t.body.translation(),q=inv(t.body.rotation());
+  for(const [k,side] of ['left','right'].entries()){
+   const h=l.get(side+' hand'),pos=rotate(sub(h.body.translation(),p),q),expectedX=k===0?-.39:.39;
+   samples.push({mode,side,x:pos.x,y:pos.y,z:pos.z,error:Math.hypot(pos.x-expectedX,pos.y+.27,pos.z-.43)});
+  }
+ }
+ for(let i=0;i<420;i++){tick(l,c,1,{brawlPose:'ready'});if(i>=120&&i%3===0)capture('idle');}
+ const start=l.get('pelvis').body.translation(),goal=v(start.x+2,0,start.z+5);
+ for(let i=0;i<420;i++){tick(l,c,1,{brawlPose:'ready',goal,combatTarget:goal});if(i>=30&&i%3===0&&c.walking)capture('walk');}
+ const rows=['idle','walk'].map(mode=>{const a=samples.filter(s=>s.mode===mode),errors=a.map(s=>s.error).sort((a,b)=>a-b);
+ return {mode,n:a.length,p95:errors[Math.floor(errors.length*.95)],max:Math.max(...errors),wrongSide:a.filter(s=>s.side==='left'?s.x>-.16:s.x<.16).length,
+  leftXRange:Math.max(...a.filter(s=>s.side==='left').map(s=>s.x))-Math.min(...a.filter(s=>s.side==='left').map(s=>s.x)),
+  rightXRange:Math.max(...a.filter(s=>s.side==='right').map(s=>s.x))-Math.min(...a.filter(s=>s.side==='right').map(s=>s.x))};});
+ console.log('READY_ARMS',JSON.stringify(rows));assert.ok(rows.every(r=>r.n>40));assert.ok(rows[0].p95<.20,'idle hands hold a consistent local pose');assert.ok(rows[1].p95<.30,'walking hands remain in controlled local pose');assert.ok(rows.every(r=>r.wrongSide===0),'hands must stay on their own side');assert.ok(l.currentGap<.10);
 }));

@@ -34,3 +34,6 @@ Four different physical attack trajectories (jab, hook, uppercut, haymaker), sta
 
 ## v0.4.4 — Brawler motion and KO continuity
 FFA-ready arm pose uses stronger joint motors, small controlled gait swing and weaker motors only during active attacks/stagger. Faster combat-only pursuit gait and turning; ordinary walking unchanged. Whole-body directional arcade recoil follows confirmed contacts. KO releases every motor and disables neck elasticity without changing transforms or velocities; the same dynamic bodies continue simulating. This is original gameplay tuning inspired by TABS's publicly described wobbly physics, not a reconstruction of its source.
+
+## v0.4.5 — controlled ready arms
+The FFA ready posture now tracks each fist in torso-local space with a bounded reciprocal physical actuator and relative angular-motion damping, rather than relying solely on shoulder and elbow angles. Idle and pursuit share a compact stance, with a small fore/aft gait pump. Attack and defense retain independent hand control. Grab, fall, stagger and KO bypass the ready-arm assist. New tests measure actual torso-local hand tracking in idle and turning pursuit.
