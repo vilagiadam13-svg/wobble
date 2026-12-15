@@ -146,3 +146,17 @@ test('FFA ready stance tracks torso-local hands during idle and pursuit',()=>run
   rightXRange:Math.max(...a.filter(s=>s.side==='right').map(s=>s.x))-Math.min(...a.filter(s=>s.side==='right').map(s=>s.x))};});
  console.log('READY_ARMS',JSON.stringify(rows));assert.ok(rows.every(r=>r.n>40));assert.ok(rows[0].p95<.20,'idle hands hold a consistent local pose');assert.ok(rows[1].p95<.30,'walking hands remain in controlled local pose');assert.ok(rows.every(r=>r.wrongSide===0),'hands must stay on their own side');assert.ok(rows.every(r=>r.lowHands>.95),'default hands stay beside hips, not raised in boxing guard');assert.ok(l.currentGap<.10);
 }));
+
+test('fall brace reacts to a descending tilt but not a stable stance, grab or KO',()=>run('standing',(l,c)=>{
+ const opts={brawlPose:'engaged'};
+ tick(l,c,60,opts);assert.equal(c.bracing,false);
+ const t=l.get('torso').body,h=l.get('left hand').body,p=t.translation();
+ t.setTranslation(v(p.x,1.3,p.z),true);
+ t.setRotation({x:0,y:0,z:Math.sin(Math.PI/5),w:Math.cos(Math.PI/5)},true);
+ t.setLinvel(v(1,-1.2,0),true);
+ const before=h.linvel();c.step(opts);
+ assert.equal(c.bracing,true);
+ const after=h.linvel();assert.ok(Math.hypot(after.x-before.x,after.y-before.y,after.z-before.z)>.05);
+ c.step({...opts,grabbed:true});assert.equal(c.bracing,false);
+ c.goLimp();c.step(opts);assert.equal(c.bracing,false);
+}));
