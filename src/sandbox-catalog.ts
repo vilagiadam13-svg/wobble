@@ -16,7 +16,7 @@ export const entry=(kind:CatalogKind)=>CATALOG.find(e=>e.kind===kind)!;
 export const isFighter=(k:CatalogKind):k is 'plain'|'thunder'|'fist'=>k==='plain'||k==='thunder'||k==='fist';
 export const isProp=(k:CatalogKind):k is PropKind=>k==='crate'||k==='barrel'||k==='block';
 export function yawRotation(yaw:number){return {x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)};}
-export function placementPosition(kind:CatalogKind,point:V,yaw:number){const e=entry(kind);return add(v(point.x,e.height,point.z),rotate(v(0,0,e.offset),yawRotation(yaw)));}
+export function placementPosition(kind:CatalogKind,point:V,yaw:number){const e=entry(kind);return add(v(point.x,(point.y??0)+e.height,point.z),rotate(v(0,0,e.offset),yawRotation(yaw)));}
 export function capacity(lab:RagdollLab,kind:CatalogKind){
  if(isFighter(kind))return lab.dummyCount<MAX_DUMMIES;
  if(isProp(kind))return lab.props.length<MAX_PROPS;
@@ -28,13 +28,42 @@ export function placementStatus(lab:RagdollLab,kind:CatalogKind,point:V|null):st
  const r=entry(kind).radius;
  const bound=lab.arena==='timber'?10.25:11.8;if(Math.abs(point.x)+r>bound||Math.abs(point.z)+r>bound)return 'Outside arena';
  if(arenaPlacementBlocked(lab.arena,point,r))return 'Static structure · choose the yard';
- const near=(p:V,rad:number)=>Math.hypot(p.x-point.x,p.z-point.z)<r+rad+.04;
- for(const p of [...lab.parts,...lab.props]){
-  const pos=p.body.translation(),s=p.def.size,axis=rotate(v(0,1,0),p.body.rotation());
-  const rad=p.def.form==='ball'?s.x/2:p.def.form==='capsule'?s.x/2+Math.hypot(axis.x,axis.z)*(s.y-s.x)/2:p.def.form==='cylinder'?Math.max(s.x/2,s.y/2*Math.hypot(axis.x,axis.z)):Math.hypot(s.x,s.z)/2+s.y/2*Math.hypot(axis.x,axis.z);
-  if(near(pos,rad))return 'Space occupied';
- }
- for(const w of lab.weapons.values())if(near(add(w.body.translation(),{x:w.axis.x*.5,y:0,z:w.axis.z*.5}),.70))return 'Space occupied';
- for(const w of lab.fists.values())if(near(w.body.translation(),.24)||near(w.glove.translation(),.22))return 'Space occupied';
  return null;
+}
+type Footprint={x:number;z:number;rx:number;rz:number;top:number};
+function occupied(lab:RagdollLab):Footprint[]{
+ const items:Footprint[]=[];
+ const box=(p:V,s:V,q:{x:number;y:number;z:number;w:number})=>{
+  const a=rotate(v(s.x/2,0,0),q),b=rotate(v(0,s.y/2,0),q),c=rotate(v(0,0,s.z/2),q);
+  items.push({x:p.x,z:p.z,rx:Math.abs(a.x)+Math.abs(b.x)+Math.abs(c.x),rz:Math.abs(a.z)+Math.abs(b.z)+Math.abs(c.z),top:p.y+Math.abs(a.y)+Math.abs(b.y)+Math.abs(c.y)});
+ };
+ for(const p of [...lab.parts,...lab.props])box(p.body.translation(),p.def.size,p.body.rotation());
+ for(const w of lab.weapons.values()){const p=add(w.body.translation(),rotate(v(0,.50,0),w.body.rotation()));box(p,v(.20,1.37,.20),w.body.rotation());}
+ for(const w of lab.fists.values()){box(w.body.translation(),v(.36,.40,.65),w.body.rotation());box(w.glove.translation(),v(.4,.4,.4),w.glove.rotation());}
+ return items;
+}
+// Resolve occupancy automatically without spawning interpenetrating rigid bodies.
+// Props stack vertically; fighters use the closest viable ground position.
+export function resolvePlacement(lab:RagdollLab,kind:CatalogKind,point:V,yaw=0):V|null{
+ if(placementStatus(lab,kind,point))return null;
+ const items=occupied(lab),e=entry(kind);
+ if(!isFighter(kind)){
+  const pos=placementPosition(kind,point,yaw),a=rotate(v(e.size.x/2,0,0),yawRotation(yaw)),b=rotate(v(0,0,e.size.z/2),yawRotation(yaw));
+  const rx=Math.abs(a.x)+Math.abs(b.x),rz=Math.abs(a.z)+Math.abs(b.z);
+  let base=0;for(const o of items)if(Math.abs(o.x-pos.x)<o.rx+rx&&Math.abs(o.z-pos.z)<o.rz+rz)base=Math.max(base,o.top+.025);
+  return v(point.x,base,point.z);
+ }
+ const clear=(p:V)=>items.every(o=>o.top<.12||Math.abs(o.x-p.x)>=o.rx+.48||Math.abs(o.z-p.z)>=o.rz+.48);
+ if(clear(point))return v(point.x,0,point.z);
+ // Local deterministic rings keep repeated clicks in a tight crowd without
+ // injecting overlapping-collider impulses or teleporting existing bodies.
+ for(let ring=1;ring<=20;ring++){
+  const radius=ring*.45,n=Math.max(12,Math.ceil(radius*2*Math.PI/.40));
+  for(let k=0;k<n;k++){const a=yaw+k*2*Math.PI/n+ring*.31,p=v(point.x+Math.sin(a)*radius,0,point.z+Math.cos(a)*radius);
+   if(!placementStatus(lab,kind,p)&&clear(p))return p;
+  }
+ }
+ // Extremely crowded yard: let gravity settle a new fighter from above.
+ let base=0;for(const o of items)if(Math.abs(o.x-point.x)<o.rx+.5&&Math.abs(o.z-point.z)<o.rz+.5)base=Math.max(base,o.top+.05);
+ return v(point.x,base,point.z);
 }
