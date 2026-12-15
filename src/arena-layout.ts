@@ -23,7 +23,7 @@ export function logCentres(){
 export const LANDMARKS={
  centralRock:v(-.4,0,3.0),smallRock:v(3.9,0,9.0),
  workshop:v(-12.7,0,10.0),camp:v(11.9,0,11.0),
- mine:v(17.6,0,6.8),crane:v(-12.2,0,3.5)
+ mine:v(17.6,0,6.8),crane:v(-14,0,3.5)
 };
 export const TIMBER_PROP_LAYOUT:{kind:'crate'|'barrel';x:number;z:number;yaw:number;level?:number}[]=[
  {kind:'crate',x:-8.6,z:2.1,yaw:-.18},
