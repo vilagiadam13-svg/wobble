@@ -1,6 +1,6 @@
 {
   "name": "wobble-warfare",
-  "version": "0.9.12",
+  "version": "0.9.13",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,7 +10,7 @@
     "dev": "vite --host 127.0.0.1",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "build": "npm run check:handoff && npm test && tsc --noEmit && vite build",
-    "test:terrain": "node --experimental-strip-types --test tests/natural-terrain.test.mjs tests/terrain-foot-contact.test.mjs tests/timber-terrain.test.mjs tests/reference-clearance.test.mjs",
+    "test:terrain": "node --experimental-strip-types --test tests/natural-terrain.test.mjs tests/terrain-foot-contact.test.mjs tests/timber-terrain.test.mjs tests/reference-clearance.test.mjs tests/slope-locomotion.test.mjs",
     "check:handoff": "node scripts/check-handoff.mjs",
     "test:corpses": "node --experimental-strip-types --test tests/corpse-cleanup.test.mjs tests/passive-death.test.mjs tests/weapon-pickup.test.mjs"
   },

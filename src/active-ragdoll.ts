@@ -1,3 +1,4 @@
+import {surfaceFrame,terrainLanding,terrainDrive,TERRAIN_GAIT} from './terrain-locomotion.ts';
 import {FIXED_DT} from './clock.ts';
 import {ArenaNavigation,lowObstacleAhead} from './arena-navigation.ts';
 import {add,inv,mul,rotate,sub,v,type Connection,type Part,type RagdollLab,type V} from './ragdoll.ts';
@@ -27,7 +28,7 @@ export class ActiveRagdollController{
  readonly unit:number;
  state:BalanceState='balancing';strength=1;supportCount=0;bracing=false;
  private navigation=new ArenaNavigation();private hopCooldown=0;hops=0;private lab:RagdollLab;private pelvis:Part;private torso:Part;private feet:Part[];private hands:Part[];private members:Part[];
- private motors:Motor[];private downTime=0;private phaseTime=0;private stableTime=0;private lastGain=-1;private age=0;private idleWeight=0;private gaze=0;private gazePitch=0;private held:Part|null=null;private reaching=false;handSupportCount=0;private idleEnabled=true;walking=false;catchingStep=false;private catchTime=0;private catchGoal:V|null=null;private gait=0;private walkWeight=0;private swingIndex=-1;private heading=0;private walkSpeed=0;private boxing=false;private brawlPose:Options['brawlPose']=null;private swingStart:V|null=null;private swingEnd:V|null=null;private stepFoot:V|null=null;private stepPhase=0;private settleFoot=-1;private settleTime=0;
+ private motors:Motor[];private downTime=0;private phaseTime=0;private stableTime=0;private lastGain=-1;private age=0;private idleWeight=0;private gaze=0;private gazePitch=0;private held:Part|null=null;private reaching=false;handSupportCount=0;private idleEnabled=true;walking=false;catchingStep=false;private catchTime=0;private catchGoal:V|null=null;private gait=0;private walkWeight=0;private swingIndex=-1;private heading=0;private walkSpeed=0;private boxing=false;private brawlPose:Options['brawlPose']=null;private swingNormal:V=v(0,1,0);private swingStart:V|null=null;private swingEnd:V|null=null;private stepFoot:V|null=null;private stepPhase=0;private settleFoot=-1;private settleTime=0;
  constructor(lab:RagdollLab,unitIndex=0){
   this.lab=lab;this.unit=unitIndex;
   this.pelvis=lab.get('pelvis',unitIndex);this.torso=lab.get('torso',unitIndex);
@@ -126,13 +127,18 @@ export class ActiveRagdollController{
      // the pelvis; stance targets follow the real supporting ankle, not a phase-only pose.
      const foot=this.feet[side<0?0:1],p=this.pelvis.body.translation();
      const point=swingLeg&&this.stepFoot?this.stepFoot:foot.body.translation();
-     const local=rotate(sub(add(point,v(0,.10,-.075)),p),inv(this.pelvis.body.rotation()));
+     const ankleOffset=this.lab.arena==='timber'?rotate(v(0,.10,-.075),foot.body.rotation()):v(0,.10,-.075);
+     const local=rotate(sub(add(point,ankleOffset),p),inv(this.pelvis.body.rotation()));
      const y=Math.max(.24,-local.y-.02),z=this.brawlPose?clamp(local.z,-.56,.56):local.z;
      const a=.55,b=.45,d=clamp(Math.hypot(y,z),.24,a+b-.005);
      const knee=Math.acos(clamp((d*d-a*a-b*b)/(2*a*b),-1,1));
      const hip=-Math.atan2(z,y)-Math.atan2(b*Math.sin(knee),a+b*Math.cos(knee));
-     const wanted=m.role==='hip'?clamp(hip,-1.25,.65):m.role==='knee'?clamp(knee,.10,1.7):clamp(-hip-knee,-.65,.65);
+     const groundNormal=this.lab.arena==='timber'?(swingLeg?this.swingNormal:surfaceFrame(this.lab,point.x,point.z,point.y+.13).normal):v(0,1,0);
+     const localNormal=rotate(groundNormal,inv(this.pelvis.body.rotation()));
+     const solePitch=this.lab.arena==='timber'?Math.atan2(localNormal.z,localNormal.y):0;
+     const wanted=m.role==='hip'?clamp(hip,-1.25,.65):m.role==='knee'?clamp(knee,.10,1.7):clamp(-hip-knee+solePitch,-.69,.69);
      angle+=(wanted-angle)*gaitWeight;
+     if(this.lab.arena==='timber'&&m.role==='hip')roll=clamp(Math.atan2(local.x-(side*.16),y),-.32,.32)*gaitWeight;
     }
     if(m.role==='shoulder'){angle+=gaitWeight*(.11+.42*armSwing);roll+=side*gaitWeight*.10;}
     if(m.role==='elbow')angle-=gaitWeight*(.30+.13*armSwing);
@@ -255,7 +261,9 @@ export class ActiveRagdollController{
   let feet=this.feet.filter(f=>this.contact(f)&&this.chain(f)!==heldChain);this.supportCount=feet.length;this.handSupportCount=0;
   const pelvis=this.pelvis.body.translation(),torso=this.torso.body.translation();
   const floor=this.lab.arena==='timber'?(feet.length?feet.reduce((sum,f)=>{const p=f.body.translation();return sum+this.lab.supportHeight(p.x,p.z,p.y+.10);},0)/feet.length:this.lab.supportHeight(pelvis.x,pelvis.z,pelvis.y+.15)):0;
-  const hipHeight=pelvis.y-floor,torsoHeight=torso.y-floor;
+  const terrain=this.lab.arena==='timber';
+  const localGround=terrain?this.lab.supportHeight(pelvis.x,pelvis.z,pelvis.y-.40):floor;
+  const hipHeight=pelvis.y-(terrain?Math.min(floor,localGround+.20):floor),torsoHeight=torso.y-(terrain?Math.min(floor,localGround+.20):floor);
   const upright=Math.min(up(this.pelvis).y,up(this.torso).y);
   const down=(!options.pickup&&hipHeight<.69)||(torsoHeight<1.10&&upright<.55);
   const stable=feet.length>0&&hipHeight>1.0&&torsoHeight>1.38&&upright>.88;
@@ -310,7 +318,7 @@ export class ActiveRagdollController{
   if(!options.goal||grabbed||recovering)this.navigation.reset();
   const goal=route,detouring=!!goal&&!!options.goal&&goal!==options.goal,delta=goal?sub(goal,pelvis):v(0,0,0),distance=Math.hypot(delta.x,delta.z);
   const face=detouring?goal:options.combatTarget??goal;
-  const canWalk=!!goal&&!grabbed&&!this.bracing&&!recovering&&this.state==='balancing'&&hipHeight>.85&&upright>.73&&gravity>.1;
+  const canWalk=!!goal&&!grabbed&&!this.bracing&&!recovering&&this.state==='balancing'&&hipHeight>(terrain?.70:.85)&&upright>(terrain?.64:.73)&&gravity>.1;
   this.walking=canWalk&&distance>(options.pickup?.28:detouring?.25:this.walking?.65:.85);
   const forward=rotate(v(0,0,1),this.pelvis.body.rotation());
   let yawError=0;
@@ -324,7 +332,8 @@ export class ActiveRagdollController{
   this.walkWeight+=( (this.walking?1:0)-this.walkWeight)*.08;
   if(this.walking){
    const old=this.swingIndex;
-   this.gait+=FIXED_DT*(rush?1.32+.25*Math.min(1,this.walkSpeed/1.90):.90+.24*Math.min(1,this.walkSpeed/1.15));
+   // On terrain, make slightly longer support phases; do not advance a new swing when both shoes are airborne.
+   this.gait+=(terrain&&!feet.length?0:FIXED_DT)*(terrain?(rush?1.04:.88):(rush?1.32+.25*Math.min(1,this.walkSpeed/1.90):.90+.24*Math.min(1,this.walkSpeed/1.15)));
    const phase=this.gait%1,local=(phase*2)%1;
    this.swingIndex=local>.08&&local<.91?(phase<.5?0:1):-1;
    // Only lift a new swing leg if the other foot has a real floor contact.
@@ -338,15 +347,24 @@ export class ActiveRagdollController{
      this.swingStart=foot.body.translation();
      // World-space landing target: do not drag the target along with the torso.
      this.swingEnd=add(v(pelvis.x,.105,pelvis.z),add(v(Math.cos(this.heading)*side,0,-Math.sin(this.heading)*side),mul(dir,rush?Math.min(.50,.10+this.walkSpeed*.28):.075+this.walkSpeed*.43)));
-     if(this.lab.arena==='timber')this.swingEnd.y=this.lab.footCentreHeight(foot.def.size,this.swingEnd.x,this.swingEnd.z,this.heading,floor+.40);
+     if(terrain){
+      // Keep every proposed step within leg reach, shortening on sharp rises.
+      const maxY=floor+TERRAIN_GAIT.stepUp;
+      let landing=terrainLanding(this.lab,foot.def.size,this.swingEnd.x,this.swingEnd.z,this.heading,maxY);
+      for(let attempt=0;attempt<3&&landing.y-(floor+.105)>TERRAIN_GAIT.stepUp;attempt++){
+       this.swingEnd.x=(this.swingEnd.x+pelvis.x)*.5;this.swingEnd.z=(this.swingEnd.z+pelvis.z)*.5;
+       landing=terrainLanding(this.lab,foot.def.size,this.swingEnd.x,this.swingEnd.z,this.heading,maxY);
+      }
+      this.swingEnd.y=landing.y;this.swingNormal=landing.normal;
+     }
     }
     this.stepPhase=clamp((local-.08)/.83,0,1);
     const u=this.stepPhase,ease=u*u*(3-2*u);
     this.stepFoot=add(mul(this.swingStart,1-ease),mul(this.swingEnd,ease));
     const startFloor=this.lab.arena==='timber'?this.lab.supportHeight(this.swingStart.x,this.swingStart.z,this.swingStart.y+.12):0;
-    this.stepFoot.y=(startFloor+.105)*(1-ease)+this.swingEnd.y*ease+(rush?.27:.24)*Math.sin(Math.PI*u);
+    this.stepFoot.y=(terrain?this.swingStart.y:startFloor+.105)*(1-ease)+this.swingEnd.y*ease+(terrain?.32:rush?.27:.24)*Math.sin(Math.PI*u);
     if(this.lab.arena==='timber'){
-     const clearance=this.lab.footCentreHeight(foot.def.size,this.stepFoot.x,this.stepFoot.z,this.heading,floor+.40);
+     const clearance=terrainLanding(this.lab,foot.def.size,this.stepFoot.x,this.stepFoot.z,this.heading,floor+.40).y;
      // A rising bump between endpoints must not intersect the swing arc.
      this.stepFoot.y=Math.max(this.stepFoot.y,clearance+.065*Math.sin(Math.PI*u));
     }
@@ -379,7 +397,9 @@ export class ActiveRagdollController{
   const direction=v(Math.sin(travelHeading),0,Math.cos(travelHeading));
   // A walk should carry the torso over the stance leg, not lean into a
   // virtual towing force. Keep a small velocity-dependent forward lean.
-  const baseTarget=this.walking?normalized(v(direction.x*this.walkSpeed*.035,1,direction.z*this.walkSpeed*.035)):normalized(v(clamp(-offset.x*.7-com.velocity.x*.18,-.22,.22),1,clamp(-offset.z*.7-com.velocity.z*.18,-.22,.22)));
+  const surface=terrain?surfaceFrame(this.lab,pelvis.x,pelvis.z,pelvis.y-.45):null;
+  const incline=surface?-(surface.normal.x*direction.x+surface.normal.z*direction.z)/surface.normal.y:0;
+  const baseTarget=this.walking?normalized(v(direction.x*(this.walkSpeed*.035+clamp(incline*.18,-.09,.16)),1,direction.z*(this.walkSpeed*.035+clamp(incline*.18,-.09,.16)))):normalized(v(clamp(-offset.x*.7-com.velocity.x*.18,-.22,.22),1,clamp(-offset.z*.7-com.velocity.z*.18,-.22,.22)));
   const lean=this.boxing&&!this.walking&&!grabbed&&!recovering?options.defensiveLean:null;
   const target=lean?normalized(add(baseTarget,lean)):baseTarget;
   if((this.walking||this.boxing)&&face&&feet.length){
@@ -388,28 +408,36 @@ export class ActiveRagdollController{
    for(const p of [this.pelvis,this.torso])p.body.applyTorqueImpulse(v(0,clamp(yawError*(rush?100:65)-p.body.angvel().y*(rush?17:13),rush?-85:-55,rush?85:55)*strength*FIXED_DT,0),true);
    if(this.swingIndex>=0&&this.stepFoot&&feet.includes(this.feet[1-this.swingIndex])){
     const foot=this.feet[this.swingIndex],err=sub(this.stepFoot,foot.body.translation()),vel=foot.body.linvel();
-    const force=bound(v(err.x*(rush?475:350)-vel.x*(rush?27:24),err.y*(rush?1050:850)-vel.y*30,err.z*(rush?475:350)-vel.z*(rush?27:24)),(rush?430:300)*strength);
-    this.support(foot,[this.pelvis],force,(rush?430:300)*strength);
+    const cap=(terrain?490:rush?430:300)*strength;
+    const force=bound(v(err.x*(terrain?560:rush?475:350)-vel.x*(terrain?33:rush?27:24),err.y*(terrain?1300:rush?1050:850)-vel.y*(terrain?38:30),err.z*(terrain?560:rush?475:350)-vel.z*(terrain?33:rush?27:24)),cap);
+    this.support(foot,[this.pelvis],force,cap);
    }
   }
   // Correcting torso/pelvis orientation is intentionally a bounded external *angular*
   // assist for this game prototype, gated on floor contact; no aerial auto-uprighting.
   // Level the sole when lifting/landing instead of leaving a shoe planted
   // vertically on its front edge. Counter-torque stays inside the leg.
-  if(this.walking&&(rush||this.lab.arena==='timber')&&!grabbed&&!recovering)for(const foot of this.feet){
-   const sole=up(foot),err=cross(sole,v(0,1,0)),omega=foot.body.angvel(),shin=this.lab.get(foot.def.name.replace('foot','shin'),this.unit);
-   const impulse=mul(bound(v(err.x*12-omega.x*1.5,0,err.z*12-omega.z*1.5),12*strength),FIXED_DT);
+  if((this.walking&&rush||terrain&&this.state==='balancing')&&!grabbed&&!recovering)for(const foot of this.feet){
+   const p=foot.body.translation(),sole=up(foot);
+   const normal=terrain?(foot===this.feet[this.swingIndex]?this.swingNormal:surfaceFrame(this.lab,p.x,p.z,p.y+.13).normal):v(0,1,0);
+   const err=cross(sole,normal),omega=foot.body.angvel(),shin=this.lab.get(foot.def.name.replace('foot','shin'),this.unit);
+   const impulse=mul(bound(v(err.x*(terrain?34:12)-omega.x*(terrain?3:1.5),0,err.z*(terrain?34:12)-omega.z*(terrain?3:1.5)),(terrain?25:12)*strength),FIXED_DT);
    foot.body.applyTorqueImpulse(impulse,true);shin.body.applyTorqueImpulse(mul(impulse,-1),true);
   }
-  const brace=legHeld?.52:1;
+  const steep=!!surface&&surface.normal.y<.94;
+  const brace=(legHeld?.52:1)*(steep?1.32:1);
   this.align(this.pelvis,target,(this.walking?300:210)*brace,15*brace,145*strength*brace);
   const reachDir=options.pickup?normalized(v(options.pickup.x-torso.x,0,options.pickup.z-torso.z)):v(0,0,1);
   const torsoTarget=this.reaching?normalized(v(reachDir.x*.65,1,reachDir.z*.65)):target;
   this.align(this.torso,torsoTarget,(this.reaching?340:lean?380:this.walking?340:240)*brace,20*brace,160*strength*brace);
   if(feet.length){
    const p=this.pelvis.body.linvel(),dx=centre.x-pelvis.x,dz=centre.z-.05-pelvis.z;
-   const targetHeight=this.reaching?.59:crouching?.72:recovering?(.86+.35*blend):this.walking?1.12:1.20;
-   const lift=clamp(com.mass*(gravity+24*(targetHeight-hipHeight)-7*p.y),0,com.mass*gravity*1.65*strength);
+   const targetHeight=this.reaching?.59:crouching?.72:recovering?(.86+.35*blend):this.walking?(terrain?(steep?.99:1.04):1.12):(steep?1.08:1.20);
+   // Raise/lower the hips along the local incline instead of fighting the
+   // stance leg's old elevation. Limit reach so the legs can still flex.
+   const groundDelta=terrain&&surface&&this.walking?clamp(surface.height-floor,-.18,.18):0;
+   const verticalSpeed=terrain&&this.walking?clamp(incline*this.walkSpeed,-.65,.65):0;
+   const lift=clamp(com.mass*(gravity+(terrain?32:24)*(targetHeight+groundDelta-hipHeight)-(terrain?9:7)*(p.y-verticalSpeed)),0,com.mass*gravity*(terrain?1.95:1.65)*strength);
    const ahead=(pelvis.x-centre.x)*direction.x+(pelvis.z-centre.z)*direction.z;
    const side=v(direction.z,0,-direction.x);
    const crossTrack=dx*side.x+dz*side.z,sideVel=p.x*side.x+p.z*side.z;
@@ -418,7 +446,18 @@ export class ActiveRagdollController{
    const desired=this.walkSpeed*clamp(((rush?.46:.36)-ahead)/(rush?.36:.30),0,1);
    const drive=clamp((rush?7:5)*(desired-forwardVel)-8*Math.max(0,ahead-(rush?.32:.25)),rush?-4:-3,rush?4:3);
    const lateral=this.walking?bound(mul(add(mul(direction,drive),mul(side,10*crossTrack-4*sideVel)),com.mass),com.mass*gravity*.30*strength):bound(v(com.mass*(10*dx-4*p.x),0,com.mass*(10*dz-4*p.z)),com.mass*gravity*.30*strength);
-   this.support(this.pelvis,feet,mul(v(lateral.x,lift,lateral.z),legHeld?.64:1),com.mass*gravity*1.8*strength);
+   const supportedAssist=terrain&&surface&&surface.walkable&&!grabbed&&!recovering&&!this.reaching&&upright>.42&&this.brawlPose!=='stagger'&&speed<2.8;
+   // On steep ground the reciprocal leg force alone can jam the shoes or
+   // tip the torso. Share part of the load with a bounded grounded body
+   // actuator. The original joints and all dynamic colliders stay intact.
+   const share=supportedAssist&&steep?.38:0;
+   this.support(this.pelvis,feet,mul(v(lateral.x*(1-share),lift*(1-share),lateral.z*(1-share)),legHeld?.64:1),com.mass*gravity*(terrain?2.15:1.8)*strength);
+   if(supportedAssist&&surface&&(steep||this.walking&&moving&&this.walkSpeed>.08)){
+    const traction=terrainDrive(surface.normal,direction,com.velocity,this.walking&&moving?this.walkSpeed:0,gravity,strength);
+    const impulse=mul(v(traction.x,traction.y,traction.z),com.mass*FIXED_DT*(steep?1:.75));
+    this.pelvis.body.applyImpulse(add(mul(impulse,.65),v(0,lift*share*FIXED_DT*.65,0)),true);
+    this.torso.body.applyImpulse(add(mul(impulse,.35),v(0,lift*share*FIXED_DT*.35,0)),true);
+   }
   }
   if(recovering&&handContacts.length){
    const p=this.torso.body.linvel(),lift=clamp(com.mass*(gravity*.65+13*(1.15-torsoHeight)-4*p.y),0,com.mass*gravity*.9*strength);

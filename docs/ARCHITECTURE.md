@@ -7,7 +7,7 @@ Runtime: TypeScript + Three.js + Rapier 3D, Vite, Node 22 for builds/tests. Fixe
 | App entry, controls, spawn, simulation order | src/ragdoll-main.ts, src/sandbox-catalog.ts, src/sandbox-config.ts | sandbox-editor, interactive-sandbox, team-battles |
 | Physics world, bodies, joints, supports, lifecycle | src/ragdoll.ts, src/clock.ts | ragdoll, clock, passive-death |
 | Corpse lifecycle and retirement | src/corpse-cleanup.ts, src/boxing.ts, src/ragdoll.ts | corpse-cleanup, passive-death, weapon-pickup |
-| Active posture, gait, recovery | src/active-ragdoll.ts | active-ragdoll, combat-mobility, natural-terrain, terrain-foot-contact |
+| Active posture, gait, recovery | src/active-ragdoll.ts, src/terrain-locomotion.ts | active-ragdoll, combat-mobility, natural-terrain, terrain-foot-contact, slope-locomotion |
 | Navigation, obstacle avoidance | src/arena-navigation.ts | arena-polish, combat-mobility, timber-terrain |
 | Combat, damage, team targeting | src/boxing.ts, src/physical-contacts.ts | boxing, team-battles, physical-contacts |
 | Weapon bodies and rendering | src/thunder-bat.ts, src/spring-fist.ts, corresponding model files | thunder-bat, spring-fist, weapon-pickup |
@@ -28,3 +28,6 @@ timber-terrain.ts owns mesh samples and terrainHeight. Render uses the matching 
 
 ## Extension boundaries
 Keep new map definitions and reusable props separate from combat rules. Add new weapons as physics assemblies with distinct contact rules, not special cases scattered across UI. Refactor only when a second actual use case justifies it. Keep renderer presentation separate from physics truth. No generalized ECS, networking or framework rewrite without a defined requirement and migration plan.
+
+## Terrain locomotion controller (v0.9.13)
+The terrain-specific layer computes a local surface frame from shared support heights, plans footprint-aware slope-aligned landing targets, and generates a capped tangent-plane velocity correction. The active controller converts these targets to joint motor and reciprocal swing impulses. On steeper surfaces it shares part of the reciprocal vertical support with an explicitly arcade-tuned, grounded external impulse applied to pelvis/torso; cross-slope gravity compensation reduces uncontrolled sliding. These assists require real load-bearing foot contact, do not set transforms or velocities, and are disabled during grabs, recovery, stagger, or high-speed displacement. Flat Grid retains its existing controller. Navigation avoids phantom obstacles in isolated test fixtures and can escape overlapping clearance zones. Full multi-level deck navigation is separate work.
