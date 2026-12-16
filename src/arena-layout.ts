@@ -4,8 +4,8 @@ import {referenceSmallLandmarks} from './reference-landmarks-detail.ts';
 import {rockIvy} from './reference-rock.ts';
 import {CROSSINGS,BRIDGE_WIDTH,creekCenter,terrainHeight} from './timber-terrain.ts';
 export type ArenaId='grid'|'timber';
-export type ArenaBlock={p:V;size:V;q:Q;walkable:boolean;bridge?:boolean;shape?:'cylinder';tag?:string;navIgnore?:boolean};
-export type ArenaDecoration={shape:'box'|'cylinder'|'cone'|'rock';p:V;size:V;q:Q;color:number;solid?:{shape?:'cylinder';tag:string;navIgnore?:boolean;bridge?:boolean}};
+export type ArenaBlock={p:V;size:V;q:Q;walkable:boolean;bridge?:boolean;shape?:'cylinder'|'rock';tag?:string;navIgnore?:boolean};
+export type ArenaDecoration={shape:'box'|'cylinder'|'cone'|'rock';p:V;size:V;q:Q;color:number;solid?:{shape?:'cylinder'|'rock';tag:string;navIgnore?:boolean;bridge?:boolean}};
 const v=(x:number,y:number,z:number):V=>({x,y,z});
 const identity={x:0,y:0,z:0,w:1};
 const pitch=(a:number):Q=>({x:Math.sin(a/2),y:0,z:0,w:Math.cos(a/2)});
@@ -186,7 +186,7 @@ export function timberLayout(){
   const y=terrainHeight(x,z)-.065,p=v(x,y+h/2,z),size=v(w,h,d),q=yaw(angle);
   // Sink the fixed footprint slightly into the local terrain so there
   // is no collision gap below rocks on sloping ground.
-  collider(v(x,y+h*.44-.035,z),v(w*.82,h*.88+.07,d*.82),false,q);visual('rock',p,size,0x92908a,q);
+  visual('rock',p,size,0x92908a,q);decor[decor.length-1].solid={tag:'landmark-rock',shape:'rock'};
   if((x===-.5&&z===2.1)||(x===-16.5&&z===-14)||(x===18.4&&z===-8.5))decor.push(...rockIvy(decor[decor.length-1]));
  };
  for(const [x,z,w,h,d,a] of [[-1.6,2.9,2.1,2.9,2.1,.2],[-2.5,3.7,1.7,1.45,1.9,-.3],[.1,3.6,2.1,2.2,1.9,.5],[-1.1,4.5,1.7,1.12,1.4,.2],[-.5,2.1,2.1,3.6,1.9,-.2],[1.2,4.3,1.5,1.25,1.4,.16],[.8,2.2,1.4,2.5,1.5,.4],[3.5,8.8,1.6,1.5,1.6,.3],[4.5,9.2,1.3,.9,1.3,-.25],[3.2,9.8,1.25,.65,1.2,.2],[6.4,6.4,1.3,.65,1.2,.5]])rock(x,z,w,h,d,a);
@@ -290,14 +290,14 @@ export function timberLayout(){
  for(const x of [-1.35,0,1.35])visual('rock',minePoint(x,3.66,-.15),v(1.65,1.1,3.7),0x92908a,yaw(MINE_YAW+x*.12));
  mineBox(0,3.03,1.9,3.1,.28,.35,dark);
  // Cliff mass behind the recess, entirely outside the walk-in volume.
- visual('rock',minePoint(0,2.0,-3.0),v(4.5,4.0,2.4),0x92908a,mineQ);decor[decor.length-1].solid={tag:'mine-rear-rock'};
+ visual('rock',minePoint(0,2.0,-3.0),v(4.5,4.0,2.4),0x92908a,mineQ);decor[decor.length-1].solid={tag:'mine-rear-rock',shape:'rock'};
  // Reference crane footprint only, no revived swing-ram or new trap.
  const crane=LANDMARKS.crane;
  supportPost(crane.x,crane.z,3.8,.36,.36,dark);
  box(crane.x+1.12,3.65,crane.z,2.6,.30,.34,wood[1]);
  box(crane.x+.65,2.85,crane.z,.18,1.7,.18,dark,{x:0,y:0,z:-.37,w:Math.sqrt(1-.37*.37)});
  box(crane.x+2.17,2.78,crane.z,.04,1.46,.04,0x927c58);
- visual('rock',v(crane.x+2.17,1.86,crane.z),v(.95,1.02,.93),0x92908a);decor[decor.length-1].solid={tag:'crane-stone'};
+ visual('rock',v(crane.x+2.17,1.86,crane.z),v(.95,1.02,.93),0x92908a);decor[decor.length-1].solid={tag:'crane-stone',shape:'rock'};
  // Forest backdrop with irregular depth, height and spacing. Trees beyond
  // the playable slab are scenery only; near silhouettes follow the terrain.
  let seed=8147;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -314,7 +314,11 @@ export function timberLayout(){
  // Foreground and rear cliff groups frame the map in depth, without
  // introducing new collision obstacles in the approved battle lanes.
  for(const [x,z,w,h,d,r] of [[-21,-11,5.8,7.2,5.1,.3],[-17,-19.8,4.6,6.6,4.2,-.25],[-9,-21.5,5.6,4.5,4.5,.2],[13,-20.3,5.1,6.1,4.1,.3],[20,-13.7,4.8,6.8,4.6,-.2],[21.4,6.6,4.6,5.1,5.8,.15],[-21.8,18.2,5.6,3.7,4.6,.2],[20.7,20.2,4.7,3.5,4.3,-.25],[-13.8,22.0,5.4,2.4,3.7,.1]]){
-  visual('rock',v(x,-1.25+h/2,z),v(w,h,d),0x858680,yaw(r));
+  const q=yaw(r),rx=(Math.abs(Math.cos(r))*w+Math.abs(Math.sin(r))*d)/2,rz=(Math.abs(Math.sin(r))*w+Math.abs(Math.cos(r))*d)/2;
+  // Edge cliffs that intrude into the combat slab are solid. Fully distant scenery is not.
+  const inside=Math.abs(x)-rx<20&&Math.abs(z)-rz<20;
+  visual('rock',v(x,-1.25+h/2,z),v(w,h,d),0x858680,q);
+  if(inside)decor[decor.length-1].solid={tag:'edge-cliff',shape:'rock'};
  }
  // Pine silhouettes at the front corners are the reference's framing
  // elements. Keep the centre of the review camera unobstructed.

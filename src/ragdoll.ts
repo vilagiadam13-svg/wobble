@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import {FIXED_DT} from './clock.ts';
+import {rockHullVertices} from './reference-rock.ts';
 import {TIMBER,TIMBER_PROP_LAYOUT,arenaHalf,type ArenaId} from './arena-layout.ts';
 import {terrainHeight,collisionTerrainMeshData,terrainBase} from './timber-terrain.ts';
 import {ArenaDestruction} from './arena-destruction.ts';
@@ -74,7 +75,7 @@ export class RagdollLab{
  const g=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,timber?0:-.5,0));
  const yard=timber?collisionTerrainMeshData():null;
  this.ground=this.world.createCollider((yard?RAPIER.ColliderDesc.trimesh(yard.vertices,yard.indices,RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES):RAPIER.ColliderDesc.cuboid(half,.5,half)).setFriction(.85),g);
- if(timber){this.terrain=this.ground;for(const b of TIMBER.blocks){const body=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(b.p.x,b.p.y,b.p.z).setRotation(b.q));this.staticColliders.push(this.world.createCollider((b.shape==='cylinder'?RAPIER.ColliderDesc.cylinder(b.size.y/2,b.size.x/2):RAPIER.ColliderDesc.cuboid(b.size.x/2,b.size.y/2,b.size.z/2)).setFriction(.82),body));}for(const p of TIMBER_PROP_LAYOUT){const base=terrainBase(p.x,p.z,p.kind==='crate'?.55:.36),height=p.kind==='crate'?.40:.46;this.spawnProp(p.kind,v(p.x,base+height+(p.level??0)*.79,p.z),p.yaw);}this.destruction.installLogs(this);}if(!empty)this.spawn(mode,0,0,0,variationSeed,0,this.groundHeight(0,0));}
+ if(timber){this.terrain=this.ground;for(const b of TIMBER.blocks){const body=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(b.p.x,b.p.y,b.p.z).setRotation(b.q));const desc=b.shape==='rock'?RAPIER.ColliderDesc.convexHull(rockHullVertices(b.size)):b.shape==='cylinder'?RAPIER.ColliderDesc.cylinder(b.size.y/2,b.size.x/2):RAPIER.ColliderDesc.cuboid(b.size.x/2,b.size.y/2,b.size.z/2);if(!desc)throw Error('Invalid fixed collider '+b.tag);this.staticColliders.push(this.world.createCollider(desc.setFriction(.82),body));}for(const p of TIMBER_PROP_LAYOUT){const base=terrainBase(p.x,p.z,p.kind==='crate'?.55:.36),height=p.kind==='crate'?.40:.46;this.spawnProp(p.kind,v(p.x,base+height+(p.level??0)*.79,p.z),p.yaw);}this.destruction.installLogs(this);}if(!empty)this.spawn(mode,0,0,0,variationSeed,0,this.groundHeight(0,0));}
  findObjectSpot():V|null{
   const occupied=[...this.parts.filter(p=>!this.sinkingUnits.has(p.unit)).map(p=>p.body),...this.props.map(p=>p.body),...Array.from(this.weapons.values(),w=>w.body),...Array.from(this.fists.values(),w=>w.body)];
   for(const z of [-2.5,2.5,-5,5,-7.5,7.5])for(const x of [0,2.5,-2.5,5,-5,7.5,-7.5]){

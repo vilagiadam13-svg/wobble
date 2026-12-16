@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import RAPIER from '@dimforge/rapier3d-compat';
+import * as THREE from 'three';
+import {RagdollLab,v} from '../src/ragdoll.ts';
+import {TIMBER} from '../src/arena-layout.ts';
+import {REFERENCE_STUMPS,stumpBase} from '../src/reference-landmarks-detail.ts';
+import {terrainHeight,WATER_Y} from '../src/timber-terrain.ts';
+import {unitRockGeometry} from '../src/reference-rock.ts';
+import {makeReferenceGround} from '../src/reference-ground.ts';
+await RAPIER.init();
+test('every tagged solid visual shares its actual collision pose and geometry',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing',42,true,'timber');
+ for(const d of TIMBER.decor.filter(d=>d.solid)){
+  const i=TIMBER.blocks.findIndex(b=>b.tag===d.solid.tag&&b.p===d.p&&b.size===d.size&&b.q===d.q);
+  assert.ok(i>=0,d.solid.tag);const c=l.staticColliders[i];assert.ok(c.parent().isFixed());
+  assert.equal(c.shapeType(),d.solid.shape==='cylinder'?RAPIER.ShapeType.Cylinder:d.solid.shape==='rock'?RAPIER.ShapeType.ConvexPolyhedron:RAPIER.ShapeType.Cuboid);
+ }
+ assert.equal(TIMBER.blocks.filter(b=>b.tag==='bridge-post').length,16);
+ assert.equal(TIMBER.blocks.filter(b=>b.tag==='bridge-rope').length,24);
+ const stumps=TIMBER.blocks.filter(b=>b.tag==='stump');assert.ok(stumps.length>=4);
+ for(const b of stumps){const r=b.size.x/2;assert.ok(Math.abs(b.p.y-b.size.y/2-stumpBase(b.p.x,b.p.z,r))<1e-6);assert.ok(b.p.y-b.size.y/2<=terrainHeight(b.p.x,b.p.z));}
+ assert.ok(TIMBER.blocks.some(b=>b.tag==='axe-head'));assert.ok(TIMBER.blocks.some(b=>b.tag==='crane-stone'));
+ }finally{l.dispose();}
+});
+test('a moving rigid body hits the axe stump rather than passing through',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing',42,true,'timber');l.setGravity(0);
+ const index=TIMBER.blocks.findIndex(b=>b.tag==='stump'&&b.p.x===6.8&&b.p.z===12);assert.ok(index>=0);
+ const b=TIMBER.blocks[index],col=l.staticColliders[index],p=l.spawnProp('block',v(b.p.x-2.1,b.p.y,b.p.z));
+ p.body.setLinvel(v(7,0,0),true);let hit=false;
+ for(let i=0;i<36;i++){l.step();l.world.contactPair(p.collider,col,m=>{if(m.numSolverContacts()>0)hit=true;});}
+ assert.ok(hit,'real solver contact at stump');assert.ok(p.body.translation().x<b.p.x,'body must not travel through trunk');
+ }finally{l.dispose();}
+});
+test('ivy leaf centres are on actual rock triangle surfaces',()=>{
+ const rocks=TIMBER.decor.filter(d=>d.shape==='rock'&&d.solid?.shape==='rock'&&d.size.y>2),leaves=TIMBER.decor.filter(d=>d.color===0x688b42||d.color===0x89a355);
+ assert.ok(leaves.length>=15);const ray=new THREE.Raycaster(),g=unitRockGeometry(),material=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+ const meshes=rocks.map(r=>{const m=new THREE.Mesh(g,material);m.position.set(r.p.x,r.p.y,r.p.z);m.scale.set(r.size.x,r.size.y,r.size.z);m.quaternion.set(r.q.x,r.q.y,r.q.z,r.q.w);m.updateMatrixWorld(true);return m;});
+ for(const d of leaves){const p=new THREE.Vector3(d.p.x,d.p.y,d.p.z),dir=new THREE.Vector3(0,0,-1).applyQuaternion(new THREE.Quaternion(d.q.x,d.q.y,d.q.z,d.q.w));ray.set(p.clone().addScaledVector(dir,-.07),dir);assert.ok(ray.intersectObjects(meshes,false).some(h=>h.point.distanceTo(p)<.001),'leaf is surface-attached');}
+ g.dispose();material.dispose();
+});
+test('grass is one finite lightweight mesh with roots on dry terrain',()=>{
+ const g=makeReferenceGround().getObjectByName('batched-grass');assert.ok(g.isMesh&&!g.castShadow);
+ const a=g.geometry.getAttribute('position');assert.ok(a.count>1000&&a.count<=13500);
+ for(let i=0;i<a.count;i+=3){const x=(a.getX(i)+a.getX(i+1))/2,z=(a.getZ(i)+a.getZ(i+1))/2,y=a.getY(i);assert.ok(Math.abs(y-terrainHeight(x,z)+.015)<.0001);assert.ok(y>WATER_Y+.05);}
+});

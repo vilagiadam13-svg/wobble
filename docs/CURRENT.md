@@ -1,7 +1,7 @@
 # Current checkpoint — start here
 
-Version: 0.9.14
-State: owner playtest — v0.9.14 preview READY; local browser FPS/GPU verification pending
+Version: 0.9.15
+State: Timber physical foundation pass — candidate; reference reconstruction not yet complete
 Updated: 2026-12-16
 
 ## Branch and deployment
@@ -15,7 +15,7 @@ Updated: 2026-12-16
 ## What is implemented
 Browser-based Three.js / Rapier physics sandbox with active ragdolls, procedural gait and recovery, combat, teams, Thunder Bat, Spring Fist, dynamic props, crate fracture and five 250 kg log trap. Grid arena and Timber Fort are selectable. Debug UI only, original game presentation still ahead.
 
-Timber Fort is a reference-driven 40 x 40 m blockout, not finished art. Natural terrain is shared between physics and render geometry; welded collision mesh, internal-edge correction, rounded shoe colliders, lower-leg CCD, footprint-aware spawn and swing clearance. Both bridge crossings remain. Layout work is paused.
+Timber Fort is a reference-driven 40 x 40 m blockout, not finished art. Natural terrain is shared between physics and render geometry; welded collision mesh, internal-edge correction, rounded shoe colliders, lower-leg CCD, footprint-aware spawn and swing clearance. Both bridge crossings remain. Layout work resumed at owner request. This pass targets grounded landmarks, collider coverage, subtle yard leveling and batched grass.
 
 ## Verified / not verified
 - Owner reports v0.9.12 still cannot traverse uneven ground reliably, including very gentle inclines. v0.9.13 targets the actual support controller; previous passing tests are insufficient for acceptance. Baseline reproduction 898acc8: five failures including 25° uphill (0.35m), 35° uphill (0.04m), and downhill navigation freeze. Candidate 050dac6 passed 165/165: 3°, 12°, 25°, 35° uphill; 25° downhill; 25°/35° side slopes; real sandbox spawn/turn/combat and existing terrain regressions. Final suite 167/167: eight measured slope routes through 35° (including downhill and cross-slope); all ended balancing and both feet lifted during traversal. 35° downhill reached 5.08m in 20s, slower than other routes. Real connected flat/slope mesh: 12.05m horizontal travel, zero persistent shoe penetration, 1002/1076 frames balanced. Real sandbox battle reached 2.09m separation and registered physical hits. Browser and mobile playtests remain unverified.
@@ -25,6 +25,11 @@ Timber Fort is a reference-driven 40 x 40 m blockout, not finished art. Natural 
 - Owner reported feet stuck underground in v0.9.10. v0.9.11 addresses this; do not mark resolved by owner until feedback confirms.
 - Full elevation-aware multi-level AI, all prop/scenery intersections, visual 1:1 composition, final art and multiplayer are incomplete. One reference image is in the project conversation; the actual image is not checked into this public repository.
 - No npm lockfile currently tracked; exact direct dependencies are pinned, but transitive reproducibility is not guaranteed. Add a generated lockfile using Node 22/npm in a separate tested tooling change.
+
+## Physical foundation audit (v0.9.15)
+- Newly tagged solid landmarks use the same visual pose and size for collision; stumps use cylinders, landmark rocks use matching convex hulls. Bridge posts/ropes, gallery rails, shed roof, crane stone, axe and waterwheel are physical. Small foliage, cloth and distant scenery are non-solid by design. Planar navigation ignores elevated rails and bridge rails to preserve crossing lanes; full elevated AI remains incomplete.
+- Ivy uses ray intersections on the rendered rock geometry. Grass is one static mesh, capped at 4,500 triangles, avoiding paths, water, structures and initial props. Yard height amplitude reduced while retaining shared render/collision triangles. No background hills yet.
+- Reference image inspected again. Remaining: actual same-camera render inspection, complete structure/prop clearance audit and exact landmark positions; not 100% complete. Browser performance not verified.
 
 ## Next action
 1. Owner opens v0.9.14 preview with 10 Wobblers in AI combat and reports FPS plus AI, Contacts, World, Post, Sync and Draw timings. If FPS remains low while simulation and CPU draw timings are low, profile GPU/browser rendering next.

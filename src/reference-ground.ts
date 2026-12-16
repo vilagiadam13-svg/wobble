@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {WORKSHOP,CAMP,RIGHT_STAIR_FOOT} from './reference-anchors.ts';
 import {yardMeshData} from './timber-terrain.ts';
+import {makeReferenceGrass} from './reference-grass.ts';
 // Broad continuous dirt routes, rather than randomly scattered patches.
 // These are layout colours, not final grass or terrain materials.
 const paths=[
@@ -22,7 +23,7 @@ function pathDistance(x:number,z:number){
  }return best;
 }
 export function paintGround(g:THREE.BufferGeometry){
- const p=g.getAttribute('position'),colors=new Float32Array(p.count*3),grass=new THREE.Color(0x9ca85f),dirt=new THREE.Color(0xc9a078),bed=new THREE.Color(0x817e65);
+ const p=g.getAttribute('position'),colors=new Float32Array(p.count*3),grass=new THREE.Color(0x95a657),dirt=new THREE.Color(0xc9a078),bed=new THREE.Color(0x817e65);
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),z=p.getZ(i),y=p.getY(i),noise=.25*Math.sin(x*1.73+z*.81)+.17*Math.cos(z*2.7-x*.93);
   const t=THREE.MathUtils.smoothstep(pathDistance(x,z)+noise,1.15,2.1);
@@ -37,6 +38,6 @@ export function makeReferenceGround(){
  const yard=new THREE.Mesh(g,mat);yard.name='physical-yard-surface';yard.receiveShadow=true;yard.castShadow=true;group.add(yard);
  // Distant forest floor is scenery only, below the playable terrain.
  const scenery=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.MeshStandardMaterial({color:0x738a55,roughness:1}));
- scenery.rotation.x=-Math.PI/2;scenery.position.y=-1.25;scenery.receiveShadow=true;group.add(scenery);
+ scenery.rotation.x=-Math.PI/2;scenery.position.y=-1.25;scenery.receiveShadow=true;group.add(scenery,makeReferenceGrass(pathDistance));
  group.visible=false;return group;
 }
