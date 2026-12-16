@@ -53,3 +53,13 @@ test('wood bundles touch terrain, upper logs touch both lower logs, and ropes wr
   }
  }
 });
+
+test('small structural details have physical shapes, without obstructing the approved bridge deck',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing',42,true,'timber');
+ for(const [tag,n] of [['tower-brace',16],['bridge-beam',4],['stump-root',24],['waterfall-shelf',1]]){
+  const blocks=TIMBER.blocks.filter(b=>b.tag===tag);assert.equal(blocks.length,n);
+  for(const b of blocks){const i=TIMBER.blocks.indexOf(b);assert.equal(l.staticColliders[i].shapeType(),RAPIER.ShapeType.Cuboid);assert.ok(TIMBER.decor.some(d=>d.p===b.p&&d.size===b.size&&d.q===b.q));}
+ }
+ }finally{l.dispose();}
+});

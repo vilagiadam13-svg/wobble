@@ -69,7 +69,7 @@ export function referenceSmallLandmarks():ArenaDecoration[]{
   add('cylinder',v(x,y+h+.012,z),v(r*1.76,.024,r*1.76),0xd6b17c);
   for(let k=0;k<4;k++){
    const t=k*Math.PI/2+.24;
-   const xx=x+Math.cos(t)*r*1.42,zz=z+Math.sin(t)*r*1.42;rod(v(x,y+.25,z),v(xx,terrainHeight(xx,zz)+.025,zz),.13,dark);
+   const xx=x+Math.cos(t)*r*1.42,zz=z+Math.sin(t)*r*1.42;rod(v(x,y+.25,z),v(xx,terrainHeight(xx,zz)+.025,zz),.13,dark);a[a.length-1].solid={tag:'stump-root',navIgnore:true};
   }
  }
  const ax=6.8,az=12,ay=stumpBase(ax,az,.55)+.72;

@@ -81,11 +81,13 @@ export function timberLayout(){
  };
  for(let i=1;i<wallPoints.length;i++){
   const [ax,az]=wallPoints[i-1],[bx,bz]=wallPoints[i];if(ax===-2.65&&bx===2.65)continue;const len=Math.hypot(bx-ax,bz-az),n=Math.ceil(len/.58),q=yaw(Math.atan2(bx-ax,bz-az));
-  const mid=v((ax+bx)/2,1.52,(az+bz)/2);
-  collider(mid,v(.55,3.04,len+.12),false,q);
+  let base=0;for(let k=0;k<=n;k++){const t=k/n;base=Math.min(base,terrainHeight(ax+(bx-ax)*t,az+(bz-az)*t)-.08);}
+  const mid=v((ax+bx)/2,(3.04+base)/2,(az+bz)/2);
+  collider(mid,v(.55,3.04-base,len+.12),false,q);
   for(let k=0;k<n;k++){
    const t=(k+.5)/n,x=ax+(bx-ax)*t,z=az+(bz-az)*t,h=2.85+.11*Math.sin((k+i*9)*2.1);
-   visual('cylinder',v(x,h/2,z),v(.63,h,.63),wood[(i+k)%5]);
+   const bottom=Math.min(terrainHeight(x,z)-.06,base);
+   visual('cylinder',v(x,(h+bottom)/2,z),v(.63,h-bottom,.63),wood[(i+k)%5]);
    visual('cone',v(x,h+.30,z),v(.64,.60,.64),0xc79962);
   }
   for(const y of [.64,2.1])segment(ax,az,bx,bz,y,.21,.76,dark,false);
@@ -132,7 +134,7 @@ export function timberLayout(){
   }
   // X-braces on the lower frame, to establish the open timber silhouette.
   const brace=Math.atan2(2*a,deck-.55),q1={x:0,y:0,z:Math.sin(brace/2),w:Math.cos(brace/2)},q2={...q1,z:-q1.z};
-  for(const dz of [-a,a])for(const q of [q1,q2])box(x,deck/2,z+dz,.17,Math.hypot(2*a,deck-.55),.18,wood[1],q);
+  for(const dz of [-a,a])for(const q of [q1,q2])solidBox(x,deck/2,z+dz,.17,Math.hypot(2*a,deck-.55),.18,wood[1],'tower-brace',q,true);
   solidBox(x,top,z,width+.46,.22,width+.46,dark,'tower-roof-base',identity,true);
   visual('cone',v(x,top+.88,z),v((width+1)*Math.SQRT2,1.76,(width+1)*Math.SQRT2),roof,yaw(Math.PI/4));
   box(x,deck-.55,z+a+.20,.83,1.3,.06,0x416eb5);
@@ -227,6 +229,7 @@ export function timberLayout(){
  // Side rock shoulders leave the water face visibly open.
  for(const [x,z,w,h,d,r] of [[-19.35,8.5,2.4,3.8,2.5,.1],[-19.4,13.8,2.3,2.8,2.0,-.18],[-18.7,9.4,1.3,2.4,1.4,.4]])rock(x,z,w,h,d,r);
  const waterColor=0x70adb7;
+ solidBox(-19.57,falls.top-1.30,falls.z,1.05,2.60,2.4,0x858680,'waterfall-shelf');
  box(-19.45,falls.top-.08,falls.z,1.05,.16,2.4,waterColor);
  // Vertical sheet oriented across the creek, bottom reaches the pool.
  box(-18.95,(falls.top-.34)/2,falls.z,.075,falls.top+.34,2.25,waterColor);
@@ -254,7 +257,7 @@ export function timberLayout(){
   for(let i=0;i<20;i++)box(x,.086,12.53+i*.26,BRIDGE_WIDTH,.012,.25,wood[i%5]);
   const a=Math.atan2(.08,.75),len=Math.hypot(.08,.75);
   for(const z of [12.025,17.975])bridge(v(x,-.06,z),v(BRIDGE_WIDTH,.20,len),pitch(z<15?-a:a));
-  for(const dx of [-1.4,1.4])box(x+dx,-.20,15,.20,.16,5.3,dark);
+  for(const dx of [-1.4,1.4])solidBox(x+dx,-.20,15,.20,.16,5.2,dark,'bridge-beam',identity,true);
  }
  // The curved low foreground fence closes the visual composition rather
  // than outlining the full square slab. Breaks retain both bridge exits
@@ -310,13 +313,13 @@ export function timberLayout(){
   const x=side*1.65;
   mineBox(x,1.7,0,.78,3.4,3.7,0x777e7a,true);
   for(const z of [-1.3,.2,1.6])visual('rock',minePoint(x,1.55,z),v(1.05,3.6,1.8),0x92908a,yaw(MINE_YAW+side*.13));
-  mineBox(side*1.28,1.48,1.9,.25,2.96,.32,dark);
+  mineBox(side*1.28,1.48,1.9,.25,2.96,.32,dark,true);
   mineBox(side*1.32,1.95,2.10,.15,.22,.15,0xd49448);
  }
  mineBox(0,1.65,-1.85,3.1,3.3,.32,0x302a25,true);
  mineBox(0,3.24,0,4,.48,3.85,0x777e7a,true);
  for(const x of [-1.35,0,1.35])visual('rock',minePoint(x,3.66,-.15),v(1.65,1.1,3.7),0x92908a,yaw(MINE_YAW+x*.12));
- mineBox(0,3.03,1.9,3.1,.28,.35,dark);
+ mineBox(0,3.03,1.9,3.1,.28,.35,dark,true);
  // Cliff mass behind the recess, entirely outside the walk-in volume.
  const rearRock=minePoint(0,2.0,-3.0);rearRock.y=sceneryHeight(rearRock.x,rearRock.z)+1.88;
  visual('rock',rearRock,v(4.5,4.0,2.4),0x92908a,mineQ);decor[decor.length-1].solid={tag:'mine-rear-rock',shape:'rock'};
