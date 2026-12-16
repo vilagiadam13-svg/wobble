@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import {add,sub,mul,rotate,v,type Part,type RagdollLab,type V,type Q} from './ragdoll.ts';
-import {LOG_TRAP,logCentres} from './arena-layout.ts';
+import {LOG_TRAP,logCentres,logTrapRotation} from './arena-layout.ts';
 import {fractureGroups,panelVolume} from './crate-shell.ts';
 type Motion={p:V;q:Q;com:V;vel:V;omega:V};
 const dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z;
@@ -25,7 +25,7 @@ export class ArenaDestruction{
   this.bindings=[];this.logsReleased=true;for(const p of this.logs)p.body.wakeUp();return true;
  }
  installLogs(lab:RagdollLab){
-  const q={x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2};
+  const q=logTrapRotation({x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2});
   for(const p of logCentres()){const log=lab.spawnCustomProp('Log','cylinder',v(LOG_TRAP.radius*2,LOG_TRAP.logLength,LOG_TRAP.radius*2),LOG_TRAP.mass,0x98633c,p,q);if(log)this.logs.push(log);}
   const ground=lab.ground?.parent();if(!ground||this.logs.length!==5)return;
   for(const p of this.logs){const a=sub(p.body.translation(),ground.translation());this.bindings.push(lab.world.createImpulseJoint(RAPIER.JointData.fixed(a,q,v(0,0,0),identity),ground,p.body,true));}
