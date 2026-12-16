@@ -31,3 +31,5 @@ Status: [x] verified for the stated scope; [ ] open; BLOCKED = approval or unava
 ## Owner-reported defects (v0.9.15)
 - [x] TF-14 — Dragging beyond central Grid bounds in Timber. Fixed in 2e00a8a: arena-aware ±19.85 m target bounds, terrain/deck ray picking and camera-relative wheel depth. Rapier tests confirm moving crate and torso beyond old ±10.5 m limit. Chromium touch emulation selected a crate at x=12 and moved target to x=17.29; physical body moved beyond original limit. Real device confirmation pending.
 - [x] TF-15 — Large striped dark terrain patch on mobile. Disabled yard and creek self-shadow casting while retaining received object shadows. Chromium before/after comparison at 393×852 touch viewport shows striped terrain shading removed; actual owner device verification pending. Full 189/189 suite and build passed.
+
+- [ ] TF-16 — Editor input: remove mouse-click entity spawning, F only on desktop, explicit touch confirmation, orbit/look/pan and camera-relative travel. Verify actual desktop and touch browser interactions before marking done.
