@@ -35,6 +35,7 @@ function buildStaticArenaObstacles(lab:RagdollLab):Obstacle[]{
  const result:Obstacle[]=[];
  if(lab.arena==='timber'&&lab.staticColliders.length)for(const b of TIMBER.blocks){
   if(b.bridge||b.navIgnore)continue;
+  if(b.shape==='cylinder'&&Math.abs(b.q.x)<.001&&Math.abs(b.q.z)<.001){result.push({x:b.p.x,z:b.p.z,r:b.size.x/2+.32});continue;}
   const longX=b.size.x>b.size.z,long=Math.max(b.size.x,b.size.z),short=Math.min(b.size.x,b.size.z),n=Math.max(1,Math.ceil(long/Math.max(short,.9)));
   for(let i=0;i<n;i++){const d=(i+.5)*long/n-long/2,o=rotate(v(longX?d:0,0,longX?0:d),b.q);result.push({x:b.p.x+o.x,z:b.p.z+o.z,r:Math.hypot(short/2,long/n/2)+.32});}
  }
@@ -125,7 +126,7 @@ function heapPop(heap:HeapNode[]):HeapNode|undefined{
 export function routeAround(start:V,goal:V,obstacles:Obstacle[],half=12):V[]{
  if(profileNavigation)navigationCounters.pathSearches++;
  if(!obstacles.length||clearSegment(start,goal,obstacles))return [goal];
- const step=half===12?.65:.85,side=half===12?33:Math.floor((half-1.2)*2/step)+1,lo=-(side-1)*step/2,N=side*side;
+ const step=half===12?.65:.60,side=half===12?33:Math.floor((half-1.2)*2/step)+1,lo=-(side-1)*step/2,N=side*side;
  const pos=(i:number)=>v(lo+(i%side)*step,0,lo+Math.floor(i/side)*step);
  const nearest=(p:V)=>({x:clamp(Math.round((p.x-lo)/step),0,side-1),z:clamp(Math.round((p.z-lo)/step),0,side-1)});
  const free=new Uint8Array(N);free.fill(1);

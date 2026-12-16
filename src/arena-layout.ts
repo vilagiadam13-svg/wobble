@@ -2,7 +2,7 @@ import type {V,Q} from './ragdoll.ts';
 import {WORKSHOP,CAMP,CRANE,RIGHT_STAIR_FOOT} from './reference-anchors.ts';
 import {referenceSmallLandmarks} from './reference-landmarks-detail.ts';
 import {rockIvy} from './reference-rock.ts';
-import {CROSSINGS,BRIDGE_WIDTH,creekCenter,terrainHeight} from './timber-terrain.ts';
+import {CROSSINGS,BRIDGE_WIDTH,creekCenter,terrainHeight,sceneryHeight} from './timber-terrain.ts';
 export type ArenaId='grid'|'timber';
 export type ArenaBlock={p:V;size:V;q:Q;walkable:boolean;bridge?:boolean;shape?:'cylinder'|'rock';tag?:string;navIgnore?:boolean};
 export type ArenaDecoration={shape:'box'|'cylinder'|'cone'|'rock';p:V;size:V;q:Q;color:number;solid?:{shape?:'cylinder'|'rock';tag:string;navIgnore?:boolean;bridge?:boolean}};
@@ -33,9 +33,9 @@ export function logCentres(){return localLogCentres().map(logTrapPoint);}
 // Spatial anchors read from the selected reference's composition; ground
 // coordinates are estimates, not an inverse reconstruction of its camera.
 export const LANDMARKS={
- centralRock:v(-.4,0,3.0),smallRock:v(3.9,0,9.0),
+ centralRock:v(.15,0,4.0),smallRock:v(4.0,0,10.2),
  workshop:v(WORKSHOP.x,0,WORKSHOP.z),camp:v(CAMP.x,0,CAMP.z),
- mine:v(17.5,0,.3),crane:v(CRANE.x,0,CRANE.z)
+ mine:v(18.7,0,-.2),crane:v(CRANE.x,0,CRANE.z)
 };
 // The entrance local +Z axis points diagonally inward toward the yard.
 export const MINE_YAW=-55*Math.PI/180;
@@ -48,15 +48,15 @@ export const TIMBER_PROP_LAYOUT:{kind:'crate'|'barrel';x:number;z:number;yaw:num
  {kind:'crate',x:-8.6,z:2.1,yaw:-.18},
  {kind:'crate',x:-2.7,z:-9.1,yaw:.12},{kind:'crate',x:-2.7,z:-9.1,yaw:.12,level:1},
  {kind:'crate',x:4.7,z:-5.5,yaw:.20},{kind:'crate',x:5.6,z:-5.9,yaw:-.12},
- {kind:'crate',x:-3.1,z:5.4,yaw:.12},{kind:'crate',x:-4.8,z:9.6,yaw:.27},
- {kind:'crate',x:8.5,z:10.0,yaw:.22},
- {kind:'crate',x:14.5,z:11.2,yaw:-.16},
+ {kind:'crate',x:-2.55,z:6.4,yaw:.12},{kind:'crate',x:-4.8,z:9.6,yaw:.27},
+ {kind:'crate',x:8.5,z:12.2,yaw:.22},
+ {kind:'crate',x:14.4,z:12.8,yaw:-.16},
  {kind:'crate',x:15.2,z:7.8,yaw:.12},{kind:'crate',x:15.2,z:7.8,yaw:.12,level:1},
- {kind:'crate',x:15.6,z:11.6,yaw:-.14},{kind:'crate',x:16.8,z:4.9,yaw:.15},
+ {kind:'crate',x:15.4,z:13.2,yaw:-.14},{kind:'crate',x:16.8,z:4.9,yaw:.15},
  {kind:'barrel',x:-13.5,z:-6.9,yaw:0},{kind:'barrel',x:3.9,z:-6.2,yaw:0},
- {kind:'barrel',x:6.4,z:-5.6,yaw:0},{kind:'barrel',x:-3.8,z:4.6,yaw:0},
- {kind:'barrel',x:2.6,z:4.0,yaw:0},{kind:'barrel',x:5.8,z:9.4,yaw:0},
- {kind:'barrel',x:9.4,z:8.5,yaw:0},{kind:'barrel',x:17.2,z:3.85,yaw:0},{kind:'barrel',x:WORKSHOP.x-2.7,z:WORKSHOP.z+.6,yaw:0}
+ {kind:'barrel',x:6.4,z:-5.6,yaw:0},{kind:'barrel',x:-3.25,z:5.6,yaw:0},
+ {kind:'barrel',x:3.15,z:5.0,yaw:0},{kind:'barrel',x:5.9,z:10.6,yaw:0},
+ {kind:'barrel',x:8.3,z:10.8,yaw:0},{kind:'barrel',x:17.2,z:3.85,yaw:0},{kind:'barrel',x:WORKSHOP.x-2.7,z:WORKSHOP.z+.6,yaw:0}
 ];
 export function timberLayout(){
  const blocks:ArenaBlock[]=[],decor:ArenaDecoration[]=[];
@@ -187,9 +187,9 @@ export function timberLayout(){
   // Sink the fixed footprint slightly into the local terrain so there
   // is no collision gap below rocks on sloping ground.
   visual('rock',p,size,0x92908a,q);decor[decor.length-1].solid={tag:'landmark-rock',shape:'rock'};
-  if((x===-.5&&z===2.1)||(x===-16.5&&z===-14)||(x===18.4&&z===-8.5))decor.push(...rockIvy(decor[decor.length-1]));
+  if((x===.05&&z===3.1)||(x===-16.5&&z===-14)||(x===18.4&&z===-8.5))decor.push(...rockIvy(decor[decor.length-1]));
  };
- for(const [x,z,w,h,d,a] of [[-1.6,2.9,2.1,2.9,2.1,.2],[-2.5,3.7,1.7,1.45,1.9,-.3],[.1,3.6,2.1,2.2,1.9,.5],[-1.1,4.5,1.7,1.12,1.4,.2],[-.5,2.1,2.1,3.6,1.9,-.2],[1.2,4.3,1.5,1.25,1.4,.16],[.8,2.2,1.4,2.5,1.5,.4],[3.5,8.8,1.6,1.5,1.6,.3],[4.5,9.2,1.3,.9,1.3,-.25],[3.2,9.8,1.25,.65,1.2,.2],[6.4,6.4,1.3,.65,1.2,.5]])rock(x,z,w,h,d,a);
+ for(const [x,z,w,h,d,a] of [[-1.05,3.9,2.1,2.9,2.1,.2],[-1.95,4.7,1.7,1.45,1.9,-.3],[.65,4.6,2.1,2.2,1.9,.5],[-.55,5.5,1.7,1.12,1.4,.2],[.05,3.1,2.1,3.6,1.9,-.2],[1.75,5.3,1.5,1.25,1.4,.16],[1.35,3.2,1.4,2.5,1.5,.4],[3.6,10.0,1.6,1.5,1.6,.3],[4.6,10.4,1.3,.9,1.3,-.25],[3.3,11.0,1.25,.65,1.2,.2],[6.4,6.4,1.3,.65,1.2,.5]])rock(x,z,w,h,d,a);
  // Natural cliff silhouettes wrap around the fort rather than forming
  // a second rectangular wall. They also reserve future mine/waterfall art.
  for(const [x,z,w,h,d,a] of [[-18,-10,3.8,5.3,4,.2],[-16.5,-14,4.1,6.2,4,-.3],[-12.8,-17.5,4.3,4.6,3,.3],[16.9,-13,4,5.3,4,-.1],[18.4,-8.5,2.7,4.5,4,.2],[-18.4,9.3,3.2,3.3,2.8,.1],[-18.8,12.5,2.1,2.5,2.7,.1],[18,18,3.8,2.6,3,.3],[-17.7,18.1,3.4,2.1,3,-.4]])rock(x,z,w,h,d,a);
@@ -244,7 +244,7 @@ export function timberLayout(){
  };
  fence([[-18.2,16.9],[-16.5,18.1],[-14.5,18.85],[-12.6,19.3]]);
  fence([[-7.4,19.4],[-5.3,19.5],[-3.1,19.55],[-.3,19.5]]);
- fence([[9.7,19.55],[11.8,19.35],[13.9,18.9],[16.0,19.1],[18.0,17.7]]);
+ fence([[9.7,19.55],[11.8,19.5],[13.9,19.65],[16.0,19.7],[18.0,19.65]]);
  // Reference foreground: open wood shed with gabled roof and stored logs,
  // red supply canopy to the right, and an actual recessed mine mouth.
  const shed=LANDMARKS.workshop;
@@ -307,7 +307,7 @@ export function timberLayout(){
   const rawZ=side?-22+j*1.22+(rand()-.5)*1.8:-18.5-rand()*8;
   // Backdrop trunks are outside the physical battlefield, rooted on its scenery floor.
   const x=side?side*Math.max(20.65,Math.abs(rawX)):rawX,z=side?rawZ:Math.min(-20.65,rawZ);
-  const y=-1.25,h=4.4+rand()*3.2,r=2.0+rand()*1.25;
+  const y=sceneryHeight(x,z),h=4.4+rand()*3.2,r=2.0+rand()*1.25;
   visual('cylinder',v(x,y+h*.23,z),v(.42,h*.46,.42),dark);
   for(let k=0;k<3;k++)visual('cone',v(x,y+h*(.43+k*.23),z),v(r*(1-k*.19),h*.58,r*(1-k*.19)),[0x4d713e,0x658449,0x7e9856][k],yaw(rand()*6.28));
  }
@@ -322,8 +322,8 @@ export function timberLayout(){
  }
  // Pine silhouettes at the front corners are the reference's framing
  // elements. Keep the centre of the review camera unobstructed.
- for(const [x,z,h,r] of [[-22.1,19.5,8.0,3.9],[-19.9,23.1,6.8,3.4],[-15.7,24.5,5.4,2.7],[21.1,18.9,8.2,4.0],[19.9,23.3,7.3,3.5],[15.9,24.4,5.0,2.8]]){
-  const y=-1.25;
+ for(const [x,z,h,r] of [[-22.1,19.5,8.0,3.9],[-19.9,23.1,6.8,3.4],[-15.7,24.5,5.4,2.7],[21.1,18.9,8.2,4.0],[19.9,23.3,7.3,3.5],[15.9,24.4,5.0,2.8],[-12.6,22.3,4.7,2.8],[-4.0,24.0,4.3,2.5],[10.5,23.3,4.9,2.8]]){
+  const y=sceneryHeight(x,z);
   visual('cylinder',v(x,y+h*.23,z),v(.54,h*.46,.54),dark);
   for(let k=0;k<3;k++)visual('cone',v(x,y+h*(.43+k*.23),z),v(r*(1-k*.19),h*.58,r*(1-k*.19)),[0x4d713e,0x658449,0x7e9856][k],yaw(rand()*6.28));
  }
