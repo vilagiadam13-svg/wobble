@@ -66,7 +66,7 @@ export class PhysicalContacts{
     const b=this.entries.get(col.handle)??this.fixedEntries.get(col.handle);if(!b||a.body===b.body)return;
     // Internal rig contacts are joint/pose corrections, not external impacts.
     if(b.part?.unit===a.part!.unit)return;
-    if(!b.body){
+    if(!b.body||b.body.isFixed()){
      const motion=this.groundMotion.get(a.part!.unit);if(!motion)return;
      // A fast-moving foot during active balance is not a falling body.
      // Use descent of the central mass, or a tumbling upper body, as well.
@@ -91,7 +91,7 @@ export class PhysicalContacts{
       if(closing>speed){speed=closing;direction=mul(normal,-1);const inverse=inverseMassAt(a.body,sub(pointA,a.com),normal)+inverseMassAt(b.body,sub(pointB,b.com),normal);effectiveMass=inverse>0?1/inverse:0;}
      }
     });
-    if(!b.body){
+    if(!b.body||b.body.isFixed()){
      speed=Math.min(speed,Math.max(0,-a.vel.y));
      // A landing loads the connected body through multiple contacts. Sum the
      // measured normal work instead of treating each foot as an isolated body.

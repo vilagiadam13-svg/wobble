@@ -33,3 +33,7 @@ Status: [x] verified for the stated scope; [ ] open; BLOCKED = approval or unava
 - [x] TF-15 — Large striped dark terrain patch on mobile. Disabled yard and creek self-shadow casting while retaining received object shadows. Chromium before/after comparison at 393×852 touch viewport shows striped terrain shading removed; actual owner device verification pending. Full 189/189 suite and build passed.
 
 - [x] TF-16 — Editor input (1e81ebe): removed viewport-click spawning, F confirms on desktop; touch tap selects location and explicit Place button confirms. Left drag orbits while placing, RMB free-look, MMB pan, WASD movement, Shift boost, scroll zoom; Q/E rotate placement, R/T altitude. 191/191 tests and build passed; real Chromium desktop and touch-emulated input tests passed on Grid. Owner device and full Timber browser validation pending.
+
+- [ ] TF-17 — Eliminate coplanar tower/gallery visual faces (z-fighting); preserve collision geometry and inspect actual render.
+- [ ] TF-18 — Prevent runaway ragdoll joint separation under extreme dragging; regression for repeated violent throws and deliberate joint divergence.
+- [ ] TF-19 — Fixed elevated decks must not cause incidental step damage; retain genuine fall/impact damage.
