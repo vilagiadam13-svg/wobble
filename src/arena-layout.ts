@@ -62,6 +62,12 @@ export function timberLayout(){
  const visual=(shape:ArenaDecoration['shape'],p:V,size:V,color:number,q=identity)=>decor.push({shape,p,size,color,q});
  const box=(x:number,y:number,z:number,w:number,h:number,d:number,c:number,q=identity)=>visual('box',v(x,y,z),v(w,h,d),c,q);
  const collider=(p:V,size:V,walkable=false,q=identity)=>blocks.push({p,size,q,walkable});
+ // Keep decks, roofs and rails level. Extend each supporting post down
+ // into the local surface, with a small embedded footing.
+ const supportPost=(x:number,z:number,top:number,w:number,d:number,color:number)=>{
+  const base=Math.min(top-.05,terrainHeight(x,z)-.06),h=top-base,p=v(x,base+h/2,z),size=v(w,h,d);
+  collider(p,size);visual('box',p,size,color);
+ };
  // Reference silhouette: the gate sits between two dominant towers;
  // the palisade bends outward and forward on either side of the clearing.
  const wallPoints=[[-17.5,-.4],[-17.8,-4.8],[-14.5,-11.2],[-8,-14],[-2.65,-14],[2.65,-14],[8,-14],[14.5,-11.2],[17.8,-4.8],[17.6,-3.0]];
@@ -89,9 +95,8 @@ export function timberLayout(){
  const tower=(x:number,z:number,deck:number,width:number,main:boolean)=>{
   const a=width/2-.23,top=deck+(main?2.45:2.05);
   for(const dx of [-a,a])for(const dz of [-a,a]){
-   box(x+dx,top/2,z+dz,.30,top,.30,dark);
-   collider(v(x+dx,top/2,z+dz),v(.30,top,.30));
-   box(x+dx,.18,z+dz,.55,.36,.55,0x91806a);
+   supportPost(x+dx,z+dz,top,.30,.30,dark);
+   box(x+dx,terrainHeight(x+dx,z+dz)+.18,z+dz,.55,.36,.55,0x91806a);
   }
   collider(v(x,deck-.13,z),v(width,.26,width),true);box(x,deck-.13,z,width,.26,width,wood[2]);
   for(let i=0;i<9;i++)box(x-width/2+(i+.5)*width/9,deck+.015,z,width/9-.012,.03,width,wood[i%5]);
@@ -126,7 +131,7 @@ export function timberLayout(){
    const ox=nx*k*(width/2-.13),oz=nz*k*(width/2-.13);
    if(posts)for(const t of [.18,.52,.86]){
     const x=a.x+dx*t+ox,z=a.z+dz*t+oz,top=a.y+dy*t-.26;
-    if(top>.25){box(x,top/2,z,.24,top,.24,dark);collider(v(x,top/2,z),v(.24,top,.24));}
+    if(top>terrainHeight(x,z)+.20)supportPost(x,z,top,.24,.24,dark);
     box(x,a.y+dy*t+.43,z,.14,.86,.14,dark);
    }
    const rail=v((a.x+b.x)/2+ox,(a.y+b.y)/2+.82,(a.z+b.z)/2+oz);
@@ -169,14 +174,16 @@ export function timberLayout(){
   trapBox(beam.x,beam.y,beam.z,.22,.20,length,dark,pitch(angle));
   for(const t of [-2.62,-1.30,0,1.32,2.4]){
    const z=p.z+t*c-.32*sn,top=p.y-t*sn-.32*c;
-   if(top>.10){trapBox(p.x+x,top/2,z,.30,top,.34,dark);collider(logTrapPoint(v(p.x+x,top/2,z)),v(.30,top,.34),false,logTrapRotation(identity));}
+   if(top>.10){const at=logTrapPoint(v(p.x+x,0,z)),base=terrainHeight(at.x,at.z)-.05,h=top-base;if(h>.04){trapBox(p.x+x,base+h/2,z,.30,h,.34,dark);collider(logTrapPoint(v(p.x+x,base+h/2,z)),v(.30,h,.34),false,logTrapRotation(identity));}}
   }
  }
  // Landmark rock pile: central, layered silhouette with open lanes.
  const block=(p:V,size:V,color:number,walkable=false,q=identity)=>{collider(p,size,walkable,q);visual('box',p,size,color,q);};
  const rock=(x:number,z:number,w:number,h:number,d:number,angle=0)=>{
   const y=terrainHeight(x,z),p=v(x,y+h/2,z),size=v(w,h,d),q=yaw(angle);
-  collider(p,v(w*.82,h*.88,d*.82),false,q);visual('rock',p,size,0x92908a,q);
+  // Sink the fixed footprint slightly into the local terrain so there
+  // is no collision gap below rocks on sloping ground.
+  collider(v(x,y+h*.44-.035,z),v(w*.82,h*.88+.07,d*.82),false,q);visual('rock',p,size,0x92908a,q);
  };
  for(const [x,z,w,h,d,a] of [[-1.6,2.9,2.1,2.9,2.1,.2],[-2.5,3.7,1.7,1.45,1.9,-.3],[.1,3.6,2.1,2.2,1.9,.5],[-1.1,4.5,1.7,1.12,1.4,.2],[-.5,2.1,2.1,3.6,1.9,-.2],[1.2,4.3,1.5,1.25,1.4,.16],[.8,2.2,1.4,2.5,1.5,.4],[3.5,8.8,1.6,1.5,1.6,.3],[4.5,9.2,1.3,.9,1.3,-.25],[3.2,9.8,1.25,.65,1.2,.2],[6.4,6.4,1.3,.65,1.2,.5]])rock(x,z,w,h,d,a);
  // Natural cliff silhouettes wrap around the fort rather than forming
@@ -239,12 +246,13 @@ export function timberLayout(){
  // red supply canopy to the right, and an actual recessed mine mouth.
  const shed=LANDMARKS.workshop;
  for(const dx of [-1.9,1.9])for(const dz of [-1.45,1.45]){
-  block(v(shed.x+dx,1.35,shed.z+dz),v(.27,2.7,.27),dark);
+  supportPost(shed.x+dx,shed.z+dz,2.7,.27,.27,dark);
  }
  for(const dz of [-1.45,1.45])box(shed.x,2.62,shed.z+dz,4.15,.22,.25,dark);
  for(const side of [-1,1])box(shed.x,2.97,shed.z+side*.88,4.6,.20,2.02,roof,pitch(side*.39));
  // Back wall only: accessible from the yard.
- block(v(shed.x,1.25,shed.z-1.48),v(3.9,2.5,.15),wood[1]);
+ const shedBackY=Math.min(terrainHeight(shed.x-1.95,shed.z-1.48),terrainHeight(shed.x+1.95,shed.z-1.48),0)-.05;
+ block(v(shed.x,(2.5+shedBackY)/2,shed.z-1.48),v(3.9,2.5-shedBackY,.15),wood[1]);
  const logStack=(x:number,z:number,length:number,r:number)=>{
   const q={x:Math.SQRT1_2,y:0,z:0,w:Math.SQRT1_2};
   for(const [dx,h] of [[-2*r,r],[0,r],[2*r,r],[-r,r+Math.sqrt(3)*r],[r,r+Math.sqrt(3)*r]]){
@@ -256,7 +264,7 @@ export function timberLayout(){
  logStack(shed.x+.7,shed.z-.25,1.35,.22);
  logStack(-7.3,8.0,1.3,.22);
  const camp=LANDMARKS.camp;
- for(const dx of [-1.85,1.85])for(const dz of [-1.35,1.35])block(v(camp.x+dx,1.35,camp.z+dz),v(.18,2.7,.18),dark);
+ for(const dx of [-1.85,1.85])for(const dz of [-1.35,1.35])supportPost(camp.x+dx,camp.z+dz,2.7,.18,.18,dark);
  for(const side of [-1,1])box(camp.x,2.96,camp.z+side*.72,4.15,.10,1.62,0xa54e3e,pitch(side*.32));
  block(v(camp.x,.68,camp.z-.50),v(2.7,.16,.85),wood[2],true);
  for(const dx of [-1.1,1.1])for(const dz of [-.78,-.22])box(camp.x+dx,.30,camp.z+dz,.13,.60,.13,dark);
@@ -282,7 +290,7 @@ export function timberLayout(){
  visual('rock',minePoint(0,2.0,-3.0),v(4.5,4.0,2.4),0x92908a,mineQ);
  // Reference crane footprint only, no revived swing-ram or new trap.
  const crane=LANDMARKS.crane;
- block(v(crane.x,1.9,crane.z),v(.36,3.8,.36),dark);
+ supportPost(crane.x,crane.z,3.8,.36,.36,dark);
  box(crane.x+1.12,3.65,crane.z,2.6,.30,.34,wood[1]);
  box(crane.x+.65,2.85,crane.z,.18,1.7,.18,dark,{x:0,y:0,z:-.37,w:Math.sqrt(1-.37*.37)});
  box(crane.x+2.17,2.78,crane.z,.04,1.46,.04,0x927c58);
