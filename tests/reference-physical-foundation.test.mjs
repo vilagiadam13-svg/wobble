@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import {RagdollLab,v} from '../src/ragdoll.ts';
 import {TIMBER} from '../src/arena-layout.ts';
 import {REFERENCE_STUMPS,stumpBase} from '../src/reference-landmarks-detail.ts';
-import {terrainHeight,WATER_Y} from '../src/timber-terrain.ts';
+import {terrainHeight,WATER_Y,sceneryHeight,sceneryTerrainMeshData} from '../src/timber-terrain.ts';
 import {unitRockGeometry} from '../src/reference-rock.ts';
 import {makeReferenceGround} from '../src/reference-ground.ts';
 await RAPIER.init();
@@ -45,4 +45,20 @@ test('grass is one finite lightweight mesh with roots on dry terrain',()=>{
  const g=makeReferenceGround().getObjectByName('batched-grass');assert.ok(g.isMesh&&!g.castShadow);
  const a=g.geometry.getAttribute('position');assert.ok(a.count>1000&&a.count<=13500);
  for(let i=0;i<a.count;i+=3){const x=(a.getX(i)+a.getX(i+1))/2,z=(a.getZ(i)+a.getZ(i+1))/2,y=a.getY(i);assert.ok(Math.abs(y-terrainHeight(x,z)+.015)<.0001);assert.ok(y>WATER_Y+.05);}
+});
+
+test('scenery ring is visual only, continuous at the arena edge, and trees are rooted on its actual surface',()=>{
+ const group=makeReferenceGround(),m=group.getObjectByName('scenery-only-hills');assert.ok(m.isMesh&&!m.castShadow);
+ const data=sceneryTerrainMeshData();assert.ok(data.indices.length/3<18000);
+ group.updateMatrixWorld(true);
+ const ray=new THREE.Raycaster(),pines=TIMBER.decor.filter(d=>d.shape==='cylinder'&&(d.size.x===.42||d.size.x===.54)&&d.size.y>1.8);
+ assert.ok(pines.length>=110);
+ for(const p of pines){
+  assert.ok(Math.max(Math.abs(p.p.x),Math.abs(p.p.z))>20);
+  ray.set(new THREE.Vector3(p.p.x,30,p.p.z),new THREE.Vector3(0,-1,0));const h=ray.intersectObject(m)[0];assert.ok(h);
+  assert.ok(Math.abs(h.point.y-sceneryHeight(p.p.x,p.p.z))<.0001);
+  assert.ok(Math.abs(h.point.y-(p.p.y-p.size.y/2))<.0001);
+ }
+ for(let x=-20;x<=20;x+=.5){assert.ok(Math.abs(sceneryHeight(x,20.00001)-terrainHeight(x,20))<.001);assert.ok(Math.abs(sceneryHeight(x,-20.00001)-terrainHeight(x,-20))<.001);}
+ const l=new RagdollLab();try{l.reset('standing',42,true,'timber');assert.equal(l.staticColliders.length,TIMBER.blocks.length);assert.equal(l.ground.shapeType(),RAPIER.ShapeType.TriMesh);}finally{l.dispose();}
 });

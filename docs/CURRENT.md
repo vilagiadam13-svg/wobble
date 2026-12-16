@@ -1,7 +1,7 @@
 # Current checkpoint — start here
 
 Version: 0.9.15
-State: Timber physical foundation pass — candidate; reference reconstruction not yet complete
+State: Timber physical foundation pass — tested checkpoint; reference reconstruction not yet complete
 Updated: 2026-12-16
 
 ## Branch and deployment
@@ -28,13 +28,14 @@ Timber Fort is a reference-driven 40 x 40 m blockout, not finished art. Natural 
 
 ## Physical foundation audit (v0.9.15)
 - Newly tagged solid landmarks use the same visual pose and size for collision; stumps use cylinders, landmark rocks use matching convex hulls. Bridge posts/ropes, gallery rails, shed roof, crane stone, axe and waterwheel are physical. Small foliage, cloth and distant scenery are non-solid by design. Planar navigation ignores elevated rails and bridge rails to preserve crossing lanes; full elevated AI remains incomplete.
-- Ivy uses ray intersections on the rendered rock geometry. Grass is one static mesh, capped at 4,500 triangles, avoiding paths, water, structures and initial props. Yard height amplitude reduced while retaining shared render/collision triangles. No background hills yet.
-- Reference image inspected again. Remaining: actual same-camera render inspection, complete structure/prop clearance audit and exact landmark positions; not 100% complete. Browser performance not verified.
+- Ivy uses ray intersections on the rendered rock geometry. Grass is one static mesh, capped at 4,500 triangles, avoiding paths, water, structures and initial props. Yard height amplitude reduced while retaining shared render/collision triangles. One nonphysical scenery mesh (16,800 triangles) now replaces the flat surround, with an edge-matched height field, distant hills and 114 rooted pine trunks. The actual playable collider remains the 40 x 40 m slab.
+- Original reference reopened and compared against two actual Chromium renders at 16:9. Central and secondary rocks moved toward their projected reference anchors, camp shifted forward 1.2m, mine moved 1.2m right and .5m rearward, eastern creek bends forward and narrows, foreground fence follows the dry bank. Both existing physical bridges retained. 383 fixed landmark colliders, including 210 tagged solid shapes (some replace previous rough colliders), six physical stumps and 24 rope segments. Real heavy-body stump contact passed. Measured yard range .776 m, max axis slope .318, walking test reached z=-1.56 while balanced. All 171 tests, benchmark, TypeScript and Vite passed in the sandbox before adding the scenery-root regression. Matched-host simulation sample with ten Timber fighters: 7.262 -> 6.947 ms/tick; contact capture .733 -> .534 ms/tick. This single sample does not establish a general speedup or device FPS. Fixed collider snapshots cached per world to reduce overhead.
+- Remaining: workshop/primary bridge foreground alignment, redundant secondary crossing relative to the single visible reference bridge, detailed structure/prop overlap and grounding sweep, complete elevated navigation, final vegetation/art polish. A single perspective image cannot establish exact unseen geometry. No 100% completion claim and no intermediate owner review requested.
 
 ## Next action
-1. Owner opens v0.9.14 preview with 10 Wobblers in AI combat and reports FPS plus AI, Contacts, World, Post, Sync and Draw timings. If FPS remains low while simulation and CPU draw timings are low, profile GPU/browser rendering next.
+1. Continue the reference-driven physical reconstruction internally: align the shed and primary bridge, reconcile the extra crossing, inspect all remaining solid/cosmetic classifications and attachment/overlap issues against the actual rendered scene. Owner requested review only when foundation is complete.
 2. If a physics defect persists, reproduce and isolate it in a new `fix/` branch from `develop`; no further map changes yet.
-3. Only after movement is accepted, return to reference layout: compare same camera and resolution; prioritize creek/bridge arrangement, mine/waterfall location, overlapping structures and coherent terrain seating. See [Timber foundation](timber-foundation.md).
+3. Maintain performance regression coverage; if device FPS remains low, profile GPU/browser rendering separately. See [Timber foundation](timber-foundation.md).
 4. Keep final art, broader maps and multiplayer for later milestones.
 
 Architecture: [ARCHITECTURE.md](ARCHITECTURE.md). Workflow: [DEVELOPMENT.md](DEVELOPMENT.md). Historic implementation notes: [README](../README.md), [arena design](arena-design.md), [Timber foundation](timber-foundation.md). Earlier notes may describe superseded implementations.
