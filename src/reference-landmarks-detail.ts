@@ -1,7 +1,7 @@
 // Spatial placeholders for the smaller landmarks visible in the selected
 // Timber Fort reference. Deliberately simple, batched shapes, not final art.
 // Solid landmarks are explicitly tagged; small foliage, fabric and trim remain visual.
-import {WORKSHOP,CAMP,CRANE} from './reference-anchors.ts';
+import {WORKSHOP,CAMP,CRANE,CRANE_STONE_OFFSET} from './reference-anchors.ts';
 import {TIMBER_BUNDLES,timberRope} from './reference-timber.ts';
 import type {ArenaDecoration} from './arena-layout.ts';
 import type {V,Q} from './ragdoll.ts';
@@ -77,7 +77,7 @@ export function referenceSmallLandmarks():ArenaDecoration[]{
  box(ax-.06,ay+.10,az,.32,.23,.09,0x89949a,{x:0,y:0,z:-.27,w:Math.sqrt(1-.27*.27)});a[a.length-1].solid={tag:'axe-head',navIgnore:true};
  // Crane sling: rope cage around the existing suspended stone, still
  // visual only (not the removed swinging ram mechanic).
- const sx=CRANE.x+2.17,sz=CRANE.z;
+ const sx=CRANE.x+CRANE_STONE_OFFSET,sz=CRANE.z;
  for(const t of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
   const p=v(sx+Math.cos(t)*.49,1.86,sz+Math.sin(t)*.49);
   rod(v(sx,2.39,sz),p,.045,rope);rod(p,v(sx,1.34,sz),.045,rope);

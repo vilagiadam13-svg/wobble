@@ -1,7 +1,8 @@
 import type {V,Q} from './ragdoll.ts';
-import {WORKSHOP,CAMP,CRANE,RIGHT_STAIR_FOOT} from './reference-anchors.ts';
+import {WORKSHOP,CAMP,CRANE,RIGHT_STAIR_FOOT,CRANE_STONE_OFFSET} from './reference-anchors.ts';
 import {referenceSmallLandmarks} from './reference-landmarks-detail.ts';
 import {TIMBER_BUNDLES,timberCentres,timberPoint} from './reference-timber.ts';
+import {GALLERY_GRADES,gradeStart} from './reference-galleries.ts';
 import {rockIvy} from './reference-rock.ts';
 import {CROSSINGS,BRIDGE_WIDTH,creekCenter,terrainHeight,sceneryHeight} from './timber-terrain.ts';
 export type ArenaId='grid'|'timber';
@@ -103,7 +104,7 @@ export function timberLayout(){
  const junctions=[
   {x:-7.3,z:-12.1,half:3.35/2},{x:7.3,z:-12.1,half:3.35/2},
   {x:-17,z:2.1,half:2.65/2},{x:16.1,z:-3.9,half:2.65/2},
-  {x:-11,z:-9.6,half:1.45},{x:-15.5,z:-12.8,half:1.25},
+  {x:-11,z:-9.6,half:1.45},{x:-14.65,z:-10.6,half:1.35},{x:-15.5,z:-12.8,half:1.25},
   {x:-14,z:3.8,half:1.325},{x:11.9,z:-9.3,half:1.45},{x:15.7,z:-5.7,half:1.45}
  ];
  const exits=[{x:-7.3,z:-12.1,dx:-3.7,dz:2.5,w:2.65},
@@ -116,7 +117,7 @@ export function timberLayout(){
    // Move the corner support along the deck edge when it crowds a
    // diagonal gallery entrance. The roof remains supported at four points.
    const shift=x===-7.3&&dx<0&&dz>0?.55:x===-17&&dx>0&&dz>0?-.55:0;
-   const px=x+dx+shift,pz=z+dz;
+   const px=x+dx+shift,pz=z+dz+(x===16.1&&dx<0&&dz<0?.55:0);
    supportPost(px,pz,top,.30,.30,dark);
    box(px,terrainHeight(px,pz)+.18,pz,.55,.36,.55,0x91806a);
   }
@@ -151,7 +152,7 @@ export function timberLayout(){
  // Each path is specified by its actual deck top endpoints. Rotate slope
  // around local X, then yaw into the plan direction. No separate invisible
  // staircase: the blockout mesh and collision use the same transform.
- const gallery=(a:V,b:V,width:number,posts=true)=>{
+ const gallery=(a:V,b:V,width:number,posts=true,skipStartPost=false)=>{
   const dx=b.x-a.x,dz=b.z-a.z,run=Math.hypot(dx,dz),dy=b.y-a.y,len=Math.hypot(run,dy),angle=-Math.atan2(dy,run),heading=Math.atan2(dx,dz);
   const c=Math.cos(heading/2),s=Math.sin(heading/2),u=Math.sin(angle/2),w=Math.cos(angle/2);
   const q={x:c*u,y:s*w,z:-s*u,w:c*w},nx=dz/run,nz=-dx/run,normal=v(Math.sin(heading)*Math.sin(angle),Math.cos(angle),Math.cos(heading)*Math.sin(angle));
@@ -174,6 +175,7 @@ export function timberLayout(){
    let from=0,to=1;while(from<1&&!outside(from))from+=.01;while(to>0&&!outside(to))to-=.01;
    if(to-from<.04)continue;
    if(posts)for(const t of [from,(from+to)/2,to]){
+    if(skipStartPost&&t<.001)continue;
     const x=a.x+dx*t+ox,z=a.z+dz*t+oz,top=a.y+dy*t-.26/Math.cos(angle)+.035;
     if(top>terrainHeight(x,z)+.20)supportPost(x,z,top,.24,.24,dark);
     solidBox(x,a.y+dy*t+.43,z,.14,.86,.14,dark,'gallery-rail-post',identity,true);
@@ -190,20 +192,25 @@ export function timberLayout(){
  landing(-11,-9.6,3.25,2.9,3.0);
  gallery(v(-7.3,3.25,-12.1),v(-11,3.25,-9.6),2.65);
  gallery(v(-11,3.25,-9.6),v(-14.65,3.25,-10.6),2.65);
- gallery(v(-14.65,3.25,-10.6),v(-15.5,4.35,-12.8),2.5);
- landing(-15.5,-12.8,4.35,2.8,2.5);
+ landing(-14.65,-10.6,3.25,2.7,2.7);
+
+ landing(-15.5,-12.8,3.9,2.8,2.5);
  // Stair enters the yard diagonally, as in the reference, not along wall.
- gallery(v(-11,3.25,-9.6),v(-8.1,0,-3.4),2.45,true);
+
  landing(-14.0,3.8,2.7,2.65,2.65);
  gallery(v(-17.0,2.7,2.1),v(-14.0,2.7,3.8),2.25);
- gallery(v(-14.0,2.7,3.8),v(-10.6,0,5.5),2.1);
+
  // Right: long connected gallery from main tower to side lookout.
  landing(11.9,-9.3,3.25,2.9,3.0);
  gallery(v(7.3,3.25,-12.1),v(11.9,3.25,-9.3),2.65);
  gallery(v(11.9,3.25,-9.3),v(15.7,3.25,-5.7),2.65);
  landing(15.7,-5.7,3.25,2.9,2.9);
  gallery(v(15.7,3.25,-5.7),RIGHT_LOOKOUT,2.65);
- gallery(v(15.7,3.25,-5.7),v(RIGHT_STAIR_FOOT.x,0,RIGHT_STAIR_FOOT.z),2.35);
+ // At a high landing the old inclined deck began at its centre, so
+ // the level landing overhung the slope and created a drop. Extend
+ // the level surface to the overlap boundary, then begin the incline.
+ for(const g of GALLERY_GRADES){const start=gradeStart(g);gallery(g.high,start,g.width);gallery(start,g.low,g.width,true,true);}
+
  // Descend along the rear of the trap, outside its ramp and rolling lane.
  // Low timber ramp for the log trap: the released logs roll into the yard.
  const {angle,length,width,p}=LOG_TRAP;
@@ -337,10 +344,10 @@ export function timberLayout(){
  // Reference crane footprint only, no revived swing-ram or new trap.
  const crane=LANDMARKS.crane;
  supportPost(crane.x,crane.z,3.8,.36,.36,dark);
- solidBox(crane.x+1.12,3.65,crane.z,2.6,.30,.34,wood[1],'crane-beam',identity,true);
+ solidBox(crane.x+.92,3.65,crane.z,2.2,.30,.34,wood[1],'crane-beam',identity,true);
  solidBox(crane.x+.65,2.85,crane.z,.18,1.7,.18,dark,'crane-brace',{x:0,y:0,z:-.37,w:Math.sqrt(1-.37*.37)},true);
- box(crane.x+2.17,2.78,crane.z,.04,1.46,.04,0x927c58);
- visual('rock',v(crane.x+2.17,1.86,crane.z),v(.95,1.02,.93),0x92908a);decor[decor.length-1].solid={tag:'crane-stone',shape:'rock'};
+ box(crane.x+CRANE_STONE_OFFSET,2.78,crane.z,.04,1.46,.04,0x927c58);
+ visual('rock',v(crane.x+CRANE_STONE_OFFSET,1.86,crane.z),v(.95,1.02,.93),0x92908a);decor[decor.length-1].solid={tag:'crane-stone',shape:'rock'};
  // Forest backdrop with irregular depth, height and spacing. Trees beyond
  // the playable slab are scenery only; near silhouettes follow the terrain.
  let seed=8147;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
