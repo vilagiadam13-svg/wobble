@@ -55,7 +55,7 @@ export function yardVertexHeight(x:number,z:number){
  const edge=smooth((Math.max(Math.abs(x),Math.abs(z))-10)/9);
  const broad=.24*Math.sin(x*.31+z*.13)+.18*Math.sin(z*.39-x*.21)+.085*Math.sin(x*.73-z*.52);
  const outer=edge*(.34+.16*Math.sin(x*.36+z*.33));
- return mask*(broad+outer);
+ return .76*mask*(broad+outer);
 }
 const yardRows=BANK_START+20+1;
 const yardHeights=Array.from({length:yardRows},(_,j)=>xs.map(x=>yardVertexHeight(x,j-20)));
