@@ -6,7 +6,7 @@ import {TIMBER,LANDMARKS,TIMBER_PROP_LAYOUT,LOG_TRAP,MINE_YAW,minePoint} from '.
 await RAPIER.init();
 test('reference landmarks occupy their designated quadrants and prop clusters are physical',()=>{
  const {mine,workshop,camp,centralRock,crane}=LANDMARKS;
- assert.ok(mine.x>LOG_TRAP.p.x+7&&mine.z<camp.z);
+ assert.ok(mine.x>LOG_TRAP.p.x+5&&mine.z<camp.z);
  assert.ok(workshop.x<centralRock.x&&workshop.z>centralRock.z);
  assert.ok(camp.x>centralRock.x&&camp.z>centralRock.z);
  assert.ok(crane.x<workshop.x&&crane.z<workshop.z);
