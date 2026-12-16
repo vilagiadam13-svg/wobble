@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {TIMBER,LOG_TRAP,localLogCentres,logTrapPoint} from './arena-layout.ts';
-import {unitRockGeometry} from './reference-rock.ts';
+import {unitRockGeometry,unitConeGeometry} from './reference-rock.ts';
 export function makeTimberFort(){
  const group=new THREE.Group(),pieces:THREE.BufferGeometry[]=[];
  for(const d of TIMBER.decor){
   let g:THREE.BufferGeometry;
   if(d.shape==='box')g=new THREE.BoxGeometry(1,1,1);
-  else if(d.shape==='cone')g=new THREE.ConeGeometry(.5,1,d.size.x>3?4:6);
+  else if(d.shape==='cone')g=unitConeGeometry(d.size.x);
   else if(d.shape==='rock'){g=unitRockGeometry();}else g=new THREE.CylinderGeometry(.5,.5,1,7);
   if(g.index){const n=g.toNonIndexed();g.dispose();g=n;}
   g.scale(d.size.x,d.size.y,d.size.z);g.applyQuaternion(new THREE.Quaternion(d.q.x,d.q.y,d.q.z,d.q.w));g.translate(d.p.x,d.p.y,d.p.z);

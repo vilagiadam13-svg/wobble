@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
-import {RagdollLab,v} from '../src/ragdoll.ts';
+import {RagdollLab,v,rotate} from '../src/ragdoll.ts';
 import {TIMBER} from '../src/arena-layout.ts';
 import {REFERENCE_STUMPS,stumpBase} from '../src/reference-landmarks-detail.ts';
 import {terrainHeight,WATER_Y,sceneryHeight,sceneryTerrainMeshData} from '../src/timber-terrain.ts';
-import {unitRockGeometry} from '../src/reference-rock.ts';
+import {unitRockGeometry,unitConeGeometry} from '../src/reference-rock.ts';
 import {makeReferenceGround} from '../src/reference-ground.ts';
 await RAPIER.init();
 test('every tagged solid visual shares its actual collision pose and geometry',()=>{
@@ -15,7 +15,7 @@ test('every tagged solid visual shares its actual collision pose and geometry',(
  for(const d of TIMBER.decor.filter(d=>d.solid)){
   const i=TIMBER.blocks.findIndex(b=>b.tag===d.solid.tag&&b.p===d.p&&b.size===d.size&&b.q===d.q);
   assert.ok(i>=0,d.solid.tag);const c=l.staticColliders[i];assert.ok(c.parent().isFixed());
-  assert.equal(c.shapeType(),d.solid.shape==='cylinder'?RAPIER.ShapeType.Cylinder:d.solid.shape==='rock'?RAPIER.ShapeType.ConvexPolyhedron:RAPIER.ShapeType.Cuboid);
+  assert.equal(c.shapeType(),d.solid.shape==='cylinder'?RAPIER.ShapeType.Cylinder:(d.solid.shape==='rock'||d.solid.shape==='cone')?RAPIER.ShapeType.ConvexPolyhedron:RAPIER.ShapeType.Cuboid);
  }
  assert.equal(TIMBER.blocks.filter(b=>b.tag==='bridge-post').length,16);
  assert.equal(TIMBER.blocks.filter(b=>b.tag==='bridge-rope').length,24);
@@ -83,4 +83,37 @@ test('all initial supply crates and barrels settle without structural penetratio
  for(let i=0;i<240;i++)l.step();
  props.forEach((p,i)=>{const a=starts[i],b=p.body.translation();assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<.35,'unintended prop displacement');assert.ok(b.y>-.4,'prop sunk below the bank');});
  }finally{l.dispose();}
+});
+
+test('all substantial exposed mine stones and tower roofs have matching convex hulls',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing',42,true,'timber');
+ const solid=TIMBER.decor.filter(d=>['tower-roof','mine-side-rock','mine-roof-rock'].includes(d.solid?.tag));
+ assert.equal(solid.length,13);
+ for(const d of solid){
+  const i=TIMBER.blocks.findIndex(b=>b.p===d.p&&b.size===d.size&&b.q===d.q);
+  assert.ok(i>=0);const c=l.staticColliders[i];
+  const g=d.shape==='cone'?unitConeGeometry(d.size.x):unitRockGeometry();
+  const material=new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),m=new THREE.Mesh(g,material);
+  m.position.set(d.p.x,d.p.y,d.p.z);m.scale.set(d.size.x,d.size.y,d.size.z);m.quaternion.set(d.q.x,d.q.y,d.q.z,d.q.w);m.updateMatrixWorld(true);
+  for(const [u,w] of [[0,0],[.12,.08],[-.12,.06],[.06,-.12]]){
+   const origin=new THREE.Vector3(d.p.x+u*d.size.x,d.p.y+d.size.y+2,d.p.z+w*d.size.z),dir=new THREE.Vector3(0,-1,0);
+   const visible=new THREE.Raycaster(origin,dir).intersectObject(m,false)[0];assert.ok(visible);
+   const actual=c.castRay(new RAPIER.Ray(origin,dir),20,true);assert.ok(actual>=0);
+   assert.ok(Math.abs(actual-visible.distance)<.0002,JSON.stringify({tag:d.solid.tag,actual,visible:visible.distance}));
+  }
+  g.dispose();material.dispose();
+ }
+ }finally{l.dispose();}
+});
+
+test('every substantial gray rock touching the playable slab has a physical hull',()=>{
+ const g=unitRockGeometry(),a=g.getAttribute('position');
+ for(const d of TIMBER.decor){
+  if(d.shape!=='rock'||d.size.y<=.65||![0x92908a,0x858680].includes(d.color))continue;
+  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+  for(let i=0;i<a.count;i++){const q=rotate(v(a.getX(i)*d.size.x,a.getY(i)*d.size.y,a.getZ(i)*d.size.z),d.q);minX=Math.min(minX,d.p.x+q.x);maxX=Math.max(maxX,d.p.x+q.x);minZ=Math.min(minZ,d.p.z+q.z);maxZ=Math.max(maxZ,d.p.z+q.z);}
+  if(minX<20&&maxX>-20&&minZ<20&&maxZ>-20)assert.equal(d.solid?.shape,'rock',JSON.stringify(d.p));
+ }
+ g.dispose();
 });

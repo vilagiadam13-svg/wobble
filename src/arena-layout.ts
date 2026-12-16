@@ -6,8 +6,8 @@ import {GALLERY_GRADES,gradeStart} from './reference-galleries.ts';
 import {rockIvy} from './reference-rock.ts';
 import {CROSSINGS,BRIDGE_WIDTH,creekCenter,terrainHeight,sceneryHeight} from './timber-terrain.ts';
 export type ArenaId='grid'|'timber';
-export type ArenaBlock={p:V;size:V;q:Q;walkable:boolean;bridge?:boolean;shape?:'cylinder'|'rock';tag?:string;navIgnore?:boolean};
-export type ArenaDecoration={shape:'box'|'cylinder'|'cone'|'rock';p:V;size:V;q:Q;color:number;solid?:{shape?:'cylinder'|'rock';tag:string;navIgnore?:boolean;bridge?:boolean}};
+export type ArenaBlock={p:V;size:V;q:Q;walkable:boolean;bridge?:boolean;shape?:'cylinder'|'rock'|'cone';tag?:string;navIgnore?:boolean};
+export type ArenaDecoration={shape:'box'|'cylinder'|'cone'|'rock';p:V;size:V;q:Q;color:number;solid?:{shape?:'cylinder'|'rock'|'cone';tag:string;navIgnore?:boolean;bridge?:boolean}};
 const v=(x:number,y:number,z:number):V=>({x,y,z});
 const identity={x:0,y:0,z:0,w:1};
 const pitch=(a:number):Q=>({x:Math.sin(a/2),y:0,z:0,w:Math.cos(a/2)});
@@ -141,7 +141,7 @@ export function timberLayout(){
   const brace=Math.atan2(2*a,deck-.55),q1={x:0,y:0,z:Math.sin(brace/2),w:Math.cos(brace/2)},q2={...q1,z:-q1.z};
   for(const dz of [-a,a])for(const q of [q1,q2])solidBox(x,deck/2,z+dz,.17,Math.hypot(2*a,deck-.55),.18,wood[1],'tower-brace',q,true);
   solidBox(x,top,z,width+.46,.22,width+.46,dark,'tower-roof-base',identity,true);
-  visual('cone',v(x,top+.88,z),v((width+1)*Math.SQRT2,1.76,(width+1)*Math.SQRT2),roof,yaw(Math.PI/4));
+  visual('cone',v(x,top+.88,z),v((width+1)*Math.SQRT2,1.76,(width+1)*Math.SQRT2),roof,yaw(Math.PI/4));decor[decor.length-1].solid={tag:'tower-roof',shape:'cone',navIgnore:true};
   box(x,deck-.55,z+a+.20,.83,1.3,.06,0x416eb5);
   if(main){box(x,top+2.1,z,.075,.9,.075,dark);box(x+.40,top+2.4,z,.85,.35,.05,0x416eb5);}
  };
@@ -330,13 +330,13 @@ export function timberLayout(){
  for(const side of [-1,1]){
   const x=side*1.65;
   mineBox(x,1.7,0,.78,3.4,3.7,0x777e7a,true);
-  for(const z of [-1.3,.2,1.6])visual('rock',minePoint(x,1.55,z),v(1.05,3.6,1.8),0x92908a,yaw(MINE_YAW+side*.13));
+  for(const z of [-1.3,.2,1.6]){visual('rock',minePoint(x,1.55,z),v(1.05,3.6,1.8),0x92908a,yaw(MINE_YAW+side*.13));decor[decor.length-1].solid={tag:'mine-side-rock',shape:'rock'};}
   mineBox(side*1.28,1.48,1.9,.25,2.96,.32,dark,true);
   mineBox(side*1.32,1.95,2.10,.15,.22,.15,0xd49448);
  }
  mineBox(0,1.65,-1.85,3.1,3.3,.32,0x302a25,true);
  mineBox(0,3.24,0,4,.48,3.85,0x777e7a,true);
- for(const x of [-1.35,0,1.35])visual('rock',minePoint(x,3.66,-.15),v(1.65,1.1,3.7),0x92908a,yaw(MINE_YAW+x*.12));
+ for(const x of [-1.35,0,1.35]){visual('rock',minePoint(x,3.66,-.15),v(1.65,1.1,3.7),0x92908a,yaw(MINE_YAW+x*.12));decor[decor.length-1].solid={tag:'mine-roof-rock',shape:'rock',navIgnore:true};}
  mineBox(0,3.03,1.9,3.1,.28,.35,dark,true);
  // Cliff mass behind the recess, entirely outside the walk-in volume.
  const rearRock=minePoint(0,2.0,-3.0);rearRock.y=sceneryHeight(rearRock.x,rearRock.z)+1.88;

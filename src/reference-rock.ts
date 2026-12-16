@@ -4,8 +4,9 @@ import type {ArenaDecoration} from './arena-layout.ts';
 export function unitRockGeometry(){
  const g=new THREE.DodecahedronGeometry(1,0);g.computeBoundingBox();const s=g.boundingBox!.getSize(new THREE.Vector3());g.scale(1/s.x,1/s.y,1/s.z);return g;
 }
-export function rockHullVertices(size:{x:number;y:number;z:number}){
- const g=unitRockGeometry(),a=g.getAttribute('position'),out=new Float32Array(a.count*3);
+export function unitConeGeometry(width:number){return new THREE.ConeGeometry(.5,1,width>3?4:6);}
+export function rockHullVertices(size:{x:number;y:number;z:number},shape:'rock'|'cone'='rock'){
+ const g=shape==='cone'?unitConeGeometry(size.x):unitRockGeometry(),a=g.getAttribute('position'),out=new Float32Array(a.count*3);
  for(let i=0;i<a.count;i++){out[i*3]=a.getX(i)*size.x;out[i*3+1]=a.getY(i)*size.y;out[i*3+2]=a.getZ(i)*size.z;}
  g.dispose();return out;
 }
