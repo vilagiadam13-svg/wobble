@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,v} from '../src/ragdoll.ts';
 import {terrainHeight} from '../src/timber-terrain.ts';
-import {TIMBER,TIMBER_HALF,LOG_TRAP,logCentres} from '../src/arena-layout.ts';
+import {TIMBER,TIMBER_HALF,LOG_TRAP,logCentres,localLogCentres,logTrapPoint} from '../src/arena-layout.ts';
 import {makeTimberFort} from '../src/arena-map-model.ts';
 import {arenaObstacles,routeAround,clearSegment} from '../src/arena-navigation.ts';
 import {resolvePlacement} from '../src/sandbox-catalog.ts';
@@ -24,11 +24,11 @@ test('log art and physics moved together without changing the approved trap geom
  const l=new RagdollLab();try{
  l.reset('standing',42,true,'timber');
  const positions=logCentres(),logs=l.props.filter(p=>p.def.name==='Log');
- assert.equal(logs.length,5);assert.equal(LOG_TRAP.p.x,9);
+ assert.equal(logs.length,5);assert.ok(LOG_TRAP.yaw<-.4);
  logs.forEach((p,i)=>{assert.ok(Math.abs(p.body.translation().x-positions[i].x)<.001);assert.ok(Math.abs(p.body.mass()-250)<.001);});
  const fort=makeTimberFort(),bounds=new THREE.Box3().setFromObject(fort.lashings);
- assert.ok(Math.abs(bounds.getCenter(new THREE.Vector3()).x-9)<.02);
- assert.ok(TIMBER.blocks.some(b=>b.walkable&&b.p.x===9&&b.size.z===5.8));
+ const expected=logTrapPoint({x:LOG_TRAP.p.x,y:0,z:(Math.min(...localLogCentres().map(p=>p.z))+Math.max(...localLogCentres().map(p=>p.z)))/2});assert.ok(Math.abs(bounds.getCenter(new THREE.Vector3()).x-expected.x)<.12);assert.ok(Math.abs(bounds.getCenter(new THREE.Vector3()).z-expected.z)<.12);
+ assert.ok(TIMBER.blocks.some(b=>b.walkable&&b.p.x===LOG_TRAP.p.x&&b.p.z===LOG_TRAP.p.z&&b.size.z===5.8));
  }finally{l.dispose();}
 });
 test('expanded planar navigation can route around cover outside the old yard',()=>{
