@@ -19,7 +19,7 @@ git pull --ff-only origin develop
 git switch -c fix/short-description
 npm install
 ```
-Use Node 22. Inspect git status, log and diff first. Keep parallel AI changes in separate worktrees/branches; reconcile overlaps explicitly. No direct production writes. Do not use an old branch simply because its name matches the feature.
+Use Node 22. Inspect git status, log and diff first. Keep parallel AI changes in separate worktrees/branches; reconcile overlaps explicitly. No direct production writes. Do not use an old branch simply because its name matches the feature. For an active unmerged milestone, CURRENT and the backlog identify the existing PR and branch to resume; verify its remote head first.
 
 ## Validation loop
 1. Define one user-visible outcome, acceptance criteria, risk and non-goals. For bugs, capture the failing scenario with seed, arena, inputs, and relevant telemetry.
@@ -49,3 +49,6 @@ If a preview fails, leave the last verified review alias unchanged. Revert the n
 
 ## Handoff template
 Update CURRENT.md at each milestone with the actual base/review commit, changed subsystem, results, open defects, user feedback, and one concrete next step. For a nontrivial design decision, append the reason and consequences to DECISIONS.md. Historical commits remain the detailed audit trail; don't duplicate whole chat transcripts.
+
+## Approved task batches
+For long owner prompts, create a versioned numbered backlog with dependencies, acceptance criteria, risk and explicit approval gates. Ask the owner to approve scope before major unagreed design work; do not ask for routine implementation confirmations after approval. Execute and test individual tasks, keep evidence and exact commits alongside each item, and update the agent entry point/current handoff. Leave blocked tasks visible and continue independent approved work. A milestone closes only after all required tasks and release gates are satisfied.

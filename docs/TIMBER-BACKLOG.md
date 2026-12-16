@@ -12,8 +12,8 @@ Status: [x] verified for the stated scope; [ ] open; BLOCKED = approval or unava
 - [x] TF-05 — Gallery structural clearance: six level gallery corridors and four graded transitions, actual collider rays and capsule probes.
 - [x] TF-06 — Physical gait on all three yard ramps: six isolated ascent/descent routes, 181-test checkpoint c689c54. Planner was deliberately bypassed in this test.
 
-## Open — ordered execution
-- [ ] TF-07 — Elevation-aware AI routing. Acceptance: real controller with unmodified planner reaches all three ramps in both directions; cross-gallery routing exits and enters via connected portals; goals preserve height; no phantom fighting between floors; regressions and scaling benchmark pass. In progress.
+## Task queue — ordered execution
+- [x] TF-07 — Elevation-aware AI routing (9cee6ff). Six real ascent/descent routes, two disconnected-gallery routes via yard, floor-aware pursuit and no scripted hits across floors, 184/184 full regressions + sequential benchmark + TypeScript + Vite. Chromium click test selected actual y=3.25 deck and y=-.127 terrain; marker retained the clicked surface. Scope: static connected gallery graph and ground A*, not generalized navmesh or dynamic-obstacle detours on elevated decks. Full browser battle and device performance remain TF-11/12.
 - [ ] TF-08 — Foreground composition. BLOCKED: single-bridge study on art/foreground-preview needs explicit approval before removing a crossing. Preserve existing bridges meanwhile. Acceptance: same-camera render closer to original, shed/creek/bridge clearances and traversability.
 - [ ] TF-09 — Remaining reference alignment: compare landmark inventory and projected anchors (towers, gate, galleries, mine, rocks, crane, waterfall, camp, workshop, bridges, fence, paths, trees); correct small mismatches, log any deliberate deviation.
 - [ ] TF-10 — Complete solid/cosmetic classification and overlap sweep: each playable substantial object has appropriate collider; decor, fabric, distant scenery intentionally nonphysical; check support and penetrations, including intentionally joined pieces, with actual shape queries and visual inspection.

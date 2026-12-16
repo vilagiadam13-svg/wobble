@@ -1,7 +1,7 @@
 # Current checkpoint — start here
 
 Version: 0.9.15
-State: Timber physical foundation pass — tested checkpoint; reference reconstruction not yet complete
+State: Timber physical foundation — elevation routing checkpoint verified; reference reconstruction not yet complete
 Updated: 2026-12-16
 
 ## Branch and deployment
@@ -44,10 +44,10 @@ Timber Fort is a reference-driven 40 x 40 m blockout, not finished art. Natural 
 - Exact code checkpoint 1ab9a57: full sandbox build 179/179 tests, sequential performance benchmark, TypeScript and Vite passed. Chromium actual render captured at 16:9: [current checkpoint](previews/timber-physical-checkpoint.jpg). No browser FPS measured. The render still differs from the original in foreground composition; single-bridge study remains pending explicit approval. Stable review alias unchanged. Do not mark the foundation complete yet.
 
 ## Current task queue
-[Timber milestone backlog](TIMBER-BACKLOG.md) is the authoritative task list. Check acceptance evidence and remaining blockers there. c689c54: 181/181 tests and build passed; isolated physical ascent/descent on three ramps. Elevation-aware AI routing in progress; no review promotion.
+[Timber milestone backlog](TIMBER-BACKLOG.md) is the authoritative task list. TF-01–07 complete for their stated acceptance scope; TF-08 blocked on one-bridge design decision; TF-09 onward available for work. c689c54: 181 tests verified isolated physical gait. Latest code 9cee6ff: **184/184**, full build and sequential performance benchmark passed. Actual navigation exercises six ramp routes and two disconnected elevated platform routes. Browser manual goal selection verified y=3.25 deck and y=-.127 yard surface; marker follows selected height; no page errors. No review promotion.
 
 ## Next action
-1. Continue the reference-driven physical reconstruction internally: align the shed and primary bridge, reconcile the extra crossing, inspect all remaining solid/cosmetic classifications and attachment/overlap issues against the actual rendered scene. Owner requested review only when foundation is complete.
+1. Resume TF-09 landmark inventory and reference-anchor comparison; then TF-10 collision/grounding audit. TF-08 remains blocked until single-bridge composition is explicitly approved. Do not wait on it to execute independent safe tasks. Owner requested review only when foundation is complete.
 2. If a physics defect persists, reproduce and isolate it in a new `fix/` branch from `develop`; no further map changes yet.
 3. Maintain performance regression coverage; if device FPS remains low, profile GPU/browser rendering separately. See [Timber foundation](timber-foundation.md).
 4. Keep final art, broader maps and multiplayer for later milestones.
