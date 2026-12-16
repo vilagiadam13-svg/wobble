@@ -60,6 +60,9 @@ Timber Fort is a reference-driven 40 x 40 m blockout, not finished art. Natural 
 - Preview deployment READY dpl_CneCJojoiSJmA1JGuLqnbC5G3GFB, exact source 2e00a8a6b15c2a39a94e7264dba061e265ebbbb4. Foundation alias reassigned: https://wobble-warfare-foundation.vercel.app/ragdoll.html. Stable review unchanged.
 - Resume remaining foundation backlog after these hotfixes.
 
+## Editor input checkpoint
+- 1e81ebe: removed left-click placement branch; F confirms, touch uses explicit confirmation. Added camera-relative free-look, orbit and movement helpers in editor-camera.ts. Existing grab and weapon controls retained. Full sandbox 191/191 tests, sequential performance benchmark and TypeScript/Vite passed. Chromium desktop and touch Grid browser audit confirmed no spawn from click/tap, F and Place button spawn, left orbit and right free-look and WASD, Escape cancels. Real device and full Timber browser audit still pending. Preview deployment dpl_L4PDsMp3LBQFaNaix9kAKLewVGXv initiated; do not claim alias updated until READY and verified.
+
 ## Next action
 1. Resume TF-09 landmark inventory and reference-anchor comparison; then TF-10 collision/grounding audit. TF-08 remains blocked until single-bridge composition is explicitly approved. Do not wait on it to execute independent safe tasks. Owner requested review only when foundation is complete.
 2. If a physics defect persists, reproduce and isolate it in a new `fix/` branch from `develop`; no further map changes yet.
