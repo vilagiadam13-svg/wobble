@@ -50,6 +50,10 @@ Timber Fort is a reference-driven 40 x 40 m blockout, not finished art. Natural 
 - Full sandbox build verified on matching Git blobs: 186/186 tests, sequential performance benchmark, TypeScript and Vite. Added 13 convex hulls for exposed mine stones and tower roofs, with 52 actual render-vs-collider ray samples; large gray rock hull coverage regression. Mine entrance remains open. Ten-Wobbler Timber sequential sample: 7.563 ms/tick, navigation .074 ms/tick (not device FPS).
 - Reference reopened, actual Chromium screenshot and 16:9 anchor projections compared in [TIMBER-REFERENCE-AUDIT.md](TIMBER-REFERENCE-AUDIT.md). Central rock, gate, crane and ramp toe are close; workshop, main bridge, mine threshold and waterfall have remaining mismatches. TF-09 and TF-10 remain open; TF-08 design approval still pending. No preview promotion.
 
+## Intermediate owner-requested preview (2026-12-16)
+- Vercel READY: dpl_HdKBdJxodah1HFxjjzfTmiRMSv3R, exact source 62b769fb0f021eb2cbd80675897097616743f451. Separate preview https://wobble-warfare-foundation.vercel.app/ragdoll.html; deployment protection redirects unauthenticated requests to Vercel login. Existing stable review alias unchanged. No production promotion.
+- Local full suite 186/186 and Vercel build/benchmark successful. Headless Chromium mobile viewport 832x384: Timber canvas rendered, controls loaded, FFA toggle worked, no page errors; zero fighters in this smoke check, not a complete mobile battle test. Vercel runner 10-fighter sample 16.302 ms/tick, p95 25.677 ms; not comparable to local sample without matching environment. TF-11/12 remain open.
+
 ## Next action
 1. Resume TF-09 landmark inventory and reference-anchor comparison; then TF-10 collision/grounding audit. TF-08 remains blocked until single-bridge composition is explicitly approved. Do not wait on it to execute independent safe tasks. Owner requested review only when foundation is complete.
 2. If a physics defect persists, reproduce and isolate it in a new `fix/` branch from `develop`; no further map changes yet.
