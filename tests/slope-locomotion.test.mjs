@@ -34,7 +34,7 @@ for(const [degrees,axis,direction,seed,yaw] of [
    const start=-3*direction,finish=3*direction;
    const point=v(0,l.groundHeight(0,start),start);
    const id=l.addDummyAt(point,yaw,seed,'red'),c=new ActiveRagdollController(l,id);
-   let progress=0,stuck=0,maxStuck=0,balanced=0,steps=0;
+   let progress=0,stuck=0,maxStuck=0,balanced=0,steps=0,trace=[];
    for(let i=0;i<1200;i++){
     c.step({goal:v(0,0,finish),idle:true});l.step();steps++;
     const p=l.get('pelvis',id).body.translation();
@@ -42,9 +42,10 @@ for(const [degrees,axis,direction,seed,yaw] of [
     if(c.state==='balancing'&&c.tiltDegrees<40)balanced++;
     const depth=Math.max(...['left','right'].map(s=>penetration(l,l.get(s+' foot',id))));
     stuck=depth>.09?stuck+1:0;maxStuck=Math.max(stuck,maxStuck);
+    if(i%120===0)trace.push({t:i,p:[p.x,p.y,p.z].map(x=>+x.toFixed(2)),hip:+(p.y-l.groundHeight(p.x,p.z)).toFixed(2),feet:c.supportCount,walk:c.walking,speed:+c.walkSpeed.toFixed(2),swing:c.swingIndex,tilt:+c.tiltDegrees.toFixed(1),state:c.state,depth:+depth.toFixed(2)});
     if(progress>5.1)break;
    }
-   console.log('SLOPE_TRAVERSE',JSON.stringify({degrees,axis,direction,seed,progress,balanced,steps,maxStuck,state:c.state}));
+   console.log('SLOPE_TRAVERSE',JSON.stringify({degrees,axis,direction,seed,progress,balanced,steps,maxStuck,state:c.state,trace}));
    assert.ok(progress>4.8,'must cover most of a six metre path within 20 simulated seconds');
    assert.ok(balanced>steps*.60,'must remain upright for most of traversal');
    assert.ok(maxStuck<12,'no persistent shoe penetration');
@@ -69,7 +70,7 @@ test('real sandbox spawn path, production seed sequence, turning and AI fight on
    const p=ids.map(id=>l.get('pelvis',id).body.translation());
    closest=Math.min(closest,Math.hypot(p[0].x-p[1].x,p[0].z-p[1].z));
    for(let k=0;k<2;k++)travel[k]=Math.max(travel[k],Math.hypot(p[k].x-starts[k].x,p[k].z-starts[k].z));
-   if(m.hits>0&&travel.every(d=>d>1))break;
+   if(closest<2.1&&m.hits>0&&travel.every(d=>d>1))break;
   }
   console.log('SANDBOX_TERRAIN_BATTLE',JSON.stringify({travel,closest,hits:m.hits,physicalHits:m.physicalHits}));
   assert.ok(travel.every(d=>d>1));assert.ok(closest<2.1);assert.ok(m.hits>0||m.physicalHits>0);
