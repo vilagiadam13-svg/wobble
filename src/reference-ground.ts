@@ -35,7 +35,9 @@ export function makeReferenceGround(){
  const group=new THREE.Group(),data=yardMeshData(),g=new THREE.BufferGeometry();
  g.setAttribute('position',new THREE.BufferAttribute(data.vertices,3));g.setIndex(new THREE.BufferAttribute(data.indices,1));g.computeVertexNormals();paintGround(g);
  const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true});
- const yard=new THREE.Mesh(g,mat);yard.name='physical-yard-surface';yard.receiveShadow=true;yard.castShadow=true;group.add(yard);
+ const yard=new THREE.Mesh(g,mat);yard.name='physical-yard-surface';yard.receiveShadow=true;// The shallow terrain receives structure/character shadows but must not
+ // cast a low-resolution shadow onto its own triangles or the creek seam.
+ yard.castShadow=false;group.add(yard);
  // Distant forest floor is scenery only, below the playable terrain.
  const sd=sceneryTerrainMeshData(),sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(sd.vertices,3));sg.setIndex(new THREE.BufferAttribute(sd.indices,1));sg.computeVertexNormals();
  const scenery=new THREE.Mesh(sg,new THREE.MeshStandardMaterial({color:0x738a55,roughness:1,flatShading:true}));scenery.name='scenery-only-hills';scenery.receiveShadow=true;scenery.castShadow=false;group.add(scenery,makeReferenceGrass(pathDistance));

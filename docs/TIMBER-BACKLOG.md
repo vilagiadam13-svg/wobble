@@ -27,3 +27,7 @@ Status: [x] verified for the stated scope; [ ] open; BLOCKED = approval or unava
 3. Record completion evidence (commit, tests, render, benchmark) here; leave failed/unverified tasks open. Do not treat a temporary sandbox edit as a committed result.
 4. Save tested checkpoints to Git, update CURRENT.md, keep PR current; if a turn/session ends, resume from this backlog, not chat memory.
 5. For major new design decisions show an isolated preview before merging. Never change stable review deployment until release gates pass.
+
+## Owner-reported defects (v0.9.15)
+- [ ] TF-14 — Dragging beyond central Grid bounds in Timber. Root cause: MouseGrab clamped all arenas to ±10.5 m. Use arena-aware bounds and real surface picking, test props and limbs outside old bounds.
+- [ ] TF-15 — Large striped dark terrain patch on mobile. Disable shallow terrain self-shadow casting while retaining object shadows; verify real browser appearance. Device-specific result remains owner verification.
