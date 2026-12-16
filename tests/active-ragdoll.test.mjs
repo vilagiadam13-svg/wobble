@@ -146,3 +146,43 @@ test('FFA ready stance tracks torso-local hands during idle and pursuit',()=>run
   rightXRange:Math.max(...a.filter(s=>s.side==='right').map(s=>s.x))-Math.min(...a.filter(s=>s.side==='right').map(s=>s.x))};});
  console.log('READY_ARMS',JSON.stringify(rows));assert.ok(rows.every(r=>r.n>40));assert.ok(rows[0].p95<.20,'idle hands hold a consistent local pose');assert.ok(rows[1].p95<.30,'walking hands remain in controlled local pose');assert.ok(rows.every(r=>r.wrongSide===0),'hands must stay on their own side');assert.ok(rows.every(r=>r.lowHands>.95),'default hands stay beside hips, not raised in boxing guard');assert.ok(l.currentGap<.10);
 }));
+
+test('fall brace reacts to a descending tilt but not a stable stance, grab or KO',()=>run('standing',(l,c)=>{
+ const opts={brawlPose:'engaged'};
+ tick(l,c,60,opts);assert.equal(c.bracing,false);
+ const t=l.get('torso').body,h=l.get('left hand').body,p=t.translation();
+ t.setTranslation(v(p.x,1.3,p.z),true);
+ t.setRotation({x:0,y:0,z:Math.sin(Math.PI/5),w:Math.cos(Math.PI/5)},true);
+ t.setLinvel(v(1,-1.2,0),true);
+ const before=h.linvel();c.step(opts);
+ assert.equal(c.bracing,true);
+ const after=h.linvel();assert.ok(Math.hypot(after.x-before.x,after.y-before.y,after.z-before.z)>.05);
+ c.step({...opts,grabbed:true});assert.equal(c.bracing,false);
+ c.goLimp();c.step(opts);assert.equal(c.bracing,false);
+}));
+
+test('grounded shove triggers a physical catch step; grabbing cancels it',()=>run('standing',(l,c)=>{
+ tick(l,c,120);
+ for(const p of l.parts)p.body.applyImpulse(v(p.body.mass()*2.8,0,0),true);
+ c.step();
+ assert.equal(c.catchingStep,true);assert.equal(c.walking,true);
+ let steps=0;
+ for(let k=0;k<24;k++){l.step();c.step();if(c.swingIndex>=0)steps++;}
+ console.log('CATCH_STEP',JSON.stringify({steps,...metrics(l,c)}));
+ assert.ok(steps>0,'a real swing phase must occur');
+ c.step({grabbed:true});assert.equal(c.catchingStep,false);assert.equal(c.walking,false);
+}));
+test('airborne fighter does not start a swing-foot target without stance support',()=>run('standing',(l,c)=>{
+ tick(l,c,120);
+ for(const p of l.parts){const q=p.body.translation();p.body.setTranslation(v(q.x,q.y+3,q.z),true);}
+ l.step();
+ const p=l.get('pelvis').body.translation();
+ for(let k=0;k<10;k++){c.step({goal:v(p.x,0,p.z+5)});assert.equal(c.swingIndex,-1);assert.equal(c.stepFoot,null);l.step();}
+}));
+
+test('player can lift the complete active ragdoll by one hand',()=>run('standing',(l,c)=>{
+ tick(l,c,120);const hand=l.get('right hand'),g=new MouseGrab(),p=hand.body.translation();g.begin(hand,p);g.move(v(p.x,4,p.z));
+ let highest=0,footHeight=0;for(let i=0;i<180;i++){g.step();tick(l,c,1,{grabbedPart:hand});highest=Math.max(highest,l.get('pelvis').body.translation().y);footHeight=Math.max(footHeight,Math.min(l.get('left foot').body.translation().y,l.get('right foot').body.translation().y));}
+ console.log('PLAYER_LIFT',JSON.stringify({highest,footHeight,gap:l.currentGap}));assert.ok(highest>2.2);assert.ok(footHeight>.45);assert.ok(l.currentGap<.15);
+ g.release();
+}));

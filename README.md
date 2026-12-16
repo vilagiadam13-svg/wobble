@@ -1,4 +1,11 @@
 # Wobble Warfare — Physics Labs
+
+**Start here: [current checkpoint](docs/CURRENT.md) · [developer workflow](docs/DEVELOPMENT.md) · [architecture map](docs/ARCHITECTURE.md) · [agent instructions](AGENTS.md).**
+
+The current integration line is `develop`; `main` is reserved for owner-approved releases. The live review URL and verified gameplay SHA are recorded in CURRENT.md. Use Node 22, `npm install`, `npm run dev`, `npm run test:terrain` for focused terrain regression, and `npm run build` for the full gate.
+
+The notes below are historical and may describe superseded versions. The current checkpoint and actual source take precedence.
+
 v0.3.0 active-ragdoll prototype. Install Node 22, run npm install, npm run dev; npm run build runs tests and type checking. Physics Lab and Ragdoll Lab are separate pages. Six passive dummies maximum, same world, 90 rigid bodies and 84 joints. Drag limbs/joints, shift drag pans, empty drag orbits, WASD/QE camera movement. Mouse spring stops at the floor with shape-dependent clearance. Fixed seeds reproduce starting perturbations, not every possible interactive trajectory. Shadows opt-in. The original archive is retained as historical data; source files are authoritative. Git integration must be verified separately. No active balance, walking or combat yet.
 
 
@@ -61,3 +68,45 @@ Ranged melee spacing with retreat at close range, consecutive aimed ticks before
 
 ## v0.5.6 — Crowd Pop
 Confirmed Spring Fist hits trigger one radial splash pulse (1.85m radius, falloff damage and launch), stronger direct launch and shorter recoil on the shooter. Thunder Bat reacts with a cross-body guard; an actual held-bat contact takes priority over simultaneous body damage, cancels the glove shot without arcade damage or launch and triggers CLANG! rather than BANG! Physical rail retraction gets a short damped bounce, with visual squash/stretch and roll. No changes to normal or electric damage values.
+
+
+## v0.5.7 preview — Full-arm Thunder swing
+Shoulder-centred physical swing targets for upper arm, forearm and hand, with reciprocal torso reactions and secondary bat orientation assist. Fall-bracing reflex for unoccupied hands in combat. Preview UI version is explicit. No changes to electrical damage or recharge.
+
+
+## v0.5.8 preview — Stable Thunder grip
+Three-axis grip orientation servo with axial roll damping, revised carry pose, weapon-distance approach/retreat band, close-range windup cancellation and coordinated grounded body turn during windup/release. Barrel-only hit rules and real collision remain unchanged.
+
+
+## v0.5.9 preview — Spring Fist mark and Thunder handling
+Centred, flattened X-shaped glove bandage on the striking face. Thunder Bat mass reduced below 1 kg, rotational damping lowered, and the strike phase now uses the dedicated full-power orientation servo with stronger upper-arm, forearm and hand drive. Barrel-only contact and existing electrical damage/recharge rules are unchanged.
+
+
+## v0.6.0 preview — Physics sandbox
+Collision damage uses actual contact impulses and pre-solver closing velocity, independently of AI intent. Toggle Auto fight without resetting; toggle Collision damage independently. Grab a body or weapon with the mouse, Q/E to roll, R/T to tilt, F to fire a held Spring Fist, G to detach a held weapon. Detached Thunder Bat discharges on a physical barrel hit; same weapon recharge applies. The existing AI damage path is deduplicated against physical impacts per victim per tick. No standalone weapon spawning yet; spawn an armed unit and detach its weapon.
+
+
+## v0.6.2 preview — Interactive Sandbox
+Thunder uses a stiff neutral wrist with a single ±12° hinge and a forward-angled fixed grip; the swing moves through the arm, while retaining the four-second recharge. Player grab uses a whole-rig mass allowance so limbs can lift the complete character. Add independent bat/fist, crate, barrel, or heavy block from Sandbox objects; loose weapons use the same manual controls (Q/E roll, R/T tilt, F fire). Props are actual dynamic colliders, including collision damage, and all objects reset with the arena. Maximum 24 props and 12 independently spawned weapons. Obstacle pathfinding and combat sounds are not included yet.
+
+
+## v0.6.3 preview — Arena Workshop
+Original low-poly wood-and-iron barrel, braced plank crate and bevelled stone block, with shared mesh geometry and matching existing physics envelopes. Bat mouse control uses centre-of-mass translation and inertia-aware orientation control; Q/E and R/T still rotate it. Bat mass is 0.96 kg. Prop-aware ground navigation uses short cached grid detours for both combat and manual goals; no teleportation. Spring Fist and the powerful ragdoll grab remain unchanged.
+
+
+## v0.7.0 preview — Sandbox Editor
+Select an entity from the XP-style catalog; F or click places it at the ground cursor, Q/E rotates, Escape cancels. Green/red ghost and footprint indicate availability. Build a scene while paused, then Run. F still fires held Spring Fists outside placement mode. Configuration auto-saves under the existing localStorage key and can be exported/imported as a versioned JSON file. Use the same review hostname across releases to preserve browser-local settings; deployment-specific URLs have isolated storage.
+
+Accidental injury now uses normal contact effective mass (including rotational inertia), relative closing speed, and measured impulse work. Body-zone energy thresholds filter low-energy steps and bumps. Weapon-specific electrical and spring effects still require actual collisions. The existing intent-based combat scoring path is retained for compatibility; the ordinary damage calculation is an arcade calibration, not a medical model.
+
+
+## v0.7.1 preview — Team Battles
+Choose Red or Blue above the entity catalog to assign new Wobblers. Team color affects skin, clothing, health bars and living counts; AI selects and defends against opponents only. Actual incidental body, weapon and Spring Fist area contacts can still harm allies. Neutral objects are not assigned to a team. Team selection is saved using the same config key and export format. Limits: 32 Wobblers, 64 props and 32 loose weapons; high fighter slots share a collision membership bit but use exact weapon-owner filtering through Rapier contact hooks. The existing stable review hostname is retained. Performance at maximum population depends on device.
+
+
+## v0.7.2 preview — Combat Mobility
+Thunder chamber shortened to 160 ms with a committed release that is not reset by transient range and yaw changes. Walking foot targets are shorter, with rounded shoe visuals, original stable colliders and bounded combat sole stabilization. Navigation includes fallen ragdoll footprints; a small grounded hop can assist a nearby low corpse crossing. Player possession is deferred in favor of combat and arena development.
+
+
+## v0.7.3 preview — Weapon Scavenging
+Unarmed AI chooses a nearby, settled dropped or loose weapon if its nearest opponent is sufficiently far away. Claims prevent multiple bots chasing the same weapon. It approaches, crouches, reaches, aligns and attaches the existing rigid body, retaining charge and identity. Enemy proximity cancels scavenging. Weapons from removed defeated fighters persist when loose slots are available. No player possession or new arena geometry yet.

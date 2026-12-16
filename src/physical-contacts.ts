@@ -1,0 +1,120 @@
+import type RAPIER from '@dimforge/rapier3d-compat';
+import {add,sub,mul,v,rotate,inv,mulQ,type V,type RagdollLab,type Part} from './ragdoll.ts';
+import type {ThunderBat} from './thunder-bat.ts';
+import type {SpringFist} from './spring-fist.ts';
+const dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z;
+const cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
+// Normal effective mass includes the leverage of the contact relative to COM.
+function inverseMassAt(body:RAPIER.RigidBody|null,offset:V,normal:V){
+ if(!body||body.isFixed())return 0;
+ const frame=mulQ(body.rotation(),body.principalInertiaLocalFrame()),r=rotate(cross(offset,normal),inv(frame)),I=body.principalInertia();
+ return 1/body.mass()+(I.x>1e-8?r.x*r.x/I.x:0)+(I.y>1e-8?r.y*r.y/I.y:0)+(I.z>1e-8?r.z*r.z/I.z:0);
+}
+type ObjectInfo={collider:RAPIER.Collider;body:RAPIER.RigidBody|null;part?:Part;bat?:ThunderBat;fist?:SpringFist;barrel?:boolean;glove?:boolean;pos:V;com:V;vel:V;omega:V;rot:{x:number;y:number;z:number;w:number}};
+export type PhysicalImpact={part:Part;impulse:number;speed:number;direction:V;damage:number;bat?:ThunderBat;fist?:SpringFist;key:string};
+// E = 1/2 mu v_n²; also cap by actual solver work J*v_n/2.
+// Limb contacts tolerate considerably more energy than head/torso contacts.
+// Values are arcade injury calibration, not medical injury thresholds.
+export function collisionDamage(impulse:number,speed:number,zone:string,effectiveMass=Infinity){
+ if(!Number.isFinite(impulse)||!Number.isFinite(speed)||speed<3.2||impulse<2)return 0;
+ const energy=Math.min(.5*effectiveMass*speed*speed,.5*impulse*speed);
+ const threshold=zone==='head'?10:zone==='torso'?12:zone==='pelvis'?15:zone.endsWith('foot')||zone.endsWith('hand')?22:18;
+ const excess=Math.max(0,energy-threshold);
+ return Math.min(42,Math.pow(excess,.85)*.65);
+}
+// Massive objects transfer load into the connected rig, rather than only
+// into the isolated contacted limb. Calibrate high-energy hits above the
+// normal 42 HP ceiling; no special trap kill switch or proximity damage.
+export function heavyImpactDamage(impulse:number,speed:number,zone:string,sourceMass:number,rigMass:number){
+ if(!Number.isFinite(impulse)||!Number.isFinite(speed)||speed<2.2||impulse<3||rigMass<=0||sourceMass<rigMass*1.5)return 0;
+ const ratio=sourceMass/rigMass,mu=sourceMass*rigMass/(sourceMass+rigMass);
+ const energy=Math.min(.5*mu*speed*speed,.5*impulse*speed);
+ const threshold=zone==='head'||zone==='torso'?18:zone==='pelvis'?24:35;
+ // Additional load is bounded by the mass ratio, with diminishing returns.
+ return Math.min(100,Math.max(0,energy-threshold)*Math.min(1.65,.65+.35*Math.sqrt(ratio)));
+}
+export class PhysicalContacts{
+ private entries=new Map<number,ObjectInfo>();
+ private cooling=new Map<string,number>();private tick=0;
+ private groundMotion=new Map<number,{down:number;torsoDown:number;upright:number}>();
+ capture(lab:RagdollLab){
+  this.tick++;for(const [k,t] of this.cooling)if(t<=this.tick)this.cooling.delete(k);
+  this.entries.clear();this.groundMotion.clear();
+  for(const [i,parts] of lab.units.entries()){const pelvis=parts.get('pelvis'),torso=parts.get('torso');if(pelvis&&torso)this.groundMotion.set(i,{down:-pelvis.body.linvel().y,torsoDown:-torso.body.linvel().y,upright:rotate(v(0,1,0),torso.body.rotation()).y});}
+  const addEntry=(collider:RAPIER.Collider,body:RAPIER.RigidBody|null,extra:Partial<ObjectInfo>={})=>{
+   this.entries.set(collider.handle,{collider,body,pos:collider.translation(),com:body?.worldCom()??collider.translation(),vel:body?.linvel()??v(0,0,0),omega:body?.angvel()??v(0,0,0),rot:collider.rotation(),...extra});
+  };
+  if(lab.ground)addEntry(lab.ground,null);
+  if(lab.terrain)addEntry(lab.terrain,null);
+  for(const collider of lab.staticColliders)addEntry(collider,collider.parent());
+  for(const p of lab.parts)if(!lab.sinkingUnits.has(p.unit))addEntry(p.collider,p.body,{part:p});
+  for(const p of lab.props)for(const c of p.colliders??[p.collider])addEntry(c,p.body);
+  for(const w of lab.weapons.values()){addEntry(w.collider,w.body,{bat:w,barrel:true});addEntry(w.handleCollider,w.body);}
+  for(const w of lab.fists.values()){addEntry(w.housingCollider,w.body);addEntry(w.collider,w.glove,{fist:w,glove:true});}
+ }
+ read(lab:RagdollLab):PhysicalImpact[]{
+  const results:PhysicalImpact[]=[];
+  const floorHits=new Map<number,{work:number;impulse:number;speed:number;part:Part;direction:V;key:string}>();
+  for(const a of this.entries.values()){
+   if(!a.part)continue;
+   lab.world.contactPairsWith(a.collider,col=>{
+    const b=this.entries.get(col.handle);if(!b||a.body===b.body)return;
+    // Internal rig contacts are joint/pose corrections, not external impacts.
+    if(b.part?.unit===a.part!.unit)return;
+    if(!b.body){
+     const motion=this.groundMotion.get(a.part!.unit);if(!motion)return;
+     // A fast-moving foot during active balance is not a falling body.
+     // Use descent of the central mass, or a tumbling upper body, as well.
+     const fall=motion.down>2.6||motion.torsoDown>2.6&&motion.upright<.72;
+     if(!fall||a.vel.y> -3.2)return;
+    }
+    if(b.bat?.joint&&b.bat.owner===a.part!.unit||b.fist?.joint&&b.fist.owner===a.part!.unit)return;
+    const source=b.part?'unit:'+b.part.unit:b.bat?'bat:'+b.bat.owner:b.fist?'fist:'+b.fist.owner:'object:'+b.collider.handle;
+    const key=a.part!.unit+'/'+source;if(this.cooling.has(key))return;
+    let impulse=0,speed=0,effectiveMass=0,direction=v(0,1,0);
+    lab.world.contactPair(a.collider,b.collider,(m,flipped)=>{
+     const n=m.normal(),normal=flipped?mul(n,-1):n;
+     for(let k=0;k<m.numContacts();k++){
+      const j=Math.max(0,m.contactImpulse(k));if(j<=0)continue;impulse+=j;
+      // Use the pre-solver velocities, including rotational tip velocity.
+      const pa=m.localContactPoint1(k),pb=m.localContactPoint2(k);
+      const la=flipped?pb:pa,lb=flipped?pa:pb;
+      const pointA=la?add(a.pos,rotate(la,a.rot)):a.pos;
+      const pointB=lb?add(b.pos,rotate(lb,b.rot)):b.pos;
+      const va=add(a.vel,cross(a.omega,sub(pointA,a.com))),vb=add(b.vel,cross(b.omega,sub(pointB,b.com)));
+      const rel=sub(va,vb),closing=Math.max(0,dot(rel,normal));
+      if(closing>speed){speed=closing;direction=mul(normal,-1);const inverse=inverseMassAt(a.body,sub(pointA,a.com),normal)+inverseMassAt(b.body,sub(pointB,b.com),normal);effectiveMass=inverse>0?1/inverse:0;}
+     }
+    });
+    if(!b.body){
+     speed=Math.min(speed,Math.max(0,-a.vel.y));
+     // A landing loads the connected body through multiple contacts. Sum the
+     // measured normal work instead of treating each foot as an isolated body.
+     if(speed>=3.2&&impulse>=1){const i=a.part!.unit,work=.5*impulse*speed,old=floorHits.get(i);
+      if(old){old.work+=work;old.impulse+=impulse;if(speed>old.speed){old.speed=speed;old.part=a.part!;old.direction=direction;}}
+      else floorHits.set(i,{work,impulse,speed,part:a.part!,direction,key});
+     }return;
+    }
+    // A linked rig has additional effective inertia at impact which the single
+    // rigid-body estimate cannot see. For hard external impacts use solver
+    // work as an upper bound and allow a fraction of that coupled mass.
+    const coupled=Math.max(effectiveMass, .25*(a.body?.mass()??0));
+    let damage=collisionDamage(impulse,speed,a.part!.def.name,coupled);
+    if(b.body?.isDynamic()&&!b.part&&!b.bat&&!b.fist&&b.body.mass()>100){
+     const rigMass=[...lab.units[a.part!.unit].values()].reduce((sum,p)=>sum+p.body.mass(),0);
+     damage=Math.max(damage,heavyImpactDamage(impulse,speed,a.part!.def.name,b.body.mass(),rigMass));
+    }
+    const electric=b.barrel&&b.bat?.charged&&impulse>=.65&&speed>=.8;
+    const spring=b.glove&&b.fist?.wasOutgoing&&!b.fist.hit&&impulse>=1&&speed>=2.2;
+    if(damage>0||electric||spring)results.push({part:a.part!,impulse,speed,direction,damage,bat:b.barrel?b.bat:undefined,fist:b.glove?b.fist:undefined,key});
+   });
+  }
+  for(const [i,h] of floorHits){const rig=lab.units[i],mass=[...rig.values()].reduce((sum,p)=>sum+p.body.mass(),0),motion=this.groundMotion.get(i)!;
+   const down=Math.max(motion.down,motion.upright<.72?motion.torsoDown:0),energy=Math.min(h.work,.5*mass*down*down);
+   const damage=Math.min(42,Math.pow(Math.max(0,energy-10),.85)*.65);
+   if(damage>0)results.push({part:h.part,impulse:h.impulse,speed:h.speed,direction:h.direction,damage,key:h.key});
+  }
+  return results;
+ }
+ consume(key:string){this.cooling.set(key,this.tick+12);}
+}

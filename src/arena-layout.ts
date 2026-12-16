@@ -1,0 +1,347 @@
+import type {V,Q} from './ragdoll.ts';
+import {WORKSHOP,CAMP,CRANE,RIGHT_STAIR_FOOT} from './reference-anchors.ts';
+import {referenceSmallLandmarks} from './reference-landmarks-detail.ts';
+import {CROSSINGS,BRIDGE_WIDTH,creekCenter,terrainHeight} from './timber-terrain.ts';
+export type ArenaId='grid'|'timber';
+export type ArenaBlock={p:V;size:V;q:Q;walkable:boolean;bridge?:boolean};
+export type ArenaDecoration={shape:'box'|'cylinder'|'cone'|'rock';p:V;size:V;q:Q;color:number};
+const v=(x:number,y:number,z:number):V=>({x,y,z});
+const identity={x:0,y:0,z:0,w:1};
+const pitch=(a:number):Q=>({x:Math.sin(a/2),y:0,z:0,w:Math.cos(a/2)});
+const yaw=(a:number):Q=>({x:0,y:Math.sin(a/2),z:0,w:Math.cos(a/2)});
+export const TIMBER_HALF=20;
+export const arenaHalf=(arena:ArenaId)=>arena==='timber'?TIMBER_HALF:12;
+export const LOG_TRAP={angle:.60,length:5.8,width:3.85,p:v(10.65,1.80,.65),yaw:-30*Math.PI/180,stackOffset:-1.64,radius:.39,logLength:3.30,mass:250};
+// Close-packed triangular stack in ramp coordinates. Upper logs sit in
+// the valleys of the lower row, with a small solver clearance.
+export function logTrapPoint(point:V):V{
+ const {p,yaw:a}=LOG_TRAP,c=Math.cos(a),s=Math.sin(a),x=point.x-p.x,z=point.z-p.z;
+ return v(p.x+x*c+z*s,point.y,p.z-x*s+z*c);
+}
+export function logTrapRotation(q:Q):Q{
+ const s=Math.sin(LOG_TRAP.yaw/2),c=Math.cos(LOG_TRAP.yaw/2);
+ return {x:c*q.x+s*q.z,y:c*q.y+s*q.w,z:c*q.z-s*q.x,w:c*q.w-s*q.y};
+}
+export function localLogCentres(){
+ const {angle,p,radius}=LOG_TRAP,c=Math.cos(angle),s=Math.sin(angle),spacing=2*radius+.008;
+ return [[-spacing,0],[0,0],[spacing,0],[-spacing/2,spacing*Math.sqrt(3)/2],[spacing/2,spacing*Math.sqrt(3)/2]].map(([t,h])=>{
+  const n=.12+radius+h,u=t+LOG_TRAP.stackOffset;return v(p.x,p.y-u*s+n*c,p.z+u*c+n*s);
+ });
+}
+export function logCentres(){return localLogCentres().map(logTrapPoint);}
+// Spatial anchors read from the selected reference's composition; ground
+// coordinates are estimates, not an inverse reconstruction of its camera.
+export const LANDMARKS={
+ centralRock:v(-.4,0,3.0),smallRock:v(3.9,0,9.0),
+ workshop:v(WORKSHOP.x,0,WORKSHOP.z),camp:v(CAMP.x,0,CAMP.z),
+ mine:v(17.5,0,.3),crane:v(CRANE.x,0,CRANE.z)
+};
+// The entrance local +Z axis points diagonally inward toward the yard.
+export const MINE_YAW=-55*Math.PI/180;
+export const RIGHT_LOOKOUT=v(16.1,3.25,-3.9);
+export function minePoint(x:number,y:number,z:number):V{
+ const m=LANDMARKS.mine,c=Math.cos(MINE_YAW),s=Math.sin(MINE_YAW);
+ return v(m.x+x*c+z*s,m.y+y,m.z-x*s+z*c);
+}
+export const TIMBER_PROP_LAYOUT:{kind:'crate'|'barrel';x:number;z:number;yaw:number;level?:number}[]=[
+ {kind:'crate',x:-8.6,z:2.1,yaw:-.18},
+ {kind:'crate',x:-2.7,z:-9.1,yaw:.12},{kind:'crate',x:-2.7,z:-9.1,yaw:.12,level:1},
+ {kind:'crate',x:4.7,z:-5.5,yaw:.20},{kind:'crate',x:5.6,z:-5.9,yaw:-.12},
+ {kind:'crate',x:-3.1,z:5.4,yaw:.12},{kind:'crate',x:-4.8,z:9.6,yaw:.27},
+ {kind:'crate',x:8.5,z:10.0,yaw:.22},
+ {kind:'crate',x:14.5,z:11.2,yaw:-.16},
+ {kind:'crate',x:15.2,z:7.8,yaw:.12},{kind:'crate',x:15.2,z:7.8,yaw:.12,level:1},
+ {kind:'crate',x:15.6,z:11.6,yaw:-.14},{kind:'crate',x:16.8,z:4.9,yaw:.15},
+ {kind:'barrel',x:-13.5,z:-6.9,yaw:0},{kind:'barrel',x:3.9,z:-6.2,yaw:0},
+ {kind:'barrel',x:6.4,z:-5.6,yaw:0},{kind:'barrel',x:-3.8,z:4.6,yaw:0},
+ {kind:'barrel',x:2.6,z:4.0,yaw:0},{kind:'barrel',x:5.8,z:9.4,yaw:0},
+ {kind:'barrel',x:9.4,z:8.5,yaw:0},{kind:'barrel',x:17.2,z:3.85,yaw:0},{kind:'barrel',x:WORKSHOP.x-2.7,z:WORKSHOP.z+.6,yaw:0}
+];
+export function timberLayout(){
+ const blocks:ArenaBlock[]=[],decor:ArenaDecoration[]=[];
+ const wood=[0x94613a,0xa57346,0xb58150,0x885738,0xc18d58],dark=0x60412b,roof=0x75462f;
+ const visual=(shape:ArenaDecoration['shape'],p:V,size:V,color:number,q=identity)=>decor.push({shape,p,size,color,q});
+ const box=(x:number,y:number,z:number,w:number,h:number,d:number,c:number,q=identity)=>visual('box',v(x,y,z),v(w,h,d),c,q);
+ const collider=(p:V,size:V,walkable=false,q=identity)=>blocks.push({p,size,q,walkable});
+ // Keep decks, roofs and rails level. Extend each supporting post down
+ // into the local surface, with a small embedded footing.
+ const supportPost=(x:number,z:number,top:number,w:number,d:number,color:number)=>{
+  const base=Math.min(top-.05,terrainHeight(x,z)-.06),h=top-base,p=v(x,base+h/2,z),size=v(w,h,d);
+  collider(p,size);visual('box',p,size,color);
+ };
+ // Reference silhouette: the gate sits between two dominant towers;
+ // the palisade bends outward and forward on either side of the clearing.
+ const wallPoints=[[-17.5,-.4],[-17.8,-4.8],[-14.5,-11.2],[-8,-14],[-2.65,-14],[2.65,-14],[8,-14],[14.5,-11.2],[17.8,-4.8],[17.6,-3.0]];
+ const segment=(ax:number,az:number,bx:number,bz:number,y:number,h:number,w:number,color:number,physical=true,walkable=false)=>{
+  const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz),q=yaw(Math.atan2(dx,dz)),p=v((ax+bx)/2,y,(az+bz)/2),size=v(w,h,len);
+  if(physical)collider(p,size,walkable,q);visual('box',p,size,color,q);
+ };
+ for(let i=1;i<wallPoints.length;i++){
+  const [ax,az]=wallPoints[i-1],[bx,bz]=wallPoints[i];if(ax===-2.65&&bx===2.65)continue;const len=Math.hypot(bx-ax,bz-az),n=Math.ceil(len/.58),q=yaw(Math.atan2(bx-ax,bz-az));
+  const mid=v((ax+bx)/2,1.52,(az+bz)/2);
+  collider(mid,v(.55,3.04,len+.12),false,q);
+  for(let k=0;k<n;k++){
+   const t=(k+.5)/n,x=ax+(bx-ax)*t,z=az+(bz-az)*t,h=2.85+.11*Math.sin((k+i*9)*2.1);
+   visual('cylinder',v(x,h/2,z),v(.63,h,.63),wood[(i+k)%5]);
+   visual('cone',v(x,h+.30,z),v(.64,.60,.64),0xc79962);
+  }
+  for(const y of [.64,2.1])segment(ax,az,bx,bz,y,.21,.76,dark,false);
+ }
+ // Main gate fills the actual opening in the wall, not a second wall overlay.
+ collider(v(0,1.7,-13.55),v(5.3,3.4,.36));
+ for(let i=0;i<13;i++)box(-2.4+i*.4,1.70,-13.55,.38,3.4,.22,wood[(i+2)%5]);
+ for(const x of [-2.7,2.7]){box(x,2,-13.48,.46,4,.65,dark);box(x,4.05,-13.48,.65,.25,.78,wood[4]);box(x,2.8,-13.05,.62,1.3,.07,0x426db0);}
+ box(0,3.73,-13.48,6.1,.48,.60,dark);
+ for(const y of [.62,2.8])box(0,y,-13.38,4.9,.25,.23,dark);
+ const tower=(x:number,z:number,deck:number,width:number,main:boolean)=>{
+  const a=width/2-.23,top=deck+(main?2.45:2.05);
+  for(const dx of [-a,a])for(const dz of [-a,a]){
+   supportPost(x+dx,z+dz,top,.30,.30,dark);
+   box(x+dx,terrainHeight(x+dx,z+dz)+.18,z+dz,.55,.36,.55,0x91806a);
+  }
+  collider(v(x,deck-.13,z),v(width,.26,width),true);box(x,deck-.13,z,width,.26,width,wood[2]);
+  for(let i=0;i<9;i++)box(x-width/2+(i+.5)*width/9,deck+.015,z,width/9-.012,.03,width,wood[i%5]);
+  for(const y of [deck+.44,deck+1.02]){
+   box(x,y,z+a,width,.12,.15,dark);box(x,y,z-a,width,.12,.15,dark);
+   for(const dx of [-a,a])box(x+dx,y,z,.15,.12,width,dark);
+  }
+  // X-braces on the lower frame, to establish the open timber silhouette.
+  const brace=Math.atan2(2*a,deck-.55),q1={x:0,y:0,z:Math.sin(brace/2),w:Math.cos(brace/2)},q2={...q1,z:-q1.z};
+  for(const dz of [-a,a])for(const q of [q1,q2])box(x,deck/2,z+dz,.17,Math.hypot(2*a,deck-.55),.18,wood[1],q);
+  box(x,top,z,width+.46,.22,width+.46,dark);
+  visual('cone',v(x,top+.88,z),v((width+1)*Math.SQRT2,1.76,(width+1)*Math.SQRT2),roof,yaw(Math.PI/4));
+  box(x,deck-.55,z+a+.20,.83,1.3,.06,0x416eb5);
+  if(main){box(x,top+2.1,z,.075,.9,.075,dark);box(x+.40,top+2.4,z,.85,.35,.05,0x416eb5);}
+ };
+ // Reference asymmetry: two rear gate towers, an isolated foreground
+ // left lookout and a right lookout terminating the long raised gallery.
+ tower(-7.3,-12.1,3.25,3.35,true);tower(7.3,-12.1,3.25,3.35,true);
+ tower(-17.0,2.1,2.7,2.65,false);tower(RIGHT_LOOKOUT.x,RIGHT_LOOKOUT.z,RIGHT_LOOKOUT.y,2.65,false);
+ // Each path is specified by its actual deck top endpoints. Rotate slope
+ // around local X, then yaw into the plan direction. No separate invisible
+ // staircase: the blockout mesh and collision use the same transform.
+ const gallery=(a:V,b:V,width:number,posts=true)=>{
+  const dx=b.x-a.x,dz=b.z-a.z,run=Math.hypot(dx,dz),dy=b.y-a.y,len=Math.hypot(run,dy),angle=-Math.atan2(dy,run),heading=Math.atan2(dx,dz);
+  const c=Math.cos(heading/2),s=Math.sin(heading/2),u=Math.sin(angle/2),w=Math.cos(angle/2);
+  const q={x:c*u,y:s*w,z:-s*u,w:c*w},nx=dz/run,nz=-dx/run,normal=v(Math.sin(heading)*Math.sin(angle),Math.cos(angle),Math.cos(heading)*Math.sin(angle));
+  const p=v((a.x+b.x)/2-normal.x*.13,(a.y+b.y)/2-normal.y*.13,(a.z+b.z)/2-normal.z*.13);
+  const size=v(width,.26,len);collider(p,size,true,q);visual('box',p,size,wood[2],q);
+  const n=Math.ceil(len/.31);
+  for(let i=0;i<n;i++){const t=(i+.5)/n;box(a.x+dx*t+normal.x*.016,a.y+dy*t+normal.y*.016,a.z+dz*t+normal.z*.016,width,.032,len/n-.008,wood[i%5],q);}
+  for(const k of [-1,1]){
+   const ox=nx*k*(width/2-.13),oz=nz*k*(width/2-.13);
+   if(posts)for(const t of [.18,.52,.86]){
+    const x=a.x+dx*t+ox,z=a.z+dz*t+oz,top=a.y+dy*t-.26;
+    if(top>terrainHeight(x,z)+.20)supportPost(x,z,top,.24,.24,dark);
+    box(x,a.y+dy*t+.43,z,.14,.86,.14,dark);
+   }
+   const rail=v((a.x+b.x)/2+ox,(a.y+b.y)/2+.82,(a.z+b.z)/2+oz);
+   visual('box',rail,v(.14,.12,len),dark,q);
+  }
+ };
+ const landing=(x:number,z:number,y:number,w:number,d:number)=>{
+  collider(v(x,y-.13,z),v(w,.26,d),true);box(x,y-.13,z,w,.26,d,wood[2]);
+ };
+ // Left: main tower -> inward stair landing -> rising gallery toward
+ // the rear-left cliff. The foreground lookout has its own short deck.
+ landing(-11,-9.6,3.25,2.9,3.0);
+ gallery(v(-7.3,3.25,-12.1),v(-11,3.25,-9.6),2.65);
+ gallery(v(-11,3.25,-9.6),v(-14.65,3.25,-10.6),2.65);
+ gallery(v(-14.65,3.25,-10.6),v(-15.5,4.35,-12.8),2.5);
+ landing(-15.5,-12.8,4.35,2.8,2.5);
+ // Stair enters the yard diagonally, as in the reference, not along wall.
+ gallery(v(-11,3.25,-9.6),v(-8.1,0,-3.4),2.45,true);
+ landing(-14.0,3.8,2.7,2.65,2.65);
+ gallery(v(-17.0,2.7,2.1),v(-14.0,2.7,3.8),2.25);
+ gallery(v(-14.0,2.7,3.8),v(-10.6,0,5.5),2.1);
+ // Right: long connected gallery from main tower to side lookout.
+ landing(11.9,-9.3,3.25,2.9,3.0);
+ gallery(v(7.3,3.25,-12.1),v(11.9,3.25,-9.3),2.65);
+ gallery(v(11.9,3.25,-9.3),v(15.7,3.25,-5.7),2.65);
+ landing(15.7,-5.7,3.25,2.9,2.9);
+ gallery(v(15.7,3.25,-5.7),RIGHT_LOOKOUT,2.65);
+ gallery(v(15.7,3.25,-5.7),v(RIGHT_STAIR_FOOT.x,0,RIGHT_STAIR_FOOT.z),2.35);
+ // Descend along the rear of the trap, outside its ramp and rolling lane.
+ // Low timber ramp for the log trap: the released logs roll into the yard.
+ const {angle,length,width,p}=LOG_TRAP;
+ const ramp={p,size:v(width,.24,length),q:logTrapRotation(pitch(angle)),walkable:true};
+ const trapBox=(x:number,y:number,z:number,w:number,h:number,d:number,color:number,q=identity)=>visual('box',logTrapPoint(v(x,y,z)),v(w,h,d),color,logTrapRotation(q));
+ blocks.push(ramp);
+ for(let i=0;i<23;i++){const z=(i-11)*length/23;trapBox(p.x,p.y-Math.sin(angle)*z,p.z+Math.cos(angle)*z,width,.24,length/23-.002,wood[i%5],pitch(angle));}
+ // Continuous underside beams and posts meet the actual inclined underside.
+ const c=Math.cos(angle),sn=Math.sin(angle);
+ for(const x of [-1.56,1.56]){
+  const beam=v(p.x+x,p.y-.22*c,p.z-.22*sn);
+  trapBox(beam.x,beam.y,beam.z,.22,.20,length,dark,pitch(angle));
+  for(const t of [-2.62,-1.30,0,1.32,2.4]){
+   const z=p.z+t*c-.32*sn,top=p.y-t*sn-.32*c;
+   if(top>.10){const at=logTrapPoint(v(p.x+x,0,z)),base=terrainHeight(at.x,at.z)-.05,h=top-base;if(h>.04){trapBox(p.x+x,base+h/2,z,.30,h,.34,dark);collider(logTrapPoint(v(p.x+x,base+h/2,z)),v(.30,h,.34),false,logTrapRotation(identity));}}
+  }
+ }
+ // Landmark rock pile: central, layered silhouette with open lanes.
+ const block=(p:V,size:V,color:number,walkable=false,q=identity)=>{collider(p,size,walkable,q);visual('box',p,size,color,q);};
+ const rock=(x:number,z:number,w:number,h:number,d:number,angle=0)=>{
+  const y=terrainHeight(x,z),p=v(x,y+h/2,z),size=v(w,h,d),q=yaw(angle);
+  // Sink the fixed footprint slightly into the local terrain so there
+  // is no collision gap below rocks on sloping ground.
+  collider(v(x,y+h*.44-.035,z),v(w*.82,h*.88+.07,d*.82),false,q);visual('rock',p,size,0x92908a,q);
+ };
+ for(const [x,z,w,h,d,a] of [[-1.6,2.9,2.1,2.9,2.1,.2],[-2.5,3.7,1.7,1.45,1.9,-.3],[.1,3.6,2.1,2.2,1.9,.5],[-1.1,4.5,1.7,1.12,1.4,.2],[-.5,2.1,2.1,3.6,1.9,-.2],[1.2,4.3,1.5,1.25,1.4,.16],[.8,2.2,1.4,2.5,1.5,.4],[3.5,8.8,1.6,1.5,1.6,.3],[4.5,9.2,1.3,.9,1.3,-.25],[3.2,9.8,1.25,.65,1.2,.2],[6.4,6.4,1.3,.65,1.2,.5]])rock(x,z,w,h,d,a);
+ // Natural cliff silhouettes wrap around the fort rather than forming
+ // a second rectangular wall. They also reserve future mine/waterfall art.
+ for(const [x,z,w,h,d,a] of [[-18,-10,3.8,5.3,4,.2],[-16.5,-14,4.1,6.2,4,-.3],[-12.8,-17.5,4.3,4.6,3,.3],[16.9,-13,4,5.3,4,-.1],[18.4,-8.5,2.7,4.5,4,.2],[-18.4,9.3,3.2,3.3,2.8,.1],[-18.8,12.5,2.1,2.5,2.7,.1],[18,18,3.8,2.6,3,.3],[-17.7,18.1,3.4,2.1,3,-.4]])rock(x,z,w,h,d,a);
+ // Reference creek source: a raised rock shelf at the left edge, water
+ // descending toward the bend beside the shed. Placeholder volumes only.
+ const falls={x:-19.1,z:creekCenter(-19.1),top:2.55};
+ // Side rock shoulders leave the water face visibly open.
+ for(const [x,z,w,h,d,r] of [[-19.35,8.5,2.4,3.8,2.5,.1],[-19.4,13.8,2.3,2.8,2.0,-.18],[-18.7,9.4,1.3,2.4,1.4,.4]])rock(x,z,w,h,d,r);
+ const waterColor=0x70adb7;
+ box(-19.45,falls.top-.08,falls.z,1.05,.16,2.4,waterColor);
+ // Vertical sheet oriented across the creek, bottom reaches the pool.
+ box(-18.95,(falls.top-.34)/2,falls.z,.075,falls.top+.34,2.25,waterColor);
+ // Waterwheel stands beside the left face. Its axle and support are
+ // reserved geometry; no motor, fluid simulation or new trap in this pass.
+ const wheel=v(-18.55,1.52,falls.z-1.42),wheelQ=pitch(Math.PI/2);
+ visual('cylinder',wheel,v(2.35,.48,2.35),wood[1],wheelQ);
+ visual('cylinder',v(wheel.x,wheel.y,wheel.z+.26),v(1.76,.045,1.76),dark,wheelQ);
+ visual('cylinder',v(wheel.x,wheel.y,wheel.z+.30),v(.41,.70,.41),wood[2],wheelQ);
+ for(let i=0;i<8;i++){
+  const t=i*Math.PI/4,q={x:0,y:0,z:Math.sin(t/2),w:Math.cos(t/2)};
+  box(wheel.x-.56*Math.sin(t),wheel.y+.56*Math.cos(t),wheel.z+.30,.17,1.03,.095,wood[2],q);
+  box(wheel.x-1.12*Math.sin(t),wheel.y+1.12*Math.cos(t),wheel.z,.40,.16,.68,wood[2],q);
+ }
+ box(wheel.x-1.34,.9,wheel.z,.28,1.8,.32,dark);
+ box(wheel.x+1.34,.9,wheel.z,.28,1.8,.32,dark);
+ // Shore boulders define bends without closing the existing crossings.
+ for(const [x,z,w,h,d,r] of [[-16.5,15.2,1.3,.85,1.1,.3],[-13.8,16.9,1.0,.62,.9,-.2],[-7.0,17.5,1.1,.70,1.0,.2],[-4.7,13.2,1.05,.6,.95,-.2],[-.6,17.6,.9,.54,.8,.2],[10.8,14.4,1.1,.65,1.1,.4],[13.2,19.15,1.5,.85,1.0,-.3]])rock(x,z,w,h,d,r);
+ // Physical bridge decks span the cut channel. Small smooth approaches
+ // meet flat banks. The underside is open; no invisible solid river fill.
+ for(const x of CROSSINGS){
+  const bridge=(p:V,size:V,q=identity)=>{
+   blocks.push({p,size,q,walkable:true,bridge:true});visual('box',p,size,wood[1],q);
+  };
+  bridge(v(x,-.025,15),v(BRIDGE_WIDTH,.21,5.2));
+  for(let i=0;i<20;i++)box(x,.086,12.53+i*.26,BRIDGE_WIDTH,.012,.25,wood[i%5]);
+  const a=Math.atan2(.08,.75),len=Math.hypot(.08,.75);
+  for(const z of [12.025,17.975])bridge(v(x,-.06,z),v(BRIDGE_WIDTH,.20,len),pitch(z<15?-a:a));
+  for(const dx of [-1.4,1.4])box(x+dx,-.20,15,.20,.16,5.3,dark);
+ }
+ // The curved low foreground fence closes the visual composition rather
+ // than outlining the full square slab. Breaks retain both bridge exits
+ // and the southern approach. Terrain-relative posts and rails.
+ const fence=(pts:number[][])=>{
+  for(let i=0;i<pts.length;i++){
+   const [x,z]=pts[i],y=terrainHeight(x,z);
+   block(v(x,y+.58,z),v(.20,1.16,.20),dark);
+   if(i===0)continue;
+   const [ax,az]=pts[i-1],ay=terrainHeight(ax,az),dx=x-ax,dz=z-az,run=Math.hypot(dx,dz),dy=y-ay,len=Math.hypot(run,dy);
+   const heading=Math.atan2(dx,dz),angle=-Math.atan2(dy,run),c=Math.cos(heading/2),sn=Math.sin(heading/2),u=Math.sin(angle/2),w=Math.cos(angle/2);
+   const q={x:c*u,y:sn*w,z:-sn*u,w:c*w};
+   for(const h of [.30,.77]){const p=v((ax+x)/2,(ay+y)/2+h,(az+z)/2),size=v(.14,.16,len);collider(p,size,false,q);visual('box',p,size,wood[1],q);}
+  }
+ };
+ fence([[-18.2,16.9],[-16.5,18.1],[-14.5,18.85],[-12.6,19.3]]);
+ fence([[-7.4,19.4],[-5.3,19.5],[-3.1,19.55],[-.3,19.5]]);
+ fence([[9.7,19.55],[11.8,19.35],[13.9,18.9],[16.0,19.1],[18.0,17.7]]);
+ // Reference foreground: open wood shed with gabled roof and stored logs,
+ // red supply canopy to the right, and an actual recessed mine mouth.
+ const shed=LANDMARKS.workshop;
+ for(const dx of [-1.9,1.9])for(const dz of [-1.45,1.45]){
+  supportPost(shed.x+dx,shed.z+dz,2.7,.27,.27,dark);
+ }
+ for(const dz of [-1.45,1.45])box(shed.x,2.62,shed.z+dz,4.15,.22,.25,dark);
+ for(const side of [-1,1])box(shed.x,2.97,shed.z+side*.88,4.6,.20,2.02,roof,pitch(side*.39));
+ // Back wall only: accessible from the yard.
+ const shedBackY=Math.min(terrainHeight(shed.x-1.95,shed.z-1.48),terrainHeight(shed.x+1.95,shed.z-1.48),0)-.05;
+ block(v(shed.x,(2.5+shedBackY)/2,shed.z-1.48),v(3.9,2.5-shedBackY,.15),wood[1]);
+ const logStack=(x:number,z:number,length:number,r:number)=>{
+  const q={x:Math.SQRT1_2,y:0,z:0,w:Math.SQRT1_2};
+  for(const [dx,h] of [[-2*r,r],[0,r],[2*r,r],[-r,r+Math.sqrt(3)*r],[r,r+Math.sqrt(3)*r]]){
+   visual('cylinder',v(x+dx,h+terrainHeight(x,z),z),v(r*2,length,r*2),wood[1],q);
+   visual('cylinder',v(x+dx,h+terrainHeight(x,z),z+length/2+.006),v(r*1.82,.012,r*1.82),0xd6b17c,q);
+  }
+  collider(v(x,terrainHeight(x,z)+r*1.35,z),v(r*6,r*2.7,length));
+ };
+ logStack(shed.x+.7,shed.z-.25,1.35,.22);
+ logStack(-5.9,7.3,1.3,.22);
+ const camp=LANDMARKS.camp;
+ for(const dx of [-1.85,1.85])for(const dz of [-1.35,1.35])supportPost(camp.x+dx,camp.z+dz,2.7,.18,.18,dark);
+ for(const side of [-1,1])box(camp.x,2.96,camp.z+side*.72,4.15,.10,1.62,0xa54e3e,pitch(side*.32));
+ block(v(camp.x,.68,camp.z-.50),v(2.7,.16,.85),wood[2],true);
+ for(const dx of [-1.1,1.1])for(const dz of [-.78,-.22])box(camp.x+dx,.30,camp.z+dz,.13,.60,.13,dark);
+ // Reference mine: yaw the complete entrance, including its physical
+ // side/back walls, roof, trim and markers. Local +Z faces the yard.
+ const mineQ=yaw(MINE_YAW);
+ const mineBox=(x:number,y:number,z:number,w:number,h:number,d:number,color:number,physical=false)=>{
+  const p=minePoint(x,y,z),size=v(w,h,d);
+  if(physical)collider(p,size,false,mineQ);visual('box',p,size,color,mineQ);
+ };
+ for(const side of [-1,1]){
+  const x=side*1.65;
+  mineBox(x,1.7,0,.78,3.4,3.7,0x777e7a,true);
+  for(const z of [-1.3,.2,1.6])visual('rock',minePoint(x,1.55,z),v(1.05,3.6,1.8),0x92908a,yaw(MINE_YAW+side*.13));
+  mineBox(side*1.28,1.48,1.9,.25,2.96,.32,dark);
+  mineBox(side*1.32,1.95,2.10,.15,.22,.15,0xd49448);
+ }
+ mineBox(0,1.65,-1.85,3.1,3.3,.32,0x302a25,true);
+ mineBox(0,3.24,0,4,.48,3.85,0x777e7a,true);
+ for(const x of [-1.35,0,1.35])visual('rock',minePoint(x,3.66,-.15),v(1.65,1.1,3.7),0x92908a,yaw(MINE_YAW+x*.12));
+ mineBox(0,3.03,1.9,3.1,.28,.35,dark);
+ // Cliff mass behind the recess, entirely outside the walk-in volume.
+ visual('rock',minePoint(0,2.0,-3.0),v(4.5,4.0,2.4),0x92908a,mineQ);
+ // Reference crane footprint only, no revived swing-ram or new trap.
+ const crane=LANDMARKS.crane;
+ supportPost(crane.x,crane.z,3.8,.36,.36,dark);
+ box(crane.x+1.12,3.65,crane.z,2.6,.30,.34,wood[1]);
+ box(crane.x+.65,2.85,crane.z,.18,1.7,.18,dark,{x:0,y:0,z:-.37,w:Math.sqrt(1-.37*.37)});
+ box(crane.x+2.17,2.78,crane.z,.04,1.46,.04,0x927c58);
+ visual('rock',v(crane.x+2.17,1.86,crane.z),v(.95,1.02,.93),0x92908a);
+ // Forest backdrop with irregular depth, height and spacing. Trees beyond
+ // the playable slab are scenery only; near silhouettes follow the terrain.
+ let seed=8147;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ for(let i=0;i<105;i++){
+  const side=i<35?-1:i<70?1:0,j=i%35;
+  const x=side?side*(19.5+rand()*8): -26+j*1.53+(rand()-.5)*1.6;
+  const z=side?-22+j*1.22+(rand()-.5)*1.8:-18.5-rand()*8;
+  const y=Math.abs(x)>20||Math.abs(z)>20?-1.25:terrainHeight(x,z),h=4.4+rand()*3.2,r=2.0+rand()*1.25;
+  visual('cylinder',v(x,y+h*.23,z),v(.42,h*.46,.42),dark);
+  for(let k=0;k<3;k++)visual('cone',v(x,y+h*(.43+k*.23),z),v(r*(1-k*.19),h*.58,r*(1-k*.19)),[0x4d713e,0x658449,0x7e9856][k],yaw(rand()*6.28));
+ }
+ // Foreground and rear cliff groups frame the map in depth, without
+ // introducing new collision obstacles in the approved battle lanes.
+ for(const [x,z,w,h,d,r] of [[-21,-11,5.8,7.2,5.1,.3],[-17,-19.8,4.6,6.6,4.2,-.25],[-9,-21.5,5.6,4.5,4.5,.2],[13,-20.3,5.1,6.1,4.1,.3],[20,-13.7,4.8,6.8,4.6,-.2],[21.4,6.6,4.6,5.1,5.8,.15],[-21.8,18.2,5.6,3.7,4.6,.2],[20.7,20.2,4.7,3.5,4.3,-.25],[-13.8,22.0,5.4,2.4,3.7,.1]]){
+  visual('rock',v(x,-1.25+h/2,z),v(w,h,d),0x858680,yaw(r));
+ }
+ // Pine silhouettes at the front corners are the reference's framing
+ // elements. Keep the centre of the review camera unobstructed.
+ for(const [x,z,h,r] of [[-22.1,19.5,8.0,3.9],[-19.9,23.1,6.8,3.4],[-15.7,24.5,5.4,2.7],[21.1,18.9,8.2,4.0],[19.9,23.3,7.3,3.5],[15.9,24.4,5.0,2.8]]){
+  const y=-1.25;
+  visual('cylinder',v(x,y+h*.23,z),v(.54,h*.46,.54),dark);
+  for(let k=0;k<3;k++)visual('cone',v(x,y+h*(.43+k*.23),z),v(r*(1-k*.19),h*.58,r*(1-k*.19)),[0x4d713e,0x658449,0x7e9856][k],yaw(rand()*6.28));
+ }
+ // Low vegetation footprint markers, not final foliage. Keep them on dry
+ // bank terrain, away from bridge decks and their approaches.
+ for(let i=0;i<48;i++){
+  const x=-19+rand()*38,z=creekCenter(x)+(rand()<.5?-1:1)*(2.65+rand()*1.1);
+  if(z>19.65||z<8||CROSSINGS.some(c=>Math.abs(x-c)<2.4))continue;
+  const y=terrainHeight(x,z);if(y<-.1)continue;
+  visual('rock',v(x,y+.16,z),v(.35+rand()*.45,.32,.38+rand()*.4),0x718747,yaw(rand()*6.28));
+ }
+ // Secondary stored timber bundle from the reference, a static blockout
+ // landmark only (the right-hand five-log trap remains the interactive one).
+ for(const [dy,dz] of [[.33,-.36],[.33,.36],[.96,0]]){
+  const q={x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2};
+  visual('cylinder',v(-6.7,dy,-5.1+dz),v(.65,2.4,.65),wood[1],q);
+ }
+ collider(v(-6.7,.63,-5.1),v(2.4,1.25,1.4));
+ // Front timber reserve from the reference, separate from the trap.
+ logStack(7.9,18.75,1.25,.24);
+ decor.push(...referenceSmallLandmarks());
+ return {blocks,decor};
+}
+export const TIMBER=timberLayout();
+export function arenaPlacementBlocked(arena:ArenaId,point:V,radius:number){
+ if(arena==='grid')return false;
+ for(const b of TIMBER.blocks){const dx=Math.max(0,Math.abs(point.x-b.p.x)-b.size.x/2),dz=Math.max(0,Math.abs(point.z-b.p.z)-b.size.z/2);if(Math.hypot(dx,dz)<radius+.06)return true;}
+ return false;
+}

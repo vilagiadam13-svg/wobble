@@ -1,0 +1,210 @@
+import {v,rotate,type V,type RagdollLab} from './ragdoll.ts';
+import {TIMBER,arenaHalf} from './arena-layout.ts';
+import {CROSSINGS,BRIDGE_WIDTH,creekCenter,creekWidthScale} from './timber-terrain.ts';
+export type Obstacle={x:number;z:number;r:number;unit?:number};
+type NavigationCounters={steerCalls:number;arenaBuilds:number;corpseBuilds:number;pathSearches:number;obstacleTests:number};
+const navigationCounters:NavigationCounters={steerCalls:0,arenaBuilds:0,corpseBuilds:0,pathSearches:0,obstacleTests:0};
+let profileNavigation=false;
+export function setNavigationProfiling(enabled:boolean){profileNavigation=enabled;for(const k of Object.keys(navigationCounters) as (keyof NavigationCounters)[])navigationCounters[k]=0;}
+export function readNavigationProfiling(){return {...navigationCounters};}
+const distance=(a:V,b:V)=>Math.hypot(a.x-b.x,a.z-b.z);
+const clamp=(a:number,l:number,h:number)=>Math.max(l,Math.min(h,a));
+export function corpseObstacles(lab:RagdollLab,unit=-1):Obstacle[]{
+ if(profileNavigation)navigationCounters.corpseBuilds++;
+ const result:Obstacle[]=[];
+ for(const i of lab.limpUnits){if(i===unit||lab.sinkingUnits.has(i))continue;const rig=lab.units[i];if(!rig)continue;
+  for(const p of rig.values()){
+   if(!/head|torso|pelvis|thigh|shin/.test(p.def.name))continue;
+   const q=p.body.translation(),s=p.def.size,axis=rotate(v(0,1,0),p.body.rotation());
+   if(q.y>1.3||q.y<-.3)continue;
+   const r=p.def.form==='ball'?s.x/2:p.def.form==='capsule'?s.x/2+Math.hypot(axis.x,axis.z)*(s.y-s.x)/2:Math.hypot(s.x,s.z)/2+s.y/2*Math.hypot(axis.x,axis.z);
+   result.push({x:q.x,z:q.z,r:r+.28,unit:i});
+  }
+ }return result;
+}
+export function lowObstacleAhead(lab:RagdollLab,unit:number,start:V,dir:V){
+ for(const i of lab.limpUnits){if(i===unit||lab.sinkingUnits.has(i))continue;for(const p of lab.units[i]?.values()??[]){
+  const q=p.body.translation(),s=p.def.size,axis=rotate(v(0,1,0),p.body.rotation());
+  const top=q.y+(p.def.form==='ball'?s.x/2:p.def.form==='capsule'?s.x/2+Math.abs(axis.y)*(s.y-s.x)/2:Math.abs(axis.y)*s.y/2+Math.hypot(axis.x,axis.z)*Math.hypot(s.x,s.z)/2);
+  if(top<.10||top>.58)continue;
+  const dx=q.x-start.x,dz=q.z-start.z,along=dx*dir.x+dz*dir.z,side=Math.abs(dx*dir.z-dz*dir.x);
+  if(along>.15&&along<.82&&side<.36)return true;
+ }}return false;
+}
+function buildStaticArenaObstacles(lab:RagdollLab):Obstacle[]{
+ const result:Obstacle[]=[];
+ if(lab.arena==='timber'&&lab.staticColliders.length)for(const b of TIMBER.blocks){
+  if(b.bridge)continue;
+  const longX=b.size.x>b.size.z,long=Math.max(b.size.x,b.size.z),short=Math.min(b.size.x,b.size.z),n=Math.max(1,Math.ceil(long/Math.max(short,.9)));
+  for(let i=0;i<n;i++){const d=(i+.5)*long/n-long/2,o=rotate(v(longX?d:0,0,longX?0:d),b.q);result.push({x:b.p.x+o.x,z:b.p.z+o.z,r:Math.hypot(short/2,long/n/2)+.32});}
+ }
+ if(lab.arena==='timber'&&lab.staticColliders.length){
+  for(let x=-19.5;x<=19.5;x+=1){
+   if(CROSSINGS.some(c=>Math.abs(x-c)<BRIDGE_WIDTH/2+.24))continue;
+   for(let dz=-1.85;dz<=1.85;dz+=.92)result.push({x,z:creekCenter(x)+dz*creekWidthScale(x),r:.78});
+  }
+ }
+ return result;
+}
+function buildPropObstacles(lab:RagdollLab):Obstacle[]{
+ const result:Obstacle[]=[];
+ for(const p of lab.props){
+  const pos=p.body.translation(),size=p.def.size,axis=rotate(v(0,1,0),p.body.rotation());
+  if(pos.y>2.2+size.y/2||pos.y<-.5)continue;
+  const r=p.def.form==='cylinder'?Math.max(size.x/2,Math.abs(axis.y)<.8?size.y/2:0):Math.hypot(size.x,size.z)/2;
+  result.push({x:pos.x,z:pos.z,r:r+.40});
+ }
+ return result;
+}
+export function arenaObstacles(lab:RagdollLab):Obstacle[]{
+ if(profileNavigation)navigationCounters.arenaBuilds++;
+ return [...buildStaticArenaObstacles(lab),...buildPropObstacles(lab)];
+}
+type ObstacleCache={world:RagdollLab['world'];arena:string;tick:number;fixed:Obstacle[];all:Obstacle[]};
+const obstacleCaches=new WeakMap<RagdollLab,ObstacleCache>();
+function navigationObstacles(lab:RagdollLab):Obstacle[]{
+ const tick=lab.simulationTick;let cache=obstacleCaches.get(lab);
+ if(!cache||cache.world!==lab.world||cache.arena!==lab.arena){
+  if(profileNavigation)navigationCounters.arenaBuilds++;
+  const fixed=buildStaticArenaObstacles(lab),dynamic=[...buildPropObstacles(lab),...corpseObstacles(lab,-1)];
+  cache={world:lab.world,arena:lab.arena,tick,fixed,all:[...fixed,...dynamic]};obstacleCaches.set(lab,cache);
+ }else if(tick-cache.tick>=6){
+  const dynamic=[...buildPropObstacles(lab),...corpseObstacles(lab,-1)];
+  cache.all=[...cache.fixed,...dynamic];cache.tick=tick;
+ }
+ return cache.all;
+}
+export function clearSegment(a:V,b:V,obstacles:Obstacle[]){
+ if(profileNavigation)navigationCounters.obstacleTests+=obstacles.length;
+ const dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz,minX=Math.min(a.x,b.x),maxX=Math.max(a.x,b.x),minZ=Math.min(a.z,b.z),maxZ=Math.max(a.z,b.z);
+ for(const o of obstacles){
+  if(o.x+o.r<minX||o.x-o.r>maxX||o.z+o.r<minZ||o.z-o.r>maxZ)continue;
+  const ax=a.x-o.x,az=a.z-o.z;
+  if(ax*ax+az*az<o.r*o.r&&ax*dx+az*dz>=0)continue;
+  const t=l>1e-8?clamp(((o.x-a.x)*dx+(o.z-a.z)*dz)/l,0,1):0;
+  if((a.x+dx*t-o.x)**2+(a.z+dz*t-o.z)**2<o.r*o.r)return false;
+ }
+ return true;
+}
+function makeSegmentTester(obstacles:Obstacle[]){
+ const cell=2.5,buckets=new Map<number,number[]>(),seen=new Uint32Array(obstacles.length);let stamp=0;
+ const key=(x:number,z:number)=>(x+128)*512+(z+128);
+ for(let i=0;i<obstacles.length;i++){
+  const o=obstacles[i],x0=Math.floor((o.x-o.r)/cell),x1=Math.floor((o.x+o.r)/cell),z0=Math.floor((o.z-o.r)/cell),z1=Math.floor((o.z+o.r)/cell);
+  for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){const k=key(x,z),list=buckets.get(k);if(list)list.push(i);else buckets.set(k,[i]);}
+ }
+ return (a:V,b:V)=>{
+  const dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz,minX=Math.floor(Math.min(a.x,b.x)/cell),maxX=Math.floor(Math.max(a.x,b.x)/cell),minZ=Math.floor(Math.min(a.z,b.z)/cell),maxZ=Math.floor(Math.max(a.z,b.z)/cell);
+  if(++stamp===0xffffffff){seen.fill(0);stamp=1;}
+  for(let z=minZ;z<=maxZ;z++)for(let x=minX;x<=maxX;x++){
+   const list=buckets.get(key(x,z));if(!list)continue;
+   for(const i of list){
+    if(seen[i]===stamp)continue;seen[i]=stamp;
+    if(profileNavigation)navigationCounters.obstacleTests++;
+    const o=obstacles[i],ax=a.x-o.x,az=a.z-o.z;
+    if(ax*ax+az*az<o.r*o.r&&ax*dx+az*dz>=0)continue;
+    const t=l>1e-8?clamp(((o.x-a.x)*dx+(o.z-a.z)*dz)/l,0,1):0;
+    if((a.x+dx*t-o.x)**2+(a.z+dz*t-o.z)**2<o.r*o.r)return false;
+   }
+  }
+  return true;
+ };
+}
+type HeapNode={node:number;g:number;f:number};
+function heapPush(heap:HeapNode[],entry:HeapNode){
+ let i=heap.length;heap.push(entry);
+ while(i>0){const p=(i-1)>>1;if(heap[p].f<=entry.f)break;heap[i]=heap[p];i=p;}
+ heap[i]=entry;
+}
+function heapPop(heap:HeapNode[]):HeapNode|undefined{
+ if(!heap.length)return undefined;
+ const first=heap[0],last=heap.pop()!;
+ if(heap.length){let i=0;while(true){const l=i*2+1,r=l+1;if(l>=heap.length)break;const c=r<heap.length&&heap[r].f<heap[l].f?r:l;if(heap[c].f>=last.f)break;heap[i]=heap[c];i=c;}heap[i]=last;}
+ return first;
+}
+export function routeAround(start:V,goal:V,obstacles:Obstacle[],half=12):V[]{
+ if(profileNavigation)navigationCounters.pathSearches++;
+ if(!obstacles.length||clearSegment(start,goal,obstacles))return [goal];
+ const step=half===12?.65:.85,side=half===12?33:Math.floor((half-1.2)*2/step)+1,lo=-(side-1)*step/2,N=side*side;
+ const pos=(i:number)=>v(lo+(i%side)*step,0,lo+Math.floor(i/side)*step);
+ const nearest=(p:V)=>({x:clamp(Math.round((p.x-lo)/step),0,side-1),z:clamp(Math.round((p.z-lo)/step),0,side-1)});
+ const free=new Uint8Array(N);free.fill(1);
+ const margin=0;
+ for(const o of obstacles){
+  const radius=o.r+margin,r2=radius*radius;
+  const x0=clamp(Math.floor((o.x-radius-lo)/step),0,side-1),x1=clamp(Math.ceil((o.x+radius-lo)/step),0,side-1);
+  const z0=clamp(Math.floor((o.z-radius-lo)/step),0,side-1),z1=clamp(Math.ceil((o.z+radius-lo)/step),0,side-1);
+  for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){const dx=lo+x*step-o.x,dz=lo+z*step-o.z;if(dx*dx+dz*dz<r2)free[x+side*z]=0;}
+ }
+ const clearIndexed=makeSegmentTester(obstacles);
+ const choose=(p:V,fromStart=false)=>{
+  const c=nearest(p);let best=-1,bestD=Infinity;
+  for(let radius=0;radius<side;radius++){
+   const x0=Math.max(0,c.x-radius),x1=Math.min(side-1,c.x+radius),z0=Math.max(0,c.z-radius),z1=Math.min(side-1,c.z+radius);
+   for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
+    if(radius>0&&Math.max(Math.abs(x-c.x),Math.abs(z-c.z))!==radius)continue;
+    const i=x+side*z;if(!free[i])continue;
+    const q=pos(i),dx=q.x-p.x,dz=q.z-p.z,d=dx*dx+dz*dz;if(d>=bestD)continue;
+    if(fromStart&&!clearIndexed(p,q))continue;
+    best=i;bestD=d;
+   }
+   if(best>=0)return best;
+  }
+  return -1;
+ };
+ const from=choose(start,true),to=choose(goal);if(from<0||to<0)return [];
+ const toX=to%side,toZ=Math.floor(to/side);
+ const heuristic=(i:number)=>{const dx=Math.abs(i%side-toX),dz=Math.abs(Math.floor(i/side)-toZ),lo=Math.min(dx,dz),hi=Math.max(dx,dz);return step*(hi+(Math.SQRT2-1)*lo);};
+ const cost=new Float64Array(N).fill(Infinity),prev=new Int32Array(N).fill(-1),closed=new Uint8Array(N),open:HeapNode[]=[];
+ cost[from]=0;heapPush(open,{node:from,g:0,f:heuristic(from)});
+ const directions=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
+ while(open.length){
+  const entry=heapPop(open)!;const node=entry.node;if(closed[node]||entry.g>cost[node]+1e-9)continue;
+  if(node===to)break;closed[node]=1;const x=node%side,z=Math.floor(node/side);
+  for(const [dx,dz] of directions){
+   const X=x+dx,Z=z+dz;if(X<0||X>=side||Z<0||Z>=side)continue;
+   const i=X+side*Z;if(!free[i]||closed[i])continue;
+   if(dx&&dz&&(!free[x+dx+side*z]||!free[x+side*(z+dz)]))continue;
+   if(!clearIndexed(pos(node),pos(i)))continue;
+   const g=cost[node]+step*Math.hypot(dx,dz);
+   if(g<cost[i]){cost[i]=g;prev[i]=node;heapPush(open,{node:i,g,f:g+heuristic(i)});}
+  }
+ }
+ if(!Number.isFinite(cost[to]))return [];
+ const path:V[]=[];for(let i=to;i!==-1;i=prev[i])path.push(pos(i));path.reverse();
+ if(clearSegment(path[path.length-1],goal,obstacles))path.push(goal);
+ const smooth:V[]=[];let current=start,index=0;
+ while(index<path.length){
+  let j=path.length-1;while(j>index&&!clearSegment(current,path[j],obstacles))j--;
+  const p=path[j];if(distance(current,p)>.04)smooth.push(p);current=p;index=j+1;
+ }
+ return smooth;
+}
+export class ArenaNavigation{
+ private path:V[]=[];private goal:V|null=null;private refresh=0;
+ reset(){this.path=[];this.goal=null;this.refresh=0;}
+ steer(lab:RagdollLab,start:V,goal:V,dt:number,unit=-1){
+  if(profileNavigation)navigationCounters.steerCalls++;
+  const obstacles=navigationObstacles(lab);
+  if(!obstacles.length||clearSegment(start,goal,obstacles)){this.reset();return goal;}
+  this.refresh-=dt;
+  if(this.refresh<=0||!this.goal||distance(this.goal,goal)>.8){this.path=routeAround(start,goal,obstacles,arenaHalf(lab.arena));this.goal={...goal};this.refresh=.4;}
+  while(this.path.length>1&&distance(start,this.path[0])<.95&&clearSegment(start,this.path[1],obstacles))this.path.shift();
+  if(!this.path.length){
+   const inside=obstacles.filter(o=>distance(start,v(o.x,0,o.z))<o.r);
+   if(!inside.length)return null;
+   const penetration=(p:V)=>inside.reduce((sum,o)=>sum+Math.max(0,o.r-distance(p,v(o.x,0,o.z)))**2,0);
+   const initial=penetration(start);let best:V|null=null,score=Infinity;
+   for(const radius of [.35,.65,1.05])for(let i=0;i<24;i++){
+    const a=i*Math.PI/12,p=v(start.x+Math.sin(a)*radius,0,start.z+Math.cos(a)*radius);
+    if(Math.abs(p.x)>arenaHalf(lab.arena)-.5||Math.abs(p.z)>arenaHalf(lab.arena)-.5)continue;
+    if(obstacles.some(o=>!inside.includes(o)&&!clearSegment(start,p,[o])))continue;
+    const cost=penetration(p);if(cost>=initial-.0001)continue;
+    const value=cost*12+distance(p,goal)*.12+radius*.12;
+    if(value<score){score=value;best=p;}
+   }
+   return best;
+  }
+  return this.path[0];
+ }
+}

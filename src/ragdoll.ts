@@ -1,10 +1,14 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import {FIXED_DT} from './clock.ts';
-import {personality,type Face,type Personality} from './personality.ts';
+import {TIMBER,TIMBER_PROP_LAYOUT,arenaHalf,type ArenaId} from './arena-layout.ts';
+import {terrainHeight,collisionTerrainMeshData,terrainBase} from './timber-terrain.ts';
+import {ArenaDestruction} from './arena-destruction.ts';
+import {cratePanels,panelVolume,type CratePanel} from './crate-shell.ts';
+import {personality,beginDeathFace,type Face,type Personality} from './personality.ts';
 import type {SpringFist} from './spring-fist.ts';
 import type {ThunderBat} from './thunder-bat.ts';
 export type V={x:number;y:number;z:number};export type Q=V&{w:number};
-export type Pose={p:V;q:Q};export type DropPose='upright'|'side'|'standing';export type Form='box'|'ball'|'capsule';
+export type Pose={p:V;q:Q};export type DropPose='upright'|'side'|'standing';export type Form='box'|'ball'|'capsule'|'cylinder';
 export type PartDef={name:string;form:Form;at:V;size:V;mass:number;color:number};
 export type JointDef={name:string;parent:string;child:string;at:V;limits?:[number,number]};
 export const v=(x:number,y:number,z:number):V=>({x,y,z});
@@ -35,7 +39,7 @@ for(const side of ['left','right']){
 }
 export function rotate(p:V,q:Q):V{const x=2*(q.y*p.z-q.z*p.y),y=2*(q.z*p.x-q.x*p.z),z=2*(q.x*p.y-q.y*p.x);return v(p.x+q.w*x+q.y*z-q.z*y,p.y+q.w*y+q.z*x-q.x*z,p.z+q.w*z+q.x*y-q.y*x);}
 export function snapshot(b:RAPIER.RigidBody):Pose{const p=b.translation(),q=b.rotation();return {p:{x:p.x,y:p.y,z:p.z},q:{x:q.x,y:q.y,z:q.z,w:q.w}};}
-export type Part={def:PartDef;body:RAPIER.RigidBody;collider:RAPIER.Collider;previous:Pose;current:Pose;unit:number};
+export type Part={def:PartDef;body:RAPIER.RigidBody;collider:RAPIER.Collider;previous:Pose;current:Pose;unit:number;colliders?:RAPIER.Collider[];shell?:CratePanel[]};
 export type Connection={def:JointDef;a:Part;b:Part;la:V;lb:V;joint:RAPIER.ImpulseJoint};
 export const adjacentContacts=(name:string)=>name==='neck'||name.endsWith('shoulder');
 export function headTorsoGap(head:Part,torso:Part){const p=rotate(sub(head.body.translation(),torso.body.translation()),inv(torso.body.rotation())),s=torso.def.size,x=Math.abs(p.x)-s.x/2,y=Math.abs(p.y)-s.y/2,z=Math.abs(p.z)-s.z/2;return Math.hypot(Math.max(x,0),Math.max(y,0),Math.max(z,0))+Math.min(Math.max(x,y,z),0)-head.def.size.x/2;}
@@ -48,38 +52,111 @@ export function variedPart(def:PartDef,p:Personality):PartDef{
  const size=v(def.size.x*scale,def.form==='ball'?def.size.y*scale:def.size.y,def.size.z*scale);
  return {...def,size,mass:def.mass*(def.form==='ball'?scale**3:scale**2)};
 }
-export const MAX_DUMMIES=12;
+export const MAX_DUMMIES=32,MAX_PROPS=64,MAX_WEAPON_SLOTS=MAX_DUMMIES+32;
+export type Team='red'|'blue';
+export const TEAM_COLORS={red:0xd55444,blue:0x367dd5};
+// Keep the original groups for the first 12 rigs. High slots share a group;
+// exact weapon/owner exclusions use a contact hook, not a per-team mask.
+export const rigCollisionBit=(unit:number)=>unit<12?1<<unit:0x2000;
+export type PropKind='crate'|'barrel'|'block';
 export class RagdollLab{
- fists=new Map<number,SpringFist>();faces=new Map<number,Face>();weapons=new Map<number,ThunderBat>();limpUnits=new Set<number>();world:RAPIER.World;ground:RAPIER.Collider|null=null;parts:Part[]=[];joints:Connection[]=[];necks:Connection[]=[];units:Map<string,Part>[]=[];gravity=9.81;iterations=4;currentGap=0;peakGap=0;
+ teams=new Map<number,Team>();private rigOwners=new Map<number,number>();private weaponOwners=new Map<number,number>();
+ private hooks:RAPIER.PhysicsHooks={filterContactPair:(a,b)=>{const wa=this.weaponOwners.get(a),wb=this.weaponOwners.get(b);return (wa!==undefined&&wa===this.rigOwners.get(b)||wb!==undefined&&wb===this.rigOwners.get(a))?null:RAPIER.SolverFlags.COMPUTE_IMPULSE;},filterIntersectionPair:()=>true};
+ registerWeaponCollider(c:RAPIER.Collider,owner:number){if(owner<0||owner>=MAX_DUMMIES)return;this.weaponOwners.set(c.handle,owner);c.setActiveHooks(RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS);}
+ unregisterWeaponCollider(c:RAPIER.Collider){this.weaponOwners.delete(c.handle);c.setActiveHooks(RAPIER.ActiveHooks.NONE);}
+ team(unit:number){return this.teams.get(unit)??null;}
+ enemies(a:number,b:number){if(a===b)return false;const t=this.team(a);return t===null||t!==this.team(b);}
+ fists=new Map<number,SpringFist>();faces=new Map<number,Face>();weapons=new Map<number,ThunderBat>();limpUnits=new Set<number>();sinkingUnits=new Set<number>();private releasedRigs=new WeakSet<Map<string,Part>>();world:RAPIER.World;ground:RAPIER.Collider|null=null;terrain:RAPIER.Collider|null=null;parts:Part[]=[];props:Part[]=[];arena:ArenaId='grid';staticColliders:RAPIER.Collider[]=[];destruction=new ArenaDestruction();private propSerial=0;sceneSeed=0;joints:Connection[]=[];necks:Connection[]=[];units:Map<string,Part>[]=[];gravity=9.81;iterations=4;currentGap=0;peakGap=0;simulationTick=0;
  constructor(){this.world=this.makeWorld();}
  private makeWorld(){const w=new RAPIER.World(v(0,-this.gravity,0));w.timestep=FIXED_DT;w.numSolverIterations=this.iterations;return w;}
  get dummyCount(){return this.units.filter(m=>m.size>0).length;}
- reset(mode:DropPose='upright',variationSeed?:number){this.world.free();this.world=this.makeWorld();this.limpUnits.clear();this.weapons.clear();this.fists.clear();this.faces.clear();this.parts=[];this.joints=[];this.necks=[];this.units=[];this.currentGap=0;this.peakGap=0;const g=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.5,0));this.ground=this.world.createCollider(RAPIER.ColliderDesc.cuboid(12,.5,12).setFriction(.85),g);this.spawn(mode,0,0,0,variationSeed);}
+ reset(mode:DropPose='upright',variationSeed?:number,empty=false,arena:ArenaId='grid'){this.world.free();this.world=this.makeWorld();this.arena=arena;this.staticColliders=[];this.destruction.reset();this.propSerial=0;this.sceneSeed=variationSeed??0;this.limpUnits.clear();this.sinkingUnits.clear();this.teams.clear();this.rigOwners.clear();this.weaponOwners.clear();this.props=[];this.weapons.clear();this.fists.clear();this.faces.clear();this.parts=[];this.joints=[];this.necks=[];this.units=[];this.currentGap=0;this.peakGap=0;this.simulationTick=0;this.terrain=null;const timber=arena==='timber',half=arenaHalf(arena);
+ const g=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,timber?0:-.5,0));
+ const yard=timber?collisionTerrainMeshData():null;
+ this.ground=this.world.createCollider((yard?RAPIER.ColliderDesc.trimesh(yard.vertices,yard.indices,RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES):RAPIER.ColliderDesc.cuboid(half,.5,half)).setFriction(.85),g);
+ if(timber){this.terrain=this.ground;for(const b of TIMBER.blocks){const body=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(b.p.x,b.p.y,b.p.z).setRotation(b.q));this.staticColliders.push(this.world.createCollider(RAPIER.ColliderDesc.cuboid(b.size.x/2,b.size.y/2,b.size.z/2).setFriction(.82),body));}for(const p of TIMBER_PROP_LAYOUT){const base=terrainBase(p.x,p.z,p.kind==='crate'?.55:.36),height=p.kind==='crate'?.40:.46;this.spawnProp(p.kind,v(p.x,base+height+(p.level??0)*.79,p.z),p.yaw);}this.destruction.installLogs(this);}if(!empty)this.spawn(mode,0,0,0,variationSeed,0,this.groundHeight(0,0));}
+ findObjectSpot():V|null{
+  const occupied=[...this.parts.filter(p=>!this.sinkingUnits.has(p.unit)).map(p=>p.body),...this.props.map(p=>p.body),...Array.from(this.weapons.values(),w=>w.body),...Array.from(this.fists.values(),w=>w.body)];
+  for(const z of [-2.5,2.5,-5,5,-7.5,7.5])for(const x of [0,2.5,-2.5,5,-5,7.5,-7.5]){
+   if(occupied.every(b=>{const p=b.translation();return Math.hypot(p.x-x,p.z-z)>1.65;}))return v(x,this.groundHeight(x,z)+1.3,z);
+  }
+  return null;
+ }
+ spawnProp(kind:PropKind,position?:V,yaw=0){
+  if(this.props.length>=MAX_PROPS)return null;
+  const p=position??this.findObjectSpot();if(!p)return null;
+  const barrel=kind==='barrel',heavy=kind==='block';
+  const size=barrel?v(.72,.90,.72):heavy?v(1.25,.78,.85):v(.78,.78,.78);
+  const def:PartDef={name:barrel?'Barrel':heavy?'Heavy block':'Crate',form:barrel?'cylinder':'box',at:v(0,0,0),size,mass:barrel?12:heavy?250:8,color:barrel?0xb87349:heavy?0x82919b:0xc39a62};
+  return this.spawnCustomProp(def.name,def.form,def.size,def.mass,def.color,p,{x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)},kind==='crate'?cratePanels(def.size):undefined);
+ }
+ spawnCustomProp(name:string,form:Form,size:V,mass:number,color:number,p:V,q:Q,shell?:CratePanel[]){
+  if(this.props.length>=MAX_PROPS)return null;
+  const def:PartDef={name,form,at:v(0,0,0),size,mass,color};
+  const b=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setLinearDamping(.12).setAngularDamping(.24).setCcdEnabled(true).setAdditionalSolverIterations(2));
+  const shape=form==='cylinder'?RAPIER.ColliderDesc.cylinder(size.y/2,size.x/2):RAPIER.ColliderDesc.cuboid(size.x/2,size.y/2,size.z/2);
+  const make=(desc:RAPIER.ColliderDesc,m:number)=>this.world.createCollider(desc.setMass(m).setFriction(.65).setRestitution(.12).setCollisionGroups((0x4000<<16)|0xffff),b);
+  const volume=shell?.reduce((sum,p)=>sum+panelVolume(p),0)??1;
+  const colliders=shell?shell.map(p=>make(RAPIER.ColliderDesc.cuboid(p.size.x*.495,p.size.y*.495,p.size.z*.495).setTranslation(p.p.x,p.p.y,p.p.z).setRotation(p.q),mass*panelVolume(p)/volume)):[make(shape,mass)];
+  const pose=snapshot(b),part:Part={def,body:b,collider:colliders[0],colliders,shell,unit:-(++this.propSerial),previous:pose,current:pose};
+  this.props.push(part);return part;
+ }
+ removeProp(p:Part){const i=this.props.indexOf(p);if(i<0)return false;this.props.splice(i,1);this.world.removeRigidBody(p.body);return true;}
+ resolveDestruction(held?:Part|null){this.destruction.resolve(this,held);}
+ addDummyAt(position:V,yaw=0,variationSeed?:number,team?:Team){
+  if(this.dummyCount>=MAX_DUMMIES||!Number.isFinite(position.x)||!Number.isFinite(position.z))return null;
+  const slot=this.units.findIndex(m=>m.size===0),i=slot<0?this.units.length:slot;
+  const id=this.spawn('standing',position.x,position.z,i,variationSeed,yaw,Number.isFinite(position.y)?position.y:0);if(team)this.teams.set(id,team);return id;
+ }
+ // A small equal-and-opposite separation impulse on nearby living rigs.
+ // All body segments receive the same velocity delta to avoid tearing joints.
+ spreadSpawn(unit:number){
+  const rig=this.units[unit];if(!rig?.size)return;
+  const centre=this.get('pelvis',unit).body.translation(),mass=[...rig.values()].reduce((s,p)=>s+p.body.mass(),0);
+  let nearest:Map<string,Part>|null=null,delta=v(0,0,0),distance=1.18;
+  for(let i=0;i<this.units.length;i++){if(i===unit||this.limpUnits.has(i))continue;const other=this.units[i],p=other?.get('pelvis')?.body.translation();if(!p||Math.abs(p.y-centre.y)>.45)continue;
+   const d=v(centre.x-p.x,0,centre.z-p.z),n=Math.hypot(d.x,d.z);if(n>.001&&n<distance){nearest=other;delta=d;distance=n;}
+  }
+  if(!nearest)return;
+  const otherMass=[...nearest.values()].reduce((s,p)=>s+p.body.mass(),0),j=mul(delta,Math.min(mass,otherMass)*.18/distance);
+  for(const p of rig.values())p.body.applyImpulse(mul(j,p.body.mass()/mass),true);
+  for(const p of nearest.values())p.body.applyImpulse(mul(j,-p.body.mass()/otherMass),true);
+ }
  addDummy(mode:DropPose='upright',safe=false,variationSeed?:number){
   if(this.dummyCount>=MAX_DUMMIES)return null;
   const slot=this.units.findIndex(m=>m.size===0),i=slot<0?this.units.length:slot;
   const x=(i%2?1:-1)*Math.ceil(i/2)*1.8;
-  if(!safe)return this.spawn(mode,x,0,i,variationSeed);
+  if(!safe)return this.spawn(mode,x,0,i,variationSeed,0,this.groundHeight(x,0));
   const candidates=[v(x,0,0)];
   for(const radius of [1.8,3.2,4.6,6,8,10])for(let k=0;k<12;k++){const a=k*Math.PI/6+i*.19;candidates.push(v(radius*Math.cos(a),0,radius*Math.sin(a)));}
-  const occupied=this.parts.filter(p=>p.def.name==='pelvis'||p.def.name==='head'||p.def.name==='torso');
+  const occupied=this.parts.filter(p=>!this.sinkingUnits.has(p.unit)&&(p.def.name==='pelvis'||p.def.name==='head'||p.def.name==='torso'));
   const spot=candidates.find(p=>Math.abs(p.x)<10.5&&Math.abs(p.z)<10.5&&occupied.every(b=>{const q=b.body.translation();return Math.hypot(p.x-q.x,p.z-q.z)>1.65;}));
-  return spot?this.spawn(mode,spot.x,spot.z,i,variationSeed):null;
+  return spot?this.spawn(mode,spot.x,spot.z,i,variationSeed,0,this.groundHeight(spot.x,spot.z)):null;
  }
  removeDummy(unit:number){
   const map=this.units[unit];if(!map?.size)return false;
-  const fist=this.fists.get(unit);if(fist){fist.dispose();this.fists.delete(unit);}
-  const weapon=this.weapons.get(unit);if(weapon){weapon.drop();this.world.removeRigidBody(weapon.body);this.weapons.delete(unit);}
+  const fist=this.fists.get(unit);if(fist){this.unregisterWeaponCollider(fist.collider);this.unregisterWeaponCollider(fist.housingCollider);fist.dispose();this.fists.delete(unit);}
+  const weapon=this.weapons.get(unit);if(weapon){weapon.drop();this.unregisterWeaponCollider(weapon.collider);this.unregisterWeaponCollider(weapon.handleCollider);this.world.removeRigidBody(weapon.body);this.weapons.delete(unit);}
   this.joints=this.joints.filter(j=>j.a.unit!==unit);this.necks=this.necks.filter(j=>j.a.unit!==unit);
   this.parts=this.parts.filter(p=>p.unit!==unit);
-  for(const p of map.values())this.world.removeRigidBody(p.body);
-  map.clear();this.faces.delete(unit);this.limpUnits.delete(unit);this.measure();return true;
+  for(const p of map.values()){this.rigOwners.delete(p.collider.handle);this.world.removeRigidBody(p.body);}
+  map.clear();this.teams.delete(unit);this.faces.delete(unit);this.limpUnits.delete(unit);this.sinkingUnits.delete(unit);this.measure();return true;
  }
- private spawn(mode:DropPose,x:number,z:number,unit=this.units.length,variationSeed?:number){
+ private spawn(mode:DropPose,x:number,z:number,unit=this.units.length,variationSeed?:number,yaw=0,heightOffset=0){
   const style=personality(variationSeed??unit*1013+42);this.faces.set(unit,{style,age:0,x:0,y:0});
-  const map=new Map<string,Part>();this.units[unit]=map;this.limpUnits.delete(unit);
-  const a=mode==='side'?rad(75):0,q:Q={x:0,y:0,z:Math.sin(a/2),w:Math.cos(a/2)},center=v(0,1.22,0),target=v(x,mode==='side'?2.5:mode==='standing'?1.23:1.55,z);
-  for(const base of parts){const def=variationSeed===undefined?base:variedPart(base,style);const p=add(target,rotate(sub(def.at,center),q));const b=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setLinearDamping(.08).setAngularDamping(.28).setAdditionalSolverIterations(4));if(def.name==='head')b.enableCcd(true);const s=def.size,desc=def.form==='ball'?RAPIER.ColliderDesc.ball(s.x/2):def.form==='capsule'?RAPIER.ColliderDesc.capsule((s.y-s.x)/2,s.x/2):RAPIER.ColliderDesc.cuboid(s.x/2,s.y/2,s.z/2);const collider=this.world.createCollider(desc.setCollisionGroups(((1<<unit)<<16)|0xffff).setMass(def.mass).setFriction(def.name.endsWith('foot')?.85:.55).setRestitution(.03),b);const pose=snapshot(b),part={def,body:b,collider,previous:pose,current:pose,unit};this.parts.push(part);map.set(def.name,part);}
+  const map=new Map<string,Part>();this.units[unit]=map;this.limpUnits.delete(unit);this.sinkingUnits.delete(unit);
+  const a=mode==='side'?rad(75):0,q:Q=mulQ({x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)},{x:0,y:0,z:Math.sin(a/2),w:Math.cos(a/2)}),center=v(0,1.22,0),target=v(x,heightOffset+(mode==='side'?2.5:mode==='standing'?1.23:1.55),z);
+  // A point height is insufficient for a shoe spanning an uphill triangle.
+  // Lift only the newly created rig by the actual missing sole clearance.
+  if(this.arena==='timber'&&mode==='standing'){
+   let lift=0;
+   for(const base of parts.filter(p=>p.name.endsWith('foot'))){
+    const def=variationSeed===undefined?base:variedPart(base,style),p=add(target,rotate(sub(def.at,center),q));
+    lift=Math.max(lift,this.footCentreHeight(def.size,p.x,p.z,yaw,p.y+.25)+.012-p.y);
+   }
+   target.y+=lift;
+  }
+  for(const base of parts){const def=variationSeed===undefined?base:variedPart(base,style);const p=add(target,rotate(sub(def.at,center),q));const b=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setLinearDamping(.08).setAngularDamping(.28).setAdditionalSolverIterations(4));const foot=def.name.endsWith('foot');if(def.name==='head'||this.arena==='timber'&&(/foot|shin/.test(def.name)))b.enableCcd(true);const s=def.size,desc=def.form==='ball'?RAPIER.ColliderDesc.ball(s.x/2):def.form==='capsule'?RAPIER.ColliderDesc.capsule((s.y-s.x)/2,s.x/2):foot&&this.arena==='timber'?RAPIER.ColliderDesc.roundCuboid(s.x/2-.022,s.y/2-.022,s.z/2-.022,.022):RAPIER.ColliderDesc.cuboid(s.x/2,s.y/2,s.z/2);const collider=this.world.createCollider(desc.setCollisionGroups((rigCollisionBit(unit)<<16)|0xffff).setMass(def.mass).setFriction(def.name.endsWith('foot')?.85:.55).setRestitution(.03),b);const pose=snapshot(b),part={def,body:b,collider,previous:pose,current:pose,unit};this.parts.push(part);map.set(def.name,part);this.rigOwners.set(collider.handle,unit);}
   for(const def of joints){const a=map.get(def.parent)!,b=map.get(def.child)!,la=sub(def.at,a.def.at),lb=sub(def.at,b.def.at),desc=def.limits?RAPIER.JointData.revolute(la,lb,v(1,0,0)):RAPIER.JointData.spherical(la,lb),joint=this.world.createImpulseJoint(desc,a.body,b.body,true);joint.setContactsEnabled(adjacentContacts(def.name));if(def.limits)(joint as RAPIER.RevoluteImpulseJoint).setLimits(...def.limits);const c={def,a,b,la,lb,joint};this.joints.push(c);if(def.name==='neck'){setNeck(joint);this.necks.push(c);}}
   if(mode==='upright'){const p=map.get('torso')!;p.body.applyImpulse(v(0,0,p.def.mass*.65),true);}this.measure();return unit;
  }
@@ -95,20 +172,73 @@ export class RagdollLab{
   const binding=raw(c.joint);
   for(const [i,limit] of [55,70,50].entries())binding.jointSetLimits(c.joint.handle,i+3,rad(-limit),rad(limit));
  }
+ // Thunder uses a firm, nearly straight wrist hinge, unlike the free launcher wrist.
+ enableFirmWrist(unit:number){
+  const c=this.joints.find(j=>j.a.unit===unit&&j.def.name==='right wrist');if(!c)return;
+  const limits:[number,number]=[rad(-12),rad(12)];
+  if(!c.def.limits){this.world.removeImpulseJoint(c.joint,true);c.joint=this.world.createImpulseJoint(RAPIER.JointData.revolute(c.la,c.lb,v(1,0,0)),c.a.body,c.b.body,true);c.joint.setContactsEnabled(false);}
+  c.def={...c.def,limits};(c.joint as RAPIER.RevoluteImpulseJoint).setLimits(...limits);
+ }
+ // A dead rig uses fresh anatomical joints without any motor axes or
+ // warm-started motor impulses. Keep every body, anchor, pose and velocity.
+ makeLimp(unit:number){
+  const rig=this.units[unit];if(!rig?.size)return;
+  this.limpUnits.add(unit);const face=this.faces.get(unit);if(face)beginDeathFace(face);if(this.releasedRigs.has(rig))return;
+  this.releasedRigs.add(rig);
+  for(const c of this.joints){
+   if(c.a.unit!==unit)continue;
+   this.world.removeImpulseJoint(c.joint,true);
+   const desc=c.def.limits?RAPIER.JointData.revolute(c.la,c.lb,v(1,0,0)):RAPIER.JointData.spherical(c.la,c.lb);
+   c.joint=this.world.createImpulseJoint(desc,c.a.body,c.b.body,true);
+   c.joint.setContactsEnabled(adjacentContacts(c.def.name));
+   if(c.def.limits)(c.joint as RAPIER.RevoluteImpulseJoint).setLimits(...c.def.limits);
+   if(c.def.name==='neck')setNeck(c.joint);
+   if(c.def.name==='right wrist'&&!c.def.limits)for(const [i,limit] of [55,70,50].entries())raw(c.joint).jointSetLimits(c.joint.handle,i+3,rad(-limit),rad(limit));
+  }
+  for(const p of rig.values()){
+   p.body.setLinearDamping(.04);p.body.setAngularDamping(.10);p.body.wakeUp();
+  }
+ }
+ // Upper face of an oriented fixed block at a given horizontal point.
+ // Reject side faces and surfaces above the query's permitted support height.
+ groundHeight(x:number,z:number){return this.arena==='timber'?terrainHeight(x,z):0;}
+ supportHeight(x:number,z:number,maxY=Infinity){
+  let h=this.groundHeight(x,z);
+  if(this.arena!=='timber')return h;
+  for(const b of TIMBER.blocks){
+   if(!b.walkable)continue;
+   const normal=rotate(v(0,1,0),b.q),top=add(b.p,mul(normal,b.size.y/2));
+   if(normal.y<.5)continue;
+   const y=top.y-(normal.x*(x-top.x)+normal.z*(z-top.z))/normal.y;
+   if(y>maxY+.001||y<h)continue;
+   const local=rotate(sub(v(x,y,z),b.p),inv(b.q));
+   if(Math.abs(local.x)<=b.size.x/2+.001&&Math.abs(local.z)<=b.size.z/2+.001)h=y;
+  }return h;
+ }
+ // Centre height for a level foot with its entire sole above the real
+ // surface, including the uphill toe and heel. No collider inflation.
+ footCentreHeight(size:V,x:number,z:number,yaw:number,maxY=Infinity){
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  let h=this.supportHeight(x,z,maxY);
+  for(const dx of [-size.x/2,0,size.x/2])for(const dz of [-size.z/2,0,size.z/2]){
+   h=Math.max(h,this.supportHeight(x+dx*c+dz*s,z-dx*s+dz*c,maxY));
+  }
+  return h+size.y/2+.008;
+ }
  get(name:string,unit=0){const p=this.units[unit]?.get(name);if(!p)throw new Error('Unknown body '+name);return p;}
  private updateFaces(){
-  for(const [i,f] of this.faces){if(this.limpUnits.has(i))continue;f.age+=FIXED_DT;const h=this.get('head',i),p=h.body.translation();let best=64,nearest:Part|null=null;
+  for(const [i,f] of this.faces){if(this.limpUnits.has(i)){beginDeathFace(f);f.death!.age=Math.min(f.style.deathDuration,f.death!.age+FIXED_DT);continue;}f.age+=FIXED_DT;const h=this.get('head',i),p=h.body.translation();let best=64,nearest:Part|null=null;
    for(const [j,g] of this.units.entries()){if(i===j||this.limpUnits.has(j))continue;const other=g.get('head');if(!other)continue;const d=sub(other.body.translation(),p),n=d.x*d.x+d.y*d.y+d.z*d.z;if(n<best){best=n;nearest=other;}}
    let x=0,y=0;if(nearest){const d=rotate(sub(nearest.body.translation(),p),inv(h.body.rotation()));const n=Math.max(.35,Math.hypot(d.x,d.z));x=Math.max(-.92,Math.min(.92,d.x/n));y=Math.max(-.8,Math.min(.8,d.y/n));}
    f.x+=(x-f.x)*.11;f.y+=(y-f.y)*.11;
   }
  }
- step(){for(const w of this.fists.values()){w.previous=w.current;w.glovePrevious=w.gloveCurrent;w.drive();}for(const w of this.weapons.values())w.previous=w.current;for(const p of this.parts)p.previous=p.current;for(const n of this.necks)if(!this.limpUnits.has(n.a.unit))neckElasticity(n.b,n.a);this.world.step();for(const w of this.fists.values()){w.current=snapshot(w.body);w.gloveCurrent=snapshot(w.glove);w.tick();}for(const w of this.weapons.values()){w.current=snapshot(w.body);w.tick();}for(const p of this.parts)p.current=snapshot(p.body);this.updateFaces();this.measure();}
- collapse(){for(const w of this.fists.values()){w.previous=w.current;w.glovePrevious=w.gloveCurrent;}for(const p of this.parts)p.previous=p.current;for(const w of this.weapons.values())w.previous=w.current;}
+ step(){for(const w of this.fists.values()){w.previous=w.current;w.glovePrevious=w.gloveCurrent;w.drive();}for(const w of this.weapons.values())w.previous=w.current;for(const p of [...this.parts,...this.props])p.previous=p.current;for(const n of this.necks)if(!this.limpUnits.has(n.a.unit))neckElasticity(n.b,n.a);this.destruction.capture(this);this.world.step(undefined,this.hooks);for(const w of this.fists.values()){w.current=snapshot(w.body);w.gloveCurrent=snapshot(w.glove);w.tick();}for(const w of this.weapons.values()){w.current=snapshot(w.body);w.tick();}for(const p of [...this.parts,...this.props])p.current=snapshot(p.body);this.updateFaces();this.measure();this.simulationTick++;}
+ collapse(){for(const w of this.fists.values()){w.previous=w.current;w.glovePrevious=w.gloveCurrent;}for(const p of [...this.parts,...this.props])p.previous=p.current;for(const w of this.weapons.values())w.previous=w.current;}
  endpoints(j:Connection):[V,V]{return [add(j.a.current.p,rotate(j.la,j.a.current.q)),add(j.b.current.p,rotate(j.lb,j.b.current.q))];}
  measure(){this.currentGap=0;for(const j of this.joints){const [a,b]=this.endpoints(j);this.currentGap=Math.max(this.currentGap,Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z));}this.peakGap=Math.max(this.peakGap,this.currentGap);}
  nudge(name:string){const p=this.get(name),c=p.body.translation();p.body.applyImpulseAtPoint(v(0,0,-p.body.mass()*3),v(c.x,c.y+.08,c.z),true);}
  setGravity(g:number){this.gravity=g;this.world.gravity=v(0,-g,0);for(const p of this.parts)p.body.wakeUp();for(const w of this.weapons.values())w.body.wakeUp();}
  setIterations(n:number){this.iterations=n;this.world.numSolverIterations=n;for(const p of this.parts)p.body.wakeUp();}
- dispose(){this.world.free();this.weapons.clear();this.fists.clear();this.faces.clear();this.parts=[];this.joints=[];this.units=[];this.necks=[];}
+ dispose(){this.world.free();this.terrain=null;this.staticColliders=[];this.destruction.reset();this.teams.clear();this.rigOwners.clear();this.weaponOwners.clear();this.props=[];this.weapons.clear();this.fists.clear();this.faces.clear();this.parts=[];this.joints=[];this.units=[];this.necks=[];}
 }

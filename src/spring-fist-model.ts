@@ -11,7 +11,26 @@ export function makeSpringFist(){const housing=new THREE.Group(),glove=new THREE
  block(housing,shell,0,.045,-.025,.29,.26,.32);block(housing,cream,0,.045,.17,.29,.27,.055);block(housing,dark,0,.045,.202,.19,.18,.025);
  for(const sign of [-1,1]){block(housing,blue,sign*.15,.045,-.02,.024,.15,.22);const m=new THREE.Mesh(star,gold);m.position.set(sign*.165,.048,-.02);m.rotation.y=sign*Math.PI/2;housing.add(m);}
  block(housing,red,0,.198,-.04,.13,.057,.12);for(const z of [-.14,.015])block(housing,dark,0,-.093,z,.24,.075,.075);
- block(glove,blue,0,0,-.12,.22,.23,.105);block(glove,cream,0,0,-.16,.23,.24,.035);block(glove,red,0,.018,.02,.165,.167,.19,ball);block(glove,red,-.105,-.05,-.005,.074,.091,.114,ball);
- for(const a of [-Math.PI/4,Math.PI/4]){const p=block(glove,cream,.105,.094,.12,.016,.045,.09);p.rotation.x=a;p.rotation.z=-.42;}
+ block(glove,blue,0,0,-.12,.22,.23,.105);block(glove,cream,0,0,-.16,.23,.24,.035);const knuckles=block(glove,red,0,.018,.02,.165,.167,.19,ball);knuckles.name='glove-knuckles';block(glove,red,-.105,-.05,-.005,.074,.091,.114,ball);
+ // Project the crossed strips directly onto the faceted knuckle mesh.
+ // Keep the original outer-side placement, with no floating or buried bars.
+ const bandage=new THREE.Group();bandage.name='glove-bandage-x';
+ const normal=new THREE.Vector3(.8,.26,.7).normalize(),right=new THREE.Vector3(normal.z,0,-normal.x).normalize(),up=new THREE.Vector3().crossVectors(normal,right);
+ const centre=knuckles.position.clone(),ray=new THREE.Raycaster();knuckles.updateMatrixWorld(true);
+ for(const [index,angle] of [-Math.PI/4,Math.PI/4].entries()){
+  const verts:number[]=[],indices:number[]=[],n=12,w=4;
+  for(let j=0;j<=n;j++)for(let i=0;i<=w;i++){
+   const x=(i/w-.5)*.019,y=(j/n-.5)*.076;
+   const a=x*Math.cos(angle)-y*Math.sin(angle),b=x*Math.sin(angle)+y*Math.cos(angle);
+   const from=centre.clone().addScaledVector(normal,1).addScaledVector(right,a).addScaledVector(up,b);
+   ray.set(from,normal.clone().negate());const hit=ray.intersectObject(knuckles,false)[0];
+   if(!hit)throw new Error('Bandage misses glove surface');
+   const p=hit.point.addScaledVector(normal,.002+index*.0012);verts.push(p.x,p.y,p.z);
+  }
+  for(let j=0;j<n;j++)for(let i=0;i<w;i++){const a=j*(w+1)+i,b=a+1,c=a+w+1,d=c+1;indices.push(a,b,d,a,d,c);}
+  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geometry.setIndex(indices);geometry.computeVertexNormals();
+  const strip=new THREE.Mesh(geometry,cream);strip.name='bandage-strip-'+index;bandage.add(strip);
+ }
+ glove.add(bandage);
  const spring=new THREE.Mesh(springGeo,metal);spring.castShadow=true;return {housing,glove,spring};
 }

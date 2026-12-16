@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
+import {personality,beginDeathFace,faceExpression,deathEyePose} from '../src/personality.ts';
+import {WobblerEyes,lidGeometry} from '../src/wobbler-eyes.ts';
+import {RagdollLab,v} from '../src/ragdoll.ts';
+import {BoxingMatch} from '../src/boxing.ts';
+await RAPIER.init();
+test('eyelids cover a full-size eyeball without scaling the globe',()=>{
+ const eyes=new WobblerEyes(),f={style:personality(42),age:0,x:0,y:0};
+ eyes.update(f,new THREE.Color(0xe6a28d));
+ const scales=eyes.eyes.map(e=>e.root.scale.clone());
+ beginDeathFace(f);f.death.target=[0,0];f.death.age=1;
+ eyes.update(f,new THREE.Color(0xe6a28d));
+ eyes.root.visible=true;eyes.root.updateMatrixWorld(true);
+ for(let i=0;i<2;i++){
+  const e=eyes.eyes[i];assert.deepEqual(e.root.scale,scales[i]);assert.ok(e.upper.visible&&e.lower.visible);
+  for(const y of [-.04,0,.04]){
+   const p=e.root.localToWorld(new THREE.Vector3(0,y,.3));
+   const ray=new THREE.Raycaster(p,new THREE.Vector3(0,0,-1));
+   const hit=ray.intersectObjects([e.upper,e.lower,e.globe,e.pupil])[0];
+   assert.ok(hit&&[e.upper,e.lower].includes(hit.object),'closed lid must occlude the globe and pupil');
+  }
+ }
+ assert.equal(lidGeometry(.4)[0],lidGeometry(.4)[0]);
+});
+test('death poses are seeded, predominantly closed or slightly open, and gaze stops',()=>{
+ let closed=0,slight=0,half=0,open=0;
+ for(let i=0;i<1000;i++){
+  const p=personality(Math.imul(i,2654435761)),d=deathEyePose(p),a=(d[0]+d[1])/2;
+  assert.deepEqual(d,deathEyePose(p));if(a===0)closed++;else if(a<.33)slight++;else if(a<.70)half++;else open++;
+ }
+ console.log('DEATH_EYES',JSON.stringify({closed,slight,half,open}));
+ assert.ok(closed+slight>780);assert.ok(half>50&&open>5&&open<70);
+ const f={style:personality(77),age:3,x:.5,y:.1},before=faceExpression(f);
+ beginDeathFace(f);assert.deepEqual(faceExpression(f),before);f.death.age=1;
+ const final=faceExpression(f);f.age+=10;f.x=-.8;f.y=-.7;
+ assert.deepEqual(faceExpression(f),final);assert.deepEqual(final.open,deathEyePose(f.style));
+});
+test('heavy stone produces real impact effects on both maps and can cause lethal damage',()=>{
+ for(const arena of ['grid','timber']){
+  const l=new RagdollLab();try{
+   l.reset('standing',42,true,arena);const rock=l.spawnProp('block',v(0,4,1));assert.ok(Math.abs(rock.body.mass()-250)<.001);
+   let slams=0;for(let i=0;i<180;i++){l.step();l.resolveDestruction();slams+=l.destruction.drainEffects().filter(e=>e.kind==='slam').length;}
+   assert.ok(slams>0,arena+' stone slam');
+  }finally{l.dispose();}
+ }
+ const l=new RagdollLab();try{
+  l.reset('standing',42,true);l.addDummyAt(v(0,0,0));l.setGravity(0);const m=new BoxingMatch(l,true),p=l.get('torso').body.translation();
+  const rock=l.spawnProp('block',v(p.x,p.y,p.z-2.5));rock.body.setLinvel(v(0,0,8),true);
+  for(let i=0;i<45;i++){m.manualStep();m.capturePhysics();l.step();m.afterStep();}
+  console.log('STONE_IMPACT',m.health[0]);assert.equal(m.health[0],0);
+  assert.ok(l.faces.get(0).death);
+ }finally{l.dispose();}
+});
