@@ -1,4 +1,11 @@
 # Wobble Warfare — Physics Labs
+
+**Start here: [current checkpoint](docs/CURRENT.md) · [developer workflow](docs/DEVELOPMENT.md) · [architecture map](docs/ARCHITECTURE.md) · [agent instructions](AGENTS.md).**
+
+The current integration line is `develop`; `main` is reserved for owner-approved releases. The live review URL and verified gameplay SHA are recorded in CURRENT.md. Use Node 22, `npm install`, `npm run dev`, `npm run test:terrain` for focused terrain regression, and `npm run build` for the full gate.
+
+The notes below are historical and may describe superseded versions. The current checkpoint and actual source take precedence.
+
 v0.3.0 active-ragdoll prototype. Install Node 22, run npm install, npm run dev; npm run build runs tests and type checking. Physics Lab and Ragdoll Lab are separate pages. Six passive dummies maximum, same world, 90 rigid bodies and 84 joints. Drag limbs/joints, shift drag pans, empty drag orbits, WASD/QE camera movement. Mouse spring stops at the floor with shape-dependent clearance. Fixed seeds reproduce starting perturbations, not every possible interactive trajectory. Shadows opt-in. The original archive is retained as historical data; source files are authoritative. Git integration must be verified separately. No active balance, walking or combat yet.
 
 
