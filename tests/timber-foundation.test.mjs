@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,v} from '../src/ragdoll.ts';
-import {terrainHeight} from '../src/timber-terrain.ts';
+import {terrainHeight,yardMeshData} from '../src/timber-terrain.ts';
 import {TIMBER,TIMBER_HALF,LOG_TRAP,logCentres,localLogCentres,logTrapPoint} from '../src/arena-layout.ts';
 import {makeTimberFort} from '../src/arena-map-model.ts';
 import {arenaObstacles,routeAround,clearSegment} from '../src/arena-navigation.ts';
@@ -11,7 +11,7 @@ import {resolvePlacement} from '../src/sandbox-catalog.ts';
 await RAPIER.init();
 test('expanded battlefield has physical ground at its new edges and retains the grid dimensions',()=>{
  const l=new RagdollLab();try{
- l.reset('standing',42,true,'timber');assert.equal(TIMBER_HALF,20);assert.equal(l.ground.shape.halfExtents.x,20);
+ l.reset('standing',42,true,'timber');assert.equal(TIMBER_HALF,20);assert.equal(l.ground.shapeType(),RAPIER.ShapeType.TriMesh);assert.equal(Math.max(...yardMeshData().vertices.filter((_,i)=>i%3===0)),20);
  const rock=l.spawnProp('block',v(16,3,18));
  for(let i=0;i<180;i++)l.step();
  const landed=rock.body.translation(),surface=terrainHeight(landed.x,landed.z);console.log('SOUTH_BANK',JSON.stringify({landed,surface}));assert.ok(landed.y-surface>.2&&landed.y-surface<.8);
