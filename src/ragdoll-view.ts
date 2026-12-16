@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {WobblerEyes} from './wobbler-eyes.ts';
@@ -11,7 +12,7 @@ import {TimberEffects} from './timber-effects.ts';
 import {SpawnEffects} from './spawn-effects.ts';
 import type {TimberEffect} from './arena-destruction.ts';
 import {configureArenaSun,createOutdoorEnvironment} from './arena-lighting.ts';
-import {arenaHalf,type ArenaId} from './arena-layout.ts';
+import {TIMBER,arenaHalf,type ArenaId} from './arena-layout.ts';
 import {terrainMeshData,waterMeshData} from './timber-terrain.ts';
 import {makeReferenceGround,paintGround} from './reference-ground.ts';
 import {SandboxPreview} from './sandbox-preview.ts';
@@ -59,7 +60,7 @@ export class RagdollView{
  for(const f of this.fists)for(const o of [f.housing,f.glove,f.spring]){o.visible=false;this.scene.add(o);}
  this.dots=new THREE.InstancedMesh(new THREE.SphereGeometry(.035,10,8),new THREE.MeshBasicMaterial({color:0xffe6a3,depthTest:false,transparent:true,opacity:.88}),MAX_DUMMIES*28);this.dots.frustumCulled=false;this.dots.renderOrder=5;this.scene.add(this.dots);this.debug.visible=false;this.debug.frustumCulled=false;this.debug.renderOrder=4;this.scene.add(this.debug);this.tether.visible=false;this.tether.frustumCulled=false;this.tether.renderOrder=6;this.scene.add(this.tether);
  this.controls=new OrbitControls(this.camera,r.domElement);this.controls.enableDamping=true;this.controls.dampingFactor=.09;this.controls.minDistance=1.1;this.controls.maxDistance=76;this.controls.maxPolarAngle=Math.PI/2-.025;this.controls.screenSpacePanning=true;this.resetCamera();new ResizeObserver(()=>this.resize()).observe(host);this.resize();
- const c=r.domElement;c.addEventListener('pointerdown',e=>{c.focus({preventScroll:true});if(this.mode==='camera')return;if(this.mode==='place'&&e.isPrimary&&e.button===0&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();e.stopImmediatePropagation();this.client.set(e.clientX,e.clientY);this.overArena=true;this.confirmPlacement();return;}if(this.mode==='goal'&&e.isPrimary&&e.button===0){this.ray(e.clientX,e.clientY);const p=this.rays.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());if(p&&Math.abs(p.x)<arenaHalf(this.arena)&&Math.abs(p.z)<arenaHalf(this.arena)){e.preventDefault();e.stopImmediatePropagation();this.events.goal(p);}return;}if(e.button!==0||e.shiftKey||e.altKey||e.ctrlKey||e.metaKey||this.held!==null)return;const hit=this.pick(e.clientX,e.clientY);if(hit?.part.def.name==='Log'&&!this.lab?.destruction.logsReleased&&events.releaseTrap()){e.preventDefault();e.stopImmediatePropagation();return;}if(!hit||!events.begin(hit))return;e.preventDefault();e.stopImmediatePropagation();this.held=e.pointerId;this.selected=hit.part;this.controls.enabled=false;this.client.set(e.clientX,e.clientY);this.camera.getWorldDirection(this.planeNormal);this.planeOrigin.copy(hit.point);this.plane.setFromNormalAndCoplanarPoint(this.planeNormal,this.planeOrigin);c.setPointerCapture(e.pointerId);c.style.cursor='grabbing';},true);
+ const c=r.domElement;c.addEventListener('pointerdown',e=>{c.focus({preventScroll:true});if(this.mode==='camera')return;if(this.mode==='place'&&e.isPrimary&&e.button===0&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();e.stopImmediatePropagation();this.client.set(e.clientX,e.clientY);this.overArena=true;this.confirmPlacement();return;}if(this.mode==='goal'&&e.isPrimary&&e.button===0){this.ray(e.clientX,e.clientY);const p=this.goalPoint();if(p&&Math.abs(p.x)<arenaHalf(this.arena)&&Math.abs(p.z)<arenaHalf(this.arena)){e.preventDefault();e.stopImmediatePropagation();this.events.goal(p);}return;}if(e.button!==0||e.shiftKey||e.altKey||e.ctrlKey||e.metaKey||this.held!==null)return;const hit=this.pick(e.clientX,e.clientY);if(hit?.part.def.name==='Log'&&!this.lab?.destruction.logsReleased&&events.releaseTrap()){e.preventDefault();e.stopImmediatePropagation();return;}if(!hit||!events.begin(hit))return;e.preventDefault();e.stopImmediatePropagation();this.held=e.pointerId;this.selected=hit.part;this.controls.enabled=false;this.client.set(e.clientX,e.clientY);this.camera.getWorldDirection(this.planeNormal);this.planeOrigin.copy(hit.point);this.plane.setFromNormalAndCoplanarPoint(this.planeNormal,this.planeOrigin);c.setPointerCapture(e.pointerId);c.style.cursor='grabbing';},true);
  c.addEventListener('pointerenter',e=>{this.overArena=true;this.client.set(e.clientX,e.clientY);});c.addEventListener('pointerleave',()=>{this.overArena=false;});
  c.addEventListener('pointermove',e=>{this.client.set(e.clientX,e.clientY);if(this.mode==='place'&&this.held===null){this.overArena=true;c.style.cursor='crosshair';return;}if(this.held===e.pointerId){e.preventDefault();e.stopImmediatePropagation();this.client.set(e.clientX,e.clientY);this.updateTarget();}else if(!e.buttons)c.style.cursor=this.pick(e.clientX,e.clientY)?'grab':'default';},true);
  c.addEventListener('pointerup',e=>{if(e.pointerId===this.held){e.stopImmediatePropagation();this.release();}},true);for(const type of ['pointercancel','lostpointercapture'])c.addEventListener(type,()=>this.release());
@@ -97,6 +98,17 @@ export class RagdollView{
  focusArena(){this.renderer.domElement.focus({preventScroll:true});}
  setPlacement(kind:CatalogKind){this.setMode('place');this.placing=kind;this.placementYaw=0;this.renderer.domElement.focus({preventScroll:true});}
  rotatePlacement(direction:number){if(this.placing)this.placementYaw+=direction*Math.PI/12;this.renderer.domElement.focus({preventScroll:true});}
+ private goalPoint():V|null{
+  const ray=this.rays.ray,lab=this.lab;
+  if(this.arena==='timber'&&lab){
+   const r=new RAPIER.Ray(ray.origin,ray.direction);let nearest=Infinity;
+   const hit=(c:RAPIER.Collider)=>{const t=c.castRay(r,this.camera.far,true);if(t>=0)nearest=Math.min(nearest,t);};
+   if(lab.ground)hit(lab.ground);
+   for(let i=0;i<lab.staticColliders.length;i++)if(TIMBER.blocks[i]?.walkable)hit(lab.staticColliders[i]);
+   return Number.isFinite(nearest)?ray.at(nearest,new THREE.Vector3()):null;
+  }
+  return ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());
+ }
  private placementPoint():V|null{if(!this.overArena)return null;this.ray(this.client.x,this.client.y);const p=(this.arena==='timber'?this.rays.intersectObjects([this.referenceGround.children[0],this.terrainSurface],false)[0]?.point:null)??this.rays.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());return p&&p.distanceTo(this.rays.ray.origin)<this.camera.far?p:null;}
  private refreshPlacement(){if(!this.placing||!this.lab)return;const p=this.placementPoint(),reason=placementStatus(this.lab,this.placing,p);this.placement.show(this.placing,p&&!reason?resolvePlacement(this.lab,this.placing,p,this.placementYaw):p,this.placementYaw,!reason);this.events.placementHint(reason);}
  private confirmPlacement(){if(!this.placing||!this.lab)return;const p=this.placementPoint(),reason=placementStatus(this.lab,this.placing,p);if(p&&!reason)this.events.place(p,this.placementYaw);else this.events.placementHint(reason);this.refreshPlacement();}
@@ -105,7 +117,7 @@ export class RagdollView{
  clearImpacts(){this.spawnFX.clear();this.timberFX.clear();for(const b of this.bursts){b.age=1;b.mesh.visible=false;}for(const c of this.comics){c.age=1;c.sprite.visible=false;}}
  impact(p:V,d:V,power:number,electric=false,comic=false,parry=false){if(comic||parry){const c=this.comics.find(c=>!c.sprite.visible)??this.comics.reduce((a,b)=>a.age>b.age?a:b);c.age=0;c.sprite.visible=true;c.sprite.position.set(p.x,p.y+.32,p.z);c.sprite.scale.set(.5,.25,1);c.sprite.material.map=parry?this.clangTexture:this.bangTexture;c.sprite.material.opacity=1;}const b=this.bursts.find(b=>!b.mesh.visible)??this.bursts.reduce((a,b)=>a.age>b.age?a:b);b.age=0;b.power=electric?Math.max(power,35):power;b.mesh.visible=true;b.mesh.position.set(p.x+d.x*.08,p.y+d.y*.08,p.z+d.z*.08);b.mesh.scale.setScalar(.3);b.mesh.material.color.setHex(parry?0xb8eaff:electric?0x45dcff:power>=18?0xffad43:0xffebbd);b.mesh.material.opacity=.95;}
  setHealth(h:number[]|null){this.health=h;for(let i=0;i<this.bars.length;i++){const b=this.bars[i];b.group.visible=!!h&&i<h.length&&h[i]>0;if(h&&i<h.length){const n=Math.max(0,Math.min(1,h[i]/100));b.fill.scale.x=n;b.fill.position.x=-.36*(1-n);}}}
- setGoal(p:V|null){this.goalMarker.visible=!!p;if(p)this.goalMarker.position.set(p.x,(this.lab?.supportHeight(p.x,p.z)??0)+.025,p.z);}
+ setGoal(p:V|null){this.goalMarker.visible=!!p;if(p)this.goalMarker.position.set(p.x,p.y+.025,p.z);}
  resetCamera(){this.release();this.keys.clear();if(this.arena==='timber'){this.camera.position.set(-1.05,28.33,57.96);this.controls.target.set(.02,-.40,3.72);}else{this.camera.position.set(4.5,3.3,5.7);this.controls.target.set(0,1.2,0);}this.updateReferenceFov();this.controls.update();}
  private updateReferenceFov(){this.camera.fov=this.arena==='timber'?2*Math.atan(Math.tan(24*Math.PI/360)*Math.max(1,(16/9)/this.camera.aspect))*180/Math.PI:42;this.camera.updateProjectionMatrix();}
  resize(){const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight);this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.updateReferenceFov();}

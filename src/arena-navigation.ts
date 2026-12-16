@@ -1,4 +1,5 @@
 import {v,rotate,type V,type RagdollLab} from './ragdoll.ts';
+import {galleryRoute} from './gallery-navigation.ts';
 import {TIMBER,arenaHalf} from './arena-layout.ts';
 import {CROSSINGS,BRIDGE_WIDTH,creekCenter,creekWidthScale} from './timber-terrain.ts';
 export type Obstacle={x:number;z:number;r:number;unit?:number};
@@ -182,10 +183,17 @@ export function routeAround(start:V,goal:V,obstacles:Obstacle[],half=12):V[]{
  return smooth;
 }
 export class ArenaNavigation{
- private path:V[]=[];private goal:V|null=null;private refresh=0;
- reset(){this.path=[];this.goal=null;this.refresh=0;}
+ private path:V[]=[];private goal:V|null=null;private refresh=0;private followingGallery=false;
+ reset(){this.path=[];this.goal=null;this.refresh=0;this.followingGallery=false;}
  steer(lab:RagdollLab,start:V,goal:V,dt:number,unit=-1){
   if(profileNavigation)navigationCounters.steerCalls++;
+  if(lab.arena==='timber'&&lab.staticColliders.length&&(goal.y>.45||this.followingGallery||start.y-lab.groundHeight(start.x,start.z)>1.55)){
+   const floor=lab.supportHeight(start.x,start.z,start.y-.45);
+   const route=galleryRoute(v(start.x,floor,start.z),goal,this.followingGallery);
+   this.followingGallery=!!route?.onDeck;
+   if(route?.onDeck){this.path=[];this.goal=null;this.refresh=0;return route.waypoint;}
+   if(route)goal=route.waypoint;
+  }
   const obstacles=navigationObstacles(lab);
   if(!obstacles.length||clearSegment(start,goal,obstacles)){this.reset();return goal;}
   this.refresh-=dt;
