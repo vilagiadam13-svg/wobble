@@ -86,6 +86,30 @@ export function clearSegment(a:V,b:V,obstacles:Obstacle[]){
  }
  return true;
 }
+function makeSegmentTester(obstacles:Obstacle[]){
+ const cell=2.5,buckets=new Map<number,number[]>(),seen=new Uint32Array(obstacles.length);let stamp=0;
+ const key=(x:number,z:number)=>(x+128)*512+(z+128);
+ for(let i=0;i<obstacles.length;i++){
+  const o=obstacles[i],x0=Math.floor((o.x-o.r)/cell),x1=Math.floor((o.x+o.r)/cell),z0=Math.floor((o.z-o.r)/cell),z1=Math.floor((o.z+o.r)/cell);
+  for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){const k=key(x,z),list=buckets.get(k);if(list)list.push(i);else buckets.set(k,[i]);}
+ }
+ return (a:V,b:V)=>{
+  const dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz,minX=Math.floor(Math.min(a.x,b.x)/cell),maxX=Math.floor(Math.max(a.x,b.x)/cell),minZ=Math.floor(Math.min(a.z,b.z)/cell),maxZ=Math.floor(Math.max(a.z,b.z)/cell);
+  if(++stamp===0xffffffff){seen.fill(0);stamp=1;}
+  for(let z=minZ;z<=maxZ;z++)for(let x=minX;x<=maxX;x++){
+   const list=buckets.get(key(x,z));if(!list)continue;
+   for(const i of list){
+    if(seen[i]===stamp)continue;seen[i]=stamp;
+    if(profileNavigation)navigationCounters.obstacleTests++;
+    const o=obstacles[i],ax=a.x-o.x,az=a.z-o.z;
+    if(ax*ax+az*az<o.r*o.r&&ax*dx+az*dz>=0)continue;
+    const t=l>1e-8?clamp(((o.x-a.x)*dx+(o.z-a.z)*dz)/l,0,1):0;
+    if((a.x+dx*t-o.x)**2+(a.z+dz*t-o.z)**2<o.r*o.r)return false;
+   }
+  }
+  return true;
+ };
+}
 type HeapNode={node:number;g:number;f:number};
 function heapPush(heap:HeapNode[],entry:HeapNode){
  let i=heap.length;heap.push(entry);
@@ -105,13 +129,14 @@ export function routeAround(start:V,goal:V,obstacles:Obstacle[],half=12):V[]{
  const pos=(i:number)=>v(lo+(i%side)*step,0,lo+Math.floor(i/side)*step);
  const nearest=(p:V)=>({x:clamp(Math.round((p.x-lo)/step),0,side-1),z:clamp(Math.round((p.z-lo)/step),0,side-1)});
  const free=new Uint8Array(N);free.fill(1);
- const margin=step*.72;
+ const margin=0;
  for(const o of obstacles){
   const radius=o.r+margin,r2=radius*radius;
   const x0=clamp(Math.floor((o.x-radius-lo)/step),0,side-1),x1=clamp(Math.ceil((o.x+radius-lo)/step),0,side-1);
   const z0=clamp(Math.floor((o.z-radius-lo)/step),0,side-1),z1=clamp(Math.ceil((o.z+radius-lo)/step),0,side-1);
   for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){const dx=lo+x*step-o.x,dz=lo+z*step-o.z;if(dx*dx+dz*dz<r2)free[x+side*z]=0;}
  }
+ const clearIndexed=makeSegmentTester(obstacles);
  const choose=(p:V,fromStart=false)=>{
   const c=nearest(p);let best=-1,bestD=Infinity;
   for(let radius=0;radius<side;radius++){
@@ -120,7 +145,7 @@ export function routeAround(start:V,goal:V,obstacles:Obstacle[],half=12):V[]{
     if(radius>0&&Math.max(Math.abs(x-c.x),Math.abs(z-c.z))!==radius)continue;
     const i=x+side*z;if(!free[i])continue;
     const q=pos(i),dx=q.x-p.x,dz=q.z-p.z,d=dx*dx+dz*dz;if(d>=bestD)continue;
-    if(fromStart&&!clearSegment(p,q,obstacles))continue;
+    if(fromStart&&!clearIndexed(p,q))continue;
     best=i;bestD=d;
    }
    if(best>=0)return best;
@@ -140,6 +165,7 @@ export function routeAround(start:V,goal:V,obstacles:Obstacle[],half=12):V[]{
    const X=x+dx,Z=z+dz;if(X<0||X>=side||Z<0||Z>=side)continue;
    const i=X+side*Z;if(!free[i]||closed[i])continue;
    if(dx&&dz&&(!free[x+dx+side*z]||!free[x+side*(z+dz)]))continue;
+   if(!clearIndexed(pos(node),pos(i)))continue;
    const g=cost[node]+step*Math.hypot(dx,dz);
    if(g<cost[i]){cost[i]=g;prev[i]=node;heapPush(open,{node:i,g,f:g+heuristic(i)});}
   }
