@@ -69,6 +69,11 @@ Timber Fort is a reference-driven 40 x 40 m blockout, not finished art. Natural 
 - Vercel deployment dpl_4iexNUC6Z692gCKmrmqD4uuNJxf5 for exact code. Check READY before changing foundation alias. Previous editor preview dpl_L4PDsMp3LBQFaNaix9kAKLewVGXv was assigned to foundation alias. Stable review unchanged.
 - Resume foundation tasks TF-08–13; major one-bridge study approval still pending. Grappling is a future proposed feature, not implemented.
 
+## Worn yard and mobile placement checkpoint
+- ff565fd: gently reduced terrain amplitude (.68 to .62) and additional path wear mask (.90 to 1.0); shared reference-paths.ts drives paint and height. Several stronger flattening candidates broke cross-gallery navigation and were rejected. Final yard range .686m, max axis slope .290, 638 nonflat vertices; actual walk variation .115m. 197/197 tests, sequential benchmark and TypeScript/Vite passed.
+- Direct touch placement restored on Timber: select catalog entry, viewport scrolls into view, tap terrain to spawn, drag to orbit. Multi-touch suppression; desktop F still required. Chromium touch tests confirmed spawn and no spawn from swipe. Real device confirmation pending.
+- Preview dpl_8hPZMSK9hgph2jmY9R1niLkvHnuo created from ff565fd. Confirm READY before reassigning foundation alias. Resume TF-09/10 and browser/performance gates; TF-08 still needs explicit approval.
+
 ## Next action
 1. Resume TF-09 landmark inventory and reference-anchor comparison; then TF-10 collision/grounding audit. TF-08 remains blocked until single-bridge composition is explicitly approved. Do not wait on it to execute independent safe tasks. Owner requested review only when foundation is complete.
 2. If a physics defect persists, reproduce and isolate it in a new `fix/` branch from `develop`; no further map changes yet.
