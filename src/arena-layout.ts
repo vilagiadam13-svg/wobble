@@ -49,10 +49,12 @@ export const TIMBER_PROP_LAYOUT:{kind:'crate'|'barrel';x:number;z:number;yaw:num
  {kind:'crate',x:-3.1,z:5.4,yaw:.12},{kind:'crate',x:-4.8,z:9.6,yaw:.27},
  {kind:'crate',x:9.5,z:10.1,yaw:.22},
  {kind:'crate',x:14.5,z:11.2,yaw:-.16},
+ {kind:'crate',x:14.4,z:7.8,yaw:.12},{kind:'crate',x:14.4,z:7.8,yaw:.12,level:1},
+ {kind:'crate',x:15.6,z:11.6,yaw:-.14},{kind:'crate',x:16.8,z:4.9,yaw:.15},
  {kind:'barrel',x:-13.5,z:-6.9,yaw:0},{kind:'barrel',x:3.9,z:-6.2,yaw:0},
  {kind:'barrel',x:6.4,z:-5.6,yaw:0},{kind:'barrel',x:-3.8,z:4.6,yaw:0},
  {kind:'barrel',x:2.6,z:4.0,yaw:0},{kind:'barrel',x:5.8,z:9.4,yaw:0},
- {kind:'barrel',x:10.1,z:11.3,yaw:0},{kind:'barrel',x:17.2,z:3.85,yaw:0}
+ {kind:'barrel',x:10.1,z:11.3,yaw:0},{kind:'barrel',x:17.2,z:3.85,yaw:0},{kind:'barrel',x:-14.9,z:10.2,yaw:0}
 ];
 export function timberLayout(){
  const blocks:ArenaBlock[]=[],decor:ArenaDecoration[]=[];
