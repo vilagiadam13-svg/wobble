@@ -1,7 +1,8 @@
 // Spatial placeholders for the smaller landmarks visible in the selected
 // Timber Fort reference. Deliberately simple, batched shapes, not final art.
 // Solid landmarks are explicitly tagged; small foliage, fabric and trim remain visual.
-import {WORKSHOP,CAMP,CRANE,FRONT_TIMBER,REAR_TIMBER} from './reference-anchors.ts';
+import {WORKSHOP,CAMP,CRANE} from './reference-anchors.ts';
+import {TIMBER_BUNDLES,timberRope} from './reference-timber.ts';
 import type {ArenaDecoration} from './arena-layout.ts';
 import type {V,Q} from './ragdoll.ts';
 import {terrainHeight,CROSSINGS,BRIDGE_WIDTH,creekCenter} from './timber-terrain.ts';
@@ -81,15 +82,10 @@ export function referenceSmallLandmarks():ArenaDecoration[]{
   const p=v(sx+Math.cos(t)*.49,1.86,sz+Math.sin(t)*.49);
   rod(v(sx,2.39,sz),p,.045,rope);rod(p,v(sx,1.34,sz),.045,rope);
  }
- // Stone ring / rope markers around both stored timber bundles.
- for(const x of [REAR_TIMBER.x-.66,REAR_TIMBER.x+.66])for(let i=0;i<8;i++){
-  const t=i*Math.PI/4,u=(i+1)*Math.PI/4;
-  rod(v(x,.63+.64*Math.cos(t),REAR_TIMBER.z+.72*Math.sin(t)),v(x,.63+.64*Math.cos(u),REAR_TIMBER.z+.72*Math.sin(u)),.085,rope);
- }
- const fy=terrainHeight(FRONT_TIMBER.x,FRONT_TIMBER.z);
- for(const z of [FRONT_TIMBER.z-.40,FRONT_TIMBER.z+.40])for(let i=0;i<8;i++){
-  const t=i*Math.PI/4,u=(i+1)*Math.PI/4;
-  rod(v(FRONT_TIMBER.x+.74*Math.cos(t),fy+.36+.38*Math.sin(t),z),v(FRONT_TIMBER.x+.74*Math.cos(u),fy+.36+.38*Math.sin(u),z),.06,rope);
+ // Ropes follow the actual outer tangent of the packed logs.
+ for(const bundle of TIMBER_BUNDLES.slice(2))for(const side of [-1,1]){
+  const points=timberRope(bundle,side*bundle.length*.28);
+  for(let i=0;i<points.length;i++)rod(points[i],points[(i+1)%points.length],.045,rope);
  }
  // Secondary cascade on the high right cliff in the reference.
  // No flow physics, and deliberately away from the mine opening.

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,v} from '../src/ragdoll.ts';
+import {TIMBER_BUNDLES,timberCentres,timberRope,timberPoint} from '../src/reference-timber.ts';
+import {terrainHeight} from '../src/timber-terrain.ts';
 import {TIMBER} from '../src/arena-layout.ts';
 await RAPIER.init();
 test('actual physical rails leave open passages between towers and their galleries',()=>{
@@ -31,4 +33,23 @@ test('stored timber has eighteen individual cylinder colliders and no phantom so
  assert.equal(logs.length,18);
  for(const b of logs){const i=TIMBER.blocks.indexOf(b);assert.equal(l.staticColliders[i].shapeType(),RAPIER.ShapeType.Cylinder);assert.ok(TIMBER.decor.some(d=>d.p===b.p&&d.size===b.size&&d.q===b.q));}
  }finally{l.dispose();}
+});
+
+test('wood bundles touch terrain, upper logs touch both lower logs, and ropes wrap the outside',()=>{
+ for(const b of TIMBER_BUNDLES){
+  const centres=timberCentres(b),n=b.count===3?2:3;
+  for(const c of centres.slice(0,n)){
+   let gap=Infinity;for(let i=0;i<=12;i++){const p=timberPoint(b,c.u,c.y,i*b.length/12-b.length/2);gap=Math.min(gap,p.y-b.r-terrainHeight(p.x,p.z));}
+   assert.ok(Math.abs(gap+.018)<.00001);
+  }
+  for(let i=n;i<centres.length;i++)for(const p of [centres[i-n],centres[i-n+1]])assert.ok(Math.abs(Math.hypot(p.u-centres[i].u,p.y-centres[i].y)-2*b.r)<.00001);
+  const rope=timberRope(b,0);
+  for(let i=0;i<rope.length;i++){
+   const a=rope[i],q=rope[(i+1)%rope.length],u1=b.axis==='z'?a.x-b.x:a.z-b.z,u2=b.axis==='z'?q.x-b.x:q.z-b.z;
+   for(const c of centres){
+    const dx=u2-u1,dy=q.y-a.y,t=Math.max(0,Math.min(1,((c.u-u1)*dx+(c.y-a.y)*dy)/(dx*dx+dy*dy)));
+    assert.ok(Math.hypot(u1+t*dx-c.u,a.y+t*dy-c.y)>=b.r+.012,'rope segment cannot cross timber');
+   }
+  }
+ }
 });

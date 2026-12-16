@@ -1,6 +1,7 @@
 import type {V,Q} from './ragdoll.ts';
-import {WORKSHOP,CAMP,CRANE,RIGHT_STAIR_FOOT,FRONT_TIMBER,REAR_TIMBER} from './reference-anchors.ts';
+import {WORKSHOP,CAMP,CRANE,RIGHT_STAIR_FOOT} from './reference-anchors.ts';
 import {referenceSmallLandmarks} from './reference-landmarks-detail.ts';
+import {TIMBER_BUNDLES,timberCentres,timberPoint} from './reference-timber.ts';
 import {rockIvy} from './reference-rock.ts';
 import {CROSSINGS,BRIDGE_WIDTH,creekCenter,terrainHeight,sceneryHeight} from './timber-terrain.ts';
 export type ArenaId='grid'|'timber';
@@ -160,7 +161,7 @@ export function timberLayout(){
    let from=0,to=1;while(from<1&&!outside(from))from+=.01;while(to>0&&!outside(to))to-=.01;
    if(to-from<.04)continue;
    if(posts)for(const t of [from,(from+to)/2,to]){
-    const x=a.x+dx*t+ox,z=a.z+dz*t+oz,top=a.y+dy*t-.26;
+    const x=a.x+dx*t+ox,z=a.z+dz*t+oz,top=a.y+dy*t-.26/Math.cos(angle)+.035;
     if(top>terrainHeight(x,z)+.20)supportPost(x,z,top,.24,.24,dark);
     solidBox(x,a.y+dy*t+.43,z,.14,.86,.14,dark,'gallery-rail-post',identity,true);
    }
@@ -283,18 +284,16 @@ export function timberLayout(){
  // Back wall only: accessible from the yard.
  const shedBackY=Math.min(terrainHeight(shed.x-1.95,shed.z-1.48),terrainHeight(shed.x+1.95,shed.z-1.48),0)-.05;
  block(v(shed.x,(2.5+shedBackY)/2,shed.z-1.48),v(3.9,2.5-shedBackY,.15),wood[1]);
- const logStack=(x:number,z:number,length:number,r:number)=>{
-  const q={x:Math.SQRT1_2,y:0,z:0,w:Math.SQRT1_2};
-  const base=(xx:number)=>{let y=-Infinity;for(let i=0;i<=8;i++)y=Math.max(y,terrainHeight(xx,z+length*(i/8-.5)));return y-.025;};
-  const lower=[-2*r,0,2*r].map(dx=>base(x+dx)+r);
-  const stack=[[-2*r,lower[0]],[0,lower[1]],[2*r,lower[2]],[-r,Math.max(lower[0],lower[1])+Math.sqrt(3)*r],[r,Math.max(lower[1],lower[2])+Math.sqrt(3)*r]];
-  for(const [dx,y] of stack){
-   visual('cylinder',v(x+dx,y,z),v(r*2,length,r*2),wood[1],q);decor[decor.length-1].solid={tag:'stored-log',shape:'cylinder'};
-   for(const side of [-1,1])visual('cylinder',v(x+dx,y,z+side*(length/2+.006)),v(r*1.82,.012,r*1.82),0xd6b17c,q);
+ // The decorative log bundles and their colliders share the same exact
+ // terrain-aware circle packing. Ropes use these centres as well.
+ for(const bundle of TIMBER_BUNDLES){
+  const q=bundle.axis==='z'?{x:Math.SQRT1_2,y:0,z:0,w:Math.SQRT1_2}:{x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2};
+  for(const c of timberCentres(bundle)){
+   const r=bundle.r,length=bundle.length;
+   visual('cylinder',timberPoint(bundle,c.u,c.y),v(r*2,length,r*2),wood[1],q);decor[decor.length-1].solid={tag:'stored-log',shape:'cylinder'};
+   for(const side of [-1,1])visual('cylinder',timberPoint(bundle,c.u,c.y,side*(length/2+.006)),v(r*1.82,.012,r*1.82),0xd6b17c,q);
   }
- };
- logStack(shed.x+.7,shed.z-.25,1.35,.22);
- logStack(-5.9,7.3,1.3,.22);
+ }
  const camp=LANDMARKS.camp;
  for(const dx of [-1.85,1.85])for(const dz of [-1.35,1.35])supportPost(camp.x+dx,camp.z+dz,2.7,.18,.18,dark);
  for(const side of [-1,1])box(camp.x,2.96,camp.z+side*.72,4.15,.10,1.62,0xa54e3e,pitch(side*.32));
@@ -365,14 +364,6 @@ export function timberLayout(){
   const y=terrainHeight(x,z);if(y<-.1)continue;
   visual('rock',v(x,y+.16,z),v(.35+rand()*.45,.32,.38+rand()*.4),0x718747,yaw(rand()*6.28));
  }
- // Secondary stored timber bundle from the reference, a static blockout
- // landmark only (the right-hand five-log trap remains the interactive one).
- for(const [dy,dz] of [[.325,-.325],[.325,.325],[.325+Math.sqrt(3)*.325,0]]){
-  const q={x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2};
-  visual('cylinder',v(REAR_TIMBER.x,dy+terrainHeight(REAR_TIMBER.x,REAR_TIMBER.z),REAR_TIMBER.z+dz),v(.65,2.4,.65),wood[1],q);decor[decor.length-1].solid={tag:'stored-log',shape:'cylinder'};
- }
- // Front timber reserve from the reference, separate from the trap.
- logStack(FRONT_TIMBER.x,FRONT_TIMBER.z,1.25,.24);
  decor.push(...referenceSmallLandmarks());
  // One source of truth for newly physical decoration: collider uses the same pose and size.
  for(const d of decor)if(d.solid){const {tag,shape,navIgnore,bridge}=d.solid;blocks.push({p:d.p,size:d.size,q:d.q,walkable:false,tag,shape,navIgnore,bridge});}
