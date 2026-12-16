@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import {FIXED_DT} from './clock.ts';
 import {TIMBER,TIMBER_PROP_LAYOUT,arenaHalf,type ArenaId} from './arena-layout.ts';
-import {terrainHeight,terrainMeshData,yardMeshData,terrainBase} from './timber-terrain.ts';
+import {terrainHeight,collisionTerrainMeshData,terrainBase} from './timber-terrain.ts';
 import {ArenaDestruction} from './arena-destruction.ts';
 import {cratePanels,panelVolume,type CratePanel} from './crate-shell.ts';
 import {personality,beginDeathFace,type Face,type Personality} from './personality.ts';
@@ -72,10 +72,9 @@ export class RagdollLab{
  get dummyCount(){return this.units.filter(m=>m.size>0).length;}
  reset(mode:DropPose='upright',variationSeed?:number,empty=false,arena:ArenaId='grid'){this.world.free();this.world=this.makeWorld();this.arena=arena;this.staticColliders=[];this.destruction.reset();this.propSerial=0;this.sceneSeed=variationSeed??0;this.limpUnits.clear();this.teams.clear();this.rigOwners.clear();this.weaponOwners.clear();this.props=[];this.weapons.clear();this.fists.clear();this.faces.clear();this.parts=[];this.joints=[];this.necks=[];this.units=[];this.currentGap=0;this.peakGap=0;this.terrain=null;const timber=arena==='timber',half=arenaHalf(arena);
  const g=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,timber?0:-.5,0));
- const yard=timber?yardMeshData():null;
- this.ground=this.world.createCollider((yard?RAPIER.ColliderDesc.trimesh(yard.vertices,yard.indices):RAPIER.ColliderDesc.cuboid(half,.5,half)).setFriction(.85),g);
- if(timber){const data=terrainMeshData(),body=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
- this.terrain=this.world.createCollider(RAPIER.ColliderDesc.trimesh(data.vertices,data.indices).setFriction(.85),body);for(const b of TIMBER.blocks){const body=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(b.p.x,b.p.y,b.p.z).setRotation(b.q));this.staticColliders.push(this.world.createCollider(RAPIER.ColliderDesc.cuboid(b.size.x/2,b.size.y/2,b.size.z/2).setFriction(.82),body));}for(const p of TIMBER_PROP_LAYOUT){const base=terrainBase(p.x,p.z,p.kind==='crate'?.55:.36),height=p.kind==='crate'?.40:.46;this.spawnProp(p.kind,v(p.x,base+height+(p.level??0)*.79,p.z),p.yaw);}this.destruction.installLogs(this);}if(!empty)this.spawn(mode,0,0,0,variationSeed,0,this.groundHeight(0,0));}
+ const yard=timber?collisionTerrainMeshData():null;
+ this.ground=this.world.createCollider((yard?RAPIER.ColliderDesc.trimesh(yard.vertices,yard.indices,RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES):RAPIER.ColliderDesc.cuboid(half,.5,half)).setFriction(.85),g);
+ if(timber){this.terrain=this.ground;for(const b of TIMBER.blocks){const body=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(b.p.x,b.p.y,b.p.z).setRotation(b.q));this.staticColliders.push(this.world.createCollider(RAPIER.ColliderDesc.cuboid(b.size.x/2,b.size.y/2,b.size.z/2).setFriction(.82),body));}for(const p of TIMBER_PROP_LAYOUT){const base=terrainBase(p.x,p.z,p.kind==='crate'?.55:.36),height=p.kind==='crate'?.40:.46;this.spawnProp(p.kind,v(p.x,base+height+(p.level??0)*.79,p.z),p.yaw);}this.destruction.installLogs(this);}if(!empty)this.spawn(mode,0,0,0,variationSeed,0,this.groundHeight(0,0));}
  findObjectSpot():V|null{
   const occupied=[...this.parts.map(p=>p.body),...this.props.map(p=>p.body),...Array.from(this.weapons.values(),w=>w.body),...Array.from(this.fists.values(),w=>w.body)];
   for(const z of [-2.5,2.5,-5,5,-7.5,7.5])for(const x of [0,2.5,-2.5,5,-5,7.5,-7.5]){
@@ -147,7 +146,17 @@ export class RagdollLab{
   const style=personality(variationSeed??unit*1013+42);this.faces.set(unit,{style,age:0,x:0,y:0});
   const map=new Map<string,Part>();this.units[unit]=map;this.limpUnits.delete(unit);
   const a=mode==='side'?rad(75):0,q:Q=mulQ({x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)},{x:0,y:0,z:Math.sin(a/2),w:Math.cos(a/2)}),center=v(0,1.22,0),target=v(x,heightOffset+(mode==='side'?2.5:mode==='standing'?1.23:1.55),z);
-  for(const base of parts){const def=variationSeed===undefined?base:variedPart(base,style);const p=add(target,rotate(sub(def.at,center),q));const b=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setLinearDamping(.08).setAngularDamping(.28).setAdditionalSolverIterations(4));if(def.name==='head')b.enableCcd(true);const s=def.size,desc=def.form==='ball'?RAPIER.ColliderDesc.ball(s.x/2):def.form==='capsule'?RAPIER.ColliderDesc.capsule((s.y-s.x)/2,s.x/2):RAPIER.ColliderDesc.cuboid(s.x/2,s.y/2,s.z/2);const collider=this.world.createCollider(desc.setCollisionGroups((rigCollisionBit(unit)<<16)|0xffff).setMass(def.mass).setFriction(def.name.endsWith('foot')?.85:.55).setRestitution(.03),b);const pose=snapshot(b),part={def,body:b,collider,previous:pose,current:pose,unit};this.parts.push(part);map.set(def.name,part);this.rigOwners.set(collider.handle,unit);}
+  // A point height is insufficient for a shoe spanning an uphill triangle.
+  // Lift only the newly created rig by the actual missing sole clearance.
+  if(this.arena==='timber'&&mode==='standing'){
+   let lift=0;
+   for(const base of parts.filter(p=>p.name.endsWith('foot'))){
+    const def=variationSeed===undefined?base:variedPart(base,style),p=add(target,rotate(sub(def.at,center),q));
+    lift=Math.max(lift,this.footCentreHeight(def.size,p.x,p.z,yaw,p.y+.25)+.012-p.y);
+   }
+   target.y+=lift;
+  }
+  for(const base of parts){const def=variationSeed===undefined?base:variedPart(base,style);const p=add(target,rotate(sub(def.at,center),q));const b=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setLinearDamping(.08).setAngularDamping(.28).setAdditionalSolverIterations(4));const foot=def.name.endsWith('foot');if(def.name==='head'||this.arena==='timber'&&(/foot|shin/.test(def.name)))b.enableCcd(true);const s=def.size,desc=def.form==='ball'?RAPIER.ColliderDesc.ball(s.x/2):def.form==='capsule'?RAPIER.ColliderDesc.capsule((s.y-s.x)/2,s.x/2):foot&&this.arena==='timber'?RAPIER.ColliderDesc.roundCuboid(s.x/2-.022,s.y/2-.022,s.z/2-.022,.022):RAPIER.ColliderDesc.cuboid(s.x/2,s.y/2,s.z/2);const collider=this.world.createCollider(desc.setCollisionGroups((rigCollisionBit(unit)<<16)|0xffff).setMass(def.mass).setFriction(def.name.endsWith('foot')?.85:.55).setRestitution(.03),b);const pose=snapshot(b),part={def,body:b,collider,previous:pose,current:pose,unit};this.parts.push(part);map.set(def.name,part);this.rigOwners.set(collider.handle,unit);}
   for(const def of joints){const a=map.get(def.parent)!,b=map.get(def.child)!,la=sub(def.at,a.def.at),lb=sub(def.at,b.def.at),desc=def.limits?RAPIER.JointData.revolute(la,lb,v(1,0,0)):RAPIER.JointData.spherical(la,lb),joint=this.world.createImpulseJoint(desc,a.body,b.body,true);joint.setContactsEnabled(adjacentContacts(def.name));if(def.limits)(joint as RAPIER.RevoluteImpulseJoint).setLimits(...def.limits);const c={def,a,b,la,lb,joint};this.joints.push(c);if(def.name==='neck'){setNeck(joint);this.necks.push(c);}}
   if(mode==='upright'){const p=map.get('torso')!;p.body.applyImpulse(v(0,0,p.def.mass*.65),true);}this.measure();return unit;
  }
@@ -205,6 +214,16 @@ export class RagdollLab{
    const local=rotate(sub(v(x,y,z),b.p),inv(b.q));
    if(Math.abs(local.x)<=b.size.x/2+.001&&Math.abs(local.z)<=b.size.z/2+.001)h=y;
   }return h;
+ }
+ // Centre height for a level foot with its entire sole above the real
+ // surface, including the uphill toe and heel. No collider inflation.
+ footCentreHeight(size:V,x:number,z:number,yaw:number,maxY=Infinity){
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  let h=this.supportHeight(x,z,maxY);
+  for(const dx of [-size.x/2,0,size.x/2])for(const dz of [-size.z/2,0,size.z/2]){
+   h=Math.max(h,this.supportHeight(x+dx*c+dz*s,z-dx*s+dz*c,maxY));
+  }
+  return h+size.y/2+.008;
  }
  get(name:string,unit=0){const p=this.units[unit]?.get(name);if(!p)throw new Error('Unknown body '+name);return p;}
  private updateFaces(){

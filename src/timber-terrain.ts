@@ -109,3 +109,15 @@ export function waterMeshData(){
 export function onBridge(x:number,z:number,margin=0){
  return z>=12.0&&z<=18&&CROSSINGS.some(c=>Math.abs(x-c)<=BRIDGE_WIDTH/2-margin);
 }
+
+// One welded surface for Rapier. The shared z=8 row is not a collider
+// boundary: internal-edge correction works across the whole terrain.
+export function collisionTerrainMeshData(){
+ const yard=yardMeshData(),creek=terrainMeshData(),n=xs.length;
+ const vertices=new Float32Array(yard.vertices.length+creek.vertices.length-n*3);
+ vertices.set(yard.vertices);vertices.set(creek.vertices.subarray(n*3),yard.vertices.length);
+ const indices=new Uint32Array(yard.indices.length+creek.indices.length);
+ indices.set(yard.indices);const offset=yard.vertices.length/3-n;
+ for(let i=0;i<creek.indices.length;i++)indices[yard.indices.length+i]=creek.indices[i]+offset;
+ return {vertices,indices};
+}

@@ -57,8 +57,13 @@ export class ActiveRagdollController{
  private contact(p:Part){
   const g=this.lab.ground;if(!g)return false;
   let grounded=false;
-  this.lab.world.contactPair(p.collider,g,m=>{for(let i=0;i<m.numSolverContacts();i++)if(m.solverContactDist(i)<.035)grounded=true;});
-  if(!grounded&&this.lab.arena==='timber')this.lab.world.contactPairsWith(p.collider,other=>{
+  if(this.lab.arena!=='timber'){
+   this.lab.world.contactPair(p.collider,g,m=>{for(let i=0;i<m.numSolverContacts();i++)if(m.solverContactDist(i)<.035)grounded=true;});
+   return grounded;
+  }
+  // Ground and elevated surfaces use the same upward-normal test. An
+  // underside/side contact must never receive the pelvis' downward load.
+  this.lab.world.contactPairsWith(p.collider,other=>{
    if(grounded||!other.parent()?.isFixed())return;
    this.lab.world.contactPair(p.collider,other,(m,flip)=>{
     const normal=m.normal();if(normal.y*(flip?-1:1)>-.48)return;
@@ -333,13 +338,18 @@ export class ActiveRagdollController{
      this.swingStart=foot.body.translation();
      // World-space landing target: do not drag the target along with the torso.
      this.swingEnd=add(v(pelvis.x,.105,pelvis.z),add(v(Math.cos(this.heading)*side,0,-Math.sin(this.heading)*side),mul(dir,rush?Math.min(.50,.10+this.walkSpeed*.28):.075+this.walkSpeed*.43)));
-     if(this.lab.arena==='timber')this.swingEnd.y=this.lab.supportHeight(this.swingEnd.x,this.swingEnd.z,floor+.38)+.105;
+     if(this.lab.arena==='timber')this.swingEnd.y=this.lab.footCentreHeight(foot.def.size,this.swingEnd.x,this.swingEnd.z,this.heading,floor+.40);
     }
     this.stepPhase=clamp((local-.08)/.83,0,1);
     const u=this.stepPhase,ease=u*u*(3-2*u);
     this.stepFoot=add(mul(this.swingStart,1-ease),mul(this.swingEnd,ease));
     const startFloor=this.lab.arena==='timber'?this.lab.supportHeight(this.swingStart.x,this.swingStart.z,this.swingStart.y+.12):0;
     this.stepFoot.y=(startFloor+.105)*(1-ease)+this.swingEnd.y*ease+(rush?.27:.24)*Math.sin(Math.PI*u);
+    if(this.lab.arena==='timber'){
+     const clearance=this.lab.footCentreHeight(foot.def.size,this.stepFoot.x,this.stepFoot.z,this.heading,floor+.40);
+     // A rising bump between endpoints must not intersect the swing arc.
+     this.stepFoot.y=Math.max(this.stepFoot.y,clearance+.065*Math.sin(Math.PI*u));
+    }
     if(feet.includes(stance))feet=feet.filter(f=>f!==foot);
    }else{this.swingStart=this.swingEnd=this.stepFoot=null;}
   }else{this.swingIndex=-1;this.swingStart=this.swingEnd=this.stepFoot=null;}
@@ -361,7 +371,7 @@ export class ActiveRagdollController{
   else if(this.brawlPose==='ready'&&this.state==='balancing'&&!grabbed&&!recovering&&!this.reaching)this.readyArms(strength);
   if(!anyGround||gravity<.1||hop)return;
   if(this.settleFoot>=0){const foot=this.feet[this.settleFoot],stance=this.feet[1-this.settleFoot],q=this.pelvis.body.rotation(),r=rotate(v(this.settleFoot===0?-.16:.16,0,.075),q),u=this.settleTime/.36;
-   const target=v(pelvis.x+r.x,.105+.18*Math.sin(Math.PI*u),pelvis.z+r.z);if(this.lab.arena==='timber')target.y+=this.lab.supportHeight(target.x,target.z,floor+.38);const error=sub(target,foot.body.translation());
+   const target=v(pelvis.x+r.x,.105+.18*Math.sin(Math.PI*u),pelvis.z+r.z);if(this.lab.arena==='timber')target.y=this.lab.footCentreHeight(foot.def.size,target.x,target.z,Math.atan2(rotate(v(0,0,1),q).x,rotate(v(0,0,1),q).z),floor+.40)+.18*Math.sin(Math.PI*u);const error=sub(target,foot.body.translation());
    this.support(foot,[this.pelvis],sub(mul(error,480),mul(foot.body.linvel(),24)),240*strength);feet=[stance];
   }
   const centre=feet.length?this.midpoint(feet):handContacts.length?this.midpoint(handContacts):com.p;
@@ -386,7 +396,7 @@ export class ActiveRagdollController{
   // assist for this game prototype, gated on floor contact; no aerial auto-uprighting.
   // Level the sole when lifting/landing instead of leaving a shoe planted
   // vertically on its front edge. Counter-torque stays inside the leg.
-  if(this.walking&&rush&&!grabbed&&!recovering)for(const foot of this.feet){
+  if(this.walking&&(rush||this.lab.arena==='timber')&&!grabbed&&!recovering)for(const foot of this.feet){
    const sole=up(foot),err=cross(sole,v(0,1,0)),omega=foot.body.angvel(),shin=this.lab.get(foot.def.name.replace('foot','shin'),this.unit);
    const impulse=mul(bound(v(err.x*12-omega.x*1.5,0,err.z*12-omega.z*1.5),12*strength),FIXED_DT);
    foot.body.applyTorqueImpulse(impulse,true);shin.body.applyTorqueImpulse(mul(impulse,-1),true);
