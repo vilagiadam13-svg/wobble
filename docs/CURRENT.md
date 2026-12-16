@@ -1,7 +1,7 @@
 # Current checkpoint — start here
 
-Version: 0.9.12
-State: review — adaptive corpse retirement deployed; terrain and visual playtest pending
+Version: 0.9.13
+State: implementation — terrain locomotion overhaul after owner reports persistent slope failure
 Updated: 2026-12-16
 
 ## Branch and deployment
@@ -18,6 +18,7 @@ Browser-based Three.js / Rapier physics sandbox with active ragdolls, procedural
 Timber Fort is a reference-driven 40 x 40 m blockout, not finished art. Natural terrain is shared between physics and render geometry; welded collision mesh, internal-edge correction, rounded shoe colliders, lower-leg CCD, footprint-aware spawn and swing clearance. Both bridge crossings remain. Layout work is paused.
 
 ## Verified / not verified
+- Owner reports v0.9.12 still cannot traverse uneven ground reliably, including very gentle inclines. v0.9.13 targets the actual support controller; previous passing tests are insufficient for acceptance. New isolated real-collider ramp and actual sandbox spawn/AI tests added; results pending.
 - v0.9.12: seeded adaptive corpse cleanup triggers at eight corpses, retains six, slowly sinks up to two at a time; mouse-held corpses excluded. Retired bodies lose contact before animation. Both weapon types retain rigid body identity; full loose-item pool defers retirement. Tests verified non-FIFO selection (slots 1 and 7 for seed 42), gradual descent, actual removal of 30 rigid bodies and 28 joints, reuse of freed unit slots, navigation clearance, preservation of weapon charge and toggle behavior. Visual playtest not yet run.
 - Physics regression suite: 157 passed at review SHA (151 prior tests plus six corpse-cleanup tests). Four directed terrain walking routes; no persistent deep penetration. Three isolated frames with conservative shoe-corner penetration > 7.5 cm in 3,635 steps. AI battle regression: both fighters moved and landed actual hits; max consecutive deep penetration 0. Existing bridge, weapons and trap tests passed.
 - Browser visual inspection, touch/device testing and actual performance: **not verified by the assistant**.
