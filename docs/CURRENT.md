@@ -1,7 +1,7 @@
 # Current checkpoint — start here
 
-Version: 0.9.11
-State: review — terrain physics repair awaiting owner playtest
+Version: 0.9.12
+State: implementation — adaptive corpse retirement; terrain playtest still pending
 Updated: 2026-12-16
 
 ## Branch and deployment
@@ -18,6 +18,7 @@ Browser-based Three.js / Rapier physics sandbox with active ragdolls, procedural
 Timber Fort is a reference-driven 40 x 40 m blockout, not finished art. Natural terrain is shared between physics and render geometry; welded collision mesh, internal-edge correction, rounded shoe colliders, lower-leg CCD, footprint-aware spawn and swing clearance. Both bridge crossings remain. Layout work is paused.
 
 ## Verified / not verified
+- v0.9.12 feature branch: seeded adaptive corpse cleanup triggers at eight corpses, retains six, slowly sinks up to two at a time; mouse-held corpses excluded. Retired bodies lose contact before animation. Dropped weapons are rehomed to loose slots, preserving rigid body identity; full loot pool defers retirement. Existing review SHA remains v0.9.11 until this build is verified. Visual playtest not yet run.
 - Physics regression suite: 151 passed at review SHA. Four directed terrain walking routes; no persistent deep penetration. Three isolated frames with conservative shoe-corner penetration > 7.5 cm in 3,635 steps. AI battle regression: both fighters moved and landed actual hits; max consecutive deep penetration 0. Existing bridge, weapons and trap tests passed.
 - Browser visual inspection, touch/device testing and actual performance: **not verified by the assistant**.
 - Owner reported feet stuck underground in v0.9.10. v0.9.11 addresses this; do not mark resolved by owner until feedback confirms.

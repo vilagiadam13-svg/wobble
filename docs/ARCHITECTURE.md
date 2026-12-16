@@ -6,6 +6,7 @@ Runtime: TypeScript + Three.js + Rapier 3D, Vite, Node 22 for builds/tests. Fixe
 | --- | --- | --- |
 | App entry, controls, spawn, simulation order | src/ragdoll-main.ts, src/sandbox-catalog.ts, src/sandbox-config.ts | sandbox-editor, interactive-sandbox, team-battles |
 | Physics world, bodies, joints, supports, lifecycle | src/ragdoll.ts, src/clock.ts | ragdoll, clock, passive-death |
+| Corpse lifecycle and retirement | src/corpse-cleanup.ts, src/boxing.ts, src/ragdoll.ts | corpse-cleanup, passive-death, weapon-pickup |
 | Active posture, gait, recovery | src/active-ragdoll.ts | active-ragdoll, combat-mobility, natural-terrain, terrain-foot-contact |
 | Navigation, obstacle avoidance | src/arena-navigation.ts | arena-polish, combat-mobility, timber-terrain |
 | Combat, damage, team targeting | src/boxing.ts, src/physical-contacts.ts | boxing, team-battles, physical-contacts |

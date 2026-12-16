@@ -66,17 +66,17 @@ export class RagdollLab{
  unregisterWeaponCollider(c:RAPIER.Collider){this.weaponOwners.delete(c.handle);c.setActiveHooks(RAPIER.ActiveHooks.NONE);}
  team(unit:number){return this.teams.get(unit)??null;}
  enemies(a:number,b:number){if(a===b)return false;const t=this.team(a);return t===null||t!==this.team(b);}
- fists=new Map<number,SpringFist>();faces=new Map<number,Face>();weapons=new Map<number,ThunderBat>();limpUnits=new Set<number>();private releasedRigs=new WeakSet<Map<string,Part>>();world:RAPIER.World;ground:RAPIER.Collider|null=null;terrain:RAPIER.Collider|null=null;parts:Part[]=[];props:Part[]=[];arena:ArenaId='grid';staticColliders:RAPIER.Collider[]=[];destruction=new ArenaDestruction();private propSerial=0;sceneSeed=0;joints:Connection[]=[];necks:Connection[]=[];units:Map<string,Part>[]=[];gravity=9.81;iterations=4;currentGap=0;peakGap=0;
+ fists=new Map<number,SpringFist>();faces=new Map<number,Face>();weapons=new Map<number,ThunderBat>();limpUnits=new Set<number>();sinkingUnits=new Set<number>();private releasedRigs=new WeakSet<Map<string,Part>>();world:RAPIER.World;ground:RAPIER.Collider|null=null;terrain:RAPIER.Collider|null=null;parts:Part[]=[];props:Part[]=[];arena:ArenaId='grid';staticColliders:RAPIER.Collider[]=[];destruction=new ArenaDestruction();private propSerial=0;sceneSeed=0;joints:Connection[]=[];necks:Connection[]=[];units:Map<string,Part>[]=[];gravity=9.81;iterations=4;currentGap=0;peakGap=0;
  constructor(){this.world=this.makeWorld();}
  private makeWorld(){const w=new RAPIER.World(v(0,-this.gravity,0));w.timestep=FIXED_DT;w.numSolverIterations=this.iterations;return w;}
  get dummyCount(){return this.units.filter(m=>m.size>0).length;}
- reset(mode:DropPose='upright',variationSeed?:number,empty=false,arena:ArenaId='grid'){this.world.free();this.world=this.makeWorld();this.arena=arena;this.staticColliders=[];this.destruction.reset();this.propSerial=0;this.sceneSeed=variationSeed??0;this.limpUnits.clear();this.teams.clear();this.rigOwners.clear();this.weaponOwners.clear();this.props=[];this.weapons.clear();this.fists.clear();this.faces.clear();this.parts=[];this.joints=[];this.necks=[];this.units=[];this.currentGap=0;this.peakGap=0;this.terrain=null;const timber=arena==='timber',half=arenaHalf(arena);
+ reset(mode:DropPose='upright',variationSeed?:number,empty=false,arena:ArenaId='grid'){this.world.free();this.world=this.makeWorld();this.arena=arena;this.staticColliders=[];this.destruction.reset();this.propSerial=0;this.sceneSeed=variationSeed??0;this.limpUnits.clear();this.sinkingUnits.clear();this.teams.clear();this.rigOwners.clear();this.weaponOwners.clear();this.props=[];this.weapons.clear();this.fists.clear();this.faces.clear();this.parts=[];this.joints=[];this.necks=[];this.units=[];this.currentGap=0;this.peakGap=0;this.terrain=null;const timber=arena==='timber',half=arenaHalf(arena);
  const g=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,timber?0:-.5,0));
  const yard=timber?collisionTerrainMeshData():null;
  this.ground=this.world.createCollider((yard?RAPIER.ColliderDesc.trimesh(yard.vertices,yard.indices,RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES):RAPIER.ColliderDesc.cuboid(half,.5,half)).setFriction(.85),g);
  if(timber){this.terrain=this.ground;for(const b of TIMBER.blocks){const body=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(b.p.x,b.p.y,b.p.z).setRotation(b.q));this.staticColliders.push(this.world.createCollider(RAPIER.ColliderDesc.cuboid(b.size.x/2,b.size.y/2,b.size.z/2).setFriction(.82),body));}for(const p of TIMBER_PROP_LAYOUT){const base=terrainBase(p.x,p.z,p.kind==='crate'?.55:.36),height=p.kind==='crate'?.40:.46;this.spawnProp(p.kind,v(p.x,base+height+(p.level??0)*.79,p.z),p.yaw);}this.destruction.installLogs(this);}if(!empty)this.spawn(mode,0,0,0,variationSeed,0,this.groundHeight(0,0));}
  findObjectSpot():V|null{
-  const occupied=[...this.parts.map(p=>p.body),...this.props.map(p=>p.body),...Array.from(this.weapons.values(),w=>w.body),...Array.from(this.fists.values(),w=>w.body)];
+  const occupied=[...this.parts.filter(p=>!this.sinkingUnits.has(p.unit)).map(p=>p.body),...this.props.map(p=>p.body),...Array.from(this.weapons.values(),w=>w.body),...Array.from(this.fists.values(),w=>w.body)];
   for(const z of [-2.5,2.5,-5,5,-7.5,7.5])for(const x of [0,2.5,-2.5,5,-5,7.5,-7.5]){
    if(occupied.every(b=>{const p=b.translation();return Math.hypot(p.x-x,p.z-z)>1.65;}))return v(x,this.groundHeight(x,z)+1.3,z);
   }
@@ -129,7 +129,7 @@ export class RagdollLab{
   if(!safe)return this.spawn(mode,x,0,i,variationSeed,0,this.groundHeight(x,0));
   const candidates=[v(x,0,0)];
   for(const radius of [1.8,3.2,4.6,6,8,10])for(let k=0;k<12;k++){const a=k*Math.PI/6+i*.19;candidates.push(v(radius*Math.cos(a),0,radius*Math.sin(a)));}
-  const occupied=this.parts.filter(p=>p.def.name==='pelvis'||p.def.name==='head'||p.def.name==='torso');
+  const occupied=this.parts.filter(p=>!this.sinkingUnits.has(p.unit)&&(p.def.name==='pelvis'||p.def.name==='head'||p.def.name==='torso'));
   const spot=candidates.find(p=>Math.abs(p.x)<10.5&&Math.abs(p.z)<10.5&&occupied.every(b=>{const q=b.body.translation();return Math.hypot(p.x-q.x,p.z-q.z)>1.65;}));
   return spot?this.spawn(mode,spot.x,spot.z,i,variationSeed,0,this.groundHeight(spot.x,spot.z)):null;
  }
@@ -140,11 +140,11 @@ export class RagdollLab{
   this.joints=this.joints.filter(j=>j.a.unit!==unit);this.necks=this.necks.filter(j=>j.a.unit!==unit);
   this.parts=this.parts.filter(p=>p.unit!==unit);
   for(const p of map.values()){this.rigOwners.delete(p.collider.handle);this.world.removeRigidBody(p.body);}
-  map.clear();this.teams.delete(unit);this.faces.delete(unit);this.limpUnits.delete(unit);this.measure();return true;
+  map.clear();this.teams.delete(unit);this.faces.delete(unit);this.limpUnits.delete(unit);this.sinkingUnits.delete(unit);this.measure();return true;
  }
  private spawn(mode:DropPose,x:number,z:number,unit=this.units.length,variationSeed?:number,yaw=0,heightOffset=0){
   const style=personality(variationSeed??unit*1013+42);this.faces.set(unit,{style,age:0,x:0,y:0});
-  const map=new Map<string,Part>();this.units[unit]=map;this.limpUnits.delete(unit);
+  const map=new Map<string,Part>();this.units[unit]=map;this.limpUnits.delete(unit);this.sinkingUnits.delete(unit);
   const a=mode==='side'?rad(75):0,q:Q=mulQ({x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)},{x:0,y:0,z:Math.sin(a/2),w:Math.cos(a/2)}),center=v(0,1.22,0),target=v(x,heightOffset+(mode==='side'?2.5:mode==='standing'?1.23:1.55),z);
   // A point height is insufficient for a shoe spanning an uphill triangle.
   // Lift only the newly created rig by the actual missing sole clearance.
