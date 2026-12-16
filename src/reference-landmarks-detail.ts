@@ -7,7 +7,7 @@ import {terrainHeight,CROSSINGS,BRIDGE_WIDTH,creekCenter} from './timber-terrain
 const v=(x:number,y:number,z:number):V=>({x,y,z});
 const I={x:0,y:0,z:0,w:1};
 const wood=0x92623d,dark=0x60412b,rope=0xbda16b,blue=0x426db0,cream=0xeedcba;
-export const REFERENCE_STUMPS=[[-13.4,-.3,.46,.74],[-15.3,12.7,.58,.78],[-6.0,12.0,.38,.50],[6.8,13.0,.55,.72],[11.5,18.85,.56,.67],[-3.0,19.1,.48,.70]] as const;
+export const REFERENCE_STUMPS=[[-13.4,-.3,.46,.74],[-15.3,16.3,.58,.78],[-6.0,12.0,.38,.50],[6.8,12.0,.55,.72],[11.5,18.85,.56,.67],[-3.0,19.1,.48,.70]] as const;
 export const REFERENCE_LAMPS=[[-2.68,1.8,-13.02],[2.68,1.8,-13.02],[-18.15,3.8,3.35],[-15.85,3.8,.85],[12.35,.95,-3.15],[-12.9,1.1,12.32],[11.25,1.11,11.3]] as const;
 export function referenceSmallLandmarks():ArenaDecoration[]{
  const a:ArenaDecoration[]=[];
@@ -66,7 +66,7 @@ export function referenceSmallLandmarks():ArenaDecoration[]{
    rod(v(x,y+.25,z),v(x+Math.cos(t)*r*1.42,y+.06,z+Math.sin(t)*r*1.42),.13,dark);
   }
  }
- const ax=6.8,az=13,ay=terrainHeight(ax,az)+.72;
+ const ax=6.8,az=12,ay=terrainHeight(ax,az)+.72;
  rod(v(ax,ay+.03,az),v(ax-.42,ay+.58,az-.12),.085,wood);
  box(ax-.06,ay+.10,az,.32,.23,.09,0x89949a,{x:0,y:0,z:-.27,w:Math.sqrt(1-.27*.27)});
  // Crane sling: rope cage around the existing suspended stone, still
