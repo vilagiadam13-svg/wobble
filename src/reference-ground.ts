@@ -1,14 +1,16 @@
 import * as THREE from 'three';
+import {WORKSHOP,CAMP,RIGHT_STAIR_FOOT} from './reference-anchors.ts';
 import {yardMeshData} from './timber-terrain.ts';
 // Broad continuous dirt routes, rather than randomly scattered patches.
 // These are layout colours, not final grass or terrain materials.
 const paths=[
  [[0,-13],[0,-8],[1,-3],[2,1],[2,7],[2.5,12]],
- [[0,-6],[-5,-4],[-7,1],[-9,7],[-12.2,10.8]],
+ [[0,-6],[-5,-4],[-7,1],[-9,7],[WORKSHOP.x,WORKSHOP.z]],
  [[2,4],[7,4],[10,2],[13,-1],[15.3,.3]],
- [[2,7],[7,9],[12,10.5]],
- [[12,10.5],[14.5,5.1],[15.0,2.1],[15.95,1.4]],
- [[-12.2,10.8],[-15,10.6],[-17,10.8]],
+ [[2,-5],[6,-4.6],[RIGHT_STAIR_FOOT.x,RIGHT_STAIR_FOOT.z]],
+ [[2,7],[7,9],[CAMP.x,CAMP.z]],
+ [[CAMP.x,CAMP.z],[14.5,5.1],[15.0,2.1],[15.95,1.4]],
+ [[WORKSHOP.x,WORKSHOP.z],[-15.7,10.0],[-17,10.8]],
  [[-8,7],[-10,11],[-10,12.4]],
  [[-12,-6],[-9,-3],[-5,-4]]
 ];

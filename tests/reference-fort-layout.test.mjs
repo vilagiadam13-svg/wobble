@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,v,rotate} from '../src/ragdoll.ts';
+import {RIGHT_STAIR_FOOT} from '../src/reference-anchors.ts';
 import {TIMBER} from '../src/arena-layout.ts';
 await RAPIER.init();
 test('reference fort has asymmetric galleries and real sloping access routes',()=>{
@@ -16,7 +17,7 @@ test('reference fort has asymmetric galleries and real sloping access routes',()
  check([-14.65,3.25,-10.6],[-15.5,4.35,-12.8]);
  check([7.3,3.25,-12.1],[11.9,3.25,-9.3]);
  check([15.7,3.25,-5.7],[16.1,3.25,-3.9]);
- check([15.7,3.25,-5.7],[13.2,0,1.1]);
+ check([15.7,3.25,-5.7],[RIGHT_STAIR_FOOT.x,0,RIGHT_STAIR_FOOT.z]);
  check([-17.0,2.7,2.1],[-14.0,2.7,3.8]);
  assert.equal(l.staticColliders.length,TIMBER.blocks.length);
  assert.ok(TIMBER.blocks.some(b=>b.p.x===0&&b.p.z===-13.55&&b.size.x===5.3));

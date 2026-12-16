@@ -1,4 +1,5 @@
 import type {V,Q} from './ragdoll.ts';
+import {WORKSHOP,CAMP,CRANE,RIGHT_STAIR_FOOT} from './reference-anchors.ts';
 import {referenceSmallLandmarks} from './reference-landmarks-detail.ts';
 import {CROSSINGS,BRIDGE_WIDTH,creekCenter,terrainHeight} from './timber-terrain.ts';
 export type ArenaId='grid'|'timber';
@@ -32,8 +33,8 @@ export function logCentres(){return localLogCentres().map(logTrapPoint);}
 // coordinates are estimates, not an inverse reconstruction of its camera.
 export const LANDMARKS={
  centralRock:v(-.4,0,3.0),smallRock:v(3.9,0,9.0),
- workshop:v(-12.2,0,10.8),camp:v(11.9,0,11.0),
- mine:v(17.5,0,.3),crane:v(-14.5,0,6.1)
+ workshop:v(WORKSHOP.x,0,WORKSHOP.z),camp:v(CAMP.x,0,CAMP.z),
+ mine:v(17.5,0,.3),crane:v(CRANE.x,0,CRANE.z)
 };
 // The entrance local +Z axis points diagonally inward toward the yard.
 export const MINE_YAW=-55*Math.PI/180;
@@ -49,12 +50,12 @@ export const TIMBER_PROP_LAYOUT:{kind:'crate'|'barrel';x:number;z:number;yaw:num
  {kind:'crate',x:-3.1,z:5.4,yaw:.12},{kind:'crate',x:-4.8,z:9.6,yaw:.27},
  {kind:'crate',x:9.5,z:10.1,yaw:.22},
  {kind:'crate',x:14.5,z:11.2,yaw:-.16},
- {kind:'crate',x:14.4,z:7.8,yaw:.12},{kind:'crate',x:14.4,z:7.8,yaw:.12,level:1},
+ {kind:'crate',x:15.2,z:7.8,yaw:.12},{kind:'crate',x:15.2,z:7.8,yaw:.12,level:1},
  {kind:'crate',x:15.6,z:11.6,yaw:-.14},{kind:'crate',x:16.8,z:4.9,yaw:.15},
  {kind:'barrel',x:-13.5,z:-6.9,yaw:0},{kind:'barrel',x:3.9,z:-6.2,yaw:0},
  {kind:'barrel',x:6.4,z:-5.6,yaw:0},{kind:'barrel',x:-3.8,z:4.6,yaw:0},
  {kind:'barrel',x:2.6,z:4.0,yaw:0},{kind:'barrel',x:5.8,z:9.4,yaw:0},
- {kind:'barrel',x:10.1,z:11.3,yaw:0},{kind:'barrel',x:17.2,z:3.85,yaw:0},{kind:'barrel',x:-14.9,z:10.2,yaw:0}
+ {kind:'barrel',x:9.4,z:8.5,yaw:0},{kind:'barrel',x:17.2,z:3.85,yaw:0},{kind:'barrel',x:WORKSHOP.x-1.15,z:WORKSHOP.z+1.65,yaw:0}
 ];
 export function timberLayout(){
  const blocks:ArenaBlock[]=[],decor:ArenaDecoration[]=[];
@@ -159,8 +160,8 @@ export function timberLayout(){
  gallery(v(11.9,3.25,-9.3),v(15.7,3.25,-5.7),2.65);
  landing(15.7,-5.7,3.25,2.9,2.9);
  gallery(v(15.7,3.25,-5.7),RIGHT_LOOKOUT,2.65);
- gallery(v(15.7,3.25,-5.7),v(13.2,0,1.1),2.35);
- // Right access ramp ends near, but outside, the log trap's roll lane.
+ gallery(v(15.7,3.25,-5.7),v(RIGHT_STAIR_FOOT.x,0,RIGHT_STAIR_FOOT.z),2.35);
+ // Descend along the rear of the trap, outside its ramp and rolling lane.
  // Low timber ramp for the log trap: the released logs roll into the yard.
  const {angle,length,width,p}=LOG_TRAP;
  const ramp={p,size:v(width,.24,length),q:logTrapRotation(pitch(angle)),walkable:true};
@@ -334,7 +335,7 @@ export function timberLayout(){
  }
  collider(v(-6.7,.63,-5.1),v(2.4,1.25,1.4));
  // Front timber reserve from the reference, separate from the trap.
- logStack(7.9,19.05,1.65,.24);
+ logStack(7.9,18.75,1.25,.24);
  decor.push(...referenceSmallLandmarks());
  return {blocks,decor};
 }

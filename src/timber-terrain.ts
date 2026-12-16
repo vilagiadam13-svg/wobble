@@ -1,6 +1,7 @@
 // Reference-driven creek: bends in from the left cliff, flows across the
 // foreground and disappears behind the eastern rock boundary. Both the
 // yard and creek use shared triangulated render/physics height samples.
+import {WORKSHOP,CAMP,CRANE,RIGHT_STAIR_FOOT} from './reference-anchors.ts';
 export const BANK_START=8, BANK_END=18.5, WATER_Y=-.34;
 export const CROSSINGS=[-10,2.5] as const;
 export const BRIDGE_WIDTH=3.4;
@@ -36,9 +37,9 @@ const segmentDistance=(x:number,z:number,ax:number,az:number,bx:number,bz:number
 };
 const foundationRects=[
  [-7.3,-12.1,2.1,2.1],[7.3,-12.1,2.1,2.1],[-17,2.1,1.8,1.8],[16.1,-3.9,1.8,1.8],
- [0,-13.55,3.3,.75],[-6.7,-5.1,1.6,1.05],[-14.5,6.1,.65,.65],
- [17.5,.3,2.8,2.8],[-12.2,10.8,2.7,2.3],[11.9,11,2.7,2.0],
- [-8.1,-3.4,1.6,1.35],[-10.6,5.5,1.6,1.4],[13.2,1.1,1.5,1.4]
+ [0,-13.55,3.3,.75],[-6.7,-5.1,1.6,1.05],[CRANE.x,CRANE.z,.65,.65],
+ [17.5,.3,2.8,2.8],[WORKSHOP.x,WORKSHOP.z,2.7,2.3],[CAMP.x,CAMP.z,2.7,2.0],
+ [-8.1,-3.4,1.6,1.35],[-10.6,5.5,1.6,1.4],[RIGHT_STAIR_FOOT.x,RIGHT_STAIR_FOOT.z,1.5,1.4]
 ];
 const walls=[[-17.5,-.4],[-17.8,-4.8],[-14.5,-11.2],[-8,-14],[-2.65,-14],[2.65,-14],[8,-14],[14.5,-11.2],[17.8,-4.8],[17.6,-3.0]];
 export function yardVertexHeight(x:number,z:number){

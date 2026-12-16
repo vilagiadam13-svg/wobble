@@ -1,6 +1,7 @@
 // Spatial placeholders for the smaller landmarks visible in the selected
 // Timber Fort reference. Deliberately simple, batched shapes, not final art.
 // Decorative footprints only: do not introduce new collision obstacles.
+import {WORKSHOP,CAMP,CRANE} from './reference-anchors.ts';
 import type {ArenaDecoration} from './arena-layout.ts';
 import type {V,Q} from './ragdoll.ts';
 import {terrainHeight,CROSSINGS,BRIDGE_WIDTH,creekCenter} from './timber-terrain.ts';
@@ -8,7 +9,7 @@ const v=(x:number,y:number,z:number):V=>({x,y,z});
 const I={x:0,y:0,z:0,w:1};
 const wood=0x92623d,dark=0x60412b,rope=0xbda16b,blue=0x426db0,cream=0xeedcba;
 export const REFERENCE_STUMPS=[[-13.4,-.3,.46,.74],[-15.3,16.3,.58,.78],[-6.0,12.0,.38,.50],[6.8,12.0,.55,.72],[11.5,18.85,.56,.67],[-3.0,19.1,.48,.70]] as const;
-export const REFERENCE_LAMPS=[[-2.68,1.8,-13.02],[2.68,1.8,-13.02],[-18.15,3.8,3.35],[-15.85,3.8,.85],[12.35,.95,-3.15],[-12.9,1.1,12.32],[11.25,1.11,11.3]] as const;
+export const REFERENCE_LAMPS=[[-2.68,1.8,-13.02],[2.68,1.8,-13.02],[-18.15,3.8,3.35],[-15.85,3.8,.85],[12.35,.95,-3.15],[WORKSHOP.x-1.9,1.65,WORKSHOP.z+1.70],[CAMP.x-.65,.96,CAMP.z-.5]] as const;
 export function referenceSmallLandmarks():ArenaDecoration[]{
  const a:ArenaDecoration[]=[];
  const add=(shape:ArenaDecoration['shape'],p:V,size:V,color:number,q:Q=I)=>a.push({shape,p,size,color,q});
@@ -39,6 +40,9 @@ export function referenceSmallLandmarks():ArenaDecoration[]{
   for(const dy of [-.20,.20])box(x,y+dy,z,.28,.075,.28,dark);
   rod(v(x,y+.24,z),v(x,y+.40,z-.15),.065,dark);
  }
+ // The free-standing lamp beside the log ramp needs a real visual support.
+ const lampBase=terrainHeight(12.35,-3.15);
+ box(12.35,(lampBase+.71)/2,-3.15,.28,.71-lampBase,.28,dark);
  // Additional blue pennants between gate and towers, and crossed-tool
  // emblem markers on the existing tower banners.
  for(const x of [-4.6,4.6]){
@@ -51,7 +55,7 @@ export function referenceSmallLandmarks():ArenaDecoration[]{
   rod(v(x+.23,y+.23,z),v(x-.23,y-.23,z),.075,cream);
  }
  // Camp canopy emblem lies on the front roof plane rather than floating.
- const cx=11.9,cz=11.0;
+ const cx=CAMP.x,cz=CAMP.z;
  const roof=(x:number,z:number)=>v(cx+x,2.96-(z-.72)*Math.tan(.32)+.067,cz+z);
  rod(roof(-.55,.27),roof(.55,1.12),.11,cream);
  rod(roof(.55,.27),roof(-.55,1.12),.11,cream);
@@ -71,7 +75,7 @@ export function referenceSmallLandmarks():ArenaDecoration[]{
  box(ax-.06,ay+.10,az,.32,.23,.09,0x89949a,{x:0,y:0,z:-.27,w:Math.sqrt(1-.27*.27)});
  // Crane sling: rope cage around the existing suspended stone, still
  // visual only (not the removed swinging ram mechanic).
- const sx=-14.5+2.17,sz=6.1;
+ const sx=CRANE.x+2.17,sz=CRANE.z;
  for(const t of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
   const p=v(sx+Math.cos(t)*.49,1.86,sz+Math.sin(t)*.49);
   rod(v(sx,2.39,sz),p,.045,rope);rod(p,v(sx,1.34,sz),.045,rope);
@@ -81,8 +85,8 @@ export function referenceSmallLandmarks():ArenaDecoration[]{
   const t=i*Math.PI/4,u=(i+1)*Math.PI/4;
   rod(v(x,.63+.64*Math.cos(t),-5.1+.72*Math.sin(t)),v(x,.63+.64*Math.cos(u),-5.1+.72*Math.sin(u)),.085,rope);
  }
- const fy=terrainHeight(7.9,19.05);
- for(const z of [18.55,19.55])for(let i=0;i<8;i++){
+ const fy=terrainHeight(7.9,18.75);
+ for(const z of [18.35,19.15])for(let i=0;i<8;i++){
   const t=i*Math.PI/4,u=(i+1)*Math.PI/4;
   rod(v(7.9+.74*Math.cos(t),fy+.36+.38*Math.sin(t),z),v(7.9+.74*Math.cos(u),fy+.36+.38*Math.sin(u),z),.06,rope);
  }
@@ -120,7 +124,7 @@ export function referenceSmallLandmarks():ArenaDecoration[]{
  for(const [x,z] of [[1.8,18.55],[2.5,18.93],[3.1,19.28]]){
   const y=terrainHeight(x,z);add('rock',v(x,y+.045,z),v(.65,.12,.43),0xb9a082);
  }
- add('cylinder',v(-11.25,.25,7.0),v(.46,1.55,.46),wood,{x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2});
+ add('cylinder',v(-10.9,terrainHeight(-10.9,7.0)+.23,7.0),v(.46,1.55,.46),wood,{x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2});
  // Ivy footprints on the central landmark and two taller cliffs.
  for(const [x,y,z] of [[-.25,3.3,3.15],[-16.9,4.8,-12.15],[18.7,4.0,-9.6]])for(let k=0;k<6;k++){
   const xx=x+.17*Math.sin(k*1.6);
