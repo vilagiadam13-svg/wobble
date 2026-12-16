@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,v,rotate} from '../src/ragdoll.ts';
+import {BoxingMatch} from '../src/boxing.ts';
 import {ActiveRagdollController} from '../src/active-ragdoll.ts';
 import {terrainHeight,collisionTerrainMeshData,yardMeshData,terrainMeshData} from '../src/timber-terrain.ts';
 await RAPIER.init();
@@ -63,3 +64,32 @@ for(const [name,x,z,gx,gz,yaw,seed,combat] of [
   }finally{l.dispose();}
  });
 }
+
+test('opposing Wobblers approach and fight on uneven terrain using the real sandbox AI loop',()=>{
+ const l=new RagdollLab();try{
+  l.reset('standing',42,true,'timber');
+  const a=l.addDummyAt(v(0,terrainHeight(0,-7),-7),0,841,'red');
+  const b=l.addDummyAt(v(0,terrainHeight(0,-1),-1),Math.PI,166,'blue');
+  const m=new BoxingMatch(l,true),cs=[new ActiveRagdollController(l,a),new ActiveRagdollController(l,b)];
+  const p0=l.get('pelvis',a).body.translation(),p1=l.get('pelvis',b).body.translation();
+  const travel=[0,0];let closest=6,deepRun=[0,0],maxDeep=0;
+  for(let i=0;i<1800;i++){
+   m.preparePickups();m.prepareRoam(true);
+   for(const c of cs)c.step({enabled:m.alive(c.unit),strength:m.power(c.unit),idle:true,goal:m.goal(c.unit),combatTarget:m.target(c.unit),brawlPose:m.stance(c.unit),defensiveLean:m.lean(c.unit)});
+   m.beforeStep(cs);m.capturePhysics();l.step();m.afterStep(cs);l.resolveDestruction();
+   const pa=l.get('pelvis',a).body.translation(),pb=l.get('pelvis',b).body.translation();
+   closest=Math.min(closest,Math.hypot(pa.x-pb.x,pa.z-pb.z));
+   travel[0]=Math.max(travel[0],Math.hypot(pa.x-p0.x,pa.z-p0.z));travel[1]=Math.max(travel[1],Math.hypot(pb.x-p1.x,pb.z-p1.z));
+   for(const j of [0,1]){
+    const c=cs[j],d=Math.max(...['left','right'].map(side=>soleDepth(l,l.get(side+' foot',c.unit))));
+    deepRun[j]=m.alive(c.unit)&&c.state==='balancing'&&d>.075?deepRun[j]+1:0;maxDeep=Math.max(maxDeep,deepRun[j]);
+   }
+   if((m.hits>0||m.physicalHits>0)&&travel.every(d=>d>1))break;
+  }
+  console.log('TERRAIN_BATTLE',JSON.stringify({closest,travel,hits:m.hits,physicalHits:m.physicalHits,health:m.health,maxDeep}));
+  assert.ok(travel.every(d=>d>1),'both fighters must move');
+  assert.ok(closest<2.1,'fighters must reach actual combat range');
+  assert.ok(m.hits>0||m.physicalHits>0,'must make actual combat contact');
+  assert.ok(maxDeep<12,'no stuck live feet in the AI loop');
+ }finally{l.dispose();}
+});
