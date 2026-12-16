@@ -12,7 +12,8 @@
     "build": "npm run check:handoff && npm test && tsc --noEmit && vite build",
     "test:terrain": "node --experimental-strip-types --test tests/natural-terrain.test.mjs tests/terrain-foot-contact.test.mjs tests/timber-terrain.test.mjs tests/reference-clearance.test.mjs tests/slope-locomotion.test.mjs",
     "check:handoff": "node scripts/check-handoff.mjs",
-    "test:corpses": "node --experimental-strip-types --test tests/corpse-cleanup.test.mjs tests/passive-death.test.mjs tests/weapon-pickup.test.mjs"
+    "test:corpses": "node --experimental-strip-types --test tests/corpse-cleanup.test.mjs tests/passive-death.test.mjs tests/weapon-pickup.test.mjs",
+    "test:perf": "node --experimental-strip-types --test tests/performance-scaling.test.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.19.3",

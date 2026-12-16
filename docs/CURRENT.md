@@ -1,7 +1,7 @@
 # Current checkpoint — start here
 
 Version: 0.9.13
-State: review — terrain locomotion overhaul deployed; owner playtest pending
+State: profiling — owner reports severe FPS collapse with ~10 active Wobblers in AI combat; performance baseline in progress
 Updated: 2026-12-16
 
 ## Branch and deployment
@@ -21,13 +21,13 @@ Timber Fort is a reference-driven 40 x 40 m blockout, not finished art. Natural 
 - Owner reports v0.9.12 still cannot traverse uneven ground reliably, including very gentle inclines. v0.9.13 targets the actual support controller; previous passing tests are insufficient for acceptance. Baseline reproduction 898acc8: five failures including 25° uphill (0.35m), 35° uphill (0.04m), and downhill navigation freeze. Candidate 050dac6 passed 165/165: 3°, 12°, 25°, 35° uphill; 25° downhill; 25°/35° side slopes; real sandbox spawn/turn/combat and existing terrain regressions. Final suite 167/167: eight measured slope routes through 35° (including downhill and cross-slope); all ended balancing and both feet lifted during traversal. 35° downhill reached 5.08m in 20s, slower than other routes. Real connected flat/slope mesh: 12.05m horizontal travel, zero persistent shoe penetration, 1002/1076 frames balanced. Real sandbox battle reached 2.09m separation and registered physical hits. Browser and mobile playtests remain unverified.
 - v0.9.12: seeded adaptive corpse cleanup triggers at eight corpses, retains six, slowly sinks up to two at a time; mouse-held corpses excluded. Retired bodies lose contact before animation. Both weapon types retain rigid body identity; full loose-item pool defers retirement. Tests verified non-FIFO selection (slots 1 and 7 for seed 42), gradual descent, actual removal of 30 rigid bodies and 28 joints, reuse of freed unit slots, navigation clearance, preservation of weapon charge and toggle behavior. Visual playtest not yet run.
 - Physics regression suite: 167 passed at review SHA (157 previous plus ten slope/transition/battle tests). Four directed terrain walking routes; no persistent deep penetration. Three isolated frames with conservative shoe-corner penetration > 7.5 cm in 3,635 steps. AI battle regression: both fighters moved and landed actual hits; max consecutive deep penetration 0. Existing bridge, weapons and trap tests passed.
-- Browser visual inspection, touch/device testing and actual performance: **not verified by the assistant**.
+- Browser visual inspection, touch/device testing and actual performance: **not verified by the assistant**. Owner reports ~5 FPS when around ten Wobblers enter AI combat. This is the current highest-priority defect. `tests/performance-scaling.test.mjs` profiles simulation stages and navigation workload on Grid and Timber; first results pending.
 - Owner reported feet stuck underground in v0.9.10. v0.9.11 addresses this; do not mark resolved by owner until feedback confirms.
 - Full elevation-aware multi-level AI, all prop/scenery intersections, visual 1:1 composition, final art and multiplayer are incomplete. One reference image is in the project conversation; the actual image is not checked into this public repository.
 - No npm lockfile currently tracked; exact direct dependencies are pinned, but transitive reproducibility is not guaranteed. Add a generated lockfile using Node 22/npm in a separate tested tooling change.
 
 ## Next action
-1. Owner playtests v0.9.13 terrain locomotion in actual browser: walking uphill/downhill/across uneven ground, turns, AI battles and bridge transitions. Verify movement animation and responsiveness, especially mobile. Corpse cleanup remains available for review.
+1. Profile AI + physics scaling on Grid and Timber with 2 and 10 active Wobblers. Isolate navigation, controller, contact capture, Rapier world step, destruction and rendering; optimize measured hot paths without reducing ragdoll quality.
 2. If a physics defect persists, reproduce and isolate it in a new `fix/` branch from `develop`; no further map changes yet.
 3. Only after movement is accepted, return to reference layout: compare same camera and resolution; prioritize creek/bridge arrangement, mine/waterfall location, overlapping structures and coherent terrain seating. See [Timber foundation](timber-foundation.md).
 4. Keep final art, broader maps and multiplayer for later milestones.

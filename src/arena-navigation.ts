@@ -2,9 +2,15 @@ import {v,rotate,type V,type RagdollLab} from './ragdoll.ts';
 import {TIMBER,arenaHalf} from './arena-layout.ts';
 import {CROSSINGS,BRIDGE_WIDTH,creekCenter,creekWidthScale} from './timber-terrain.ts';
 export type Obstacle={x:number;z:number;r:number};
+type NavigationCounters={steerCalls:number;arenaBuilds:number;corpseBuilds:number;pathSearches:number;obstacleTests:number};
+const navigationCounters:NavigationCounters={steerCalls:0,arenaBuilds:0,corpseBuilds:0,pathSearches:0,obstacleTests:0};
+let profileNavigation=false;
+export function setNavigationProfiling(enabled:boolean){profileNavigation=enabled;for(const k of Object.keys(navigationCounters) as (keyof NavigationCounters)[])navigationCounters[k]=0;}
+export function readNavigationProfiling(){return {...navigationCounters};}
 // Corpses are dynamic obstacles, not invisible walls. Measure the actual
 // horizontal footprint of the fallen head/torso/legs, not a standing capsule.
 export function corpseObstacles(lab:RagdollLab,unit=-1):Obstacle[]{
+ if(profileNavigation)navigationCounters.corpseBuilds++;
  const result:Obstacle[]=[];
  for(const i of lab.limpUnits){if(i===unit||lab.sinkingUnits.has(i))continue;const rig=lab.units[i];if(!rig)continue;
   for(const p of rig.values()){
@@ -30,6 +36,7 @@ export function lowObstacleAhead(lab:RagdollLab,unit:number,start:V,dir:V){
 const distance=(a:V,b:V)=>Math.hypot(a.x-b.x,a.z-b.z);
 const clamp=(a:number,l:number,h:number)=>Math.max(l,Math.min(h,a));
 export function arenaObstacles(lab:RagdollLab):Obstacle[]{
+ if(profileNavigation)navigationCounters.arenaBuilds++;
  const result:Obstacle[]=[];
  if(lab.arena==='timber'&&lab.staticColliders.length)for(const b of TIMBER.blocks){
   if(b.bridge)continue;
@@ -56,6 +63,7 @@ export function arenaObstacles(lab:RagdollLab):Obstacle[]{
  return result;
 }
 export function clearSegment(a:V,b:V,obstacles:Obstacle[]){
+ if(profileNavigation)navigationCounters.obstacleTests+=obstacles.length;
  const dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz;
  return obstacles.every(o=>{
   const ax=a.x-o.x,az=a.z-o.z;
@@ -68,6 +76,7 @@ export function clearSegment(a:V,b:V,obstacles:Obstacle[]){
 // A small deterministic A* route in the sandbox's ground plane. Used only
 // when an actual prop blocks a direct path; dynamic bodies stay physical.
 export function routeAround(start:V,goal:V,obstacles:Obstacle[],half=12):V[]{
+ if(profileNavigation)navigationCounters.pathSearches++;
  if(!obstacles.length||clearSegment(start,goal,obstacles))return [goal];
  const step=half===12?.65:.85,side=half===12?33:Math.floor((half-1.2)*2/step)+1,lo=-(side-1)*step/2,N=side*side;
  const pos=(i:number)=>v(lo+(i%side)*step,0,lo+Math.floor(i/side)*step);
@@ -102,6 +111,7 @@ export class ArenaNavigation{
  private path:V[]=[];private goal:V|null=null;private refresh=0;
  reset(){this.path=[];this.goal=null;this.refresh=0;}
  steer(lab:RagdollLab,start:V,goal:V,dt:number,unit=-1){
+  if(profileNavigation)navigationCounters.steerCalls++;
   const obstacles=[...arenaObstacles(lab),...corpseObstacles(lab,unit)];
   if(!obstacles.length||clearSegment(start,goal,obstacles)){this.reset();return goal;}
   this.refresh-=dt;
