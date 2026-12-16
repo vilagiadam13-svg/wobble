@@ -35,8 +35,15 @@ export function terrainLanding(lab:RagdollLab,size:V,x:number,z:number,yaw:numbe
 export function terrainDrive(normal:V,direction:V,velocity:V,speed:number,gravity:number,strength:number){
  const slope=-dot(normal,direction)/Math.max(.5,normal.y);
  const travel=unit(v(direction.x,slope,direction.z));
- const along=dot(velocity,travel);
- const desired=speed*(1-.28*Math.min(1,Math.abs(slope)));
- const acceleration=clamp(4.5*(desired-along)+gravity*travel.y,-3.2,5.5)*strength;
- return v(travel.x*acceleration,travel.y*acceleration,travel.z*acceleration);
+ const desired=speed*(1-.24*Math.min(1,Math.abs(slope)));
+ // Track a full tangent-plane velocity, not just its longitudinal
+ // component. Counter downhill drift during cross-slope travel as well.
+ const tangentVelocity=v(velocity.x-normal.x*dot(velocity,normal),velocity.y-normal.y*dot(velocity,normal),velocity.z-normal.z*dot(velocity,normal));
+ const steep=normal.y<.94;
+ const gain=steep?7.2:4.5,comp=steep?.85:.30;
+ const a=v(gain*(travel.x*desired-tangentVelocity.x)-gravity*normal.y*normal.x*comp,
+  gain*(travel.y*desired-tangentVelocity.y)+gravity*(1-normal.y*normal.y)*comp,
+  gain*(travel.z*desired-tangentVelocity.z)-gravity*normal.y*normal.z*comp);
+ const cap=(steep?9:5.5)*strength,n=Math.hypot(a.x,a.y,a.z),k=n>cap?cap/n:1;
+ return v(a.x*k,a.y*k,a.z*k);
 }
