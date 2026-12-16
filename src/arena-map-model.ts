@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {TIMBER,LOG_TRAP,logCentres} from './arena-layout.ts';
+import {TIMBER,LOG_TRAP,localLogCentres,logTrapPoint} from './arena-layout.ts';
 export function makeTimberFort(){
  const group=new THREE.Group(),pieces:THREE.BufferGeometry[]=[];
  for(const d of TIMBER.decor){
@@ -18,7 +18,7 @@ export function makeTimberFort(){
  const lashings=new THREE.Group(),rope=new THREE.MeshStandardMaterial({color:0xc2a06c,roughness:1});
  // The convex envelope of the five-log stack in ramp coordinates.
  // Walk the outward arcs of its four corner logs, joining tangent points.
- const centres=logCentres(),hull=[centres[0],centres[2],centres[4],centres[3]],s=Math.sin(LOG_TRAP.angle),c=Math.cos(LOG_TRAP.angle),r=LOG_TRAP.radius+.022;
+ const centres=localLogCentres(),hull=[centres[0],centres[2],centres[4],centres[3]],s=Math.sin(LOG_TRAP.angle),c=Math.cos(LOG_TRAP.angle),r=LOG_TRAP.radius+.022;
  const snapped=new THREE.Group(),piecesRope:{mesh:THREE.Mesh;side:number}[]=[];
  const snapMaterial=rope.clone();snapMaterial.transparent=true;
  for(const x of [LOG_TRAP.p.x-1.10,LOG_TRAP.p.x+1.10]){
@@ -28,7 +28,7 @@ export function makeTimberFort(){
    const prev=hull[(i+hull.length-1)%hull.length],p=hull[i],next=hull[(i+1)%hull.length];
    const angle=(a:typeof p,b:typeof p)=>Math.atan2((b.y-a.y)*c+(b.z-a.z)*s,(b.z-a.z)*c-(b.y-a.y)*s);
    const from=angle(prev,p)-Math.PI/2;let to=angle(p,next)-Math.PI/2;while(to<from)to+=Math.PI*2;
-   for(let j=0;j<=8;j++){const t=from+(to-from)*j/8;pts.push(new THREE.Vector3(x,p.y+r*(-s*Math.cos(t)+c*Math.sin(t)),p.z+r*(c*Math.cos(t)+s*Math.sin(t))));}
+   for(let j=0;j<=8;j++){const t=from+(to-from)*j/8;const a=logTrapPoint({x,y:p.y+r*(-s*Math.cos(t)+c*Math.sin(t)),z:p.z+r*(c*Math.cos(t)+s*Math.sin(t))});pts.push(new THREE.Vector3(a.x,a.y,a.z));}
   }
   const path=new THREE.CurvePath<THREE.Vector3>();
   for(let i=0;i<pts.length;i++)path.add(new THREE.LineCurve3(pts[i],pts[(i+1)%pts.length]));
@@ -48,7 +48,7 @@ export function makeTimberFort(){
   if(age<0)age=0;age+=dt;lashings.visible=false;snapped.visible=age<.85;
   if(!snapped.visible)return;
   const recoil=1-Math.exp(-age*12);snapMaterial.opacity=Math.min(1,Math.max(0,(.85-age)/.23));
-  for(const {mesh,side} of piecesRope)mesh.position.set(side*.16*recoil,-3.6*age*age,side*.48*recoil);
+  for(const {mesh,side} of piecesRope)mesh.position.set(side*(.16*Math.cos(LOG_TRAP.yaw)+.48*Math.sin(LOG_TRAP.yaw))*recoil,-3.6*age*age,side*(.48*Math.cos(LOG_TRAP.yaw)-.16*Math.sin(LOG_TRAP.yaw))*recoil);
  }
  return {group,lashings,updateRopes};
 }
