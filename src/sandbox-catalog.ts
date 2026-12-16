@@ -48,7 +48,7 @@ export function resolvePlacement(lab:RagdollLab,kind:CatalogKind,point:V,yaw=0):
  if(!isFighter(kind)){
   const pos=placementPosition(kind,point,yaw),a=rotate(v(e.size.x/2,0,0),yawRotation(yaw)),b=rotate(v(0,0,e.size.z/2),yawRotation(yaw));
   const rx=Math.abs(a.x)+Math.abs(b.x),rz=Math.abs(a.z)+Math.abs(b.z);
-  let base=lab.groundHeight(point.x,point.z);for(const o of [...items,...structures])if(Math.abs(o.x-pos.x)<o.rx+rx&&Math.abs(o.z-pos.z)<o.rz+rz)base=Math.max(base,o.top+.025);
+  let base=lab.groundHeight(point.x,point.z);if(lab.arena==='timber')for(const dx of [-rx,0,rx])for(const dz of [-rz,0,rz])base=Math.max(base,lab.groundHeight(point.x+dx,point.z+dz));for(const o of [...items,...structures])if(Math.abs(o.x-pos.x)<o.rx+rx&&Math.abs(o.z-pos.z)<o.rz+rz)base=Math.max(base,o.top+.025);
   return v(point.x,base,point.z);
  }
  const overlaps=(o:Footprint,p:V)=>Math.abs(o.x-p.x)<o.rx+.48&&Math.abs(o.z-p.z)<o.rz+.48;
