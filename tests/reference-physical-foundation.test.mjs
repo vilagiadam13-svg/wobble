@@ -29,9 +29,15 @@ test('a moving rigid body hits the axe stump rather than passing through',()=>{
  l.reset('standing',42,true,'timber');l.setGravity(0);
  const index=TIMBER.blocks.findIndex(b=>b.tag==='stump'&&b.p.x===6.8&&b.p.z===12);assert.ok(index>=0);
  const b=TIMBER.blocks[index],col=l.staticColliders[index],p=l.spawnProp('block',v(b.p.x-2.1,b.p.y,b.p.z));
+ const rootIndices=TIMBER.blocks.map((r,i)=>r.tag==='stump-root'&&Math.hypot(r.p.x-b.p.x,r.p.z-b.p.z)<1?i:-1).filter(i=>i>=0);
  p.body.setLinvel(v(7,0,0),true);let hit=false;
- for(let i=0;i<36;i++){l.step();l.world.contactPair(p.collider,col,m=>{if(m.numSolverContacts()>0)hit=true;});}
- assert.ok(hit,'real solver contact at stump');assert.ok(p.body.translation().x<b.p.x,'body must not travel through trunk');
+ for(let i=0;i<36;i++){l.step();for(const c of [col,...rootIndices.map(i=>l.staticColliders[i])])l.world.contactPair(p.collider,c,m=>{if(m.numSolverContacts()>0)hit=true;});}
+ assert.ok(hit,'real solver contact with stump assembly');assert.ok(p.body.translation().x<b.p.x,'body must not travel through trunk');
+ // Isolate the trunk above the roots using a small dynamic sphere.
+ const sphere=l.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(b.p.x-2.1,b.p.y+.19,b.p.z).setLinvel(7,0,0).setCcdEnabled(true));
+ const shape=l.world.createCollider(RAPIER.ColliderDesc.ball(.10),sphere);let trunkHit=false;
+ for(let i=0;i<36;i++){l.world.step();l.world.contactPair(shape,col,m=>{if(m.numSolverContacts()>0)trunkHit=true;});}
+ assert.ok(trunkHit,'actual cylinder trunk must stop a separate probe above its roots');
  }finally{l.dispose();}
 });
 test('ivy leaf centres are on actual rock triangle surfaces',()=>{
@@ -61,4 +67,20 @@ test('scenery ring is visual only, continuous at the arena edge, and trees are r
  }
  for(let x=-20;x<=20;x+=.5){assert.ok(Math.abs(sceneryHeight(x,20.00001)-terrainHeight(x,20))<.001);assert.ok(Math.abs(sceneryHeight(x,-20.00001)-terrainHeight(x,-20))<.001);}
  const l=new RagdollLab();try{l.reset('standing',42,true,'timber');assert.equal(l.staticColliders.length,TIMBER.blocks.length);assert.equal(l.ground.shapeType(),RAPIER.ShapeType.TriMesh);}finally{l.dispose();}
+});
+
+test('all initial supply crates and barrels settle without structural penetration or unintended drift',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing',42,true,'timber');
+ const props=l.props.filter(p=>p.def.name!=='Log'),starts=props.map(p=>p.body.translation());
+ assert.equal(props.length,22);
+ l.world.step(undefined,l.hooks);
+ const fixed=new Set(l.staticColliders.map(c=>c.handle));
+ for(const p of props)l.world.contactPairsWith(p.collider,c=>{
+  if(!fixed.has(c.handle))return;
+  l.world.contactPair(p.collider,c,m=>{for(let k=0;k<m.numContacts();k++)assert.ok(m.contactDist(k)>=-.04,'initial prop inside a structure: '+p.def.name);});
+ });
+ for(let i=0;i<240;i++)l.step();
+ props.forEach((p,i)=>{const a=starts[i],b=p.body.translation();assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<.35,'unintended prop displacement');assert.ok(b.y>-.4,'prop sunk below the bank');});
+ }finally{l.dispose();}
 });
