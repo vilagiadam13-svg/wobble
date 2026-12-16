@@ -9,21 +9,30 @@ const pitch=(a:number):Q=>({x:Math.sin(a/2),y:0,z:0,w:Math.cos(a/2)});
 const yaw=(a:number):Q=>({x:0,y:Math.sin(a/2),z:0,w:Math.cos(a/2)});
 export const TIMBER_HALF=20;
 export const arenaHalf=(arena:ArenaId)=>arena==='timber'?TIMBER_HALF:12;
-export const LOG_TRAP={angle:.60,length:5.8,width:3.85,p:v(9,1.80,-5.1),stackOffset:-1.64,radius:.39,logLength:3.30,mass:250};
+export const LOG_TRAP={angle:.60,length:5.8,width:3.85,p:v(10.65,1.80,.65),yaw:-30*Math.PI/180,stackOffset:-1.64,radius:.39,logLength:3.30,mass:250};
 // Close-packed triangular stack in ramp coordinates. Upper logs sit in
 // the valleys of the lower row, with a small solver clearance.
-export function logCentres(){
+export function logTrapPoint(point:V):V{
+ const {p,yaw:a}=LOG_TRAP,c=Math.cos(a),s=Math.sin(a),x=point.x-p.x,z=point.z-p.z;
+ return v(p.x+x*c+z*s,point.y,p.z-x*s+z*c);
+}
+export function logTrapRotation(q:Q):Q{
+ const s=Math.sin(LOG_TRAP.yaw/2),c=Math.cos(LOG_TRAP.yaw/2);
+ return {x:c*q.x+s*q.z,y:c*q.y+s*q.w,z:c*q.z-s*q.x,w:c*q.w-s*q.y};
+}
+export function localLogCentres(){
  const {angle,p,radius}=LOG_TRAP,c=Math.cos(angle),s=Math.sin(angle),spacing=2*radius+.008;
  return [[-spacing,0],[0,0],[spacing,0],[-spacing/2,spacing*Math.sqrt(3)/2],[spacing/2,spacing*Math.sqrt(3)/2]].map(([t,h])=>{
   const n=.12+radius+h,u=t+LOG_TRAP.stackOffset;return v(p.x,p.y-u*s+n*c,p.z+u*c+n*s);
  });
 }
+export function logCentres(){return localLogCentres().map(logTrapPoint);}
 // Spatial anchors read from the selected reference's composition; ground
 // coordinates are estimates, not an inverse reconstruction of its camera.
 export const LANDMARKS={
  centralRock:v(-.4,0,3.0),smallRock:v(3.9,0,9.0),
- workshop:v(-12.7,0,10.0),camp:v(11.9,0,11.0),
- mine:v(17.5,0,.3),crane:v(-14,0,3.5)
+ workshop:v(-12.2,0,10.8),camp:v(11.9,0,11.0),
+ mine:v(17.5,0,.3),crane:v(-14.5,0,6.1)
 };
 // The entrance local +Z axis points diagonally inward toward the yard.
 export const MINE_YAW=-55*Math.PI/180;
@@ -98,7 +107,7 @@ export function timberLayout(){
  // Reference asymmetry: two rear gate towers, an isolated foreground
  // left lookout and a right lookout terminating the long raised gallery.
  tower(-7.3,-12.1,3.25,3.35,true);tower(7.3,-12.1,3.25,3.35,true);
- tower(-16.1,5.6,2.7,2.65,false);tower(RIGHT_LOOKOUT.x,RIGHT_LOOKOUT.z,RIGHT_LOOKOUT.y,2.65,false);
+ tower(-17.0,2.1,2.7,2.65,false);tower(RIGHT_LOOKOUT.x,RIGHT_LOOKOUT.z,RIGHT_LOOKOUT.y,2.65,false);
  // Each path is specified by its actual deck top endpoints. Rotate slope
  // around local X, then yaw into the plan direction. No separate invisible
  // staircase: the blockout mesh and collision use the same transform.
@@ -133,9 +142,9 @@ export function timberLayout(){
  landing(-15.5,-12.8,4.35,2.8,2.5);
  // Stair enters the yard diagonally, as in the reference, not along wall.
  gallery(v(-11,3.25,-9.6),v(-8.1,0,-3.4),2.45,true);
- landing(-13.1,5.6,2.7,2.65,2.65);
- gallery(v(-16.1,2.7,5.6),v(-13.1,2.7,5.6),2.25);
- gallery(v(-13.1,2.7,5.6),v(-9.8,0,5.6),2.1);
+ landing(-14.0,3.8,2.7,2.65,2.65);
+ gallery(v(-17.0,2.7,2.1),v(-14.0,2.7,3.8),2.25);
+ gallery(v(-14.0,2.7,3.8),v(-10.6,0,5.5),2.1);
  // Right: long connected gallery from main tower to side lookout.
  landing(11.9,-9.3,3.25,2.9,3.0);
  gallery(v(7.3,3.25,-12.1),v(11.9,3.25,-9.3),2.65);
@@ -146,17 +155,18 @@ export function timberLayout(){
  // Right access ramp ends near, but outside, the log trap's roll lane.
  // Low timber ramp for the log trap: the released logs roll into the yard.
  const {angle,length,width,p}=LOG_TRAP;
- const ramp={p,size:v(width,.24,length),q:pitch(angle),walkable:true};
+ const ramp={p,size:v(width,.24,length),q:logTrapRotation(pitch(angle)),walkable:true};
+ const trapBox=(x:number,y:number,z:number,w:number,h:number,d:number,color:number,q=identity)=>visual('box',logTrapPoint(v(x,y,z)),v(w,h,d),color,logTrapRotation(q));
  blocks.push(ramp);
- for(let i=0;i<23;i++){const z=(i-11)*length/23;box(p.x,p.y-Math.sin(angle)*z,p.z+Math.cos(angle)*z,width,.24,length/23-.002,wood[i%5],ramp.q);}
+ for(let i=0;i<23;i++){const z=(i-11)*length/23;trapBox(p.x,p.y-Math.sin(angle)*z,p.z+Math.cos(angle)*z,width,.24,length/23-.002,wood[i%5],pitch(angle));}
  // Continuous underside beams and posts meet the actual inclined underside.
  const c=Math.cos(angle),sn=Math.sin(angle);
  for(const x of [-1.56,1.56]){
   const beam=v(p.x+x,p.y-.22*c,p.z-.22*sn);
-  box(beam.x,beam.y,beam.z,.22,.20,length,dark,ramp.q);
+  trapBox(beam.x,beam.y,beam.z,.22,.20,length,dark,pitch(angle));
   for(const t of [-2.62,-1.30,0,1.32,2.4]){
    const z=p.z+t*c-.32*sn,top=p.y-t*sn-.32*c;
-   if(top>.10){box(p.x+x,top/2,z,.30,top,.34,dark);collider(v(p.x+x,top/2,z),v(.30,top,.34));}
+   if(top>.10){trapBox(p.x+x,top/2,z,.30,top,.34,dark);collider(logTrapPoint(v(p.x+x,top/2,z)),v(.30,top,.34),false,logTrapRotation(identity));}
   }
  }
  // Landmark rock pile: central, layered silhouette with open lanes.
