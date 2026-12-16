@@ -58,7 +58,8 @@ test('continuous FFA accepts challengers after a winner and preserves survivor H
  const l=new RagdollLab();try{
  l.reset('standing');l.addDummy('standing',true);const m=new BoxingMatch(l,true);
  m.fighters[0].hp=61;m.fighters[1].hp=0;m.afterStep();assert.ok(m.finished);
- m.fighters[1].deadAge=2;assert.deepEqual(m.removeDefeated(1),[]);assert.deepEqual(m.removeDefeated(),[1]);assert.equal(m.health[1],-1);
+ m.fighters[1].deadAge=2;assert.deepEqual(m.removeDefeated(1),[]);assert.deepEqual(m.removeDefeated(),[]);assert.equal(m.health[1],0); // isolated corpse remains
+ assert.equal(l.removeDummy(1),true);assert.equal(m.health[1],-1);
  const unit=l.addDummy('standing',true);assert.equal(unit,1);m.addFighter(unit);
  assert.equal(m.finished,false);assert.equal(m.opponent(0),1);assert.equal(m.opponent(1),0);assert.deepEqual(m.health,[61,100]);
  }finally{l.dispose();}

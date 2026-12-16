@@ -6,7 +6,7 @@ export type Obstacle={x:number;z:number;r:number};
 // horizontal footprint of the fallen head/torso/legs, not a standing capsule.
 export function corpseObstacles(lab:RagdollLab,unit=-1):Obstacle[]{
  const result:Obstacle[]=[];
- for(const i of lab.limpUnits){if(i===unit)continue;const rig=lab.units[i];if(!rig)continue;
+ for(const i of lab.limpUnits){if(i===unit||lab.sinkingUnits.has(i))continue;const rig=lab.units[i];if(!rig)continue;
   for(const p of rig.values()){
    if(!/head|torso|pelvis|thigh|shin/.test(p.def.name))continue;
    const q=p.body.translation(),s=p.def.size,axis=rotate(v(0,1,0),p.body.rotation());
@@ -19,7 +19,7 @@ export function corpseObstacles(lab:RagdollLab,unit=-1):Obstacle[]{
 export function lowObstacleAhead(lab:RagdollLab,unit:number,start:V,dir:V){
  // Hop only for a nearby low corpse on the actual travel line. Tall props
  // are detoured; a corpse too high to clear is likewise avoided.
- for(const i of lab.limpUnits){if(i===unit)continue;for(const p of lab.units[i]?.values()??[]){
+ for(const i of lab.limpUnits){if(i===unit||lab.sinkingUnits.has(i))continue;for(const p of lab.units[i]?.values()??[]){
   const q=p.body.translation(),s=p.def.size,axis=rotate(v(0,1,0),p.body.rotation());
   const top=q.y+(p.def.form==='ball'?s.x/2:p.def.form==='capsule'?s.x/2+Math.abs(axis.y)*(s.y-s.x)/2:Math.abs(axis.y)*s.y/2+Math.hypot(axis.x,axis.z)*Math.hypot(s.x,s.z)/2);
   if(top<.10||top>.58)continue;

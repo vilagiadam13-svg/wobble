@@ -35,7 +35,7 @@ function occupied(lab:RagdollLab,structures=false):Footprint[]{
   items.push({x:p.x,z:p.z,rx:Math.abs(a.x)+Math.abs(b.x)+Math.abs(c.x),rz:Math.abs(a.z)+Math.abs(b.z)+Math.abs(c.z),top:p.y+Math.abs(a.y)+Math.abs(b.y)+Math.abs(c.y)});
  };
  if(structures){if(lab.arena==='timber')for(const b of TIMBER.blocks)box(b.p,b.size,b.q);return items;}
- for(const p of [...lab.parts,...lab.props])box(p.body.translation(),p.def.size,p.body.rotation());
+ for(const p of [...lab.parts,...lab.props])if(!lab.sinkingUnits.has(p.unit))box(p.body.translation(),p.def.size,p.body.rotation());
  for(const w of lab.weapons.values()){const p=add(w.body.translation(),rotate(v(0,.50,0),w.body.rotation()));box(p,v(.20,1.37,.20),w.body.rotation());}
  for(const w of lab.fists.values()){box(w.body.translation(),v(.36,.40,.65),w.body.rotation());box(w.glove.translation(),v(.4,.4,.4),w.glove.rotation());}
  return items;

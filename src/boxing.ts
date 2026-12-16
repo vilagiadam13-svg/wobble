@@ -1,3 +1,4 @@
+import {CorpseCleanup} from './corpse-cleanup.ts';
 import {FIXED_DT} from './clock.ts';
 import {arenaHalf} from './arena-layout.ts';
 import {add,sub,mul,v,rotate,inv,mulQ,MAX_DUMMIES,MAX_WEAPON_SLOTS,type V,type Part,type RagdollLab,type Team} from './ragdoll.ts';
@@ -23,10 +24,10 @@ type Fighter={hp:number;phase:number;side:number;striking:boolean;hit:boolean;co
 type LooseWeapon=ThunderBat|SpringFist;
 type Candidate={attacker:number;victim:number;hand:Part;part:Part;speed:number;direction:V;weapon?:ThunderBat;fist?:SpringFist};
 export class BoxingMatch{
- fighters:Fighter[]=[];hits=0;blocks=0;dodgeAttempts=0;blockAttempts=0;counters=0;defensiveReactions=0;lastDamage=0;lastImpulse=0;lastSpeed=0;lastZone='';winner:number|null=null;winningTeam:Team|null=null;finished=false;private pending:Candidate[]=[];private lab:RagdollLab;
+ fighters:Fighter[]=[];hits=0;blocks=0;dodgeAttempts=0;blockAttempts=0;counters=0;defensiveReactions=0;lastDamage=0;lastImpulse=0;lastSpeed=0;lastZone='';winner:number|null=null;winningTeam:Team|null=null;finished=false;private pending:Candidate[]=[];private lab:RagdollLab;private corpseCleanup:CorpseCleanup;
  private physical=new PhysicalContacts();private physicalEnabled=false;private scored=new Set<number>();physicalHits=0;
  private continuous:boolean;eliminations=0;electricHits=0;batHits=0;fistHits=0;parries=0;splashHits=0;parryAttempts=0;impactSerial=0;launches=0;heavyHits=0;comboAttempts=0;staggerEvents=0;repositions=0;moveCounts:Record<Punch,number>={jab:0,hook:0,uppercut:0,haymaker:0};lastImpact:{point:V;direction:V;power:number;electric?:boolean;comic?:boolean;parry?:boolean}|null=null;private serialSeed=0;pickups=0;private pickupClaims=new Map<number,LooseWeapon>();private roamClock=0;private roamPlans=new Map<number,{goal:V|null;until:number}>();
- constructor(lab:RagdollLab,continuous=false){this.lab=lab;this.continuous=continuous;for(let i=0;i<lab.units.length;i++)if(lab.units[i].size)this.addFighter(i);}
+ constructor(lab:RagdollLab,continuous=false){this.lab=lab;this.corpseCleanup=new CorpseCleanup(lab.sceneSeed);this.continuous=continuous;for(let i=0;i<lab.units.length;i++)if(lab.units[i].size)this.addFighter(i);}
  addFighter(i:number){if(!this.lab.units[i]?.size)return;this.fighters[i]={hp:100,phase:i*.27,side:i%2,striking:false,hit:false,cooldown:0,action:'approach',defense:0,defenseCooldown:0,counterWindow:0,countering:false,dodgeSign:i%2?1:-1,seenThreat:-1,serial:0,deadAge:0,targetId:null,move:punches[(i+this.serialSeed++)%punches.length],aim:null,launchDir:null,launchAt:-1,lunge:false,stun:0};this.finished=false;this.winner=null;this.winningTeam=null;for(const f of this.fighters)if(f){f.targetId=null;f.seenThreat=-1;}}
  equipThunder(i:number){if(!this.alive(i)||this.lab.weapons.has(i)||this.lab.fists.has(i))return null;const bat=new ThunderBat(this.lab,i);this.lab.weapons.set(i,bat);return bat;}
  equipFist(i:number){if(!this.alive(i)||this.lab.weapons.has(i)||this.lab.fists.has(i))return null;const w=new SpringFist(this.lab,i);this.lab.fists.set(i,w);return w;}
@@ -93,12 +94,16 @@ export class BoxingMatch{
  get teamCounts(){const counts={red:0,blue:0,neutral:0};for(let i=0;i<this.fighters.length;i++)if(this.alive(i))counts[this.lab.team(i)??'neutral']++;return counts;}
  private updateWinner(){const survivors=this.fighters.map((f,i)=>f&&this.alive(i)?i:-1).filter(i=>i>=0);const first=survivors[0],team=first===undefined?null:this.lab.team(first);const oneSide=survivors.length<=1||team!==null&&survivors.every(i=>this.lab.team(i)===team);this.finished=this.fighters.length>=2&&oneSide;this.winner=this.finished&&survivors.length===1?first:null;this.winningTeam=this.finished?team:null;}
  get living(){return this.fighters.reduce((n,f,i)=>n+(f&&this.alive(i)?1:0),0);}
- removeDefeated(held:number|null=null,delay=1.5){
-  const removed:number[]=[];
-  for(let i=0;i<this.fighters.length;i++){const f=this.fighters[i];if(f&&f.hp<=0&&f.deadAge>=delay&&held!==i){this.preserveDropped(i);if(this.lab.removeDummy(i))removed.push(i);}}
+ removeDefeated(held:number|null=null,enabled=true){
+  const dead:{unit:number;age:number}[]=[];
+  for(let i=0;i<this.fighters.length;i++){const f=this.fighters[i];if(f&&f.hp<=0&&this.lab.units[i]?.size)dead.push({unit:i,age:f.deadAge});}
+  const removed=this.corpseCleanup.step(this.lab,dead,held,enabled,i=>this.preserveDropped(i));
+  for(const i of removed){this.pickupClaims.delete(i);this.roamPlans.delete(i);}
   return removed;
  }
- private preserveDropped(i:number){const w=this.lab.weapons.get(i)??this.lab.fists.get(i);if(!w||w.joint)return;let slot=MAX_DUMMIES;while(slot<MAX_WEAPON_SLOTS&&(this.lab.weapons.has(slot)||this.lab.fists.has(slot)))slot++;if(slot===MAX_WEAPON_SLOTS)return;const colliders=w instanceof ThunderBat?[w.collider,w.handleCollider]:[w.collider,w.housingCollider];for(const c of colliders){this.lab.unregisterWeaponCollider(c);c.setCollisionGroups((0x4000<<16)|0xffff);}w.owner=slot;if(w instanceof ThunderBat){this.lab.weapons.delete(i);this.lab.weapons.set(slot,w);}else{this.lab.fists.delete(i);this.lab.fists.set(slot,w);}}
+ // Rehome the same rigid weapon, keeping velocity, charge and spring state.
+ // If the loose-item pool is full, defer this corpse rather than delete loot.
+ private preserveDropped(i:number){const w=this.lab.weapons.get(i)??this.lab.fists.get(i);if(!w)return true;if(w.joint)return false;let slot=MAX_DUMMIES;while(slot<MAX_WEAPON_SLOTS&&(this.lab.weapons.has(slot)||this.lab.fists.has(slot)))slot++;if(slot===MAX_WEAPON_SLOTS)return false;const colliders=w instanceof ThunderBat?[w.collider,w.handleCollider]:[w.collider,w.housingCollider];for(const c of colliders){this.lab.unregisterWeaponCollider(c);c.setCollisionGroups((0x4000<<16)|0xffff);}w.owner=slot;if(w instanceof ThunderBat){this.lab.weapons.delete(i);this.lab.weapons.set(slot,w);}else{this.lab.fists.delete(i);this.lab.fists.set(slot,w);}return true;}
  get actions(){return this.fighters.filter((f,i)=>f&&this.alive(i)).map(f=>f.action);}
  lean(i:number):V|null{const f=this.fighters[i],t=this.target(i);if(!f||!t||f.action!=='dodge'||f.defense<=0)return null;const dir=flat(sub(t,this.lab.get('torso',i).body.translation()));return v(dir.z*f.dodgeSign*.30,0,-dir.x*f.dodgeSign*.30);}
  get health(){return Array.from({length:this.lab.units.length},(_,i)=>this.lab.units[i]?.size?(this.fighters[i]?.hp??100):-1);}

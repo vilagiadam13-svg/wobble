@@ -15,3 +15,6 @@ Consequence: terrain modifications require traversal/penetration regressions. No
 Status: adopted.
 Decision: keep the current TypeScript/Three/Rapier codebase and fixed simulation step. Extract boundaries when concrete repeated use cases arise, not speculative frameworks.
 Consequence: maintain the physics sandbox and build reusable map/weapon features in small tested increments.
+
+## ADR-004 — Separate corpse and loot lifecycle (2026-12-16)
+Keep small numbers of dead rigs physical. At eight corpses, seeded randomized retirement drains to six; sink with collision disabled only after selection and never while grabbed. Do not despawn loot with its former owner: transfer existing weapons into loose slots; if the bounded pool is full, defer retirement. Future armour can use the same explicit loot policy. Do not conflate visual corpse animation with living physics. No item cleanup mechanic in this milestone.
