@@ -63,6 +63,12 @@ Timber Fort is a reference-driven 40 x 40 m blockout, not finished art. Natural 
 ## Editor input checkpoint
 - 1e81ebe: removed left-click placement branch; F confirms, touch uses explicit confirmation. Added camera-relative free-look, orbit and movement helpers in editor-camera.ts. Existing grab and weapon controls retained. Full sandbox 191/191 tests, sequential performance benchmark and TypeScript/Vite passed. Chromium desktop and touch Grid browser audit confirmed no spawn from click/tap, F and Place button spawn, left orbit and right free-look and WASD, Escape cancels. Real device and full Timber browser audit still pending. Preview deployment dpl_L4PDsMp3LBQFaNaix9kAKLewVGXv initiated; do not claim alias updated until READY and verified.
 
+## Owner hotfix: joint stability, walkable damage and coplanar faces
+- Code 3c29c9b, full sandbox 196/196 tests, sequential performance benchmark, TypeScript/Vite successful. Actual same-camera Chromium render inspected. Coplanar box faces use polygon subtraction, not collider or depth offsets.
+- Extreme grab force distributed through rig; divergence safety caps (60m/s linear, 180rad/s angular trigger), anchor repair at .48m active/.32m limp. Normal physics not reset. No guarantee of zero transient gap; real-device performance remains unverified. First attempt caused four regressions; corrected without weakening tests. Deck damage fixed with proper static surface handling and central-mass/normal speed gates; real falls and fixed-wall collisions still damage.
+- Vercel deployment dpl_4iexNUC6Z692gCKmrmqD4uuNJxf5 for exact code. Check READY before changing foundation alias. Previous editor preview dpl_L4PDsMp3LBQFaNaix9kAKLewVGXv was assigned to foundation alias. Stable review unchanged.
+- Resume foundation tasks TF-08–13; major one-bridge study approval still pending. Grappling is a future proposed feature, not implemented.
+
 ## Next action
 1. Resume TF-09 landmark inventory and reference-anchor comparison; then TF-10 collision/grounding audit. TF-08 remains blocked until single-bridge composition is explicitly approved. Do not wait on it to execute independent safe tasks. Owner requested review only when foundation is complete.
 2. If a physics defect persists, reproduce and isolate it in a new `fix/` branch from `develop`; no further map changes yet.
