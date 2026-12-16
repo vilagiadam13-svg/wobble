@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {BANK_START} from './timber-terrain.ts';
+import {yardMeshData} from './timber-terrain.ts';
 // Broad continuous dirt routes, rather than randomly scattered patches.
 // These are layout colours, not final grass or terrain materials.
 const paths=[
@@ -24,15 +24,15 @@ export function paintGround(g:THREE.BufferGeometry){
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),z=p.getZ(i),y=p.getY(i),noise=.25*Math.sin(x*1.73+z*.81)+.17*Math.cos(z*2.7-x*.93);
   const t=THREE.MathUtils.smoothstep(pathDistance(x,z)+noise,1.15,2.1);
-  const c=dirt.clone().lerp(grass,t);if(y<-.03)c.lerp(bed,Math.min(1,-y*1.7));c.multiplyScalar(1+noise*.09);
+  const c=dirt.clone().lerp(grass,t);if(z>8&&y<-.03)c.lerp(bed,Math.min(1,-y*1.7));c.multiplyScalar(1+noise*.09);
   colors.set([c.r,c.g,c.b],i*3);
  }g.setAttribute('color',new THREE.BufferAttribute(colors,3));return g;
 }
 export function makeReferenceGround(){
- const group=new THREE.Group(),g=new THREE.PlaneGeometry(40,BANK_START+20,80,56);
- g.rotateX(-Math.PI/2);g.translate(0,.006,(BANK_START-20)/2);paintGround(g);
+ const group=new THREE.Group(),data=yardMeshData(),g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.BufferAttribute(data.vertices,3));g.setIndex(new THREE.BufferAttribute(data.indices,1));g.computeVertexNormals();paintGround(g);
  const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true});
- const yard=new THREE.Mesh(g,mat);yard.receiveShadow=true;group.add(yard);
+ const yard=new THREE.Mesh(g,mat);yard.name='physical-yard-surface';yard.receiveShadow=true;yard.castShadow=true;group.add(yard);
  // Distant forest floor is scenery only, below the playable terrain.
  const scenery=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.MeshStandardMaterial({color:0x738a55,roughness:1}));
  scenery.rotation.x=-Math.PI/2;scenery.position.y=-1.25;scenery.receiveShadow=true;group.add(scenery);
