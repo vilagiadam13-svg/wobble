@@ -4,6 +4,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,v} from '../src/ragdoll.ts';
 import {TIMBER_BUNDLES,timberCentres,timberRope,timberPoint} from '../src/reference-timber.ts';
 import {terrainHeight} from '../src/timber-terrain.ts';
+import {RIGHT_STAIR_FOOT} from '../src/reference-anchors.ts';
 import {TIMBER} from '../src/arena-layout.ts';
 await RAPIER.init();
 test('actual physical rails leave open passages between towers and their galleries',()=>{
@@ -60,6 +61,21 @@ test('small structural details have physical shapes, without obstructing the app
  for(const [tag,n] of [['tower-brace',16],['bridge-beam',4],['stump-root',24],['waterfall-shelf',1]]){
   const blocks=TIMBER.blocks.filter(b=>b.tag===tag);assert.equal(blocks.length,n);
   for(const b of blocks){const i=TIMBER.blocks.indexOf(b);assert.equal(l.staticColliders[i].shapeType(),RAPIER.ShapeType.Cuboid);assert.ok(TIMBER.decor.some(d=>d.p===b.p&&d.size===b.size&&d.q===b.q));}
+ }
+ }finally{l.dispose();}
+});
+
+test('all ten gallery centreline corridors clear non-walkable colliders at body scale',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing',42,true,'timber');
+ const routes=[['left rear',[-7.3,3.25,-12.1],[-11,3.25,-9.6]],['left upper',[-11,3.25,-9.6],[-14.65,3.25,-10.6]],['left cliff',[-14.65,3.25,-10.6],[-15.5,4.35,-12.8]],['left stair',[-11,3.25,-9.6],[-8.1,0,-3.4]],['left lookout',[-17,2.7,2.1],[-14,2.7,3.8]],['left front stair',[-14,2.7,3.8],[-10.6,0,5.5]],['right rear',[7.3,3.25,-12.1],[11.9,3.25,-9.3]],['right upper',[11.9,3.25,-9.3],[15.7,3.25,-5.7]],['right lookout',[15.7,3.25,-5.7],[16.1,3.25,-3.9]],['right stair',[15.7,3.25,-5.7],[RIGHT_STAIR_FOOT.x,0,RIGHT_STAIR_FOOT.z]]];
+ const probe=new RAPIER.Capsule(.58,.27),rot={x:0,y:0,z:0,w:1};
+ for(const [name,a,b] of routes)for(let i=0;i<=30;i++){
+  const t=i/30,x=a[0]+(b[0]-a[0])*t,z=a[2]+(b[2]-a[2])*t,y=a[1]+(b[1]-a[1])*t,h=l.supportHeight(x,z,y+.2),p=v(x,Math.max(h,y)+1,z);
+  for(const [j,c] of l.staticColliders.entries()){
+   if(TIMBER.blocks[j].walkable)continue;
+   const hit=c.contactShape(probe,p,rot,0);assert.ok(!hit||hit.distance>=-.025,JSON.stringify({name,i,j,penetration:hit?.distance}));
+  }
  }
  }finally{l.dispose();}
 });

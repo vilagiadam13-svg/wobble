@@ -113,8 +113,12 @@ export function timberLayout(){
  const tower=(x:number,z:number,deck:number,width:number,main:boolean)=>{
   const a=width/2-.23,top=deck+(main?2.45:2.05);
   for(const dx of [-a,a])for(const dz of [-a,a]){
-   supportPost(x+dx,z+dz,top,.30,.30,dark);
-   box(x+dx,terrainHeight(x+dx,z+dz)+.18,z+dz,.55,.36,.55,0x91806a);
+   // Move the corner support along the deck edge when it crowds a
+   // diagonal gallery entrance. The roof remains supported at four points.
+   const shift=x===-7.3&&dx<0&&dz>0?.55:x===-17&&dx>0&&dz>0?-.55:0;
+   const px=x+dx+shift,pz=z+dz;
+   supportPost(px,pz,top,.30,.30,dark);
+   box(px,terrainHeight(px,pz)+.18,pz,.55,.36,.55,0x91806a);
   }
   collider(v(x,deck-.13,z),v(width,.26,width),true);box(x,deck-.13,z,width,.26,width,wood[2]);
   for(let i=0;i<9;i++)box(x-width/2+(i+.5)*width/9,deck+.015,z,width/9-.012,.03,width,wood[i%5]);
@@ -159,7 +163,14 @@ export function timberLayout(){
    const ox=nx*k*(width/2-.13),oz=nz*k*(width/2-.13);
    // Trim each side independently to the edge of a connected landing.
    // This avoids rails and posts inside shared, walkable junctions.
-   const outside=(t:number)=>!junctions.some(j=>(Math.hypot(j.x-a.x,j.z-a.z)<.01||Math.hypot(j.x-b.x,j.z-b.z)<.01)&&Math.abs(a.x+dx*t+ox-j.x)<j.half+.06&&Math.abs(a.z+dz*t+oz-j.z)<j.half+.06);
+   const outside=(t:number)=>{
+    const x=a.x+dx*t+ox,z=a.z+dz*t+oz;
+    if(a.x===11.9&&b.x===15.7){
+     const sx=RIGHT_STAIR_FOOT.x-b.x,sz=RIGHT_STAIR_FOOT.z-b.z;
+     const u=Math.max(0,Math.min(1,((x-b.x)*sx+(z-b.z)*sz)/(sx*sx+sz*sz)));
+     if(Math.hypot(x-b.x-sx*u,z-b.z-sz*u)<.68)return false;
+    }
+    return !junctions.some(j=>(Math.hypot(j.x-a.x,j.z-a.z)<.01||Math.hypot(j.x-b.x,j.z-b.z)<.01)&&Math.abs(a.x+dx*t+ox-j.x)<j.half+.06&&Math.abs(a.z+dz*t+oz-j.z)<j.half+.06);};
    let from=0,to=1;while(from<1&&!outside(from))from+=.01;while(to>0&&!outside(to))to-=.01;
    if(to-from<.04)continue;
    if(posts)for(const t of [from,(from+to)/2,to]){
@@ -217,12 +228,12 @@ export function timberLayout(){
   // Sink the fixed footprint slightly into the local terrain so there
   // is no collision gap below rocks on sloping ground.
   visual('rock',p,size,0x92908a,q);decor[decor.length-1].solid={tag:'landmark-rock',shape:'rock'};
-  if((x===.05&&z===3.1)||(x===-16.5&&z===-14)||(x===18.4&&z===-8.5))decor.push(...rockIvy(decor[decor.length-1]));
+  if((x===.05&&z===3.1)||(x===-17.6&&z===-15)||(x===18.4&&z===-8.5))decor.push(...rockIvy(decor[decor.length-1]));
  };
  for(const [x,z,w,h,d,a] of [[-1.05,3.9,2.1,2.9,2.1,.2],[-1.95,4.7,1.7,1.45,1.9,-.3],[.65,4.6,2.1,2.2,1.9,.5],[-.55,5.5,1.7,1.12,1.4,.2],[.05,3.1,2.1,3.6,1.9,-.2],[1.75,5.3,1.5,1.25,1.4,.16],[1.35,3.2,1.4,2.5,1.5,.4],[3.6,10.0,1.6,1.5,1.6,.3],[4.6,10.4,1.3,.9,1.3,-.25],[3.3,11.0,1.25,.65,1.2,.2],[6.4,6.4,1.3,.65,1.2,.5]])rock(x,z,w,h,d,a);
  // Natural cliff silhouettes wrap around the fort rather than forming
  // a second rectangular wall. They also reserve future mine/waterfall art.
- for(const [x,z,w,h,d,a] of [[-18,-10,3.8,5.3,4,.2],[-16.5,-14,4.1,6.2,4,-.3],[-12.8,-17.5,4.3,4.6,3,.3],[16.9,-13,4,5.3,4,-.1],[18.4,-8.5,2.7,4.5,4,.2],[-18.4,9.3,3.2,3.3,2.8,.1],[-18.8,12.5,2.1,2.5,2.7,.1],[18,18,3.8,2.6,3,.3],[-17.7,18.1,3.4,2.1,3,-.4]])rock(x,z,w,h,d,a);
+ for(const [x,z,w,h,d,a] of [[-18,-10,3.8,5.3,4,.2],[-17.6,-15,4.1,6.2,4,-.3],[-12.8,-17.5,4.3,4.6,3,.3],[16.9,-13,4,5.3,4,-.1],[18.4,-8.5,2.7,4.5,4,.2],[-18.4,9.3,3.2,3.3,2.8,.1],[-18.8,12.5,2.1,2.5,2.7,.1],[18,18,3.8,2.6,3,.3],[-17.7,18.1,3.4,2.1,3,-.4]])rock(x,z,w,h,d,a);
  // Reference creek source: a raised rock shelf at the left edge, water
  // descending toward the bend beside the shed. Placeholder volumes only.
  const falls={x:-19.1,z:creekCenter(-19.1),top:2.55};
