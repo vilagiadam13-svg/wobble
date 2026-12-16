@@ -1,0 +1,11 @@
+import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import assert from 'node:assert/strict';
+const root=new URL('../',import.meta.url);
+const read=name=>readFileSync(new URL(name,root),'utf8');
+const pkg=JSON.parse(read('package.json')),page=read('ragdoll.html'),current=read('docs/CURRENT.md');
+assert.ok(page.includes('v'+pkg.version+' ·'),'Ragdoll Lab version does not match package.json');
+assert.equal(current.match(/^Version: (\S+)$/m)?.[1],pkg.version,'Update docs/CURRENT.md to the current gameplay version');
+for(const title of ['Branch and deployment','What is implemented','Verified / not verified','Next action'])assert.ok(current.includes('## '+title),'Missing handoff section: '+title);
+for(const name of ['AGENTS.md','docs/ARCHITECTURE.md','docs/DEVELOPMENT.md','docs/DECISIONS.md'])assert.ok(read(name).length>100,'Empty handoff file: '+name);
+console.log('HANDOFF OK — v'+pkg.version+'; read docs/CURRENT.md before changing the game.');
