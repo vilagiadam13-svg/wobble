@@ -29,7 +29,7 @@ test('small numbers of corpses stay physical and interactive indefinitely',()=>{
 });
 test('crowded corpses sink gradually, disable collision, free bodies and retain six corpses',()=>{
  const {l,m}=scene(8,42,'timber');try{
-  const starts=new Map(),initial=l.parts.length;
+  const starts=new Map(),initial=l.parts.length,bodyCount=l.world.bodies.len(),jointCount=l.joints.length;
   let order=[],observed=false;
   for(let i=0;i<600;i++){
    const gone=tick(l,m);
@@ -43,7 +43,7 @@ test('crowded corpses sink gradually, disable collision, free bodies and retain 
   }
   console.log('CORPSE_SINK',JSON.stringify({order,observed,remaining:l.limpUnits.size,removedParts:initial-l.parts.length}));
   assert.equal(order.length,2);assert.equal(l.limpUnits.size,6);assert.ok(observed);
-  assert.equal(l.parts.length,initial-30);assert.ok(m.alive(8));
+  assert.equal(l.parts.length,initial-30);assert.equal(l.world.bodies.len(),bodyCount-30);assert.equal(l.joints.length,jointCount-28);assert.ok(m.alive(8));
   assert.equal(l.get('head',8).collider.isEnabled(),true);
   assert.equal(l.sinkingUnits.size,0);
   const slot=l.addDummyAt(v(8,l.groundHeight(8,0),0));m.addFighter(slot);
@@ -68,17 +68,27 @@ test('cleanup toggle prevents new sinks but finishes already-started retirement'
  }finally{l.dispose();}
 });
 test('both weapon types survive corpse retirement as the same loose physics bodies',()=>{
- const {l,m,weapons}=scene(8,42,'grid',true);try{
-  const handles=weapons.map(w=>w.body.handle);
-  const owners=[];
-  for(let i=0;i<600;i++)owners.push(...tick(l,m));
-  assert.equal(owners.length,2);
-  for(const id of owners){
-   const w=weapons[id];assert.ok(w.owner>=MAX_DUMMIES);assert.equal(w.body.handle,handles[id]);assert.equal(w.joint,null);
-   assert.equal(l.weapons.get(w.owner)??l.fists.get(w.owner),w);assert.ok(w.body.isDynamic());
-  }
-  assert.equal(l.weapons.size+l.fists.size,8);
- }finally{l.dispose();}
+ const seen=new Set();
+ for(const seed of [42,999]){
+  const {l,m,weapons}=scene(8,seed,'grid',true);try{
+   const handles=weapons.map(w=>w.body.handle);
+   const bat=weapons[2];bat.discharge(true);const charge=bat.remaining;
+   const before=corpseObstacles(l).length;
+   m.removeDefeated();const first=[...l.sinkingUnits][0],w=weapons[first];
+   assert.ok(corpseObstacles(l).length<before,'sinking body is no longer a navigation obstacle');
+   assert.ok(w.owner>=MAX_DUMMIES);assert.equal(w.body.handle,handles[first]);
+   assert.equal(bat.remaining,charge,'retirement must not reset weapon recharge');
+   const owners=[];
+   for(let i=0;i<600;i++)owners.push(...tick(l,m));
+   assert.equal(owners.length,2);
+   for(const id of owners){
+    const w=weapons[id];seen.add(id%2?'fist':'bat');assert.ok(w.owner>=MAX_DUMMIES);assert.equal(w.body.handle,handles[id]);assert.equal(w.joint,null);
+    assert.equal(l.weapons.get(w.owner)??l.fists.get(w.owner),w);assert.ok(w.body.isDynamic());
+   }
+   assert.equal(l.weapons.size+l.fists.size,8);
+  }finally{l.dispose();}
+ }
+ assert.deepEqual([...seen].sort(),['bat','fist']);
 });
 test('full loose-item pool defers retirement instead of silently deleting weapons',()=>{
  const {l,m}=scene(8,42,'grid',true);try{
