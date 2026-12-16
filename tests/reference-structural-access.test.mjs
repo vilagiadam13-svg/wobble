@@ -23,3 +23,12 @@ test('gate and structural beams have physical shapes without altering the log tr
   assert.equal(TIMBER.blocks.filter(b=>b.tag===tag).length,n);
  }
 });
+
+test('stored timber has eighteen individual cylinder colliders and no phantom solid packing box',()=>{
+ const l=new RagdollLab();try{
+ l.reset('standing',42,true,'timber');
+ const logs=TIMBER.blocks.filter(b=>b.tag==='stored-log');
+ assert.equal(logs.length,18);
+ for(const b of logs){const i=TIMBER.blocks.indexOf(b);assert.equal(l.staticColliders[i].shapeType(),RAPIER.ShapeType.Cylinder);assert.ok(TIMBER.decor.some(d=>d.p===b.p&&d.size===b.size&&d.q===b.q));}
+ }finally{l.dispose();}
+});
