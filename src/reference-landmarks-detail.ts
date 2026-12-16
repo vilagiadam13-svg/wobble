@@ -115,6 +115,12 @@ export function referenceSmallLandmarks():ArenaDecoration[]{
    add('cylinder',v(xx+.10,y+h,z-.08),v(.08,.14,.08),wood);
   }
  }
+ // Scattered stepping stones at the near bridge bank, and a short
+ // cut timber beam beside the crane, as shown in the reference.
+ for(const [x,z] of [[1.8,18.55],[2.5,18.93],[3.1,19.28]]){
+  const y=terrainHeight(x,z);add('rock',v(x,y+.045,z),v(.65,.12,.43),0xb9a082);
+ }
+ add('cylinder',v(-11.25,.25,7.0),v(.46,1.55,.46),wood,{x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2});
  // Ivy footprints on the central landmark and two taller cliffs.
  for(const [x,y,z] of [[-.25,3.3,3.15],[-16.9,4.8,-12.15],[18.7,4.0,-9.6]])for(let k=0;k<6;k++){
   const xx=x+.17*Math.sin(k*1.6);
