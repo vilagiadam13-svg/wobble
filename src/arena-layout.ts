@@ -92,9 +92,21 @@ export function timberLayout(){
  // Main gate fills the actual opening in the wall, not a second wall overlay.
  collider(v(0,1.7,-13.55),v(5.3,3.4,.36));
  for(let i=0;i<13;i++)box(-2.4+i*.4,1.70,-13.55,.38,3.4,.22,wood[(i+2)%5]);
- for(const x of [-2.7,2.7]){box(x,2,-13.48,.46,4,.65,dark);box(x,4.05,-13.48,.65,.25,.78,wood[4]);box(x,2.8,-13.05,.62,1.3,.07,0x426db0);}
- box(0,3.73,-13.48,6.1,.48,.60,dark);
+ for(const x of [-2.7,2.7]){solidBox(x,2,-13.48,.46,4,.65,dark,'gate-post');solidBox(x,4.05,-13.48,.65,.25,.78,wood[4],'gate-cap',identity,true);box(x,2.8,-13.05,.62,1.3,.07,0x426db0);}
+ solidBox(0,3.73,-13.48,6.1,.48,.60,dark,'gate-lintel',identity,true);
  for(const y of [.62,2.8])box(0,y,-13.38,4.9,.25,.23,dark);
+ // Connected deck nodes. At joints, rails must leave a corridor rather
+ // than run across the path. Keep the existing deck and stair geometry.
+ const junctions=[
+  {x:-7.3,z:-12.1,half:3.35/2},{x:7.3,z:-12.1,half:3.35/2},
+  {x:-17,z:2.1,half:2.65/2},{x:16.1,z:-3.9,half:2.65/2},
+  {x:-11,z:-9.6,half:1.45},{x:-15.5,z:-12.8,half:1.25},
+  {x:-14,z:3.8,half:1.325},{x:11.9,z:-9.3,half:1.45},{x:15.7,z:-5.7,half:1.45}
+ ];
+ const exits=[{x:-7.3,z:-12.1,dx:-3.7,dz:2.5,w:2.65},
+  {x:7.3,z:-12.1,dx:4.6,dz:2.8,w:2.65},
+  {x:-17,z:2.1,dx:3,dz:1.7,w:2.25},
+  {x:16.1,z:-3.9,dx:-.4,dz:-1.8,w:2.65}];
  const tower=(x:number,z:number,deck:number,width:number,main:boolean)=>{
   const a=width/2-.23,top=deck+(main?2.45:2.05);
   for(const dx of [-a,a])for(const dz of [-a,a]){
@@ -103,9 +115,19 @@ export function timberLayout(){
   }
   collider(v(x,deck-.13,z),v(width,.26,width),true);box(x,deck-.13,z,width,.26,width,wood[2]);
   for(let i=0;i<9;i++)box(x-width/2+(i+.5)*width/9,deck+.015,z,width/9-.012,.03,width,wood[i%5]);
-  for(const y of [deck+.44,deck+1.02]){
-   solidBox(x,y,z+a,width,.12,.15,dark,'tower-rail',identity,true);solidBox(x,y,z-a,width,.12,.15,dark,'tower-rail',identity,true);
-   for(const dx of [-a,a])solidBox(x+dx,y,z,.15,.12,width,dark,'tower-rail',identity,true);
+  const exit=exits.find(e=>e.x===x&&e.z===z)!;
+  // Cut the exact interval where the connecting deck crosses a rail.
+  // The split is calculated in the exit's local forward/lateral frame.
+  const length=Math.hypot(exit.dx,exit.dz),fx=exit.dx/length,fz=exit.dz/length;
+  for(const y of [deck+.44,deck+1.02])for(const axis of ['x','z'] as const)for(const side of [-1,1]){
+   const point=(t:number)=>({x:axis==='x'?x+t:x+side*a,z:axis==='x'?z+side*a:z+t});
+   const open=(t:number)=>{const p=point(t),dx=p.x-x,dz=p.z-z;return dx*fx+dz*fz>0&&Math.abs(dx*fz-dz*fx)<exit.w/2+.18;};
+   // Small segments are merged, yielding at most two solid rail pieces.
+   const n=100,step=width/n;let start:number|null=null;
+   for(let i=0;i<=n;i++){const t=-width/2+i*step,keep=i<n&&!open(t+step/2);
+    if(keep&&start===null)start=t;
+    if(!keep&&start!==null){const len=t-start;if(len>.14){const p=point((t+start)/2);solidBox(p.x,y,p.z,axis==='x'?len:.15,.12,axis==='z'?len:.15,dark,'tower-rail',identity,true);}start=null;}
+   }
   }
   // X-braces on the lower frame, to establish the open timber silhouette.
   const brace=Math.atan2(2*a,deck-.55),q1={x:0,y:0,z:Math.sin(brace/2),w:Math.cos(brace/2)},q2={...q1,z:-q1.z};
@@ -132,13 +154,18 @@ export function timberLayout(){
   for(let i=0;i<n;i++){const t=(i+.5)/n;box(a.x+dx*t+normal.x*.016,a.y+dy*t+normal.y*.016,a.z+dz*t+normal.z*.016,width,.032,len/n-.008,wood[i%5],q);}
   for(const k of [-1,1]){
    const ox=nx*k*(width/2-.13),oz=nz*k*(width/2-.13);
-   if(posts)for(const t of [.18,.52,.86]){
+   // Trim each side independently to the edge of a connected landing.
+   // This avoids rails and posts inside shared, walkable junctions.
+   const outside=(t:number)=>!junctions.some(j=>(Math.hypot(j.x-a.x,j.z-a.z)<.01||Math.hypot(j.x-b.x,j.z-b.z)<.01)&&Math.abs(a.x+dx*t+ox-j.x)<j.half+.06&&Math.abs(a.z+dz*t+oz-j.z)<j.half+.06);
+   let from=0,to=1;while(from<1&&!outside(from))from+=.01;while(to>0&&!outside(to))to-=.01;
+   if(to-from<.04)continue;
+   if(posts)for(const t of [from,(from+to)/2,to]){
     const x=a.x+dx*t+ox,z=a.z+dz*t+oz,top=a.y+dy*t-.26;
     if(top>terrainHeight(x,z)+.20)supportPost(x,z,top,.24,.24,dark);
     solidBox(x,a.y+dy*t+.43,z,.14,.86,.14,dark,'gallery-rail-post',identity,true);
    }
-   const rail=v((a.x+b.x)/2+ox,(a.y+b.y)/2+.82,(a.z+b.z)/2+oz);
-   visual('box',rail,v(.14,.12,len),dark,q);decor[decor.length-1].solid={tag:'gallery-rail',navIgnore:true};
+   const mid=(from+to)/2,rail=v(a.x+dx*mid+ox,a.y+dy*mid+.82,a.z+dz*mid+oz);
+   visual('box',rail,v(.14,.12,len*(to-from)),dark,q);decor[decor.length-1].solid={tag:'gallery-rail',navIgnore:true};
   }
  };
  const landing=(x:number,z:number,y:number,w:number,d:number)=>{
@@ -251,7 +278,7 @@ export function timberLayout(){
  for(const dx of [-1.9,1.9])for(const dz of [-1.45,1.45]){
   supportPost(shed.x+dx,shed.z+dz,2.7,.27,.27,dark);
  }
- for(const dz of [-1.45,1.45])box(shed.x,2.62,shed.z+dz,4.15,.22,.25,dark);
+ for(const dz of [-1.45,1.45])solidBox(shed.x,2.62,shed.z+dz,4.15,.22,.25,dark,'shed-beam',identity,true);
  for(const side of [-1,1])solidBox(shed.x,2.97,shed.z+side*.88,4.6,.20,2.02,roof,'shed-roof',pitch(side*.39),true);
  // Back wall only: accessible from the yard.
  const shedBackY=Math.min(terrainHeight(shed.x-1.95,shed.z-1.48),terrainHeight(shed.x+1.95,shed.z-1.48),0)-.05;
@@ -294,8 +321,8 @@ export function timberLayout(){
  // Reference crane footprint only, no revived swing-ram or new trap.
  const crane=LANDMARKS.crane;
  supportPost(crane.x,crane.z,3.8,.36,.36,dark);
- box(crane.x+1.12,3.65,crane.z,2.6,.30,.34,wood[1]);
- box(crane.x+.65,2.85,crane.z,.18,1.7,.18,dark,{x:0,y:0,z:-.37,w:Math.sqrt(1-.37*.37)});
+ solidBox(crane.x+1.12,3.65,crane.z,2.6,.30,.34,wood[1],'crane-beam',identity,true);
+ solidBox(crane.x+.65,2.85,crane.z,.18,1.7,.18,dark,'crane-brace',{x:0,y:0,z:-.37,w:Math.sqrt(1-.37*.37)},true);
  box(crane.x+2.17,2.78,crane.z,.04,1.46,.04,0x927c58);
  visual('rock',v(crane.x+2.17,1.86,crane.z),v(.95,1.02,.93),0x92908a);decor[decor.length-1].solid={tag:'crane-stone',shape:'rock'};
  // Forest backdrop with irregular depth, height and spacing. Trees beyond
@@ -317,7 +344,7 @@ export function timberLayout(){
   const q=yaw(r),rx=(Math.abs(Math.cos(r))*w+Math.abs(Math.sin(r))*d)/2,rz=(Math.abs(Math.sin(r))*w+Math.abs(Math.cos(r))*d)/2;
   // Edge cliffs that intrude into the combat slab are solid. Fully distant scenery is not.
   const inside=Math.abs(x)-rx<20&&Math.abs(z)-rz<20;
-  visual('rock',v(x,-1.25+h/2,z),v(w,h,d),0x858680,q);
+  visual('rock',v(x,sceneryHeight(x,z)+h/2-.08,z),v(w,h,d),0x858680,q);
   if(inside)decor[decor.length-1].solid={tag:'edge-cliff',shape:'rock'};
  }
  // Pine silhouettes at the front corners are the reference's framing
