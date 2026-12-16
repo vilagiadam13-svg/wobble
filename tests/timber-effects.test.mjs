@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,v} from '../src/ragdoll.ts';
+import {terrainHeight} from '../src/timber-terrain.ts';
 import {LOG_TRAP,logCentres} from '../src/arena-layout.ts';
 import {timberSlamStrength} from '../src/arena-destruction.ts';
 import {TimberEffects,DUST_CAP,DIRT_CAP} from '../src/timber-effects.ts';
@@ -21,7 +22,7 @@ test('raised log stack is close to ramp crest and real ground contacts generate 
  const slams=events.filter(e=>e.kind==='slam'),rolls=events.filter(e=>e.kind==='roll');
  console.log('TIMBER_FX',JSON.stringify({height:centres[0].y,maxSpeed,slams:slams.length,rolls:rolls.length,maxStrength:Math.max(0,...slams.map(e=>e.strength))}));
  assert.ok(slams.length>0);assert.ok(rolls.length>0);assert.ok(maxSpeed>3.5);
- assert.ok(events.every(e=>Math.abs(e.point.y)<.12&&e.strength>=0&&e.strength<=1));
+ assert.ok(events.every(e=>Math.abs(e.point.y-terrainHeight(e.point.x,e.point.z))<.12&&e.strength>=0&&e.strength<=1));
  }finally{l.dispose();}
 });
 test('ground effects reject resting contacts and scale with collision work',()=>{
