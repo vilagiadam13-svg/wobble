@@ -1,6 +1,6 @@
 // Spatial placeholders for the smaller landmarks visible in the selected
 // Timber Fort reference. Deliberately simple, batched shapes, not final art.
-// Decorative footprints only: do not introduce new collision obstacles.
+// Solid landmarks are explicitly tagged; small foliage, fabric and trim remain visual.
 import {WORKSHOP,CAMP,CRANE} from './reference-anchors.ts';
 import type {ArenaDecoration} from './arena-layout.ts';
 import type {V,Q} from './ragdoll.ts';
@@ -10,6 +10,7 @@ const I={x:0,y:0,z:0,w:1};
 const wood=0x92623d,dark=0x60412b,rope=0xbda16b,blue=0x426db0,cream=0xeedcba;
 export const REFERENCE_STUMPS=[[-13.4,-.3,.46,.74],[-15.3,16.3,.58,.78],[-6.0,12.0,.38,.50],[6.8,12.0,.55,.72],[11.5,18.85,.56,.67],[-3.0,19.1,.48,.70]] as const;
 export const REFERENCE_LAMPS=[[-2.68,1.8,-13.02],[2.68,1.8,-13.02],[-18.15,3.8,3.35],[-15.85,3.8,.85],[12.35,.95,-3.15],[WORKSHOP.x-1.9,1.65,WORKSHOP.z+1.70],[CAMP.x-.65,.96,CAMP.z-.5]] as const;
+export function stumpBase(x:number,z:number,r:number){let y=terrainHeight(x,z);for(let i=0;i<8;i++){const t=i*Math.PI/4;y=Math.min(y,terrainHeight(x+Math.cos(t)*r,z+Math.sin(t)*r));}return y-.025;}
 export function referenceSmallLandmarks():ArenaDecoration[]{
  const a:ArenaDecoration[]=[];
  const add=(shape:ArenaDecoration['shape'],p:V,size:V,color:number,q:Q=I)=>a.push({shape,p,size,color,q});
@@ -26,11 +27,11 @@ export function referenceSmallLandmarks():ArenaDecoration[]{
  // remains unchanged. Primary bridge and secondary crossing are retained.
  for(const x of CROSSINGS)for(const side of [-1,1]){
   const bx=x+side*(BRIDGE_WIDTH/2-.08),zs=[12.48,14.18,15.82,17.52];
-  for(const z of zs){box(bx,.47,z,.15,.86,.15,dark);box(bx,.92,z,.20,.09,.20,wood);}
+  for(const z of zs){box(bx,.47,z,.15,.86,.15,dark);a[a.length-1].solid={tag:'bridge-post',bridge:true};box(bx,.92,z,.20,.09,.20,wood);}
   for(let i=1;i<zs.length;i++){
    const z0=zs[i-1],z1=zs[i],mid=(z0+z1)/2;
-   rod(v(bx,.83,z0),v(bx,.61,mid),.055,rope);
-   rod(v(bx,.61,mid),v(bx,.83,z1),.055,rope);
+   rod(v(bx,.83,z0),v(bx,.61,mid),.055,rope);a[a.length-1].solid={tag:'bridge-rope',bridge:true};
+   rod(v(bx,.61,mid),v(bx,.83,z1),.055,rope);a[a.length-1].solid={tag:'bridge-rope',bridge:true};
   }
  }
  // Warm lamp markers at the actual reference positions, with little
@@ -42,7 +43,7 @@ export function referenceSmallLandmarks():ArenaDecoration[]{
  }
  // The free-standing lamp beside the log ramp needs a real visual support.
  const lampBase=terrainHeight(12.35,-3.15);
- box(12.35,(lampBase+.71)/2,-3.15,.28,.71-lampBase,.28,dark);
+ box(12.35,(lampBase+.71)/2,-3.15,.28,.71-lampBase,.28,dark);a[a.length-1].solid={tag:'lamp-post'};
  // Additional blue pennants between gate and towers, and crossed-tool
  // emblem markers on the existing tower banners.
  for(const x of [-4.6,4.6]){
@@ -61,18 +62,18 @@ export function referenceSmallLandmarks():ArenaDecoration[]{
  rod(roof(.55,.27),roof(-.55,1.12),.11,cream);
  // Stump footprints: cut surface, roots and the prominent camp-side axe.
  for(const [x,z,r,h] of REFERENCE_STUMPS){
-  const y=terrainHeight(x,z);
-  if(y<-.22)continue;
-  add('cylinder',v(x,y+h/2,z),v(2*r,h,2*r),wood);
+  const ground=terrainHeight(x,z),y=stumpBase(x,z,r);
+  if(ground<-.22)continue;
+  add('cylinder',v(x,y+h/2,z),v(2*r,h,2*r),wood);a[a.length-1].solid={tag:'stump',shape:'cylinder'};
   add('cylinder',v(x,y+h+.012,z),v(r*1.76,.024,r*1.76),0xd6b17c);
   for(let k=0;k<4;k++){
    const t=k*Math.PI/2+.24;
-   rod(v(x,y+.25,z),v(x+Math.cos(t)*r*1.42,y+.06,z+Math.sin(t)*r*1.42),.13,dark);
+   const xx=x+Math.cos(t)*r*1.42,zz=z+Math.sin(t)*r*1.42;rod(v(x,y+.25,z),v(xx,terrainHeight(xx,zz)+.025,zz),.13,dark);
   }
  }
- const ax=6.8,az=12,ay=terrainHeight(ax,az)+.72;
- rod(v(ax,ay+.03,az),v(ax-.42,ay+.58,az-.12),.085,wood);
- box(ax-.06,ay+.10,az,.32,.23,.09,0x89949a,{x:0,y:0,z:-.27,w:Math.sqrt(1-.27*.27)});
+ const ax=6.8,az=12,ay=stumpBase(ax,az,.55)+.72;
+ rod(v(ax,ay+.03,az),v(ax-.42,ay+.58,az-.12),.085,wood);a[a.length-1].solid={tag:'axe-handle',navIgnore:true};
+ box(ax-.06,ay+.10,az,.32,.23,.09,0x89949a,{x:0,y:0,z:-.27,w:Math.sqrt(1-.27*.27)});a[a.length-1].solid={tag:'axe-head',navIgnore:true};
  // Crane sling: rope cage around the existing suspended stone, still
  // visual only (not the removed swinging ram mechanic).
  const sx=CRANE.x+2.17,sz=CRANE.z;
@@ -115,8 +116,8 @@ export function referenceSmallLandmarks():ArenaDecoration[]{
   if(CROSSINGS.some(c=>Math.abs(x-c)<2.05))continue;
   for(let k=0;k<3;k++){
    const xx=x+(k-1)*.12,h=.48+k*.12;
-   rod(v(xx,y, z),v(xx+.10,y+h,z-.08),.045,0x718747);
-   add('cylinder',v(xx+.10,y+h,z-.08),v(.08,.14,.08),wood);
+   const base=terrainHeight(xx,z);rod(v(xx,base-.025,z),v(xx+.10,base+h,z-.08),.045,0x718747);
+   add('cylinder',v(xx+.10,base+h,z-.08),v(.08,.14,.08),wood);
   }
  }
  // Scattered stepping stones at the near bridge bank, and a short
@@ -124,11 +125,7 @@ export function referenceSmallLandmarks():ArenaDecoration[]{
  for(const [x,z] of [[1.8,18.55],[2.5,18.93],[3.1,19.28]]){
   const y=terrainHeight(x,z);add('rock',v(x,y+.045,z),v(.65,.12,.43),0xb9a082);
  }
- add('cylinder',v(-13.7,terrainHeight(-13.7,7.0)+.23,7.0),v(.46,1.55,.46),wood,{x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2});
- // Ivy footprints on the central landmark and two taller cliffs.
- for(const [x,y,z] of [[-.25,3.3,3.15],[-16.9,4.8,-12.15],[18.7,4.0,-9.6]])for(let k=0;k<6;k++){
-  const xx=x+.17*Math.sin(k*1.6);
-  add('rock',v(xx,y-k*.22,z),v(.28,.31,.16),k%2?0x688b42:0x89a355);
- }
+ add('cylinder',v(-13.7,terrainHeight(-13.7,7.0)+.23,7.0),v(.46,1.55,.46),wood,{x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2});a[a.length-1].solid={tag:'cut-log',shape:'cylinder'};
+ // Ivy is generated from actual rock geometry in arena-layout, not world-space guesses.
  return a;
 }

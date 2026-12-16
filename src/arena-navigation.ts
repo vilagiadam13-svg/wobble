@@ -34,7 +34,7 @@ export function lowObstacleAhead(lab:RagdollLab,unit:number,start:V,dir:V){
 function buildStaticArenaObstacles(lab:RagdollLab):Obstacle[]{
  const result:Obstacle[]=[];
  if(lab.arena==='timber'&&lab.staticColliders.length)for(const b of TIMBER.blocks){
-  if(b.bridge)continue;
+  if(b.bridge||b.navIgnore)continue;
   const longX=b.size.x>b.size.z,long=Math.max(b.size.x,b.size.z),short=Math.min(b.size.x,b.size.z),n=Math.max(1,Math.ceil(long/Math.max(short,.9)));
   for(let i=0;i<n;i++){const d=(i+.5)*long/n-long/2,o=rotate(v(longX?d:0,0,longX?0:d),b.q);result.push({x:b.p.x+o.x,z:b.p.z+o.z,r:Math.hypot(short/2,long/n/2)+.32});}
  }

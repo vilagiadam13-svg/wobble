@@ -1,10 +1,11 @@
 import type {V,Q} from './ragdoll.ts';
 import {WORKSHOP,CAMP,CRANE,RIGHT_STAIR_FOOT} from './reference-anchors.ts';
 import {referenceSmallLandmarks} from './reference-landmarks-detail.ts';
+import {rockIvy} from './reference-rock.ts';
 import {CROSSINGS,BRIDGE_WIDTH,creekCenter,terrainHeight} from './timber-terrain.ts';
 export type ArenaId='grid'|'timber';
-export type ArenaBlock={p:V;size:V;q:Q;walkable:boolean;bridge?:boolean};
-export type ArenaDecoration={shape:'box'|'cylinder'|'cone'|'rock';p:V;size:V;q:Q;color:number};
+export type ArenaBlock={p:V;size:V;q:Q;walkable:boolean;bridge?:boolean;shape?:'cylinder';tag?:string;navIgnore?:boolean};
+export type ArenaDecoration={shape:'box'|'cylinder'|'cone'|'rock';p:V;size:V;q:Q;color:number;solid?:{shape?:'cylinder';tag:string;navIgnore?:boolean;bridge?:boolean}};
 const v=(x:number,y:number,z:number):V=>({x,y,z});
 const identity={x:0,y:0,z:0,w:1};
 const pitch=(a:number):Q=>({x:Math.sin(a/2),y:0,z:0,w:Math.cos(a/2)});
@@ -62,6 +63,7 @@ export function timberLayout(){
  const wood=[0x94613a,0xa57346,0xb58150,0x885738,0xc18d58],dark=0x60412b,roof=0x75462f;
  const visual=(shape:ArenaDecoration['shape'],p:V,size:V,color:number,q=identity)=>decor.push({shape,p,size,color,q});
  const box=(x:number,y:number,z:number,w:number,h:number,d:number,c:number,q=identity)=>visual('box',v(x,y,z),v(w,h,d),c,q);
+ const solidBox=(x:number,y:number,z:number,w:number,h:number,d:number,c:number,tag:string,q=identity,navIgnore=false)=>{box(x,y,z,w,h,d,c,q);decor[decor.length-1].solid={tag,navIgnore};};
  const collider=(p:V,size:V,walkable=false,q=identity)=>blocks.push({p,size,q,walkable});
  // Keep decks, roofs and rails level. Extend each supporting post down
  // into the local surface, with a small embedded footing.
@@ -102,13 +104,13 @@ export function timberLayout(){
   collider(v(x,deck-.13,z),v(width,.26,width),true);box(x,deck-.13,z,width,.26,width,wood[2]);
   for(let i=0;i<9;i++)box(x-width/2+(i+.5)*width/9,deck+.015,z,width/9-.012,.03,width,wood[i%5]);
   for(const y of [deck+.44,deck+1.02]){
-   box(x,y,z+a,width,.12,.15,dark);box(x,y,z-a,width,.12,.15,dark);
-   for(const dx of [-a,a])box(x+dx,y,z,.15,.12,width,dark);
+   solidBox(x,y,z+a,width,.12,.15,dark,'tower-rail',identity,true);solidBox(x,y,z-a,width,.12,.15,dark,'tower-rail',identity,true);
+   for(const dx of [-a,a])solidBox(x+dx,y,z,.15,.12,width,dark,'tower-rail',identity,true);
   }
   // X-braces on the lower frame, to establish the open timber silhouette.
   const brace=Math.atan2(2*a,deck-.55),q1={x:0,y:0,z:Math.sin(brace/2),w:Math.cos(brace/2)},q2={...q1,z:-q1.z};
   for(const dz of [-a,a])for(const q of [q1,q2])box(x,deck/2,z+dz,.17,Math.hypot(2*a,deck-.55),.18,wood[1],q);
-  box(x,top,z,width+.46,.22,width+.46,dark);
+  solidBox(x,top,z,width+.46,.22,width+.46,dark,'tower-roof-base',identity,true);
   visual('cone',v(x,top+.88,z),v((width+1)*Math.SQRT2,1.76,(width+1)*Math.SQRT2),roof,yaw(Math.PI/4));
   box(x,deck-.55,z+a+.20,.83,1.3,.06,0x416eb5);
   if(main){box(x,top+2.1,z,.075,.9,.075,dark);box(x+.40,top+2.4,z,.85,.35,.05,0x416eb5);}
@@ -133,10 +135,10 @@ export function timberLayout(){
    if(posts)for(const t of [.18,.52,.86]){
     const x=a.x+dx*t+ox,z=a.z+dz*t+oz,top=a.y+dy*t-.26;
     if(top>terrainHeight(x,z)+.20)supportPost(x,z,top,.24,.24,dark);
-    box(x,a.y+dy*t+.43,z,.14,.86,.14,dark);
+    solidBox(x,a.y+dy*t+.43,z,.14,.86,.14,dark,'gallery-rail-post',identity,true);
    }
    const rail=v((a.x+b.x)/2+ox,(a.y+b.y)/2+.82,(a.z+b.z)/2+oz);
-   visual('box',rail,v(.14,.12,len),dark,q);
+   visual('box',rail,v(.14,.12,len),dark,q);decor[decor.length-1].solid={tag:'gallery-rail',navIgnore:true};
   }
  };
  const landing=(x:number,z:number,y:number,w:number,d:number)=>{
@@ -181,10 +183,11 @@ export function timberLayout(){
  // Landmark rock pile: central, layered silhouette with open lanes.
  const block=(p:V,size:V,color:number,walkable=false,q=identity)=>{collider(p,size,walkable,q);visual('box',p,size,color,q);};
  const rock=(x:number,z:number,w:number,h:number,d:number,angle=0)=>{
-  const y=terrainHeight(x,z),p=v(x,y+h/2,z),size=v(w,h,d),q=yaw(angle);
+  const y=terrainHeight(x,z)-.065,p=v(x,y+h/2,z),size=v(w,h,d),q=yaw(angle);
   // Sink the fixed footprint slightly into the local terrain so there
   // is no collision gap below rocks on sloping ground.
   collider(v(x,y+h*.44-.035,z),v(w*.82,h*.88+.07,d*.82),false,q);visual('rock',p,size,0x92908a,q);
+  if((x===-.5&&z===2.1)||(x===-16.5&&z===-14)||(x===18.4&&z===-8.5))decor.push(...rockIvy(decor[decor.length-1]));
  };
  for(const [x,z,w,h,d,a] of [[-1.6,2.9,2.1,2.9,2.1,.2],[-2.5,3.7,1.7,1.45,1.9,-.3],[.1,3.6,2.1,2.2,1.9,.5],[-1.1,4.5,1.7,1.12,1.4,.2],[-.5,2.1,2.1,3.6,1.9,-.2],[1.2,4.3,1.5,1.25,1.4,.16],[.8,2.2,1.4,2.5,1.5,.4],[3.5,8.8,1.6,1.5,1.6,.3],[4.5,9.2,1.3,.9,1.3,-.25],[3.2,9.8,1.25,.65,1.2,.2],[6.4,6.4,1.3,.65,1.2,.5]])rock(x,z,w,h,d,a);
  // Natural cliff silhouettes wrap around the fort rather than forming
@@ -202,7 +205,7 @@ export function timberLayout(){
  // Waterwheel stands beside the left face. Its axle and support are
  // reserved geometry; no motor, fluid simulation or new trap in this pass.
  const wheel=v(-18.55,1.52,falls.z-1.42),wheelQ=pitch(Math.PI/2);
- visual('cylinder',wheel,v(2.35,.48,2.35),wood[1],wheelQ);
+ visual('cylinder',wheel,v(2.35,.48,2.35),wood[1],wheelQ);decor[decor.length-1].solid={tag:'waterwheel',shape:'cylinder'};
  visual('cylinder',v(wheel.x,wheel.y,wheel.z+.26),v(1.76,.045,1.76),dark,wheelQ);
  visual('cylinder',v(wheel.x,wheel.y,wheel.z+.30),v(.41,.70,.41),wood[2],wheelQ);
  for(let i=0;i<8;i++){
@@ -210,8 +213,7 @@ export function timberLayout(){
   box(wheel.x-.56*Math.sin(t),wheel.y+.56*Math.cos(t),wheel.z+.30,.17,1.03,.095,wood[2],q);
   box(wheel.x-1.12*Math.sin(t),wheel.y+1.12*Math.cos(t),wheel.z,.40,.16,.68,wood[2],q);
  }
- box(wheel.x-1.34,.9,wheel.z,.28,1.8,.32,dark);
- box(wheel.x+1.34,.9,wheel.z,.28,1.8,.32,dark);
+ for(const x of [wheel.x-1.34,wheel.x+1.34])supportPost(x,wheel.z,1.8,.28,.32,dark);
  // Shore boulders define bends without closing the existing crossings.
  for(const [x,z,w,h,d,r] of [[-16.5,15.2,1.3,.85,1.1,.3],[-13.8,16.9,1.0,.62,.9,-.2],[-7.0,17.5,1.1,.70,1.0,.2],[-4.7,13.2,1.05,.6,.95,-.2],[-.6,17.6,.9,.54,.8,.2],[10.8,14.4,1.1,.65,1.1,.4],[13.2,19.15,1.5,.85,1.0,-.3]])rock(x,z,w,h,d,r);
  // Physical bridge decks span the cut channel. Small smooth approaches
@@ -250,7 +252,7 @@ export function timberLayout(){
   supportPost(shed.x+dx,shed.z+dz,2.7,.27,.27,dark);
  }
  for(const dz of [-1.45,1.45])box(shed.x,2.62,shed.z+dz,4.15,.22,.25,dark);
- for(const side of [-1,1])box(shed.x,2.97,shed.z+side*.88,4.6,.20,2.02,roof,pitch(side*.39));
+ for(const side of [-1,1])solidBox(shed.x,2.97,shed.z+side*.88,4.6,.20,2.02,roof,'shed-roof',pitch(side*.39),true);
  // Back wall only: accessible from the yard.
  const shedBackY=Math.min(terrainHeight(shed.x-1.95,shed.z-1.48),terrainHeight(shed.x+1.95,shed.z-1.48),0)-.05;
  block(v(shed.x,(2.5+shedBackY)/2,shed.z-1.48),v(3.9,2.5-shedBackY,.15),wood[1]);
@@ -268,7 +270,7 @@ export function timberLayout(){
  for(const dx of [-1.85,1.85])for(const dz of [-1.35,1.35])supportPost(camp.x+dx,camp.z+dz,2.7,.18,.18,dark);
  for(const side of [-1,1])box(camp.x,2.96,camp.z+side*.72,4.15,.10,1.62,0xa54e3e,pitch(side*.32));
  block(v(camp.x,.68,camp.z-.50),v(2.7,.16,.85),wood[2],true);
- for(const dx of [-1.1,1.1])for(const dz of [-.78,-.22])box(camp.x+dx,.30,camp.z+dz,.13,.60,.13,dark);
+ for(const dx of [-1.1,1.1])for(const dz of [-.78,-.22])supportPost(camp.x+dx,camp.z+dz,.60,.13,.13,dark);
  // Reference mine: yaw the complete entrance, including its physical
  // side/back walls, roof, trim and markers. Local +Z faces the yard.
  const mineQ=yaw(MINE_YAW);
@@ -288,22 +290,24 @@ export function timberLayout(){
  for(const x of [-1.35,0,1.35])visual('rock',minePoint(x,3.66,-.15),v(1.65,1.1,3.7),0x92908a,yaw(MINE_YAW+x*.12));
  mineBox(0,3.03,1.9,3.1,.28,.35,dark);
  // Cliff mass behind the recess, entirely outside the walk-in volume.
- visual('rock',minePoint(0,2.0,-3.0),v(4.5,4.0,2.4),0x92908a,mineQ);
+ visual('rock',minePoint(0,2.0,-3.0),v(4.5,4.0,2.4),0x92908a,mineQ);decor[decor.length-1].solid={tag:'mine-rear-rock'};
  // Reference crane footprint only, no revived swing-ram or new trap.
  const crane=LANDMARKS.crane;
  supportPost(crane.x,crane.z,3.8,.36,.36,dark);
  box(crane.x+1.12,3.65,crane.z,2.6,.30,.34,wood[1]);
  box(crane.x+.65,2.85,crane.z,.18,1.7,.18,dark,{x:0,y:0,z:-.37,w:Math.sqrt(1-.37*.37)});
  box(crane.x+2.17,2.78,crane.z,.04,1.46,.04,0x927c58);
- visual('rock',v(crane.x+2.17,1.86,crane.z),v(.95,1.02,.93),0x92908a);
+ visual('rock',v(crane.x+2.17,1.86,crane.z),v(.95,1.02,.93),0x92908a);decor[decor.length-1].solid={tag:'crane-stone'};
  // Forest backdrop with irregular depth, height and spacing. Trees beyond
  // the playable slab are scenery only; near silhouettes follow the terrain.
  let seed=8147;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  for(let i=0;i<105;i++){
   const side=i<35?-1:i<70?1:0,j=i%35;
-  const x=side?side*(19.5+rand()*8): -26+j*1.53+(rand()-.5)*1.6;
-  const z=side?-22+j*1.22+(rand()-.5)*1.8:-18.5-rand()*8;
-  const y=Math.abs(x)>20||Math.abs(z)>20?-1.25:terrainHeight(x,z),h=4.4+rand()*3.2,r=2.0+rand()*1.25;
+  const rawX=side?side*(19.5+rand()*8): -26+j*1.53+(rand()-.5)*1.6;
+  const rawZ=side?-22+j*1.22+(rand()-.5)*1.8:-18.5-rand()*8;
+  // Backdrop trunks are outside the physical battlefield, rooted on its scenery floor.
+  const x=side?side*Math.max(20.65,Math.abs(rawX)):rawX,z=side?rawZ:Math.min(-20.65,rawZ);
+  const y=-1.25,h=4.4+rand()*3.2,r=2.0+rand()*1.25;
   visual('cylinder',v(x,y+h*.23,z),v(.42,h*.46,.42),dark);
   for(let k=0;k<3;k++)visual('cone',v(x,y+h*(.43+k*.23),z),v(r*(1-k*.19),h*.58,r*(1-k*.19)),[0x4d713e,0x658449,0x7e9856][k],yaw(rand()*6.28));
  }
@@ -337,6 +341,8 @@ export function timberLayout(){
  // Front timber reserve from the reference, separate from the trap.
  logStack(7.9,18.75,1.25,.24);
  decor.push(...referenceSmallLandmarks());
+ // One source of truth for newly physical decoration: collider uses the same pose and size.
+ for(const d of decor)if(d.solid){const {tag,shape,navIgnore,bridge}=d.solid;blocks.push({p:d.p,size:d.size,q:d.q,walkable:false,tag,shape,navIgnore,bridge});}
  return {blocks,decor};
 }
 export const TIMBER=timberLayout();
