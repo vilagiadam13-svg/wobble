@@ -2,6 +2,7 @@
 // foreground and disappears behind the eastern rock boundary. Both the
 // yard and creek use shared triangulated render/physics height samples.
 import {WORKSHOP,CAMP,CRANE,RIGHT_STAIR_FOOT,LEFT_FRONT_STAIR_FOOT} from './reference-anchors.ts';
+import {pathDistance} from './reference-paths.ts';
 export const BANK_START=8, BANK_END=18.5, WATER_Y=-.34;
 export const CROSSINGS=[-10,2.5] as const;
 export const BRIDGE_WIDTH=3.4;
@@ -57,7 +58,9 @@ export function yardVertexHeight(x:number,z:number){
  const edge=smooth((Math.max(Math.abs(x),Math.abs(z))-10)/9);
  const broad=.24*Math.sin(x*.31+z*.13)+.18*Math.sin(z*.39-x*.21)+.085*Math.sin(x*.73-z*.52);
  const outer=edge*(.34+.16*Math.sin(x*.36+z*.33));
- return .68*mask*(broad+outer*.88);
+ // Compacted paths retain only gentle broad undulations, with feathered shoulders.
+ const wear=.90+.10*smooth((pathDistance(x,z)-.65)/2.0);
+ return .62*mask*wear*(broad+outer*.88);
 }
 const yardRows=BANK_START+20+1;
 const yardHeights=Array.from({length:yardRows},(_,j)=>xs.map(x=>yardVertexHeight(x,j-20)));
