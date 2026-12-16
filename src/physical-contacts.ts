@@ -37,11 +37,11 @@ export class PhysicalContacts{
  private entries=new Map<number,ObjectInfo>();
  private fixedEntries=new Map<number,ObjectInfo>();private fixedWorld:RagdollLab['world']|null=null;private fixedList:RagdollLab['staticColliders']|null=null;private fixedCount=-1;private fixedGround:RAPIER.Collider|null=null;private fixedTerrain:RAPIER.Collider|null=null;
  private cooling=new Map<string,number>();private tick=0;
- private groundMotion=new Map<number,{down:number;torsoDown:number;upright:number}>();
+ private groundMotion=new Map<number,{down:number;torsoDown:number;upright:number;velocity:V;torsoVelocity:V}>();
  capture(lab:RagdollLab){
   this.tick++;for(const [k,t] of this.cooling)if(t<=this.tick)this.cooling.delete(k);
   this.entries.clear();this.groundMotion.clear();
-  for(const [i,parts] of lab.units.entries()){const pelvis=parts.get('pelvis'),torso=parts.get('torso');if(pelvis&&torso)this.groundMotion.set(i,{down:-pelvis.body.linvel().y,torsoDown:-torso.body.linvel().y,upright:rotate(v(0,1,0),torso.body.rotation()).y});}
+  for(const [i,parts] of lab.units.entries()){const pelvis=parts.get('pelvis'),torso=parts.get('torso');if(pelvis&&torso)this.groundMotion.set(i,{down:-pelvis.body.linvel().y,torsoDown:-torso.body.linvel().y,upright:rotate(v(0,1,0),torso.body.rotation()).y,velocity:pelvis.body.linvel(),torsoVelocity:torso.body.linvel()});}
   const addEntry=(collider:RAPIER.Collider,body:RAPIER.RigidBody|null,extra:Partial<ObjectInfo>={},target=this.entries)=>{
    target.set(collider.handle,{collider,body,pos:collider.translation(),com:body?.worldCom()??collider.translation(),vel:body?.linvel()??v(0,0,0),omega:body?.angvel()??v(0,0,0),rot:collider.rotation(),...extra});
   };
@@ -71,7 +71,7 @@ export class PhysicalContacts{
      // A fast-moving foot during active balance is not a falling body.
      // Use descent of the central mass, or a tumbling upper body, as well.
      const fall=motion.down>2.6||motion.torsoDown>2.6&&motion.upright<.72;
-     if(!fall||a.vel.y> -3.2)return;
+     if(!fall&&Math.max(Math.hypot(motion.velocity.x,motion.velocity.y,motion.velocity.z),Math.hypot(motion.torsoVelocity.x,motion.torsoVelocity.y,motion.torsoVelocity.z))<4.5)return;
     }
     if(b.bat?.joint&&b.bat.owner===a.part!.unit||b.fist?.joint&&b.fist.owner===a.part!.unit)return;
     const source=b.part?'unit:'+b.part.unit:b.bat?'bat:'+b.bat.owner:b.fist?'fist:'+b.fist.owner:'object:'+b.collider.handle;
@@ -91,7 +91,10 @@ export class PhysicalContacts{
       if(closing>speed){speed=closing;direction=mul(normal,-1);const inverse=inverseMassAt(a.body,sub(pointA,a.com),normal)+inverseMassAt(b.body,sub(pointB,b.com),normal);effectiveMass=inverse>0?1/inverse:0;}
      }
     });
-    if(!b.body||b.body.isFixed()){
+    if((!b.body||b.body.isFixed())&&(b.collider===lab.ground||b.collider===lab.terrain||direction.y>.45)){
+     const motion=this.groundMotion.get(a.part!.unit);if(!motion)return;
+     const fall=motion.down>2.6||motion.torsoDown>2.6&&motion.upright<.72;
+     if(!fall||a.vel.y> -3.2)return;
      speed=Math.min(speed,Math.max(0,-a.vel.y));
      // A landing loads the connected body through multiple contacts. Sum the
      // measured normal work instead of treating each foot as an isolated body.
@@ -103,6 +106,10 @@ export class PhysicalContacts{
     // A linked rig has additional effective inertia at impact which the single
     // rigid-body estimate cannot see. For hard external impacts use solver
     // work as an upper bound and allow a fraction of that coupled mass.
+    if(!b.body||b.body.isFixed()){
+     const motion=this.groundMotion.get(a.part!.unit);
+     if(!motion||speed<4.5||Math.max(-dot(motion.velocity,direction),-dot(motion.torsoVelocity,direction))<4.5)return;
+    }
     const coupled=Math.max(effectiveMass, .25*(a.body?.mass()??0));
     let damage=collisionDamage(impulse,speed,a.part!.def.name,coupled);
     if(b.body?.isDynamic()&&!b.part&&!b.bat&&!b.fist&&b.body.mass()>100){

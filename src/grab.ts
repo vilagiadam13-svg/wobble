@@ -41,10 +41,15 @@ export class MouseGrab{
  const isLimb=a.part.unit>=0&&!/^(Thunder Bat|Spring Fist)$/.test(a.part.def.name);
  const acceleration=bound(add(mul(sub(target,point),isLimb?85:55),mul(sub(a.filtered,velocity),isLimb?16:10)),isLimb?140:90);
  // The grabbed limb carries a whole interconnected rig, not just its own mass.
- const gripMass=isLimb?Math.min(24,b.mass()*3):Math.max(b.mass(),2);
- // A tiny hand must not receive the acceleration of an entire 24 kg
- // body in one impulse. Limit the *local* velocity change and torque arm.
- const impulse=bound(mul(acceleration,gripMass*FIXED_DT),b.mass()*3.2);
- b.applyImpulseAtPoint(impulse,point,true);if(a.orientation){const q=mulQ(a.orientation,inv(b.rotation())),sign=q.w<0?-1:1,err=v(q.x*sign*2,q.y*sign*2,q.z*sign*2),delta=bound(sub(mul(err,14),b.angvel()),8),frame=mulQ(b.rotation(),b.principalInertiaLocalFrame()),local=rotate(delta,inv(frame)),I=b.principalInertia();b.applyTorqueImpulse(bound(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),Math.max(.5,b.mass()*.25)),true);}}
+ const gripMass=Math.max(b.mass(),isLimb?24:2);
+ const impulse=mul(acceleration,gripMass*FIXED_DT);
+ // Retain full lifting force, but spread excess impulse over the connected
+ // rig instead of injecting it all through a tiny hand or foot.
+ if(isLimb&&a.part.rig){
+  const local=bound(impulse,b.mass()*3.2),rest=sub(impulse,local),rig=a.part.rig;
+  b.applyImpulseAtPoint(local,point,true);
+  const mass=[...rig.values()].reduce((sum,p)=>sum+p.body.mass(),0);
+  for(const p of rig.values())p.body.applyImpulse(mul(rest,p.body.mass()/mass),true);
+ }else b.applyImpulseAtPoint(impulse,point,true);if(a.orientation){const q=mulQ(a.orientation,inv(b.rotation())),sign=q.w<0?-1:1,err=v(q.x*sign*2,q.y*sign*2,q.z*sign*2),delta=bound(sub(mul(err,14),b.angvel()),8),frame=mulQ(b.rotation(),b.principalInertiaLocalFrame()),local=rotate(delta,inv(frame)),I=b.principalInertia();b.applyTorqueImpulse(bound(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),Math.max(.5,b.mass()*.25)),true);}}
 }
 export function applySeed(lab:RagdollLab,seed:number,unit=0){let s=seed>>>0;const rand=()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296*2-1;};for(const name of ['torso','left upper arm','right upper arm','left thigh','right thigh','head']){const p=lab.get(name,unit),m=p.body.mass(),l=name==='torso'?.19:.075,a=name==='torso'?.035:.018;p.body.applyImpulse(v(rand()*m*l,rand()*m*l*.35,rand()*m*l),true);p.body.applyTorqueImpulse(v(rand()*m*a,rand()*m*a,rand()*m*a),true);}}
