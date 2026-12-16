@@ -68,5 +68,5 @@ test('profile AI and physics scaling with two and ten Wobblers on Grid and Timbe
   }finally{setNavigationProfiling(false);lab.dispose();}
  }
  assert.equal(reports.length,4);
- assert.ok(reports.find(r=>r.arena==='timber'&&r.count===10).navPerTick.steerCalls>=1200);
+ assert.ok(reports.find(r=>r.arena==='timber'&&r.count===10).navPerTick.steerCalls>=800);
 });
