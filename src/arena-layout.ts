@@ -1,4 +1,5 @@
 import type {V,Q} from './ragdoll.ts';
+import {referenceSmallLandmarks} from './reference-landmarks-detail.ts';
 import {CROSSINGS,BRIDGE_WIDTH,creekCenter,terrainHeight} from './timber-terrain.ts';
 export type ArenaId='grid'|'timber';
 export type ArenaBlock={p:V;size:V;q:Q;walkable:boolean;bridge?:boolean};
@@ -324,6 +325,7 @@ export function timberLayout(){
  collider(v(-6.7,.63,-5.1),v(2.4,1.25,1.4));
  // Front timber reserve from the reference, separate from the trap.
  logStack(7.9,19.05,1.65,.24);
+ decor.push(...referenceSmallLandmarks());
  return {blocks,decor};
 }
 export const TIMBER=timberLayout();
