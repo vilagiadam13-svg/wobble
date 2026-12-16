@@ -85,7 +85,7 @@ test('five tightly packed heavy logs release once and rope animation resets',()=
  assert.equal(logs.length,5);assert.ok(logs.every(p=>Math.abs(p.body.mass()-250)<.01));
  assert.ok(!l.props.some(p=>/lever|ram/i.test(p.def.name)));
  for(const [a,b] of [[0,1],[1,2],[0,3],[1,3],[1,4],[2,4]]){
-  const u=centres[a],v=centres[b];assert.ok(Math.abs(Math.hypot(u.y-v.y,u.z-v.z)-.788)<.001);
+  const u=centres[a],v=centres[b];assert.ok(Math.abs(Math.hypot(u.x-v.x,u.y-v.y,u.z-v.z)-.788)<.001);
  }
  assert.equal(l.destruction.releaseLogs(l),true);assert.equal(l.destruction.releaseLogs(l),false);
  const fort=makeTimberFort();fort.updateRopes(false,0);assert.equal(fort.lashings.visible,true);fort.updateRopes(true,.1);assert.equal(fort.lashings.visible,false);assert.equal(fort.group.children[2].visible,true);fort.updateRopes(true,1);assert.equal(fort.group.children[2].visible,false);fort.updateRopes(false,0);assert.equal(fort.lashings.visible,true);
