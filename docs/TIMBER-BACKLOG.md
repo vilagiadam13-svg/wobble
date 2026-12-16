@@ -1,0 +1,29 @@
+# Timber Fort — active milestone backlog
+
+Owner direction: finish the reference-based physical foundation before polishing individual models. Keep incremental commits, automated regression coverage, real browser inspection, and a stable review alias. Major unagreed visual/gameplay changes require a render and explicit approval. Do not equate passing tests with complete visual fidelity.
+
+Status: [x] verified for the stated scope; [ ] open; BLOCKED = approval or unavailable evidence. A task is complete only with its acceptance evidence. Update this file and CURRENT.md in the same checkpoint.
+
+## Completed, with scoped evidence
+- [x] TF-01 — Terrain continuity, moderate leveling and foot support: welded shared terrain, slope/foot regression suite.
+- [x] TF-02 — Baseline collision coverage: stumps, axe, rock hulls, structural rails, beams, roots and log bundles; direct Rapier contact tests.
+- [x] TF-03 — Ground vegetation and scenery: attached ivy, rooted trees, batched grass, visual-only surrounding hills; geometry/root tests.
+- [x] TF-04 — Initial supply placement: 22 crates/barrels checked for penetration and drift.
+- [x] TF-05 — Gallery structural clearance: six level gallery corridors and four graded transitions, actual collider rays and capsule probes.
+- [x] TF-06 — Physical gait on all three yard ramps: six isolated ascent/descent routes, 181-test checkpoint c689c54. Planner was deliberately bypassed in this test.
+
+## Open — ordered execution
+- [ ] TF-07 — Elevation-aware AI routing. Acceptance: real controller with unmodified planner reaches all three ramps in both directions; cross-gallery routing exits and enters via connected portals; goals preserve height; no phantom fighting between floors; regressions and scaling benchmark pass. In progress.
+- [ ] TF-08 — Foreground composition. BLOCKED: single-bridge study on art/foreground-preview needs explicit approval before removing a crossing. Preserve existing bridges meanwhile. Acceptance: same-camera render closer to original, shed/creek/bridge clearances and traversability.
+- [ ] TF-09 — Remaining reference alignment: compare landmark inventory and projected anchors (towers, gate, galleries, mine, rocks, crane, waterfall, camp, workshop, bridges, fence, paths, trees); correct small mismatches, log any deliberate deviation.
+- [ ] TF-10 — Complete solid/cosmetic classification and overlap sweep: each playable substantial object has appropriate collider; decor, fabric, distant scenery intentionally nonphysical; check support and penetrations, including intentionally joined pieces, with actual shape queries and visual inspection.
+- [ ] TF-11 — Browser gameplay validation: actual sandbox interaction, spawn/drag, fight, ground/ramp travel, traps, pickup, corpse retirement and mobile-sized viewport. No claim about real-device FPS without real-device evidence.
+- [ ] TF-12 — Final performance gate: sequential benchmark and browser telemetry, compare matched conditions; preserve simulation quality; investigate material regressions.
+- [ ] TF-13 — Final acceptance and deployment: all unblocked tasks closed, explicit decision on TF-08, final same-camera render compared with reference, full build green, documented known limitations, merge tested PR to develop and assign review alias. Owner reviews the complete milestone. Never claim mathematical 1:1 unseen geometry from a single image.
+
+## Workflow for future owner prompts
+1. Translate the prompt into numbered tasks, dependencies, scope and measurable acceptance criteria. Owner approves the plan; already approved small corrections can proceed without repeated confirmations.
+2. Execute in order on a feature/fix branch. Reproduce defects first, write regression tests, then fix and rerun. Use actual browser renders where relevant.
+3. Record completion evidence (commit, tests, render, benchmark) here; leave failed/unverified tasks open. Do not treat a temporary sandbox edit as a committed result.
+4. Save tested checkpoints to Git, update CURRENT.md, keep PR current; if a turn/session ends, resume from this backlog, not chat memory.
+5. For major new design decisions show an isolated preview before merging. Never change stable review deployment until release gates pass.

@@ -43,6 +43,9 @@ Timber Fort is a reference-driven 40 x 40 m blockout, not finished art. Natural 
 - Capsule audit of 10 elevated gallery centrelines (31 samples each) found posts, rail intrusions and a cliff blocking corridors. Shifted two corner posts .55m, trimmed right gallery rail/supports away from stair opening and moved left cliff rock 1.1m left/1m back. All 310 samples now clear non-walkable geometry at the tested capsule size. This is not a full traversal test: overlapping sloped deck/landing surfaces still need transition work and elevated AI routing remains incomplete.
 - Exact code checkpoint 1ab9a57: full sandbox build 179/179 tests, sequential performance benchmark, TypeScript and Vite passed. Chromium actual render captured at 16:9: [current checkpoint](previews/timber-physical-checkpoint.jpg). No browser FPS measured. The render still differs from the original in foreground composition; single-bridge study remains pending explicit approval. Stable review alias unchanged. Do not mark the foundation complete yet.
 
+## Current task queue
+[Timber milestone backlog](TIMBER-BACKLOG.md) is the authoritative task list. Check acceptance evidence and remaining blockers there. c689c54: 181/181 tests and build passed; isolated physical ascent/descent on three ramps. Elevation-aware AI routing in progress; no review promotion.
+
 ## Next action
 1. Continue the reference-driven physical reconstruction internally: align the shed and primary bridge, reconcile the extra crossing, inspect all remaining solid/cosmetic classifications and attachment/overlap issues against the actual rendered scene. Owner requested review only when foundation is complete.
 2. If a physics defect persists, reproduce and isolate it in a new `fix/` branch from `develop`; no further map changes yet.
