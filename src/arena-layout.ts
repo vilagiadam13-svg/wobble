@@ -48,14 +48,14 @@ export const TIMBER_PROP_LAYOUT:{kind:'crate'|'barrel';x:number;z:number;yaw:num
  {kind:'crate',x:-2.7,z:-9.1,yaw:.12},{kind:'crate',x:-2.7,z:-9.1,yaw:.12,level:1},
  {kind:'crate',x:4.7,z:-5.5,yaw:.20},{kind:'crate',x:5.6,z:-5.9,yaw:-.12},
  {kind:'crate',x:-3.1,z:5.4,yaw:.12},{kind:'crate',x:-4.8,z:9.6,yaw:.27},
- {kind:'crate',x:9.5,z:10.1,yaw:.22},
+ {kind:'crate',x:8.5,z:10.0,yaw:.22},
  {kind:'crate',x:14.5,z:11.2,yaw:-.16},
  {kind:'crate',x:15.2,z:7.8,yaw:.12},{kind:'crate',x:15.2,z:7.8,yaw:.12,level:1},
  {kind:'crate',x:15.6,z:11.6,yaw:-.14},{kind:'crate',x:16.8,z:4.9,yaw:.15},
  {kind:'barrel',x:-13.5,z:-6.9,yaw:0},{kind:'barrel',x:3.9,z:-6.2,yaw:0},
  {kind:'barrel',x:6.4,z:-5.6,yaw:0},{kind:'barrel',x:-3.8,z:4.6,yaw:0},
  {kind:'barrel',x:2.6,z:4.0,yaw:0},{kind:'barrel',x:5.8,z:9.4,yaw:0},
- {kind:'barrel',x:9.4,z:8.5,yaw:0},{kind:'barrel',x:17.2,z:3.85,yaw:0},{kind:'barrel',x:WORKSHOP.x-1.15,z:WORKSHOP.z+1.65,yaw:0}
+ {kind:'barrel',x:9.4,z:8.5,yaw:0},{kind:'barrel',x:17.2,z:3.85,yaw:0},{kind:'barrel',x:WORKSHOP.x-2.7,z:WORKSHOP.z+.6,yaw:0}
 ];
 export function timberLayout(){
  const blocks:ArenaBlock[]=[],decor:ArenaDecoration[]=[];
@@ -263,7 +263,7 @@ export function timberLayout(){
   collider(v(x,terrainHeight(x,z)+r*1.35,z),v(r*6,r*2.7,length));
  };
  logStack(shed.x+.7,shed.z-.25,1.35,.22);
- logStack(-7.3,8.0,1.3,.22);
+ logStack(-5.9,7.3,1.3,.22);
  const camp=LANDMARKS.camp;
  for(const dx of [-1.85,1.85])for(const dz of [-1.35,1.35])supportPost(camp.x+dx,camp.z+dz,2.7,.18,.18,dark);
  for(const side of [-1,1])box(camp.x,2.96,camp.z+side*.72,4.15,.10,1.62,0xa54e3e,pitch(side*.32));

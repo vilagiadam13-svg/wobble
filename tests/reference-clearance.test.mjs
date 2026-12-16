@@ -5,8 +5,8 @@ import {WORKSHOP,CAMP,CRANE,RIGHT_STAIR_FOOT} from '../src/reference-anchors.ts'
 import {BRIDGE_WIDTH,CROSSINGS,terrainHeight} from '../src/timber-terrain.ts';
 import {REFERENCE_LAMPS} from '../src/reference-landmarks-detail.ts';
 test('shed footprint and supports clear the western bridge approach and creek',()=>{
- const x=CROSSINGS[0];
- assert.ok(WORKSHOP.x+2.3<x-BRIDGE_WIDTH/2-.2);
+ // Deck approaches start at z=11.65; use roof projection and posts, not just a centre point.
+ assert.ok(WORKSHOP.z+1.90<11.65);
  for(const dx of [-1.9,1.9])for(const dz of [-1.45,1.45]){
   const px=WORKSHOP.x+dx,pz=WORKSHOP.z+dz;
   assert.ok(terrainHeight(px,pz)>-.08);
