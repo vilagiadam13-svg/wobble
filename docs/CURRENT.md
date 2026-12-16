@@ -54,6 +54,12 @@ Timber Fort is a reference-driven 40 x 40 m blockout, not finished art. Natural 
 - Vercel READY: dpl_HdKBdJxodah1HFxjjzfTmiRMSv3R, exact source 62b769fb0f021eb2cbd80675897097616743f451. Separate preview https://wobble-warfare-foundation.vercel.app/ragdoll.html; deployment protection redirects unauthenticated requests to Vercel login. Existing stable review alias unchanged. No production promotion.
 - Local full suite 186/186 and Vercel build/benchmark successful. Headless Chromium mobile viewport 832x384: Timber canvas rendered, controls loaded, FFA toggle worked, no page errors; zero fighters in this smoke check, not a complete mobile battle test. Vercel runner 10-fighter sample 16.302 ms/tick, p95 25.677 ms; not comparable to local sample without matching environment. TF-11/12 remain open.
 
+## Owner hotfix: grab bounds and terrain shading
+- Exact code 2e00a8a: removed hard-coded Grid grab bounds from Timber, preserving Grid behavior. Timber horizontal bounds ±19.85 m, lower creek clearance and actual walkable-surface raycasts. Fixed wheel depth clamp relative to camera.
+- Terrain meshes no longer cast shadows onto their own shallow surfaces; they still receive structure/character shadows. Verified before/after Chromium render and touch drag test. Full sandbox 189/189 tests, sequential benchmark, TypeScript/Vite passed. Real-device verification pending.
+- Preview deployment READY dpl_CneCJojoiSJmA1JGuLqnbC5G3GFB, exact source 2e00a8a6b15c2a39a94e7264dba061e265ebbbb4. Foundation alias reassigned: https://wobble-warfare-foundation.vercel.app/ragdoll.html. Stable review unchanged.
+- Resume remaining foundation backlog after these hotfixes.
+
 ## Next action
 1. Resume TF-09 landmark inventory and reference-anchor comparison; then TF-10 collision/grounding audit. TF-08 remains blocked until single-bridge composition is explicitly approved. Do not wait on it to execute independent safe tasks. Owner requested review only when foundation is complete.
 2. If a physics defect persists, reproduce and isolate it in a new `fix/` branch from `develop`; no further map changes yet.
