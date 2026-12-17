@@ -9,7 +9,7 @@ type Caster={
  side:THREE.Side;shadowSide:THREE.Side|null;wireframe:boolean;drawStart:number;drawCount:number;
  matrix:Float64Array;instances:Float32Array|null;count:number;seen:number;
 };
-const version=(a:THREE.BufferAttribute|THREE.InterleavedBufferAttribute)=>a.isInterleavedBufferAttribute?a.data.version:a.version;
+const version=(a:THREE.BufferAttribute|THREE.InterleavedBufferAttribute)=>a instanceof THREE.InterleavedBufferAttribute?a.data.version:a.version;
 const equal=(a:ArrayLike<number>,b:ArrayLike<number>,n:number)=>{for(let i=0;i<n;i++)if(a[i]!==b[i])return false;return true;};
 
 export class ShadowInvalidation{
@@ -33,8 +33,8 @@ export class ShadowInvalidation{
    if(!position){unsupported=true;return;}
    const inst=o instanceof THREE.InstancedMesh?o:null,count=inst?inst.count:0;
    if(inst&&count===0)return;
-   const n=count*16,values=inst?.instanceMatrix.array;
-   if(inst&&(!(values instanceof Float32Array)||n>values.length)){unsupported=true;return;}
+   const n=count*16,raw=inst?.instanceMatrix.array,values=raw instanceof Float32Array?raw:null;
+   if(inst&&(!values||n>values.length)){unsupported=true;return;}
    const old=this.casters.get(o),pv=version(position),iv=index?.version??-1,world=o.matrixWorld.elements;
    if(old&&old.geometry===g&&old.position===position&&old.positionVersion===pv&&old.index===index&&old.indexVersion===iv&&old.material===m&&old.side===m.side&&old.shadowSide===m.shadowSide&&old.wireframe===m.wireframe&&old.drawStart===g.drawRange.start&&old.drawCount===g.drawRange.count&&old.count===count&&equal(old.matrix,world,16)&&(!inst||old.instances&&equal(old.instances,values!,n))){
     old.seen=stamp;return;
