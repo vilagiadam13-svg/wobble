@@ -124,18 +124,23 @@ export class KnightBreakDemo{
   const primary=this.geometryProxy(s.mesh),{p,q}=primary,inv=q.clone().invert();
   const group=new THREE.Group();group.position.copy(p);group.quaternion.copy(q);this.scene.add(group);
   const b=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setLinearDamping(.12).setAngularDamping(.28).setCcdEnabled(true));
+  let totalMass=0;
   for(const id of members){
    const source=this.getMesh(id),proxy=id===s.id?primary:this.geometryProxy(source);
    const clone=source.clone(true);clone.traverse(o=>{if(o.isMesh){o.geometry=o.geometry.clone();o.material=o.material.clone();}});
    clone.position.copy(source.getWorldPosition(new THREE.Vector3()).sub(p).applyQuaternion(inv));clone.quaternion.copy(inv).multiply(source.getWorldQuaternion(new THREE.Quaternion()));group.add(clone);
    const offset=proxy.p.clone().sub(p).applyQuaternion(inv),rotation=inv.clone().multiply(proxy.q);
-   const mass=id==='faceplate'?.75:id.includes('plate')?1.7:id==='bucket-shell'?2.1:1;
+   const mass=id==='faceplate'?1.1:id.includes('plate')?1.7:id==='bucket-shell'?2.1:1;totalMass+=mass;
    this.world.createCollider(proxy.hull.setTranslation(offset.x,offset.y,offset.z).setRotation(rotation).setMass(mass).setFriction(.66).setRestitution(.27),b);
    this.detached.add(id);source.visible=false;
   }
   const tangent=s.dir.clone().addScaledVector(s.normal,-s.dir.dot(s.normal)).normalize();
   const push=tangent.multiplyScalar(s.impulse*.45).addScaledVector(s.normal,s.impulse*.12).add(new THREE.Vector3(0,s.impulse*.05,0));
-  if(push.length()>6.5)push.setLength(6.5);b.applyImpulseAtPoint(push,s.point,true);
+  // A light visor must not shoot off the workshop floor like a projectile.
+  // Preserve directional momentum but cap the initial translation speed of
+  // each released assembly; the test stand absorbs the remaining impulse.
+  const maxImpulse=Math.min(6.5,totalMass*3.6);if(push.length()>maxImpulse)push.setLength(maxImpulse);
+  b.applyImpulseAtPoint(push,s.point,true);const angular=V(b.angvel());if(angular.length()>15){angular.setLength(15);b.setAngvel(angular,true);}
   this.debris.push({id:s.id,members,body:b,mesh:group,initial:p.clone(),age:0,damage});
  }
  emit(point,normal,impulse){
