@@ -11,5 +11,6 @@ export default defineConfig({plugins:[buildIdentity],build:{rollupOptions:{input
   lab:entry('./index.html'),
   ragdoll:entry('./ragdoll.html'),
   equipment:entry('./prototypes/equipment/index.html'),
-  fieldKit:entry('./prototypes/equipment/field-kit.html')
+  fieldKit:entry('./prototypes/equipment/field-kit.html'),
+  knight:entry('./prototypes/equipment/knight.html')
 }}}});
