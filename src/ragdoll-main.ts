@@ -39,9 +39,9 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
   const contactStart=performance.now();match?.capturePhysics(inp('physical-damage').checked);sample(contactCosts,performance.now()-contactStart);
   const worldStart=performance.now();lab.step();sample(worldCosts,performance.now()-worldStart);
   const postStart=performance.now();match?.afterStep(controllers);
-  const broken=lab.destruction.cratesBroken,barrels=lab.destruction.barrelsBroken,released=lab.destruction.logsReleased;lab.resolveDestruction(held);
+  const broken=lab.destruction.cratesBroken,barrels=lab.destruction.barrelsBroken,released=lab.destruction.logsReleased,propCount=lab.props.length;lab.resolveDestruction(held);
   for(const fx of lab.destruction.drainEffects())view.timberImpact(fx);
-  if(broken!==lab.destruction.cratesBroken||barrels!==lab.destruction.barrelsBroken||released!==lab.destruction.logsReleased){controls();set('last-hit',released!==lab.destruction.logsReleased?'Log lashings snapped!':barrels!==lab.destruction.barrelsBroken?'Barrel shattered!':'Crate shattered!');}
+  if(broken!==lab.destruction.cratesBroken||barrels!==lab.destruction.barrelsBroken||released!==lab.destruction.logsReleased){controls();set('last-hit',released!==lab.destruction.logsReleased?'Log lashings snapped!':barrels!==lab.destruction.barrelsBroken?'Barrel shattered!':'Crate shattered!');}else if(propCount!==lab.props.length)controls();
   if(match?.lastImpact&&match.impactSerial!==shownHit){shownHit=match.impactSerial;view.impact(match.lastImpact.point,match.lastImpact.direction,match.lastImpact.power,match.lastImpact.electric,match.lastImpact.comic,match.lastImpact.parry);}
   if(match){const removed=match.removeDefeated(grab.part?.unit??null,inp('remove-corpses').checked);for(const i of removed)delete controllers[i];if(removed.length)controls();}
   sample(postCosts,performance.now()-postStart);sample(costs,performance.now()-tickStart);dirty=true;
