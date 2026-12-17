@@ -90,7 +90,11 @@ export class FootmanVisuals{
  private tabards=new Map<Part,THREE.Mesh>();
  private pickables:Pickable[]=[];
  sync(lab:RagdollLab,alpha:number){
-  const manager=footmanArmor(lab),seen=new Set<ArmorPiece>(),seenWeapons=new Set<FootmanItem>(),seenTabards=new Set<Part>();this.pickables.length=0;
+  const manager=footmanArmor(lab);
+  // The manager synchronizes on queries, including an empty reset. Do not
+  // read old debris body handles before that query has run.
+  manager.has(0);
+  const seen=new Set<ArmorPiece>(),seenWeapons=new Set<FootmanItem>(),seenTabards=new Set<Part>();this.pickables.length=0;
   const team=(unit:number):Team=>lab.team(unit)==='red'?'red':'blue';
   const display=(p:ArmorPiece,a:Pose,b:Pose,debris?:ArmorDebris)=>{
    seen.add(p);let visual=this.armor.get(p);
