@@ -9,12 +9,15 @@ try{
  await page.route('**/src/ragdoll-main.ts*',async route=>{
   const response=await route.fetch(),source=await response.text();
   assert.ok(source.includes('function controls()'));
-  await route.fulfill({response,body:source.replace('function controls()','window.__audit={view,lab,step,clock}; function controls()')});
+  await route.fulfill({response,body:source.replace('function controls()','window.__audit={view,lab,step,clock,grab}; function controls()')});
  });
  await page.goto(base+'/ragdoll.html',{waitUntil:'networkidle'});
  await page.locator('#loading').waitFor({state:'hidden',timeout:30000});
+ // Pin the fixture seed before the arena change resets the scene.
+ await page.evaluate(()=>{document.getElementById('randomize').checked=false;document.getElementById('seed').value='42';});
  await page.selectOption('#arena','grid');
  await page.evaluate(()=>window.__audit.clock.setPaused(true));
+ assert.equal(await page.evaluate(()=>window.__audit.lab.sceneSeed),42);
  await page.locator('#mode-grab').click();
  await page.evaluate(()=>{
   const {view,lab}=window.__audit;
@@ -46,12 +49,53 @@ try{
   }return null;
  });
  assert.ok(hit,'must find a visible fragment for mouse grabbing');
- await page.mouse.move(hit.x,hit.y);await page.mouse.down();
- assert.equal(await page.evaluate(()=>window.__audit.view.selected===window.__dragFragment),true);
+ await page.mouse.move(hit.x,hit.y);
+ // Production grab unpauses the clock. Re-pause synchronously inside that
+ // one call, before an animation frame can add uncontrolled simulation ticks.
+ // Do not use the UI pause button: it releases the real pointer grab.
+ const beforeDown=await page.evaluate(()=>{
+  const {clock,lab}=window.__audit,original=clock.setPaused;
+  clock.setPaused=function(paused){
+   original.call(this,paused);
+   if(!paused){this.setPaused=original;original.call(this,true);}
+  };
+  return lab.simulationTick;
+ });
+ await page.mouse.down();
+ const selected=await page.evaluate(()=>{
+  const {view,grab,clock,lab}=window.__audit;
+  return {picked:view.selected===window.__dragFragment,held:grab.part===window.__dragFragment,paused:clock.paused,tick:lab.simulationTick};
+ });
+ assert.equal(selected.picked,true);assert.equal(selected.held,true);assert.equal(selected.paused,true);assert.equal(selected.tick,beforeDown);
+ // The natural fracture was already verified above. Isolate drag causality
+ // from its residual momentum, including the stone and neighboring debris.
+ const start=await page.evaluate(()=>{
+  const {lab,grab}=window.__audit;
+  for(const part of lab.props){part.body.setLinvel({x:0,y:0,z:0},true);part.body.setAngvel({x:0,y:0,z:0},true);}
+  const p=window.__dragFragment.body;
+  return {tick:lab.simulationTick,target:grab.points[1],position:p.translation(),com:p.worldCom(),speed:Math.hypot(p.linvel().x,p.linvel().y,p.linvel().z)};
+ });
+ assert.ok(start.speed<1e-6,'fragment must start with no residual linear velocity');
  await page.mouse.move(hit.x+60,hit.y,{steps:5});
- const moved=await page.evaluate(()=>{const a=window.__audit,p=window.__dragFragment.body,start=p.translation();for(let i=0;i<35;i++)a.step();const end=p.translation();return Math.hypot(end.x-start.x,end.y-start.y,end.z-start.z);});
- await page.mouse.up();assert.ok(moved>.1);
- console.log('BARREL_FRAGMENT_GRAB_OK',moved);
+ const moved=await page.evaluate(start=>{
+  const {lab,grab,clock,step}=window.__audit,p=window.__dragFragment.body;
+  const [anchor,target]=grab.points;
+  const delta=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
+  const norm=a=>Math.hypot(a.x,a.y,a.z);
+  const direction=delta(target,anchor),length=norm(direction);
+  const targetShift=norm(delta(target,start.target)),tickBefore=lab.simulationTick,paused=clock.paused;
+  for(let i=0;i<35;i++)step();
+  const displacement=delta(p.worldCom(),start.com);
+  return {tickBefore,tickAfter:lab.simulationTick,paused,targetShift,distance:norm(delta(p.translation(),start.position)),toward:length>1e-6?(displacement.x*direction.x+displacement.y*direction.y+displacement.z*direction.z)/length:0};
+ },start);
+ await page.mouse.up();
+ assert.equal(await page.evaluate(()=>{const {view,grab}=window.__audit;return view.selected===null&&grab.part===null&&grab.points===null;}),true,'pointer release clears view and physics grab');
+ console.log('BARREL_FRAGMENT_DRAG',JSON.stringify({seed:42,startTick:start.tick,...moved}));
+ assert.equal(moved.paused,true);assert.equal(moved.tickBefore,start.tick);assert.equal(moved.tickAfter-moved.tickBefore,35);
+ assert.ok(moved.targetShift>.1,'real pointer move must move the grab target');
+ assert.ok(moved.distance>.1,'fragment must move');
+ assert.ok(moved.toward>.1,'fragment center of mass must move toward the requested target');
+ console.log('BARREL_FRAGMENT_GRAB_OK',moved.distance);
  await page.locator('#reset').click();await page.waitForFunction(()=>[...window.__audit.view.propMeshes.keys()].every(p=>p.def.name!=='Barrel fragment'),null,{timeout:15000});
  assert.equal(await page.evaluate(()=>window.__audit.lab.destruction.barrelsBroken),0);
  assert.equal(await page.evaluate(()=>[...window.__audit.view.propMeshes.keys()].filter(p=>p.def.name==='Barrel fragment').length),0);
