@@ -10,13 +10,14 @@ const bound=(a:V,n:number)=>norm(a)>n?mul(a,n/norm(a)):a;
 const dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z;
 const unit=(a:V)=>norm(a)>1e-6?mul(a,1/norm(a)):v(0,0,1);
 const cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
-function fromTo(a:V,b:V):Q{
- const q=cross(a,b),w=1+dot(a,b),n=Math.hypot(q.x,q.y,q.z,w);
- return n>1e-6?{x:q.x/n,y:q.y/n,z:q.z/n,w:w/n}:{x:1,y:0,z:0,w:0};
-}
 // Exact approved knight-motion viewer binds; body origin is palm/grip.
-export const FOOTMAN_SWORD_BIND=mulQ(mulQ(axisQ(v(0,0,1),-1.35),axisQ(v(1,0,0),.62)),axisQ(v(0,1,0),1));
-export const FOOTMAN_SHIELD_BIND=mulQ(inv(fromTo(v(0,-1,0),unit(v(.84,-.15,.52)))),axisQ(v(0,1,0),-.08));
+// Bind constants must be independent of ragdoll.ts initialization.
+const bindMul=(a:Q,b:Q):Q=>({x:a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y,y:a.w*b.y-a.x*b.z+a.y*b.w+a.z*b.x,z:a.w*b.z+a.x*b.y-a.y*b.x+a.z*b.w,w:a.w*b.w-a.x*b.x-a.y*b.y-a.z*b.z});
+const bindUnit=(x:number,y:number,z:number):V=>{const n=Math.hypot(x,y,z);return {x:x/n,y:y/n,z:z/n};};
+const shieldNormal=bindUnit(.84,-.15,.52),shieldFrom={x:-shieldNormal.z,y:0,z:shieldNormal.x,w:1-shieldNormal.y};
+const shieldN=Math.hypot(shieldFrom.x,shieldFrom.z,shieldFrom.w);
+export const FOOTMAN_SWORD_BIND=bindMul(bindMul(axisQ({x:0,y:0,z:1},-1.35),axisQ({x:1,y:0,z:0},.62)),axisQ({x:0,y:1,z:0},1));
+export const FOOTMAN_SHIELD_BIND=bindMul({x:-shieldFrom.x/shieldN,y:0,z:-shieldFrom.z/shieldN,w:shieldFrom.w/shieldN},axisQ({x:0,y:1,z:0},-.08));
 export type FootmanItemKind='sword'|'shield';
 export class FootmanItem{
  readonly body:RAPIER.RigidBody;readonly collider:RAPIER.Collider;readonly colliders:RAPIER.Collider[];
@@ -27,7 +28,7 @@ export class FootmanItem{
   this.lab=lab;this.owner=owner;this.kind=kind;this.hand=lab.get(kind==='sword'?'right hand':'left hand',owner);
   const bind=kind==='sword'?FOOTMAN_SWORD_BIND:FOOTMAN_SHIELD_BIND,p=this.hand.body.translation(),q=mulQ(this.hand.body.rotation(),bind);
   this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setGravityScale(1).setLinearDamping(.18).setAngularDamping(.8).setCcdEnabled(true).setAdditionalSolverIterations(4));
-  const bit=rigCollisionBit(owner),groups=(bit<<16)|(0xffff^bit);
+  const groups=(0x4000<<16)|0xffff;
   const create=(desc:RAPIER.ColliderDesc,mass:number)=>lab.world.createCollider(desc.setMass(mass).setFriction(.55).setRestitution(.08).setCollisionGroups(groups),this.body);
   if(kind==='sword'){
    // Convex blade follows the approved diamond section and tapered tip.
@@ -71,7 +72,7 @@ export class FootmanItem{
   this.lab.world.removeImpulseJoint(this.joint,true);this.joint=null;
   // Retain original owner exclusion while the grip overlaps the hand.
   // Other units and ground stay solid, with original release velocity.
-  for(const c of this.colliders)c.setCollisionGroups((0x4000<<16)|(0xffff^rigCollisionBit(this.owner)));
+  for(const c of this.colliders)c.setCollisionGroups((0x4000<<16)|(this.owner<12?0xffff^rigCollisionBit(this.owner):0xffff));
   this.body.wakeUp();
  }
  dispose(){
