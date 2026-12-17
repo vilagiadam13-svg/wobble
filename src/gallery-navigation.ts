@@ -54,7 +54,18 @@ export function galleryRoute(start:V,goal:V,following=false):GalleryRoute|null{
   if(path.length){
    // Correct lateral drift before a turn; never shortcut across a gap.
    if(a.distance>.68&&d(start,a.point)>.3)return {waypoint:a.point,onDeck:true};
-   for(const q of path)if(d(start,q)>.78)return {waypoint:q,onDeck:true};
+   for(let i=0;i<path.length;i++){
+    const q=path[i],after=path[i+1],before=i?path[i-1]:a.point;
+    // At a sharp gallery junction the normal .78m waypoint radius can
+    // skip the actual landing while the feet are still in the stair
+    // corridor. This makes the next target cut across the inner railing.
+    // Require centerline alignment at the corner, then let normal
+    // forward motion enter the next corridor.
+    const ax=q.x-before.x,az=q.z-before.z,bx=after?after.x-q.x:0,bz=after?after.z-q.z:0;
+    const al=Math.hypot(ax,az),bl=Math.hypot(bx,bz);
+    const sharp=after&&al>.04&&bl>.04&&(ax*bx+az*bz)/(al*bl)<.50;
+    if(d(start,q)>(sharp?.38:.78))return {waypoint:q,onDeck:true};
+   }
    return {waypoint:goal,onDeck:true};
   }
   if(exit>=0&&d(start,nodes[exit])>.40){const route=exitPath(a,exit);for(const q of route)if(d(start,q)>.78)return {waypoint:q,onDeck:true};}
