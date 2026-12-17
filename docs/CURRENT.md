@@ -1,7 +1,7 @@
 # Current checkpoint — start here
 
-Version: 0.9.18
-State: Director playtest candidate — live sandbox UI, explicit debug mode, mobile placement fix, persistent graphics, single-use trap with layered VFX, escaped fragment cleanup; repeated-impact log/runout and mobility pending
+Version: 0.9.19
+State: Combined playable candidate — free item grabbing, corpse traversal, measured gait improvements, knight prototype viewer; repeated-impact log and runout pending
 Updated: 2026-12-17
 
 ## Branch and deployment
