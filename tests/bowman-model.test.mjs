@@ -106,3 +106,32 @@ test('wrist-only comparison exactly preserves pre-refinement V2 arm, head and bo
   }
  }finally{model.dispose();}
 });
+
+test('natural draw uses a common elbow flexion axis, a nearly straight bow arm and untwisted wrists',()=>{
+ for(const team of ['blue','red']){
+  const model=createBowman(team,'natural');try{
+   for(const pose of ['ready','draw','ready']){
+    model.setPose(pose);const s=model.stats();assert.ok(s.finite&&s.gripError<1e-7);
+    for(const side of ['left','right']){
+     const u=model.mounts.get(side+' upper arm'),f=model.mounts.get(side+' forearm'),h=model.mounts.get(side+' hand');
+     const relative=u.quaternion.clone().invert().multiply(f.quaternion);
+     assert.ok(Math.abs(relative.y)<1e-6&&Math.abs(relative.z)<1e-6,'elbow flexes only around local X, not independently twisted');
+     assert.ok(s.fit[side].hingeAlignment>.999999);
+     assert.ok(Math.abs(f.quaternion.dot(h.quaternion))>.999999,'neutral wrist preserves forearm frame');
+     assert.ok(Math.abs(s.fit[side].upper-.45)<1e-7&&Math.abs(s.fit[side].lower-.47)<1e-7);
+    }
+    if(pose==='draw'){
+     assert.ok(s.fit.left.bendDegrees>5&&s.fit.left.bendDegrees<20,'bow elbow only gently flexed');
+     assert.ok(s.fit.right.bendDegrees>85&&s.fit.right.bendDegrees<120,'drawing elbow flexes naturally');
+     assert.ok(Math.abs(s.fit.right.elbow[1]-model.mounts.get('right hand').position.y)<.12,'draw elbow not pointed upward');
+     assert.ok(s.bowUp>.999999);assert.ok(s.hasArrow);
+     for(let i=0;i<2;i++){
+      const string=model.root.getObjectByName('bow-string-'+i),half=string.geometry.parameters.height/2;
+      assert.ok(near(string.localToWorld(new THREE.Vector3(0,half,0)),world(model.mounts.get('right hand'))));
+     }
+    }
+    console.log('BOWMAN_ANATOMICAL_ELBOW',JSON.stringify({team,pose,fit:s.fit,wrist:s.wristAlignment,bowUp:s.bowUp}));
+   }
+  }finally{model.dispose();}
+ }
+});
