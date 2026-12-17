@@ -25,7 +25,7 @@ test('stone finish uses six shared colours, deterministic flat triangles and no 
  assert.deepEqual(g.getAttribute('position').array,p);assert.deepEqual(g.getAttribute('normal').array,n);g.dispose();
 });
 test('actual merged Timber geometry keeps every non-stone colour, position and normal; rocks use Heavy Stone colours',()=>{
- const group=makeTimberFort(),geometry=group.children[0].geometry,boxes=coplanarBoxGeometry(TIMBER.decor);
+ const {group}=makeTimberFort(),geometry=group.children[0].geometry,boxes=coplanarBoxGeometry(TIMBER.decor);
  const positions=geometry.getAttribute('position').array,normals=geometry.getAttribute('normal').array,colors=geometry.getAttribute('color').array;
  let offset=boxes.getAttribute('position').count*3,stone=0,other=0;
  for(const [attr,a] of [['position',positions],['normal',normals],['color',colors]])assert.deepEqual(a.slice(0,offset),boxes.getAttribute(attr).array);
