@@ -22,7 +22,7 @@ export function applyPunchReaction(parts:readonly Part[],hit:Part,point:V,direct
  const directionLength=norm(direction);if(directionLength<1e-6)return null;
  const incoming=mul(direction,1/directionLength);
  // Stronger than the old punch cap, but not a weapon-class launch.
- const total=clamp((12+normalImpulse*3.1+damage*1.45)*1.32*(killed?1.12:1),0,170);
+ const total=clamp((12+normalImpulse*3.1+damage*1.45)*1.18*(killed?1.12:1),0,150);
  const linear=mul(bound(v(incoming.x,incoming.y*.55+.20,incoming.z),1),total);
  // Distribute most recoil coherently to avoid large wrist/neck/ankle gaps.
  const local=mul(linear,.12);
