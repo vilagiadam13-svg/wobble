@@ -233,9 +233,14 @@ export class RagdollLab{
  }
  get(name:string,unit=0){const p=this.units[unit]?.get(name);if(!p)throw new Error('Unknown body '+name);return p;}
  private updateFaces(){
-  for(const [i,f] of this.faces){if(this.limpUnits.has(i)){beginDeathFace(f);f.death!.age=Math.min(f.style.deathDuration,f.death!.age+FIXED_DT);continue;}f.age+=FIXED_DT;const h=this.get('head',i),p=h.body.translation();let best=64,nearest:Part|null=null;
-   for(const [j,g] of this.units.entries()){if(i===j||this.limpUnits.has(j))continue;const other=g.get('head');if(!other)continue;const d=sub(other.body.translation(),p),n=d.x*d.x+d.y*d.y+d.z*d.z;if(n<best){best=n;nearest=other;}}
-   let x=0,y=0;if(nearest){const d=rotate(sub(nearest.body.translation(),p),inv(h.body.rotation()));const n=Math.max(.35,Math.hypot(d.x,d.z));x=Math.max(-.92,Math.min(.92,d.x/n));y=Math.max(-.8,Math.min(.8,d.y/n));}
+  // No body transforms change during this cosmetic pass. Read each living
+  // head once, in the original unit order, rather than crossing JS/WASM for
+  // every observer-target pair. Preserve exact distance/tie and gaze math.
+  const heads=new Map<number,{head:Part;position:V}>();
+  for(const [i,rig] of this.units.entries()){if(this.limpUnits.has(i))continue;const head=rig.get('head');if(head)heads.set(i,{head,position:head.body.translation()});}
+  for(const [i,f] of this.faces){if(this.limpUnits.has(i)){beginDeathFace(f);f.death!.age=Math.min(f.style.deathDuration,f.death!.age+FIXED_DT);continue;}f.age+=FIXED_DT;const own=heads.get(i),h=own?.head??this.get('head',i),p=own?.position??h.body.translation();let best=64,nearest:V|null=null;
+   for(const [j,g] of heads){if(i===j)continue;const d=sub(g.position,p),n=d.x*d.x+d.y*d.y+d.z*d.z;if(n<best){best=n;nearest=g.position;}}
+   let x=0,y=0;if(nearest){const d=rotate(sub(nearest,p),inv(h.body.rotation()));const n=Math.max(.35,Math.hypot(d.x,d.z));x=Math.max(-.92,Math.min(.92,d.x/n));y=Math.max(-.8,Math.min(.8,d.y/n));}
    f.x+=(x-f.x)*.11;f.y+=(y-f.y)*.11;
   }
  }
