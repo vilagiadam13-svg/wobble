@@ -26,7 +26,7 @@ const cheek=(lo:number,hi:number):Proxy=>{
 };
 function visor():Proxy{
  const rows=[[.013,1.04,.327,.065],[-.024,1.025,.364,.095],[-.091,1,.359,.094],[-.128,.985,.345,.083],[-.153,.966,.333,.075],[-.204,.91,.305,.059],[-.249,.84,.263,.042]];
- const p:Point[]=rows.flatMap(([y,w,z,d],k)=>[-.205,0,.205].map(x=>[x*w,y+(k===0?.013*Math.abs(x)/.205:k===6?.026*Math.abs(x)/.205:0),z-d*Math.abs(x)/.205]));
+ const p:Point[]=rows.flatMap(([y,w,z,d],k)=>[-.205,0,.205].map(x=>[x*w,y+(k===0?.013*Math.abs(x)/.205:k===6?.026*Math.abs(x)/.205:0),z-d*Math.abs(x)/.205] as Point));
  return plate(p,.019);
 }
 function cuirass(front:boolean):Proxy{
