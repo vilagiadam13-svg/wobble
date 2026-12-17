@@ -5,6 +5,7 @@ import {makeThunderBat} from '../../src/thunder-bat-model.ts';
 import {BAT_SCALE,GRIP_ROTATION,litSegments} from '../../src/thunder-bat.ts';
 import {makeSpringFist} from '../../src/spring-fist-model.ts';
 import {REST} from '../../src/spring-fist.ts';
+import {makeFootmanWear,updateFootmanWear} from '../../src/footman-visual.ts';
 const palette={ink:0x31343b,cream:0xe6d7b5,brass:0xc2a66b,leather:0x684d3c,wrap:0xbba88c,wood:0x8e6947,iron:0x707b7a,darkIron:0x435356,cyan:0x45dcff,off:0x294c55};
 const material=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.88,flatShading:true,...extra});
 const vec=a=>new THREE.Vector3(...a);
@@ -183,6 +184,22 @@ export function createCostume(kind='trickster',team='red'){
  }
  setPose();
  return {root,mounts,weapon,armor,setPose,updateCharge:c=>bat?.update(c),stats};
+}
+// Workshop-only staged damage states, using the same actual dent and scuff
+// implementation as the playable Knight. These marks are illustrative;
+// combat and detached bodies must come from the shared physical manager.
+export function previewArmorDamage(model,stage){
+ if(stage==='intact'||!model.armor.size)return;
+ if(!['worn','missing'].includes(stage))throw Error('unknown armor preview');
+ const marks={
+  breastplate:[{point:{x:0,y:.015,z:.285},normal:{x:0,y:0,z:1},impulse:12},{point:{x:.13,y:.11,z:.24},normal:{x:.25,y:0,z:.97},impulse:9}],
+  'left-bracer':[{point:{x:0,y:.025,z:.117},normal:{x:0,y:0,z:1},impulse:8}],
+  'left-pauldron':[{point:{x:-.202,y:.105,z:0},normal:{x:-1,y:0,z:0},impulse:9}]
+ };
+ for(const [id,ms] of Object.entries(marks)){
+  const plate=model.armor.get(id),wear=makeFootmanWear(plate);updateFootmanWear(plate,wear,ms);
+ }
+ if(stage==='missing')for(const id of ['breastplate','left-pauldron'])model.armor.get(id).removeFromParent();
 }
 export function modelStats(root){
  let meshes=0,triangles=0,finite=true;const materials=new Set();
