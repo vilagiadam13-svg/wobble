@@ -1,5 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import {FIXED_DT} from './clock.ts';
+import {StaticSupportIndex} from './static-support-index.ts';
+let timberSupportIndex:StaticSupportIndex|undefined;
 import {rockHullVertices} from './reference-rock.ts';
 import {TIMBER,TIMBER_PROP_LAYOUT,arenaHalf,type ArenaId} from './arena-layout.ts';
 import {terrainHeight,collisionTerrainMeshData,terrainBase} from './timber-terrain.ts';
@@ -209,17 +211,9 @@ export class RagdollLab{
  // Reject side faces and surfaces above the query's permitted support height.
  groundHeight(x:number,z:number){return this.arena==='timber'?terrainHeight(x,z):0;}
  supportHeight(x:number,z:number,maxY=Infinity){
-  let h=this.groundHeight(x,z);
+  const h=this.groundHeight(x,z);
   if(this.arena!=='timber')return h;
-  for(const b of TIMBER.blocks){
-   if(!b.walkable)continue;
-   const normal=rotate(v(0,1,0),b.q),top=add(b.p,mul(normal,b.size.y/2));
-   if(normal.y<.5)continue;
-   const y=top.y-(normal.x*(x-top.x)+normal.z*(z-top.z))/normal.y;
-   if(y>maxY+.001||y<h)continue;
-   const local=rotate(sub(v(x,y,z),b.p),inv(b.q));
-   if(Math.abs(local.x)<=b.size.x/2+.001&&Math.abs(local.z)<=b.size.z/2+.001)h=y;
-  }return h;
+  return (timberSupportIndex??=new StaticSupportIndex(TIMBER.blocks)).height(x,z,maxY,h);
  }
  // Centre height for a level foot with its entire sole above the real
  // surface, including the uphill toe and heel. No collider inflation.
