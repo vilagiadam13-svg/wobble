@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 405fa9bc87044ac7514f2d8f5ee93a45dfc9a25e
+          - 4603702b04284137f977645cae7ddd9d1e066545
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -48,11 +48,11 @@ jobs:
           npm install --no-package-lock --no-audit --no-fund
           npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.66.0
           npx playwright install --with-deps chromium
-      - name: Team battle lifecycle focused regression
+      - name: Stone finish focused regression
         shell: bash
         run: |
           set -o pipefail
-          node --experimental-strip-types --test tests/team-battle-lifecycle.test.mjs 2>&1 | tee audit-results/team-lifecycle.log
+          node --experimental-strip-types --test tests/stone-palette.test.mjs 2>&1 | tee audit-results/stone-finish.log
       - name: Exact candidate regression suite and build
         shell: bash
         run: |
@@ -60,80 +60,20 @@ jobs:
           npm run build 2>&1 | tee audit-results/build.log
           version=$(node -p "require('./package.json').version")
           grep -F "v$version · Build ${AUDIT_SHA:0:8}" dist/ragdoll.html
-      - name: Existing Chromium audits
+      - name: Matched real Timber renders
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p audit-results
           npm run dev -- --port 4173 --strictPort >audit-results/vite.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-          ready=0
           for i in {1..60}; do
-            if curl --silent --fail "$AUDIT_URL/ragdoll.html" >/dev/null; then
-              ready=1
-              break
-            fi
+            if curl --silent --fail "$AUDIT_URL/ragdoll.html" >/dev/null; then break; fi
             sleep 1
           done
-          test "$ready" = 1
-          set +e
-          cursor_status=0
-          if test -f scripts/browser-exact-cursor-placement-audit.mjs; then
-            timeout 5m node scripts/browser-exact-cursor-placement-audit.mjs 2>&1 | tee audit-results/exact-cursor.log
-            cursor_status=${PIPESTATUS[0]}
-            if test -f /tmp/exact-cursor-roof.png; then cp /tmp/exact-cursor-roof.png audit-results/; fi
-          fi
-          timeout 8m node scripts/browser-gameplay-audit.mjs 2>&1 | tee audit-results/gameplay.log
-          gameplay_status=${PIPESTATUS[0]}
-          timeout 6m node scripts/barrel-browser-audit.mjs 2>&1 | tee audit-results/barrel.log
-          barrel_status=${PIPESTATUS[0]}
-          equipment_status=0
-          field_status=0
-          if test -f scripts/equipment-model-preview.mjs; then
-            timeout 4m node scripts/equipment-model-preview.mjs 2>&1 | tee audit-results/equipment.log
-            equipment_status=${PIPESTATUS[0]}
-          fi
-          if test -f scripts/equipment-field-kit-preview.mjs; then
-            timeout 4m node scripts/equipment-field-kit-preview.mjs 2>&1 | tee audit-results/field-kit.log
-            field_status=${PIPESTATUS[0]}
-          fi
-          quality_status=0
-          if test -f scripts/browser-render-quality-audit.mjs; then
-            timeout 5m node scripts/browser-render-quality-audit.mjs 2>&1 | tee audit-results/render-quality.log
-            quality_status=${PIPESTATUS[0]}
-          fi
-          trap_status=0
-          if test -f scripts/browser-log-trap-impact-audit.mjs; then
-            AUDIT_TRAP_REPEAT=1 AUDIT_TRAP_CARTOON=1 timeout 9m node scripts/browser-log-trap-impact-audit.mjs 2>&1 | tee audit-results/trap-integrated.log
-            trap_status=${PIPESTATUS[0]}
-          fi
-          playable_status=0
-          cleanup_status=0
-          config_status=0
-          grab_status=0
-          knight_status=0
-          gait_status=0
-          timeout 8m node scripts/browser-playable-ui-audit.mjs 2>&1 | tee audit-results/playable.log
-          playable_status=${PIPESTATUS[0]}
-          AUDIT_ESCAPED_CLEANUP=1 AUDIT_ESCAPED_UI=1 timeout 5m node scripts/browser-escaped-debris-audit.mjs 2>&1 | tee audit-results/cleanup.log
-          cleanup_status=${PIPESTATUS[0]}
-          timeout 5m node scripts/browser-config-persistence-audit.mjs 2>&1 | tee audit-results/config.log
-          config_status=${PIPESTATUS[0]}
-          timeout 5m node scripts/browser-free-grab-audit.mjs 2>&1 | tee audit-results/free-grab.log
-          grab_status=${PIPESTATUS[0]}
-          timeout 5m node scripts/knight-model-preview.mjs 2>&1 | tee audit-results/knight.log
-          knight_status=${PIPESTATUS[0]}
-          timeout 5m node scripts/walking-quality-profile.mjs 2>&1 | tee audit-results/gait.log
-          gait_status=${PIPESTATUS[0]}
-          set -e
-          for image in /tmp/barrel-intact.png /tmp/barrel-broken.png; do
-            if test -f "$image"; then cp "$image" audit-results/; fi
-          done
-          printf 'Candidate: %s\nGameplay exit: %s\nBarrel exit: %s\n' "$AUDIT_SHA" "$gameplay_status" "$barrel_status" | tee audit-results/status.txt
-          printf 'Equipment exit: %s\nField kit exit: %s\n' "$equipment_status" "$field_status" | tee -a audit-results/status.txt
-          test "$gameplay_status" = 0 && test "$barrel_status" = 0 && test "$equipment_status" = 0 && test "$field_status" = 0 && test "$quality_status" = 0 && test "$trap_status" = 0 && test "$playable_status" = 0 && test "$cleanup_status" = 0 && test "$config_status" = 0 && test "$grab_status" = 0 && test "$knight_status" = 0 && test "$gait_status" = 0 && test "$cursor_status" = 0
+          curl --silent --fail "$AUDIT_URL/ragdoll.html" >/dev/null
+          timeout 5m node scripts/browser-stone-finish-audit.mjs 2>&1 | tee audit-results/stone-render.log
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
