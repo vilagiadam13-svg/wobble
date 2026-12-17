@@ -1,7 +1,7 @@
 # Current checkpoint — start here
 
-Version: 0.9.20
-State: Director playtest candidate — cumulative live UI, mobile placement, persistent graphics, mobility and free grab, reusable marked impact log and stronger solver-safe blast, debris cleanup; runout and live armor still pending
+Version: 0.9.21
+State: Director playtest candidate — cumulative live UI, mobile placement, persistent graphics, mobility, free grab, reusable marked impact log with cartoon recoil and stronger VFX, exact shadow caching, debris cleanup; staircase fix and live armor pending
 Updated: 2026-12-17
 
 ## Branch and deployment
