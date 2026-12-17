@@ -159,7 +159,15 @@ test('strong nearby response is coherent for equipped rigs, preserves distant an
   console.log('IMPACT_LOG_ARMED',JSON.stringify(result.hit.response));
   // Step actual armed rigs through the physical landing. No scripted HP,
   // instant death, or direct pose writes from the blast itself.
-  const before=lab.integrityRepairs;advance(lab,180);
+  const before=lab.integrityRepairs,repairs=[],repair=lab.repairSeparatedRigs.bind(lab);let maximum=0;
+  lab.repairSeparatedRigs=function(){
+   const gaps=lab.joints.map(j=>({unit:j.a.unit,a:j.a.def.name,b:j.b.def.name,gap:norm(diff(add(j.a.body.translation(),rotate(j.la,j.a.body.rotation())),add(j.b.body.translation(),rotate(j.lb,j.b.body.rotation()))))}));
+   const worst=gaps.sort((a,b)=>b.gap-a.gap)[0];maximum=Math.max(maximum,worst?.gap??0);
+   const count=lab.integrityRepairs;repair();
+   if(lab.integrityRepairs!==count)repairs.push({tick:lab.simulationTick,worst,units:lab.units.map((r,i)=>({i,p:r.get('pelvis')?.body.translation(),v:r.get('pelvis')?.body.linvel(),bat:!!lab.weapons.get(i)?.joint,fist:!!lab.fists.get(i)?.joint}))});
+  };
+  advance(lab,180);
+  console.log('IMPACT_RIG_REPAIR_TRACE',JSON.stringify({maximum,repairs}));
   assert.ok(lab.parts.every(p=>Object.values(p.body.translation()).every(Number.isFinite)));
   assert.equal(lab.integrityRepairs,before,'blast should not cause emergency rig separation repair');
   assert.ok(logs.every(p=>lab.props.includes(p)));
