@@ -59,7 +59,7 @@ test('actual stomp moves the foot and produces only real descending solver conta
    lab.step();peak=Math.max(peak,p.foot.body.translation().y-p.start.y);maxGap=Math.max(maxGap,lab.currentGap);
    min=Math.min(min,length(sub(p.foot.body.translation(),p.target.body.translation())));
    for(const [part,speed] of speeds){const h=readStompContact(lab,p,part,speed);if(h)hits++;}
-   if(k%5===0)trace.push({age,phase:command.phase,foot:p.foot.body.translation(),goal:command.point,support:stompSupport(lab,p.support),hits});
+   if(k%5===0)trace.push({age,phase:command.phase,foot:p.foot.body.translation(),goal:command.point,target:p.target.body.translation(),footVel:p.foot.body.linvel(),support:stompSupport(lab,p.support),hits});
   }
   console.log('STOMP_ACTUAL',JSON.stringify({peak,hits,commands,aborted,min,maxGap,repairs:lab.integrityRepairs,trace}));
   assert.ok(peak>.15,'real foot must lift');assert.ok(hits>0,'must produce real qualifying contact');assert.equal(lab.integrityRepairs,0);
