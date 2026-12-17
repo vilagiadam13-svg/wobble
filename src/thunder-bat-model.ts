@@ -39,11 +39,19 @@ lathe('edge',[[1.618,.069],[1.64,.055],[1.65,.042]]);
 lathe('tip',[[1.646,.035],[1.656,.035],[1.662,.025]],8);
 const shapes=[...groups].map(([key,gs])=>({key,geo:mergeGeometries(gs)!}));
 for(const gs of groups.values())for(const g of gs)g.dispose();groups.clear();
+ // The fixed shell palette never changes. Keep mutable charge and tip materials per weapon.
+const staticMaterials=new Map<string,THREE.MeshStandardMaterial>();
+function batMaterial(key:string,glowing:boolean){
+ const cached=glowing?undefined:staticMaterials.get(key);if(cached)return cached;
+ const [color,roughness,metalness]=palette[glowing?'cyan':key];
+ const material=new THREE.MeshStandardMaterial({color,roughness,metalness,flatShading:true,emissive:glowing?0x45dcff:0x000000,emissiveIntensity:glowing?1.35:0});
+ if(!glowing)staticMaterials.set(key,material);
+ return material;
+}
 export function makeThunderBat(){
  const group=new THREE.Group(),charges:THREE.MeshStandardMaterial[]=[];let tip:THREE.MeshStandardMaterial|null=null;
  for(const {key,geo} of shapes){
-  const glowing=key.startsWith('charge')||key==='tip',[color,roughness,metalness]=palette[glowing?'cyan':key];
-  const mat=new THREE.MeshStandardMaterial({color,roughness,metalness,flatShading:true,emissive:glowing?0x45dcff:0x000000,emissiveIntensity:glowing?1.35:0});
+  const glowing=key.startsWith('charge')||key==='tip',mat=batMaterial(key,glowing);
   const m=new THREE.Mesh(geo,mat);m.name=key;m.castShadow=true;group.add(m);
   if(key.startsWith('charge'))charges[Number(key.slice(6))]=mat;if(key==='tip')tip=mat;
  }
