@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type {TimberEffect} from './arena-destruction.ts';
+import {LogTrapBlastFX,type TrapBlastEffect} from './log-trap-blast-fx.ts';
 type Particle={p:THREE.Vector3;v:THREE.Vector3;spin:THREE.Vector3;age:number;life:number;radius:number;phase:number;color:THREE.Color};
 export const DUST_CAP=96,DIRT_CAP=64;
 function batch(cap:number,geometry:THREE.BufferGeometry){
@@ -9,15 +10,23 @@ function batch(cap:number,geometry:THREE.BufferGeometry){
 // Cosmetic particles only: fixed capacity, two batched meshes, no rigid bodies.
 export class TimberEffects{
  readonly group=new THREE.Group();
+ readonly blast=new LogTrapBlastFX();
  readonly dust=batch(DUST_CAP,new THREE.IcosahedronGeometry(1,0));
  readonly dirt=batch(DIRT_CAP,new THREE.DodecahedronGeometry(1,0));
  private puffs:Particle[]=[];private chips:Particle[]=[];
  private tmp=new THREE.Object3D();private seed=82773;private shake=0;private time=0;
  private rand(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296;}
  constructor(){this.group.add(this.dust,this.dirt);}
- clear(){this.puffs=[];this.chips=[];this.dust.count=0;this.dirt.count=0;this.shake=0;this.time=0;this.seed=82773;}
- get activeCount(){return this.puffs.length+this.chips.length;}
- emit(event:TimberEffect,camera:THREE.Vector3){
+ clear(){this.puffs=[];this.chips=[];this.dust.count=0;this.dirt.count=0;this.shake=0;this.time=0;this.seed=82773;this.blast.clear();this.group.remove(this.blast.group);}
+ get activeCount(){return this.puffs.length+this.chips.length+this.blast.activeCount;}
+ emit(event:TimberEffect|TrapBlastEffect,camera:THREE.Vector3){
+  if(event.kind==='blast'){
+   if(!this.blast.emit(event))return;
+   if(this.blast.group.parent!==this.group)this.group.add(this.blast.group);
+   const p=event.point,distance=Math.hypot(camera.x-p.x,camera.y-p.y,camera.z-p.z);
+   if(Number.isFinite(distance))this.shake=Math.min(.12,Math.max(this.shake,.16*Math.min(1,event.strength)/(1+distance*.14)));
+   return;
+  }
   const k=event.strength,slam=event.kind==='slam',p=event.point;
   const count=slam?Math.round(7+10*k):3,chipCount=slam?Math.round(4+9*k):1;
   const vx=event.velocity.x,vz=event.velocity.z;
@@ -33,7 +42,7 @@ export class TimberEffects{
   };
   for(let i=0;i<count;i++)add(this.puffs,DUST_CAP,false);
   for(let i=0;i<chipCount;i++)add(this.chips,DIRT_CAP,true);
-  if(slam){const distance=camera.distanceTo(new THREE.Vector3(p.x,p.y,p.z));this.shake=Math.min(.075,Math.max(this.shake,.10*k/(1+distance*.09)));}
+  if(slam){const distance=camera.distanceTo(new THREE.Vector3(p.x,p.y,p.z));this.shake=Math.max(this.shake,Math.min(.075,.10*k/(1+distance*.09)));}
  }
  update(dt:number){
   this.time+=dt;this.shake*=Math.exp(-dt*12);
@@ -51,6 +60,7 @@ export class TimberEffects{
    arr.length=n;mesh.count=n;mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
   };
   draw(this.puffs,this.dust,false);draw(this.chips,this.dirt,true);
+  if(this.blast.activeCount){this.blast.update(dt);if(!this.blast.activeCount)this.group.remove(this.blast.group);}
  }
  shakeOffset(out:THREE.Vector3){
   return out.set(Math.sin(this.time*81)*this.shake,Math.sin(this.time*113+.6)*this.shake*.62,0);
