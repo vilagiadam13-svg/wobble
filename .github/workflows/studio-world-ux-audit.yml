@@ -18,8 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 54d02c89524da9c9be9c48e2e9fc80dcb2b866a5
-          - 47770a5fcd081565932130299f4c7d61e1c4a235
+          - b7e407343efcb09806bd905381e9572d8488013e
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -83,12 +82,21 @@ jobs:
           done
           printf 'Candidate: %s\nGameplay exit: %s\nBarrel exit: %s\n' "$AUDIT_SHA" "$gameplay_status" "$barrel_status" | tee audit-results/status.txt
           test "$gameplay_status" = 0 && test "$barrel_status" = 0
-      - name: Current navigation runout trace
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.candidate == '54d02c89524da9c9be9c48e2e9fc80dcb2b866a5' }}
+      - name: Real knight motion fitting
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         shell: bash
         run: |
-          set -o pipefail
-          node --experimental-strip-types --test tests/trap-gallery-route-trace.test.mjs tests/trap-runout.test.mjs 2>&1 | tee audit-results/runout-trace.log
+          set -euo pipefail
+          npm run dev -- --port 4173 --strictPort >audit-results/knight-motion-vite.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for i in {1..60}; do
+            if curl --silent --fail "$AUDIT_URL/prototypes/equipment/knight-motion.html" >/dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          test "$ready" = 1
+          timeout 5m node scripts/knight-motion-audit.mjs 2>&1 | tee audit-results/knight-motion.log
       # For a task with its own browser script, add a separate bounded step here.
       # Start a local Vite server, await readiness, run the exact script with timeout,
       # save logs/screenshots in audit-results, and propagate the real exit status.
