@@ -19,7 +19,7 @@ try{
   await route.fulfill({response,body:source.replace(anchor,'window.__audit={view,lab,clock}; '+anchor)});
  });
  const loaded=async()=>{await page.locator('#loading').waitFor({state:'hidden',timeout:45000});await page.waitForFunction(()=>!!window.__audit);};
- await page.goto(new URL('/ragdoll.html',base).href,{waitUntil:'networkidle'});await loaded();
+ await page.goto(new URL('/ragdoll.html?debug=1',base).href,{waitUntil:'networkidle'});await loaded();
  const qualityAvailable=await page.locator('#render-quality').count()===1;
  if(qualityAvailable){assert.equal(await page.locator('#render-quality').inputValue(),'100','fresh profile remains native');ids.push('render-quality');expected['render-quality']='75';}
  // Use real controls for selectors, toggles, team and speed. Set range values
