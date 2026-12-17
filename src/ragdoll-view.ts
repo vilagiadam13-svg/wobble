@@ -17,7 +17,7 @@ import {TIMBER,arenaHalf,type ArenaId} from './arena-layout.ts';
 import {terrainMeshData,waterMeshData} from './timber-terrain.ts';
 import {makeReferenceGround,paintGround} from './reference-ground.ts';
 import {SandboxPreview} from './sandbox-preview.ts';
-import {placementStatus,resolvePlacement,type CatalogKind} from './sandbox-catalog.ts';
+import {cursorSurface,evaluatePlacement,type CatalogKind} from './sandbox-catalog.ts';
 import {renderPixelRatio,type RenderQuality} from './sandbox-config.ts';
 import {MAX_DUMMIES,MAX_PROPS,MAX_WEAPON_SLOTS,TEAM_COLORS,v,snapshot,type RagdollLab,type Part,type Form,type V} from './ragdoll.ts';
 type Pick={part:Part;point:THREE.Vector3;label:string};
@@ -114,9 +114,9 @@ export class RagdollView{
   }
   return ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());
  }
- private placementPoint():V|null{if(this.touchPlacement)return this.touchPlacement;if(!this.overArena)return null;this.ray(this.client.x,this.client.y);const p=this.goalPoint();return p&&Math.abs(p.x)<arenaHalf(this.arena)&&Math.abs(p.z)<arenaHalf(this.arena)?p:null;}
- private refreshPlacement(){if(!this.placing||!this.lab)return;const p=this.placementPoint(),reason=placementStatus(this.lab,this.placing,p);this.placement.show(this.placing,p&&!reason?resolvePlacement(this.lab,this.placing,p,this.placementYaw):p,this.placementYaw,!reason);this.events.placementHint(reason);}
- confirmPlacement(){if(!this.placing||!this.lab)return;const p=this.placementPoint(),reason=placementStatus(this.lab,this.placing,p);if(p&&!reason)this.events.place(p,this.placementYaw);else this.events.placementHint(reason);this.refreshPlacement();}
+ private placementPoint():V|null{if(this.touchPlacement)return this.touchPlacement;if(!this.overArena||!this.lab)return null;this.ray(this.client.x,this.client.y);const ray=this.rays.ray,p=cursorSurface(this.lab,ray.origin,ray.direction,this.camera.far);return p&&Math.abs(p.x)<arenaHalf(this.arena)&&Math.abs(p.z)<arenaHalf(this.arena)?p:null;}
+ private refreshPlacement(){if(!this.placing||!this.lab)return;const p=this.placementPoint(),result=evaluatePlacement(this.lab,this.placing,p,this.placementYaw);this.placement.show(this.placing,result.point??p,this.placementYaw,!result.reason);this.events.placementHint(result.reason);}
+ confirmPlacement(){if(!this.placing||!this.lab)return;const p=this.placementPoint(),result=evaluatePlacement(this.lab,this.placing,p,this.placementYaw);if(p&&result.point)this.events.place(p,this.placementYaw);else this.events.placementHint(result.reason);this.refreshPlacement();}
  timberImpact(e:TimberEffect){this.timberFX.emit(e,this.camera.position);}
  spawnEffect(point:V,radius:number,color:number){this.spawnFX.emit(point,radius,color);}
  clearImpacts(){this.spawnFX.clear();this.timberFX.clear();for(const b of this.bursts){b.age=1;b.mesh.visible=false;}for(const c of this.comics){c.age=1;c.sprite.visible=false;}}
