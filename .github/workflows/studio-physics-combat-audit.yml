@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - f44ef9e2d030233943436096a04ccf12eb14c423
+          - 55005259ec73f522e3cd83bf2f9bf1b0034b32ce
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -85,6 +85,25 @@ jobs:
       # For a task with its own browser script, add a separate bounded step here.
       # Start a local Vite server, await readiness, run the exact script with timeout,
       # save logs/screenshots in audit-results, and propagate the real exit status.
+      - name: Actual pointer and Q E free-grab audit
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p audit-results
+          npm run dev -- --port 4173 --strictPort >audit-results/free-grab-vite.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for i in {1..60}; do
+            if curl --silent --fail "$AUDIT_URL/ragdoll.html" >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" = 1
+          timeout 8m node scripts/browser-free-grab-audit.mjs 2>&1 | tee audit-results/free-grab.log
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
