@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - f65f9c3e55a04a53cfa9a7024a3012fb4da9a1a5
+          - ef7ca430915398f48ad689265cccab4601a7359c
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -47,7 +47,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          node --experimental-strip-types --test tests/footman-weapons.test.mjs tests/footman-armor.test.mjs tests/footman-combat-integration.test.mjs 2>&1 | tee audit-results/footman-weapons.log
+          node --experimental-strip-types --test tests/footman-weapons.test.mjs tests/footman-armor.test.mjs tests/footman-armor-high-slots.test.mjs tests/footman-combat-integration.test.mjs 2>&1 | tee audit-results/footman-weapons.log
           npx tsc --noEmit 2>&1 | tee audit-results/footman-types.log
       - name: Preserve audit evidence
         if: always()
