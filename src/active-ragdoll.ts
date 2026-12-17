@@ -351,25 +351,17 @@ export class ActiveRagdollController{
   this.walkWeight+=( (this.walking?1:0)-this.walkWeight)*.08;
   if(this.walking){
    const old=this.swingIndex;
-   // Retain a committed world-space landing through brief stance contact
-   // flicker on ordinary natural slopes as well as direct combat travel.
-   // Keep the original three-tick timeout and never apply swing forces
-   // without actual opposite-foot support. Exclude elevated structure
-   // transitions, recovery, pickup, catching steps and corpse traversal.
-   const directGround=terrain&&!detouring&&!options.pickup&&!this.catchingStep&&lowAhead===0&&upright>.82&&
-    Math.abs(floor-this.lab.groundHeight(pelvis.x,pelvis.z))<.10&&
-    Math.abs((rawGoal?.y??0)-this.lab.groundHeight(rawGoal?.x??pelvis.x,rawGoal?.z??pelvis.z))<.18;
-   const slopeFrame=directGround&&!rush?surfaceFrame(this.lab,pelvis.x,pelvis.z,pelvis.y-.45):null;
-   const naturalSlope=!!slopeFrame&&slopeFrame.walkable&&slopeFrame.slope>.075;
-   const retainPlan=directGround&&(rush||naturalSlope);
-   // If a committed swing temporarily loses its real stance contact,
-   // pause the swing clock as well as the actuator. Resuming at a later
-   // target otherwise asks the foot to jump ahead in its trajectory.
-   const priorPhase=Math.floor(this.gait*2),priorLeg=priorPhase%2;
-   const hold=naturalSlope&&this.swingPlanPhase===priorPhase&&!!this.swingStart&&!!this.swingEnd&&!feet.includes(this.feet[1-priorLeg])&&this.swingSupportLost<3;
-   this.gait+=(hold||terrain&&!feet.length?0:FIXED_DT)*(terrain?(rush?1.04:.88):(rush?1.32+.25*Math.min(1,this.walkSpeed/1.90):.90+.24*Math.min(1,this.walkSpeed/1.15)));
+   // On terrain, make slightly longer support phases; do not advance a new swing when both shoes are airborne.
+   this.gait+=(terrain&&!feet.length?0:FIXED_DT)*(terrain?(rush?1.04:.88):(rush?1.32+.25*Math.min(1,this.walkSpeed/1.90):.90+.24*Math.min(1,this.walkSpeed/1.15)));
    const phase=this.gait%1,local=(phase*2)%1,planPhase=Math.floor(this.gait*2);
    this.swingIndex=local>.08&&local<.91?(phase<.5?0:1):-1;
+   // Do not repeatedly pick a new landing position when the actual
+   // stance contact briefly flickers. Restrict this to direct, stable
+   // ground-level combat travel; gallery transitions, recovery, pickup
+   // and corpse stepping retain the original behavior.
+   const retainPlan=terrain&&rush&&!detouring&&!options.pickup&&!this.catchingStep&&lowAhead===0&&upright>.82&&
+    Math.abs(floor-this.lab.groundHeight(pelvis.x,pelvis.z))<.10&&
+    Math.abs((rawGoal?.y??0)-this.lab.groundHeight(rawGoal?.x??pelvis.x,rawGoal?.z??pelvis.z))<.18;
    const planned=this.swingIndex;
    // Only lift a new swing leg if the other foot has a real floor contact.
    // If support is lost, discard the stale landing target immediately.
@@ -495,7 +487,16 @@ export class ActiveRagdollController{
    // tip the torso. Share part of the load with a bounded grounded body
    // actuator. The original joints and all dynamic colliders stay intact.
    const share=supportedAssist&&steep?.38:0;
-   this.support(this.pelvis,feet,mul(v(lateral.x*(1-share),lift*(1-share),lateral.z*(1-share)),legHeld?.64:1),com.mass*gravity*(terrain?2.15:1.8)*strength);
+   // Natural-slope walking already has a contact-gated tangent traction
+   // actuator. Reduce redundant reciprocal horizontal loading of the
+   // stance shoe, which otherwise pushes it downhill against the ground.
+   // Preserve the vertical load, the original combat path, and all
+   // elevated/obstacle/recovery cases.
+   const naturalSlopeWalk=!!surface&&supportedAssist&&this.walking&&moving&&!rush&&!detouring&&!this.catchingStep&&lowAhead===0&&upright>.82&&surface.slope>.075&&
+    Math.abs(floor-this.lab.groundHeight(pelvis.x,pelvis.z))<.10&&
+    Math.abs((rawGoal?.y??0)-this.lab.groundHeight(rawGoal?.x??pelvis.x,rawGoal?.z??pelvis.z))<.18;
+   const shear=naturalSlopeWalk?.55:1;
+   this.support(this.pelvis,feet,mul(v(lateral.x*(1-share)*shear,lift*(1-share),lateral.z*(1-share)*shear),legHeld?.64:1),com.mass*gravity*(terrain?2.15:1.8)*strength);
    if(supportedAssist&&surface&&(steep||this.walking&&moving&&this.walkSpeed>.08)){
     const traction=terrainDrive(surface.normal,direction,com.velocity,this.walking&&moving?this.walkSpeed:0,gravity,strength);
     const impulse=mul(v(traction.x,traction.y,traction.z),com.mass*FIXED_DT*(steep?1:.75));
