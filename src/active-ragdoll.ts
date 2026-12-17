@@ -45,6 +45,7 @@ export class ActiveRagdollController{
    this.motors.push({joint:j,role,raw,axes,kp:profile[0],kd:profile[1],lastTargets:[],lastGain:Infinity,yieldGain:1});
   }
  }
+ get drivenCombatFoot(){return this.combatFoot;}
  get label(){if(this.bracing)return 'Bracing';if(this.catchingStep)return 'Catching balance';return this.state==='passive'?'Passive':this.state==='fallen'?'Down':this.state==='recovering'?'Trying to stand':this.supportCount?'Balancing':'Airborne';}
  get tiltDegrees(){return Math.acos(clamp(Math.min(up(this.pelvis).y,up(this.torso).y),-1,1))*180/Math.PI;}
  reset(){this.navigation.reset();this.hopCooldown=0;this.settleFoot=-1;this.settleTime=0;this.bracing=false;this.catchingStep=false;this.catchTime=0;this.catchGoal=null;this.state='balancing';this.downTime=this.phaseTime=this.stableTime=0;this.supportCount=0;this.walking=false;this.gait=0;this.walkWeight=0;this.swingIndex=-1;}
