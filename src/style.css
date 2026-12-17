@@ -68,7 +68,8 @@
 .playable .catalog-info p.blocked{color:#e9a29a}
 .playable #placement-tools .row{margin-bottom:5px}
 .playable #place-confirm{width:100%;background:#344a43;border-color:#6f988a;color:#ecfff8}
-.playable .graphics-panel label[for="render-quality"]{display:block;margin:8px 0 4px}
+ .playable .graphics-panel label[for="render-quality"]{display:block;margin:8px 0 4px}
+.playable #play-storage-warning{color:#e6c6a0}
 .playable .check{min-height:28px;color:var(--fg)}
 .playable .check input{accent-color:#83b0a1}
 .playable .walk-toolbar{gap:6px}
