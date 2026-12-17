@@ -105,7 +105,11 @@ export class FootmanWeapons{
    hand.body.applyImpulse(impulse,true);torso.body.applyImpulse(mul(impulse,-1),true);
   };
   pull(this.sword,add(p,add(mul(dir,attack?.60:.30),add(mul(right,.36+sweep*.14),v(0,attack&&guarded?(variant%2===0?.24:-.30):attack?.04:-.32,0)))),attack?340:170);
-  pull(this.shield,add(p,add(mul(dir,.42),add(mul(right,-.36),v(0,-.10,0)))),190);
-  this.sword.steer(swordDir,strength,attack);this.shield.steer(dir,strength);
+  // During a committed sword cut, retract the real shield towards the
+  // left hip instead of bracing both arms forward simultaneously.
+  // This opens a physical window in the guard, not a damage exception.
+  const retract=attack&&guarded;
+  pull(this.shield,add(p,add(mul(dir,retract?.12:.42),add(mul(right,retract?-.56:-.36),v(0,retract?-.35:-.10,0)))),retract?105:190);
+  this.sword.steer(swordDir,strength,attack);this.shield.steer(retract?unit(add(dir,mul(right,-.55))):dir,strength*(retract?.60:1));
  }
 }
