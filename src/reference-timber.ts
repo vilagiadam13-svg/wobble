@@ -1,10 +1,11 @@
 import {terrainHeight} from './timber-terrain.ts';
-import {FRONT_TIMBER,REAR_TIMBER,WORKSHOP} from './reference-anchors.ts';
+import {FRONT_TIMBER,WORKSHOP} from './reference-anchors.ts';
 export type TimberBundle={x:number;z:number;length:number;r:number;axis:'x'|'z';count:3|5};
 export const TIMBER_BUNDLES:TimberBundle[]=[
  {x:WORKSHOP.x+.7,z:WORKSHOP.z-.25,length:1.35,r:.22,axis:'z',count:5},
  {x:-5.9,z:7.3,length:1.3,r:.22,axis:'z',count:5},
- {...REAR_TIMBER,length:2.4,r:.325,axis:'x',count:3},
+ // Rear storage stays on the yard side of the left stair, outside its rail envelope.
+ {x:-4.5,z:-6.4,length:2.4,r:.325,axis:'x',count:3},
  {...FRONT_TIMBER,length:1.25,r:.24,axis:'z',count:5}
 ];
 type Centre={u:number;y:number};
