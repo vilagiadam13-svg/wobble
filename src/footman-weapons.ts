@@ -53,11 +53,16 @@ export class FootmanItem{
  }
  capture(){this.previous=this.current;}
  sync(){this.current=snapshot(this.body);}
- // Back off the active drive when external contacts load the grip.
- // Never move either body kinematically or alter the fixed joint.
- get gripAuthority(){
-  const gap=norm(sub(this.body.translation(),this.hand.body.translation()));
-  return Math.max(0,Math.min(1,(.075-gap)/.055));
+ // Damp only excess rotation of the attached assembly. Matching the
+ // angular velocity of the two bodies alone is insufficient: the palm
+ // and off-center item COM must travel around their common grip.
+ dampGripSpin(){
+  if(!this.joint)return;
+  for(const body of [this.hand.body,this.body]){
+   const omega=body.angvel(),speed=norm(omega);if(speed<=18)continue;
+   const delta=mul(omega,-(speed-18)/speed),frame=mulQ(body.rotation(),body.principalInertiaLocalFrame()),local=rotate(delta,inv(frame)),I=body.principalInertia();
+   body.applyTorqueImpulse(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),true);
+  }
  }
  get axis(){return rotate(v(0,1,0),this.body.rotation());}
  get tip(){return add(this.body.translation(),mul(this.axis,.955));}
@@ -65,7 +70,6 @@ export class FootmanItem{
  // angular impulse. No teleportation or kinematic strike trajectory.
  steer(want:V,strength:number,attack=false){
   if(!this.joint)return;
-  strength*=this.gripAuthority;if(strength<=0)return;
   const axis=rotate(this.kind==='sword'?v(0,1,0):v(0,0,1),this.body.rotation()),desired=unit(want);
   const angle=Math.acos(Math.max(-1,Math.min(1,dot(axis,desired))));
   let e=cross(axis,desired);if(norm(e)<.001&&angle>2)e=cross(axis,Math.abs(axis.y)<.8?v(0,1,0):v(1,0,0));
@@ -136,6 +140,7 @@ export class FootmanWeapons{
  }
  drive(target:V,strength:number,phase?:number,guarded=false,variant=0,enemy?:number){
   if(this.disposed)return;
+  this.sword.dampGripSpin();this.shield.dampGripSpin();
   const torso=this.lab.get('torso',this.unit),p=torso.body.translation(),dir=unit(v(target.x-p.x,0,target.z-p.z)),right=v(dir.z,0,-dir.x);
   const attack=phase!==undefined,u=Math.max(0,Math.min(1,phase??0)),sweep=attack?Math.cos(Math.PI*u):.45;
   const sweepDir=unit(add(mul(dir,.85),add(mul(right,sweep*(attack?1.05:.30)),v(0,attack&&guarded?(variant%2===0?.85:-.45):attack?.12:.65,0))));
@@ -147,7 +152,7 @@ export class FootmanWeapons{
   const swordDir=aim?unit(add(mul(aim,.92),mul(sweepDir,.08))):sweepDir;
   const pull=(item:FootmanItem,goal:V,cap:number)=>{
    if(!item.joint)return;const hand=item.hand,relative=sub(hand.body.linvel(),torso.body.linvel());
-   const impulse=mul(bound(sub(mul(sub(goal,hand.body.translation()),attack?500:300),mul(relative,24)),cap*strength*item.gripAuthority),FIXED_DT);
+   const impulse=mul(bound(sub(mul(sub(goal,hand.body.translation()),attack?500:300),mul(relative,24)),cap*strength),FIXED_DT);
    hand.body.applyImpulse(impulse,true);torso.body.applyImpulse(mul(impulse,-1),true);
   };
   pull(this.sword,add(p,add(mul(dir,attack?.60:.30),add(mul(right,.36+sweep*.14),v(0,attack&&guarded?(variant%2===0?.24:-.30):attack?.04:-.32,0)))),attack?340:170);
