@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 3047d433bdcd5b28478cf3ba0a56c858f85e5cbf
+          - b999f3a1f7aa03f81a44ff38811428128a8e3d56
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -52,9 +52,16 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
+          set +e
           node --experimental-strip-types --test tests/footman-visual.test.mjs 2>&1 | tee audit-results/footman-visual.log
+          visual_status=${PIPESTATUS[0]}
           npx tsc --noEmit 2>&1 | tee audit-results/typecheck.log
+          type_status=${PIPESTATUS[0]}
           npx vite build 2>&1 | tee audit-results/build.log
+          build_status=${PIPESTATUS[0]}
+          set -e
+          printf 'Visual: %s\nTypecheck: %s\nVite: %s\n' "$visual_status" "$type_status" "$build_status"
+          test "$visual_status" = 0 && test "$type_status" = 0 && test "$build_status" = 0
       - name: Existing Chromium audits
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         shell: bash
