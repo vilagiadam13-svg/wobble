@@ -20,15 +20,15 @@ export function makeSword(team=0xa84339){
  const root=new THREE.Group();root.name='footman-sword';
  // Grip center = local origin; +Y is the blade axis. Diamond section, no overlapping blade faces.
  const vertices=[],faces=[],colors=[];
- for(const [y,w,d] of [[.12,.071,.024],[.71,.051,.019]])vertices.push([-w,y,0],[0,y,-d],[w,y,0],[0,y,d]);
+ for(const [y,w,d] of [[.116,.071,.024],[.71,.051,.019]])vertices.push([-w,y,0],[0,y,-d],[w,y,0],[0,y,d]);
  vertices.push([0,.93,0]);
  const tri=(a,b,c,color)=>{faces.push([a,b,c]);colors.push(color);};
  for(let i=0;i<4;i++){const j=(i+1)%4,c=i%2?edge:steel;tri(i,j,j+4,c);tri(i,j+4,i+4,c);tri(i+4,j+4,8,c);}
  tri(0,2,1,shadow);tri(0,3,2,shadow);
- root.add(coloredMesh('diamond blade',surface(vertices,faces,colors)));
+ root.add(coloredMesh('diamond blade',surface(vertices,faces.map(([a,b,c])=>[a,c,b]),colors)));
  add(root,'crossguard',new THREE.BoxGeometry(.30,.055,.085),brass,0,.091,0);
- add(root,'leather grip',new THREE.CylinderGeometry(.040,.043,.19,6,1),leather,0,-.038,0);
- add(root,'team grip collar',new THREE.CylinderGeometry(.044,.044,.022,6,1),team,0,-.144,0);
+ add(root,'leather grip',new THREE.CylinderGeometry(.040,.043,.202,6,1),leather,0,-.034,0);
+ add(root,'team grip collar',new THREE.CylinderGeometry(.044,.044,.024,6,1),team,0,-.144,0);
  add(root,'faceted pommel',new THREE.OctahedronGeometry(.048),shadow,0,-.147,0);
  return root;
 }
