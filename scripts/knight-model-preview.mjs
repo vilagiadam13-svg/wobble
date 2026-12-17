@@ -13,10 +13,10 @@ try{
  const s=await page.evaluate(()=>window.__knight.stats());
  console.log('KNIGHT_MODEL_STATS',JSON.stringify(s));
  assert.ok(s.rigMatches,'nominal model rig matches all actual game part centers and sizes');
- assert.equal(s.armor.length,8);assert.equal(new Set(s.armor.map(p=>p.id)).size,8);
- assert.ok(s.armorTriangles<=1250&&s.armorTriangles>=600,'bounded detailed armor budget');
- for(const p of s.armor){assert.ok(p.finite&&p.mounted,p.id+' finite and body-local mount');assert.equal(p.degenerate,0,p.id+' no zero-area faces');assert.equal(p.duplicate,0,p.id+' no exact duplicate faces');assert.equal(p.nonManifold,0,p.id+' closed indexed shell edges');}
- assert.ok(s.eyeOpen&&s.chinCovered&&s.crownCovered,'actual eye slot, lower face and crown coverage');
+ assert.equal(s.armor.length,10);assert.equal(new Set(s.armor.map(p=>p.id)).size,10);
+ assert.ok(s.armorTriangles<=2400&&s.armorTriangles>=1600,'bounded detailed armor budget');
+ for(const p of s.armor){assert.ok(p.finite&&p.mounted,p.id+' finite and body-local mount');assert.equal(p.degenerate,0,p.id+' no zero-area faces');assert.equal(p.duplicate,0,p.id+' no exact duplicate faces');assert.equal(p.nonManifold,0,p.id+' closed indexed shell edges');assert.ok(p.positiveComponents,p.id+' all closed components face outward');}
+ assert.ok(s.eyeOpen&&s.ventsOpen&&s.chinCovered&&s.crownCovered,'actual eye slot, lower face and crown coverage');
  const frame=()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
  const capture=async name=>{await frame();await page.screenshot({path:'audit-results/knight-'+name+'.png'});};
  for(const view of ['front','quarter','side','rear']){await page.locator('#'+view).click();await capture(view);}
@@ -25,9 +25,27 @@ try{
  await page.locator('#bare').click();await page.locator('#explode').click();
  assert.ok(await page.evaluate(()=>window.__knight.state().armorOffsets.every(x=>x>0)));await capture('exploded');
  await page.locator('#explode').click();await page.locator('#piece-faceplate').uncheck();
- assert.equal(await page.evaluate(()=>window.__knight.state().visibleArmor),7);await capture('faceplate-off');await page.locator('#piece-faceplate').check();
+ assert.equal(await page.evaluate(()=>window.__knight.state().visibleArmor),9);await capture('faceplate-off');await page.locator('#piece-faceplate').check();
  await page.locator('#pose').click();assert.ok(await page.evaluate(()=>window.__knight.state().pose));await capture('bent-arms');await page.locator('#pose').click();
  await page.locator('#team').click();assert.equal(await page.evaluate(()=>window.__knight.state().team),'red');await capture('red');
+ await page.locator('#team').click();await page.waitForFunction(()=>window.__knight.impact.ready());
+ await page.evaluate(()=>window.__knight.impact.manual(true));
+ const impactState=()=>page.evaluate(()=>window.__knight.impact.state());
+ const advance=n=>page.evaluate(n=>window.__knight.impact.step(n),n);
+ const baseline=await impactState();assert.equal(baseline.bodies,1);assert.equal(baseline.colliders,1);
+ await page.selectOption('#hit-target','breastplate');await page.locator('#hit-light').click();await advance(120);
+ const light=await impactState();console.log('KNIGHT_LIGHT_IMPACT',JSON.stringify(light));
+ assert.equal(light.last?.status,'dented');assert.ok(light.last.impulse>0&&light.last.damage<7);assert.equal(light.detached.length,0);assert.equal(light.bodies,1);await capture('dented');
+ await page.locator('#hit-heavy').click();await advance(100);
+ const heavy=await impactState();console.log('KNIGHT_HEAVY_IMPACT',JSON.stringify(heavy));
+ assert.equal(heavy.last?.status,'detached');assert.ok(heavy.last.impulse>light.last.impulse);
+ assert.deepEqual(heavy.detached,['breastplate']);assert.equal(heavy.debris.length,1);assert.equal(heavy.bodies,2);assert.equal(heavy.colliders,2);
+ assert.ok(heavy.debris[0].finite&&heavy.debris[0].distance>.10);assert.equal(await page.evaluate(()=>window.__knight.state().visibleArmor),9);await capture('chest-detached');
+ await page.selectOption('#hit-target','faceplate');await page.locator('#hit-heavy').click();await advance(90);
+ const second=await impactState();console.log('KNIGHT_SECOND_IMPACT',JSON.stringify(second));
+ assert.equal(second.last?.status,'detached');assert.deepEqual(second.detached,['breastplate','faceplate']);assert.ok(second.debris.every(d=>d.finite));await capture('two-plates-detached');
+ await page.locator('#repair').click();const clean=await impactState();console.log('KNIGHT_REPAIR',JSON.stringify(clean));
+ assert.equal(clean.bodies,baseline.bodies);assert.equal(clean.colliders,baseline.colliders);assert.equal(clean.debris.length,0);assert.equal(clean.detached.length,0);assert.equal(clean.sparks,0);assert.equal(await page.evaluate(()=>window.__knight.state().visibleArmor),10);
  assert.deepEqual(errors,[],'no page or console errors');
  console.log('KNIGHT_PREVIEW_OK');
 }finally{await browser.close();}
