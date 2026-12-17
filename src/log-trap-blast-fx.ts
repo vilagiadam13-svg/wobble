@@ -6,7 +6,7 @@ export type TrapBlastEffect={kind:'blast';point:V;strength:number;velocity:V};
 const spec={
  flash:{cap:4,count:4,colors:[0xfff1b1,0xffdb70,0xfffbdc]},
  core:{cap:20,count:20,colors:[0xff8a16,0xffb52b,0xe94b13,0xffdf8a]},
- smoke:{cap:18,count:18,colors:[0x625e56,0x80766b,0x514f4a,0x9a8b7b]},
+ smoke:{cap:18,count:15,colors:[0x625e56,0x80766b,0x514f4a,0x9a8b7b]},
  chips:{cap:26,count:26,colors:[0x9c6c42,0xc29a62,0x6f5842,0xa58a67]},
  sparks:{cap:24,count:24,colors:[0xffdc76,0xffa53a,0xfff0ac]},
  dust:{cap:12,count:12,colors:[0xc0a37b,0xd4b990,0xa98c68]}
