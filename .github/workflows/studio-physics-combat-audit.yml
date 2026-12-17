@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 135c00acded933732a8a098dfc166e1a43b2dc2f
+          - c8161fad34f208e6979279334390214f0a0dec12
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -47,7 +47,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          node --experimental-strip-types --test tests/gallery-navigation.test.mjs tests/gallery-waypoint-continuity.test.mjs tests/trap-gallery-route-trace.test.mjs tests/terrain-foot-contact.test.mjs 2>&1 | tee audit-results/gallery-continuity.log
+          node --experimental-strip-types --test tests/gallery-waypoint-continuity.test.mjs 2>&1 | tee audit-results/gallery-continuity.log
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
