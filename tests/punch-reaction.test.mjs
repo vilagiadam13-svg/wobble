@@ -14,7 +14,7 @@ function withRig(fn){
 test('real Rapier body recoil conserves the requested net impulse and caps contact twist',()=>withRig((l,id,parts)=>{
  const head=l.get('head',id),before=parts.map(p=>({lin:p.body.linvel(),ang:p.body.angvel()}));
  const point=add(head.body.worldCom(),v(.11,.06,0)),r=applyPunchReaction(parts,head,point,v(0,0,1),20,35);
- assert.ok(r);assert.ok(r.linear.z>100&&norm(r.linear)<=170.001);
+ assert.ok(r);assert.ok(r.linear.z>100&&norm(r.linear)<=150.001);
  const net=parts.reduce((sum,p,k)=>add(sum,mul(sub(p.body.linvel(),before[k].lin),p.body.mass())),v(0,0,0));
  assert.ok(norm(sub(net,r.linear))<.001);
  const k=parts.indexOf(head),delta=sub(head.body.angvel(),before[k].ang);
@@ -37,6 +37,6 @@ test('extreme legitimate impulse remains bounded for torso, head and fatal strik
  for(const name of ['head','torso']){
   const hit=l.get(name,id),omega=hit.body.angvel(),point=add(hit.body.worldCom(),v(0,.3,.2));
   const r=applyPunchReaction(parts,hit,point,v(1,0,0),1000,40,true);
-  assert.ok(r&&norm(r.linear)<=170.001&&norm(sub(hit.body.angvel(),omega))<=(name==='head'?5.501:4.501));
+  assert.ok(r&&norm(r.linear)<=150.001&&norm(sub(hit.body.angvel(),omega))<=(name==='head'?5.501:4.501));
  }
 }));
