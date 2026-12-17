@@ -59,6 +59,12 @@ export const ARMOR_SPECS:Record<ArmorId,Spec>={
  'left-tasset':{part:'pelvis',mass:.30,strength:11,proxies:[tasset(-1)]},
  'right-tasset':{part:'pelvis',mass:.30,strength:11,proxies:[tasset(1)]},
 };
+// Thunder's grounded costume has exactly these five visible steel mounts.
+// Strength is independent of the heavier Knight tuning. The underlying
+// collider proxies, mass and actual contact wear/debris path are shared.
+export type ArmorProfile='knight'|'thunder-light';
+export const THUNDER_LIGHT_IDS=Object.freeze(['breastplate','backplate','left-pauldron','left-bracer','right-bracer'] as const);
+export const THUNDER_LIGHT_STRENGTH=Object.freeze({breastplate:28,backplate:24,'left-pauldron':13,'left-bracer':10,'right-bracer':10} as const);
 export type ArmorMark={point:V;normal:V;impulse:number};
 export type ArmorPiece={id:ArmorId;unit:number;part:Part;scale:V;colliders:RAPIER.Collider[];damage:number;strength:number;marks:ArmorMark[];attached:boolean;lastWearTick:number};
 export type ArmorDebris={unit:number;members:ArmorPiece[];body:RAPIER.RigidBody;colliders:RAPIER.Collider[];previous:Pose;current:Pose;born:number;graceUntil:number;serial:number};
@@ -91,11 +97,13 @@ export class FootmanArmor{
  private mountedGroups(unit:number){const bit=unit<12?rigCollisionBit(unit):0x8000;return ((bit<<16)|(unit<12?0xffff^bit:0xffff))>>>0;}
  private register(c:RAPIER.Collider,unit:number){this.lab.registerWeaponCollider(c,unit);}
  private unregister(c:RAPIER.Collider){this.lab.unregisterWeaponCollider(c);}
- equip(unit:number){
+ equip(unit:number,profile:ArmorProfile='knight'){
   this.syncWorld();const rig=this.lab.units[unit];if(!rig?.size||this.units.has(unit))return false;
+  if(profile!=='knight'&&profile!=='thunder-light')return false;
   const equipped:ArmorPiece[]=[];
-  try{for(const id of ARMOR_IDS){const spec=ARMOR_SPECS[id],part=rig.get(spec.part)!;if(!part)throw new Error('Missing armor mount '+spec.part);
-   const scale=scaleFor(part),p:ArmorPiece={id,unit,part,scale,colliders:[],damage:0,strength:spec.strength,marks:[],attached:true,lastWearTick:-Infinity};
+  const ids=profile==='thunder-light'?THUNDER_LIGHT_IDS:ARMOR_IDS;
+  try{for(const id of ids){const spec=ARMOR_SPECS[id],part=rig.get(spec.part)!;if(!part)throw new Error('Missing armor mount '+spec.part);
+   const scale=scaleFor(part),p:ArmorPiece={id,unit,part,scale,colliders:[],damage:0,strength:profile==='thunder-light'?THUNDER_LIGHT_STRENGTH[id as keyof typeof THUNDER_LIGHT_STRENGTH]:spec.strength,marks:[],attached:true,lastWearTick:-Infinity};
    equipped.push(p);
    for(const proxy of spec.proxies){const c=this.world.createCollider(desc(proxy,scale).setMass(spec.mass/spec.proxies.length).setFriction(.48).setRestitution(.08).setCollisionGroups(this.mountedGroups(unit)),part.body);p.colliders.push(c);this.register(c,unit);}
   }}catch(e){for(const p of equipped)for(const c of p.colliders){this.unregister(c);this.world.removeCollider(c,true);}for(const part of new Set(equipped.map(p=>p.part)))part.body.recomputeMassPropertiesFromColliders();throw e;}
