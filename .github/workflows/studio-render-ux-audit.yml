@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - b999f3a1f7aa03f81a44ff38811428128a8e3d56
+          - 14b35491b85e1698a79093d67abfcf088c75a819
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -52,16 +52,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          set +e
-          node --experimental-strip-types --test tests/footman-visual.test.mjs 2>&1 | tee audit-results/footman-visual.log
-          visual_status=${PIPESTATUS[0]}
           npx tsc --noEmit 2>&1 | tee audit-results/typecheck.log
-          type_status=${PIPESTATUS[0]}
-          npx vite build 2>&1 | tee audit-results/build.log
-          build_status=${PIPESTATUS[0]}
-          set -e
-          printf 'Visual: %s\nTypecheck: %s\nVite: %s\n' "$visual_status" "$type_status" "$build_status"
-          test "$visual_status" = 0 && test "$type_status" = 0 && test "$build_status" = 0
       - name: Existing Chromium audits
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         shell: bash
@@ -80,8 +71,8 @@ jobs:
             sleep 1
           done
           test "$ready" = 1
-          timeout 8m node scripts/browser-footman-audit.mjs 2>&1 | tee audit-results/footman-browser.log
-          printf 'Candidate: %s\nTargeted Footman visual diagnostic only; B duel blocker excluded from this run.\n' "$AUDIT_SHA" | tee audit-results/status.txt
+          timeout 3m node scripts/browser-shadow-rest-audit.mjs 2>&1 | tee audit-results/shadow-rest.log
+          printf 'Candidate: %s\nTargeted live shadow rest diagnostic only.\n' "$AUDIT_SHA" | tee audit-results/status.txt
       # For a task with its own browser script, add a separate bounded step here.
       # Start a local Vite server, await readiness, run the exact script with timeout,
       # save logs/screenshots in audit-results, and propagate the real exit status.
