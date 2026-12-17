@@ -82,7 +82,7 @@ export class BoxingMatch{
   const stalled=this.pickupClaims.get(i) instanceof SpringFist&&this.opponent(i)===null&&d<.85&&Math.hypot(vel.x,vel.z)<.12&&Math.abs(vel.y)<.12;
   return d<.66||stalled?q:null;
  }
- pickupDiagnostic?: (reason:string)=>void;
+ pickupDiagnostic?: (reason:string,detail?:unknown)=>void;
  private tryPickup(i:number,w:LooseWeapon,strength:number){
   const torso=this.lab.get('torso',i),hand=this.lab.get('right hand',i),q=w.body.translation();
   const lift=w instanceof SpringFist?.14:w instanceof ThunderBat&&this.lab.arena==='timber'&&this.opponent(i)===null?.22:0;
@@ -99,25 +99,7 @@ export class BoxingMatch{
   // assist only a genuinely close, safe, low-speed alignment of the same item.
   const rel=len(sub(w.body.linvel(),hand.body.linvel()));
   if(rel>2.5)return false;
-  if(len(sub(q,hand.body.translation()))>.03||Math.abs(error.w)<.999){
-   let groundBlocked=false;
-   const safe=assistPickup(this.lab,w,hand,(reason,detail)=>{if(reason.endsWith(':ground'))groundBlocked=true;this.pickupDiagnostic?.(reason,detail);});
-   if(!safe){
-    // If an actual ground sweep failed while the receiving bat axis points
-    // down, lift the hand's pitch physically rather than pushing the item
-    // harder through the terrain. Preserve the existing grip and all limits.
-    if(groundBlocked&&w instanceof ThunderBat&&this.lab.arena==='timber'&&this.opponent(i)===null){
-     const axis=rotate(v(0,1,0),goal);
-     if(axis.y<-.30){
-      const turn=v(-axis.z,0,axis.x),omega=hand.body.angvel(),desired=mul(turn,8*Math.min(1,-axis.y-.15));
-      const delta=bound(sub(desired,omega),4),frame=mulQ(hand.body.rotation(),hand.body.principalInertiaLocalFrame()),local=rotate(delta,inv(frame)),I=hand.body.principalInertia();
-      const push=bound(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),.12*strength);
-      hand.body.applyTorqueImpulse(push,true);torso.body.applyTorqueImpulse(mul(push,-1),true);
-     }
-    }
-    return false;
-   }
-  }
+  if(len(sub(q,hand.body.translation()))>.03||Math.abs(error.w)<.999){if(!assistPickup(this.lab,w,hand,this.pickupDiagnostic))return false;}
   const old=w.owner;if(!w.attach(i))return false;
   if(w instanceof ThunderBat){this.lab.weapons.delete(old);this.lab.weapons.set(i,w);}else{this.lab.fists.delete(old);this.lab.fists.set(i,w);}
   this.pickupClaims.delete(i);this.pickups++;const f=this.fighters[i];f.phase=0;f.hit=false;f.launchDir=null;f.aim=null;f.action='guard';return true;
