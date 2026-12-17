@@ -26,11 +26,12 @@ function faceted(shape:THREE.BufferGeometry,seed:number){
  shape.computeVertexNormals();return shape;
 }
 function makePool(k:Layer):Pool{
- const g=faceted(k==='chips'||k==='sparks'?new THREE.TetrahedronGeometry(1,0):k==='smoke'?new THREE.IcosahedronGeometry(1,1):k==='dust'?new THREE.DodecahedronGeometry(1,0):new THREE.IcosahedronGeometry(1,0),layers.indexOf(k)*2.1);
+ const g=faceted(k==='flash'?new THREE.ConeGeometry(1,2,5,1):k==='chips'||k==='sparks'?new THREE.TetrahedronGeometry(1,0):k==='smoke'?new THREE.IcosahedronGeometry(1,1):k==='dust'?new THREE.DodecahedronGeometry(1,0):new THREE.IcosahedronGeometry(1,0),layers.indexOf(k)*2.1);
  const hot=k==='flash'||k==='sparks';
- const mat=hot?new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}):new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true,emissive:k==='core'?0xe5520b:k==='smoke'?0x65594d:0x000000,emissiveIntensity:k==='core'?.28:k==='smoke'?.20:0,transparent:k==='dust',opacity:k==='dust'?.42:1,depthWrite:k!=='dust'});
+ const soft=k==='dust'||k==='smoke';
+ const mat=hot?new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,transparent:k==='flash',opacity:k==='flash'?.82:1,depthWrite:k!=='flash'}):new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true,emissive:k==='core'?0xe5520b:k==='smoke'?0x65594d:0x000000,emissiveIntensity:k==='core'?.28:k==='smoke'?.20:0,transparent:soft,opacity:k==='dust'?.42:k==='smoke'?.48:1,depthWrite:!soft});
  const mesh=new THREE.InstancedMesh(g,mat,spec[k].cap);
- mesh.name='trap-blast-'+k;mesh.renderOrder=k==='dust'?3:0;mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+ mesh.name='trap-blast-'+k;mesh.renderOrder=k==='dust'?3:k==='smoke'?2:k==='flash'?1:0;mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
  const slots=Array.from({length:spec[k].cap},()=>({alive:false,age:0,life:1,delay:0,radius:0,phase:0,p:new THREE.Vector3(),v:new THREE.Vector3(),spin:new THREE.Vector3(),color:new THREE.Color()}));
  return {mesh,slots,cursor:0};
 }
@@ -71,8 +72,8 @@ export class LogTrapBlastFX{
     const vertical=(k==='flash'?2.5:k==='core'?3.7:k==='smoke'?2.7:k==='dust'?.12:k==='chips'?3.8:5.0)*scale*(.5+this.rand());
     p.v.set(x*radial+vx,vertical,z*radial+vz);
     p.delay=k==='smoke'?.08+this.rand()*.16:k==='dust'?.025+this.rand()*.055:k==='core'?this.rand()*.025:0;
-    p.life=k==='flash'?.095+this.rand()*.04:k==='core'?.24+this.rand()*.14:k==='smoke'?.88+this.rand()*.42:k==='dust'?.52+this.rand()*.36:k==='chips'?.58+this.rand()*.30:.28+this.rand()*.30;
-    p.radius=(k==='flash'?.34:k==='core'?.36:k==='smoke'?.36:k==='dust'?.27:k==='chips'?.10:.040)*scale*(.68+this.rand()*.62);
+    p.life=k==='flash'?.078+this.rand()*.025:k==='core'?.24+this.rand()*.14:k==='smoke'?.88+this.rand()*.42:k==='dust'?.52+this.rand()*.36:k==='chips'?.58+this.rand()*.30:.28+this.rand()*.30;
+    p.radius=(k==='flash'?.23:k==='core'?.29:k==='smoke'?.30:k==='dust'?.24:k==='chips'?.10:.040)*scale*(.68+this.rand()*.62);
    }
   }
   this.group.visible=true;return true;
@@ -109,7 +110,7 @@ export class LogTrapBlastFX{
     if(k==='sparks')this.tmp.scale.set(size,size*(2.5+Math.min(4,p.v.length()*.35)),size);
     else if(k==='dust')this.tmp.scale.set(size*1.65,size*.18,size*1.35);
     else if(k==='chips')this.tmp.scale.set(size*.65,size*2.15,size*.48);
-    else if(k==='flash')this.tmp.scale.set(size*.58,size*2.35,size*.58);
+    else if(k==='flash')this.tmp.scale.set(size*.42,size*2.12,size*.42);
     else this.tmp.scale.set(size,size*(k==='smoke'?1.16:1.04),size*.90);
     this.tmp.updateMatrix();mesh.setMatrixAt(n,this.tmp.matrix);mesh.setColorAt(n,p.color);n++;
    }
