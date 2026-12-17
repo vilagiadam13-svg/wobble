@@ -18,8 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - ab7bde8634d541779c0464e01120e4fffedef7a6
-          - d408fc2f80ab024760e7419241cfc8422e28d6f1
+          - ba18c619779167c90dc71016fa4a6c25e575af02
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -45,18 +44,12 @@ jobs:
         id: install
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Natural solo pickup and controls
-        if: matrix.candidate == 'ab7bde8634d541779c0464e01120e4fffedef7a6'
+        if: matrix.candidate == 'ba18c619779167c90dc71016fa4a6c25e575af02'
         shell: bash
         run: |
           set -o pipefail
           node --experimental-strip-types --test tests/weapon-pickup.test.mjs tests/assisted-weapon-pickup.test.mjs 2>&1 | tee audit-results/assisted-pickup.log
           npx tsc --noEmit 2>&1 | tee audit-results/assisted-pickup-types.log
-      - name: Real autonomous punch reaction baseline
-        if: matrix.candidate == 'd408fc2f80ab024760e7419241cfc8422e28d6f1'
-        shell: bash
-        run: |
-          set -o pipefail
-          node --experimental-strip-types scripts/punch-reaction-profile.mjs 2>&1 | tee audit-results/punch-reaction-profile.log
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
