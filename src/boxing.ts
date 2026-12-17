@@ -172,10 +172,11 @@ export class BoxingMatch{
    if(footman?.sword.joint){
     // Distinct melee cycle: approach/carry, deliberate windup, physical
     // sweep and recovery. Blade damage comes from real solver contacts.
-    if(Math.abs(q.y-p.y)>1.05||d>1.95||dot(dir,facing)<.30){f.phase=0;f.action='approach';footman.drive(q,strength);continue;}
+    if(Math.abs(q.y-p.y)>1.05||d>1.95||dot(dir,facing)<.30){f.phase=-.16*(i%2);f.action='approach';footman.drive(q,strength);continue;}
     f.phase+=FIXED_DT;
     if(f.phase>=1.05){f.phase=0;f.serial++;}
-    if(f.phase<.27){f.action='windup';footman.drive(q,strength,0);}
+    if(f.phase<0){f.action='guard';footman.drive(q,strength);}
+    else if(f.phase<.27){f.action='windup';footman.drive(q,strength,0);}
     else if(f.phase<.62){f.action='strike';f.striking=true;footman.drive(q,strength,(f.phase-.27)/.35);}
     else{f.action='recover';footman.drive(q,strength);}
     continue;
