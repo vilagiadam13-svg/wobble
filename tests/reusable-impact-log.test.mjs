@@ -7,6 +7,9 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,v} from '../src/ragdoll.ts';
 import {LOG_TRAP,logCentres} from '../src/arena-layout.ts';
 import {BoxingMatch} from '../src/boxing.ts';
+import * as THREE from 'three';
+import {TimberEffects,DUST_CAP,DIRT_CAP} from '../src/timber-effects.ts';
+import {BLAST_PARTICLE_CAP,BLAST_DRAW_CAP} from '../src/log-trap-blast-fx.ts';
 await RAPIER.init();
 const q={x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2};
 const downhill=v(Math.sin(LOG_TRAP.yaw),0,Math.cos(LOG_TRAP.yaw));
@@ -42,8 +45,8 @@ function impact(lab,p,targets,{tail=30,beforeResolve}={}){
  let hit=null;const events=[];let fixtureResult=null;
  for(let i=0;i<60;i++){
   const pre=p.body.linvel();lab.step();const j=contact(lab,p,targets);
-  if(!hit&&j.max>20){hit={tick:lab.simulationTick,impulse:j,pre};const afterSolver=p.body.linvel();fixtureResult=beforeResolve?.();
-   lab.resolveDestruction();const actual=lab.destruction.drainEffects();events.push(...actual);hit.sourceDelta=diff(p.body.linvel(),afterSolver);hit.atImpact=blasts(actual);
+  if(!hit&&j.max>20){hit={tick:lab.simulationTick,impulse:j,pre};const afterSolver=p.body.linvel(),before=count(lab);fixtureResult=beforeResolve?.();
+   lab.resolveDestruction();const actual=lab.destruction.drainEffects();events.push(...actual);hit.sourceDelta=diff(p.body.linvel(),afterSolver);hit.atImpact=blasts(actual);hit.before=before;hit.after=count(lab);
    for(let k=0;k<tail;k++)events.push(...advance(lab,1));break;
   }else{lab.resolveDestruction();events.push(...lab.destruction.drainEffects());}
  }
@@ -75,7 +78,8 @@ test('same impact log bursts on distinct heavy terrain, prop and terrain contact
   for(const [i,x] of [first,second,third].entries()){assert.equal(x.hit.atImpact.length,1,'impact '+(i+1)+' must trigger exactly one real burst');assert.equal(blasts(x.events).length,1,'continuous contacts must not repeatedly trigger');assert.ok(norm(x.hit.sourceDelta)<.001,'own blast does not overwrite solver motion');}
   assert.equal(blasts(gap1).length+blasts(gap2).length,0,'airborne cooldown never triggers an event');
   assert.equal(source.body.handle,handle);assert.equal(source.body.mass(),mass);assert.ok(logs.every(p=>lab.props.includes(p)));
-  assert.deepEqual(count(lab),initial,'no extra rigid bodies or joints from bursts');
+  // Do not forbid legitimate later physical destruction of scenery.
+  assert.deepEqual(second.hit.after,second.hit.before,'isolated airborne burst adds no cosmetic physics bodies');
  }finally{lab.dispose();}
 });
 test('ordinary trap log heavy ground contact stays ordinary',()=>{
@@ -105,4 +109,19 @@ test('impact burst strongly launches nearby rig coherently, preserves far rig an
   assert.ok(r.near.every(d=>norm(diff(d,dv))<.002),'coherent velocity budget protects joints');
   assert.ok(r.far.every(d=>norm(d)<.001),'distant rig unaffected');assert.deepEqual(r.hpAfter,r.hpBefore);assert.deepEqual(r.after,r.initial);
  }finally{lab.dispose();}
+});
+
+test('successive spatially separated burst visuals recycle bounded instances while earlier smoke still exists',()=>{
+ const fx=new TimberEffects(),cam=new THREE.Vector3(5,5,5),a=v(0,0,0),b=v(12,0,0),evt=point=>({kind:'blast',point,strength:1,velocity:v(2,-3,1)});
+ const pools=Object.values(fx.blast.pools).map(p=>p.mesh);
+ fx.emit(evt(a),cam);for(let i=0;i<36;i++)fx.update(1/60);
+ assert.ok(fx.blast.counts.smoke>0,'first impact still has smoke after proposed short recharge');
+ fx.emit(evt(b),cam);for(let i=0;i<10;i++)fx.update(1/60);
+ assert.ok(fx.blast.counts.core>0&&fx.blast.counts.smoke>0);
+ const xs=layer=>{const mesh=fx.blast.pools[layer].mesh,m=new THREE.Matrix4(),r=[];for(let i=0;i<mesh.count;i++){mesh.getMatrixAt(i,m);assert.ok(m.elements.every(Number.isFinite));r.push(m.elements[12]);}return r;};
+ assert.ok(xs('core').every(x=>x>8),'new impact appears at new contact, not original trap location');
+ assert.ok(xs('smoke').some(x=>x<5)&&xs('smoke').some(x=>x>8),'old residual and new smoke can coexist');
+ for(let k=0;k<12;k++){fx.emit(evt(k%2?a:b),cam);for(let i=0;i<36;i++)fx.update(1/60);assert.ok(fx.blast.activeCount<=BLAST_PARTICLE_CAP&&fx.activeCount<=BLAST_PARTICLE_CAP+DUST_CAP+DIRT_CAP);assert.equal(fx.blast.group.children.length,BLAST_DRAW_CAP);assert.ok(fx.shakeOffset(new THREE.Vector3()).length()<=.142);}
+ assert.deepEqual(Object.values(fx.blast.pools).map(p=>p.mesh),pools,'no allocation of additional mesh pools');
+ for(let i=0;i<120;i++)fx.update(1/60);assert.equal(fx.activeCount,0);assert.equal(fx.blast.group.parent,null);fx.clear();assert.equal(fx.shakeOffset(new THREE.Vector3()).length(),0);
 });
