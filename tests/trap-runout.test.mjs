@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
-import {RagdollLab,add,rotate} from '../src/ragdoll.ts';
+import {RagdollLab} from '../src/ragdoll.ts';
 import {LOG_TRAP,TIMBER,LANDMARKS} from '../src/arena-layout.ts';
 import {TIMBER_BUNDLES,timberCentres,timberPoint,timberRope} from '../src/reference-timber.ts';
 import {GALLERY_GRADES,gradeStart} from '../src/reference-galleries.ts';
@@ -45,6 +45,9 @@ test('proven runout blocker moved sideways, not into the rolling lane or out of 
  assert.ok(q.along>toe&&q.along<toe+8&&Math.abs(b.p.x)<18&&Math.abs(b.p.z)<12);
  assert.ok(TIMBER.decor.some(d=>d.solid?.tag==='landmark-rock'&&d.p.x===b.p.x&&d.p.z===b.p.z&&d.p.y===b.p.y));
  assert.ok(Math.abs(b.p.y-b.size.y/2-terrainHeight(b.p.x,b.p.z)+.065)<1e-8);
+ const second=TIMBER.blocks.find(b=>b.tag==='landmark-rock'&&b.size.x===1.3&&b.size.y===.9&&b.size.z===1.3);
+ assert.ok(second,'second observed downstream blocker retained');
+ assert.ok(Math.abs(lane(second.p).side)-Math.hypot(second.size.x,second.size.z)/2>LOG_TRAP.width/2+.35,'second measured blocker clear of lane');
  assert.deepEqual(LANDMARKS.centralRock,{x:.15,y:0,z:4});
 });
 test('actual seed42 released logs roll past the old rock without launch or mass changes, reset repeats',()=>{
