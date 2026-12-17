@@ -64,7 +64,7 @@ export class FootmanItem{
   const target=bound(mul(unit(e),angle*(attack?12:7)),attack?14:7);
   const dw=bound(mul(sub(target,this.body.angvel()),.55),(attack?5:3)*strength);
   const frame=mulQ(this.body.rotation(),this.body.principalInertiaLocalFrame()),local=rotate(dw,inv(frame)),I=this.body.principalInertia();
-  const impulse=bound(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),(attack?.85:.38)*strength);
+  const impulse=bound(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),(attack?1.4:.38)*strength);
   this.body.applyTorqueImpulse(impulse,true);this.lab.get('torso',this.owner).body.applyTorqueImpulse(mul(impulse,-1),true);
  }
  drop(){
@@ -85,7 +85,7 @@ export class FootmanWeapons{
  readonly sword:FootmanItem;readonly shield:FootmanItem;readonly lab:RagdollLab;readonly unit:number;
  private disposed=false;
  constructor(lab:RagdollLab,unit:number){
-  this.lab=lab;this.unit=unit;lab.enableFirmWrist(unit);
+  this.lab=lab;this.unit=unit;lab.enableWeaponWrist(unit);
   this.sword=new FootmanItem(lab,unit,'sword');this.shield=new FootmanItem(lab,unit,'shield');
  }
  capture(){this.sword.capture();this.shield.capture();}
@@ -97,14 +97,32 @@ export class FootmanWeapons{
  drive(target:V,strength:number,phase?:number){
   if(this.disposed)return;
   const torso=this.lab.get('torso',this.unit),p=torso.body.translation(),dir=unit(v(target.x-p.x,0,target.z-p.z)),right=v(dir.z,0,-dir.x);
-  const attack=phase!==undefined,u=Math.max(0,Math.min(1,phase??0)),sweep=attack?Math.cos(Math.PI*u):.45;
-  const swordDir=unit(add(mul(dir,.85),add(mul(right,sweep*(attack?1.05:.30)),v(0,attack?.12:.65,0))));
+  const attack=phase!==undefined,u=Math.max(0,Math.min(1,phase??0)),ease=u*u*(3-2*u);
+  const yaw=attack?1.02-1.92*ease:.35;
+  const radial=add(mul(dir,Math.cos(yaw)),mul(right,Math.sin(yaw)));
+  const swordDir=unit(add(radial,v(0,attack?.62-.85*ease:.65,0)));
   const pull=(item:FootmanItem,goal:V,cap:number)=>{
    if(!item.joint)return;const hand=item.hand,relative=sub(hand.body.linvel(),torso.body.linvel());
    const impulse=mul(bound(sub(mul(sub(goal,hand.body.translation()),attack?500:300),mul(relative,24)),cap*strength),FIXED_DT);
    hand.body.applyImpulse(impulse,true);torso.body.applyImpulse(mul(impulse,-1),true);
   };
-  pull(this.sword,add(p,add(mul(dir,attack?.60:.30),add(mul(right,.36+sweep*.14),v(0,attack?.04:-.32,0)))),attack?340:170);
+  if(attack&&this.sword.joint){
+   // Shoulder-driven cut. A palm-only pull left the blade pointed
+   // outward/upward against two shields in the real guarded duel.
+   // Drive the actual upper arm and forearm along a reachable arc.
+   const shoulder=add(p,rotate(v(.39,.16,0),torso.body.rotation()));
+   const reach=.62+.17*Math.sin(Math.PI*u),height=.20+.14*Math.sin(Math.PI*u)-.12*ease;
+   const handGoal=add(shoulder,add(mul(radial,reach),v(0,height,0)));
+   const upper=this.lab.get('right upper arm',this.unit),fore=this.lab.get('right forearm',this.unit);
+   const offset=sub(handGoal,shoulder),axis=unit(offset),d=Math.max(.36,Math.min(.88,norm(offset))),a=.45,b=.47,along=(a*a-b*b+d*d)/(2*d);
+   const down=v(0,-1,0),bend=unit(sub(down,mul(axis,dot(down,axis))));
+   const elbow=add(shoulder,add(mul(axis,along),mul(bend,Math.sqrt(Math.max(0,a*a-along*along)))));
+   for(const [part,goal,cap] of [[upper,mul(add(shoulder,elbow),.5),460],[fore,add(elbow,mul(sub(handGoal,elbow),.40)),390],[this.sword.hand,handGoal,480]] as [Part,V,number][]){
+    const h=part.body.translation(),relative=sub(part.body.linvel(),add(torso.body.linvel(),cross(torso.body.angvel(),sub(h,p))));
+    const impulse=mul(bound(sub(mul(sub(goal,h),850),mul(relative,22)),cap*strength),FIXED_DT);
+    part.body.applyImpulse(impulse,true);torso.body.applyImpulseAtPoint(mul(impulse,-1),h,true);
+   }
+  }else pull(this.sword,add(p,add(mul(dir,.30),add(mul(right,.42),v(0,-.32,0)))),170);
   pull(this.shield,add(p,add(mul(dir,.42),add(mul(right,-.36),v(0,-.10,0)))),190);
   this.sword.steer(swordDir,strength,attack);this.shield.steer(dir,strength);
  }
