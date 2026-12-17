@@ -36,7 +36,7 @@ test('physical terrain supports dropped props and terrain-aware spawning',()=>{
  for(let i=0;i<240;i++)l.step();
  const p=rock.body.translation(),h=terrainHeight(p.x,p.z);
  assert.ok(p.y-h>.25&&p.y-h<.8);
- const point=v(0,0,-5),spawn=resolvePlacement(l,'plain',point);
+ const point=v(0,terrainHeight(0,-5),-5),spawn=resolvePlacement(l,'plain',point);assert.ok(spawn);
  assert.ok(Math.abs(spawn.y-terrainHeight(spawn.x,spawn.z))<.0001);
  const id=l.addDummyAt(spawn,0,42);
  assert.ok(Math.abs(l.get('pelvis',id).body.translation().y-spawn.y-1.23)<.03);
