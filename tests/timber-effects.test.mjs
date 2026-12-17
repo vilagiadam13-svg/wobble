@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import {RagdollLab,v} from '../src/ragdoll.ts';
+import {RagdollLab,v,add,rotate} from '../src/ragdoll.ts';
 import {terrainHeight} from '../src/timber-terrain.ts';
 import {LOG_TRAP,logCentres} from '../src/arena-layout.ts';
 import {timberSlamStrength} from '../src/arena-destruction.ts';
@@ -13,8 +13,29 @@ test('raised log stack is close to ramp crest and real ground contacts generate 
  l.reset('standing',42,true,'timber');
  const centres=logCentres();
  assert.ok(centres[0].y>3.4);assert.ok(LOG_TRAP.stackOffset<-1.5);
- const events=[];
- const step=()=>{l.step();l.resolveDestruction();events.push(...l.destruction.drainEffects());};
+ const events=[],blastContacts=[];
+ // Independent post-solver manifold observation before destruction can
+ // retire the hit prop. Ground-only slam/roll still obey the old contract.
+ const step=()=>{
+  l.step();const contacts=[];
+  const logs=l.props.filter(p=>p.def.name==='Log'&&(typeof l.destruction.isImpactLog!=='function'||l.destruction.isImpactLog(p)));
+  for(const p of logs)l.world.contactPairsWith(p.collider,other=>{
+   l.world.contactPair(p.collider,other,(m,flip)=>{
+    for(let i=0;i<m.numContacts();i++){
+     const impulse=m.contactImpulse(i),local=flip?m.localContactPoint1(i):m.localContactPoint2(i);
+     if(impulse<20||!local)continue;
+     contacts.push({point:add(other.translation(),rotate(local,other.rotation())),impulse,source:p.body.handle,target:other.handle,ground:other.handle===l.ground?.handle||other.handle===l.terrain?.handle});
+    }
+   });
+  });
+  l.resolveDestruction();const emitted=l.destruction.drainEffects();events.push(...emitted);
+  for(const e of emitted.filter(e=>e.kind==='blast')){
+   const distance=c=>Math.hypot(c.point.x-e.point.x,c.point.y-e.point.y,c.point.z-e.point.z);
+   const closest=contacts.sort((a,b)=>distance(a)-distance(b))[0];
+   assert.ok(closest&&distance(closest)<.002,'blast must coincide with actual heavy contact on registered source in this solver step');
+   blastContacts.push({tick:l.simulationTick,impulse:closest.impulse,ground:closest.ground,error:distance(closest),point:e.point});
+  }
+ };
  for(let i=0;i<120;i++)step();assert.equal(events.length,0);
  assert.ok(l.destruction.releaseLogs(l));
  let maxSpeed=0;
@@ -22,7 +43,10 @@ test('raised log stack is close to ramp crest and real ground contacts generate 
  const slams=events.filter(e=>e.kind==='slam'),rolls=events.filter(e=>e.kind==='roll');
  console.log('TIMBER_FX',JSON.stringify({height:centres[0].y,maxSpeed,slams:slams.length,rolls:rolls.length,maxStrength:Math.max(0,...slams.map(e=>e.strength))}));
  assert.ok(slams.length>0);assert.ok(rolls.length>0);assert.ok(maxSpeed>3.5);
- assert.ok(events.every(e=>Math.abs(e.point.y-terrainHeight(e.point.x,e.point.z))<.12&&e.strength>=0&&e.strength<=1));
+ assert.ok([...slams,...rolls].every(e=>Math.abs(e.point.y-terrainHeight(e.point.x,e.point.z))<.12),'ordinary ground effects remain terrain-bound');
+ assert.ok(events.every(e=>Object.values(e.point).every(Number.isFinite)&&Object.values(e.velocity).every(Number.isFinite)&&e.strength>=0&&e.strength<=1));
+ assert.ok(blastContacts.length>0,'actual natural release still generates a blast');
+ console.log('TIMBER_BLAST_CONTACTS',JSON.stringify(blastContacts));
  }finally{l.dispose();}
 });
 test('ground effects reject resting contacts and scale with collision work',()=>{
