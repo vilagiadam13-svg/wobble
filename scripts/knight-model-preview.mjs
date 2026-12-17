@@ -62,7 +62,7 @@ try{
  assert.equal(clean.bodies,baseline.bodies);assert.equal(clean.colliders,baseline.colliders);assert.equal(clean.debris.length,0);assert.equal(clean.detached.length,0);assert.equal(clean.sparks,0);assert.equal(await page.evaluate(()=>window.__knight.state().visibleArmor),10);
  // Dependency order: removing visor first exposes the head but retains shell.
  await page.selectOption('#hit-target','faceplate');await page.locator('#hit-heavy').click();await advance(90);
- const visorOff=await impactState();assert.deepEqual(visorOff.detached,['faceplate']);assert.deepEqual(visorOff.debris[0].members,['faceplate']);
+ const visorOff=await impactState();assert.deepEqual(visorOff.detached,['faceplate']);assert.deepEqual(visorOff.debris[0].members,['faceplate']);assert.ok(visorOff.debris[0].initialSpeed<=3.61,'visor release initial speed capped');
  assert.ok((await visualWear('bucket-shell')).visible);assert.ok(!(await visualWear('faceplate')).visible);
  assert.ok(!(await page.locator('#hit-target option[value="exposed-head"]').isDisabled()));
  await page.selectOption('#hit-target','exposed-head');await page.locator('#hit-light').click();await advance(120);
@@ -82,7 +82,7 @@ try{
  const perPlate=[];
  for(const plate of s.armor){await page.selectOption('#hit-target',plate.id);await page.locator('#hit-heavy').click();await advance(75);
   const x=await impactState();perPlate.push({id:plate.id,status:x.last?.status,impulse:x.last?.impulse,debris:x.debris.length,finite:x.debris.every(d=>d.finite),pointSource:x.last?.pointSource});
-  assert.equal(x.last?.status,'detached',plate.id+' heavy contact detaches');assert.deepEqual(x.detached,plate.id==='bucket-shell'?['bucket-shell','faceplate']:[plate.id]);assert.equal(x.debris.length,1);assert.ok(x.debris[0].finite);await page.locator('#repair').click();assert.equal((await impactState()).bodies,1);
+  assert.equal(x.last?.status,'detached',plate.id+' heavy contact detaches');assert.deepEqual(x.detached,plate.id==='bucket-shell'?['bucket-shell','faceplate']:[plate.id]);assert.equal(x.debris.length,1);assert.ok(x.debris[0].finite);assert.ok(x.debris[0].initialSpeed<=3.61,plate.id+' release speed bounded');await page.locator('#repair').click();assert.equal((await impactState()).bodies,1);
  }
  console.log('KNIGHT_ALL_PLATES',JSON.stringify(perPlate));
  assert.deepEqual(errors,[],'no page or console errors');
