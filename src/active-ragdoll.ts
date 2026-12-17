@@ -1,7 +1,7 @@
 import {surfaceFrame,terrainLanding,terrainDrive,TERRAIN_GAIT} from './terrain-locomotion.ts';
 import {FIXED_DT} from './clock.ts';
 import {ArenaNavigation,lowObstacleAhead,lowObstacleHeightAhead} from './arena-navigation.ts';
-import {add,inv,mul,rotate,sub,v,type Connection,type Part,type RagdollLab,type V} from './ragdoll.ts';
+import {add,inv,mul,mulQ,rotate,sub,v,type Connection,type Part,type RagdollLab,type V} from './ragdoll.ts';
 
 export type BalanceState='passive'|'balancing'|'fallen'|'recovering';
 type Phase='stand'|'tuck'|'rise';
@@ -441,7 +441,19 @@ export class ActiveRagdollController{
    const p=foot.body.translation(),sole=up(foot);
    const normal=terrain?(foot===this.feet[this.swingIndex]?this.swingNormal:surfaceFrame(this.lab,p.x,p.z,p.y+.13).normal):v(0,1,0);
    const err=cross(sole,normal),omega=foot.body.angvel(),shin=this.lab.get(foot.def.name.replace('foot','shin'),this.unit);
-   const impulse=mul(bound(v(err.x*(terrain?34:12)-omega.x*(terrain?3:1.5),0,err.z*(terrain?34:12)-omega.z*(terrain?3:1.5)),(terrain?25:12)*strength),FIXED_DT);
+   let impulse:V;
+   // Direct level walking: the former fixed torque damping is much
+   // larger than the shoe's inertia allows at 60 Hz. In the nominal
+   // shoe, Iz≈.0074 kg m²; kd=3 produces dt*kd/Iz≈6.8, causing an
+   // explicit damping overshoot. Command a bounded angular-velocity
+   // change in the actual inertia frame instead. Retain the proven
+   // special-case gallery/slope, pickup and recovery behavior.
+   const levelWalk=this.walking&&!detouring&&!options.pickup&&!this.catchingStep&&(!terrain||!!surface&&surface.normal.y>.985&&Math.abs(floor-localGround)<.12);
+   if(levelWalk){
+    const body=foot.body,q=body.rotation(),frame=mulQ(q,body.principalInertiaLocalFrame()),I=body.principalInertia();
+    const desired=bound(v(err.x*8,0,err.z*8),8),delta=bound(v((desired.x-omega.x)*.45,0,(desired.z-omega.z)*.45),7*strength),local=rotate(delta,inv(frame));
+    impulse=bound(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),(terrain?25:12)*strength*FIXED_DT);
+   }else impulse=mul(bound(v(err.x*(terrain?34:12)-omega.x*(terrain?3:1.5),0,err.z*(terrain?34:12)-omega.z*(terrain?3:1.5)),(terrain?25:12)*strength),FIXED_DT);
    foot.body.applyTorqueImpulse(impulse,true);shin.body.applyTorqueImpulse(mul(impulse,-1),true);
   }
   const steep=!!surface&&surface.normal.y<.94;
