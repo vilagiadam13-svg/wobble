@@ -10,7 +10,9 @@ try{
  const errors=[];page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
  await page.goto(new URL('/prototypes/equipment/knight-motion.html',base).href,{waitUntil:'networkidle'});
  await page.waitForFunction(()=>!!window.__knightMotion);
+ assert.equal(await page.evaluate(()=>window.__knightMotion.state().referenceActive),false,'normal viewer does not run a second solver');
  await page.evaluate(()=>window.__knightMotion.manual(true));
+ assert.equal(await page.evaluate(()=>window.__knightMotion.state().referenceActive),true,'audit enables paired solver');
  const state=()=>page.evaluate(()=>window.__knightMotion.state());
  const advance=async n=>{for(let i=0;i<n;i+=60)await page.evaluate(n=>window.__knightMotion.step(n),Math.min(60,n-i));};
  const capture=async name=>{await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));await page.locator('#viewport canvas').screenshot({path:'audit-results/knight-motion-'+name+'.png'});};
@@ -25,5 +27,6 @@ try{
  const recovered=await state();await capture('recovery');
  console.log('KNIGHT_MOTION_RESULTS',JSON.stringify({standing,walking,turning,bare,shoved,fallen,recovery,recovered}));
  assert.ok(recovery.some(s=>s.state==='recovering'||s.state==='balancing'),'controller attempts recovery');
+ await page.evaluate(()=>window.__knightMotion.manual(false));assert.equal((await state()).referenceActive,false,'audit solver released on return to live viewing');
  assert.deepEqual(errors,[]);console.log('KNIGHT_MOTION_OK');
 }finally{await browser.close();}
