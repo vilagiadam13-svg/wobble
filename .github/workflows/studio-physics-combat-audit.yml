@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 88be55c0f326a93becc95d54bf3a24988ec6989c
+          - ccb618ddf0e4b0cc68142e07a2dffe8f2aa370fa
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -45,11 +45,11 @@ jobs:
         id: install
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Actual Knight loaded gait and guard audit
-        if: matrix.candidate == '88be55c0f326a93becc95d54bf3a24988ec6989c'
+        if: matrix.candidate == 'ccb618ddf0e4b0cc68142e07a2dffe8f2aa370fa'
         shell: bash
         run: |
           set -o pipefail
-          node --experimental-strip-types --test tests/knight-combat.test.mjs 2>&1 | tee audit-results/knight.log
+          node --experimental-strip-types --test tests/knight-combat.test.mjs tests/footman-weapons.test.mjs tests/footman-combat-integration.test.mjs 2>&1 | tee audit-results/knight.log
       - name: Type check Knight
         if: always() && steps.install.conclusion == 'success'
         shell: bash
