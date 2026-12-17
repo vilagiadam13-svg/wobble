@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 0685615b565b2735eefb227a39025b499ac86a6b
+          - 40d7c707672ef9b56a519458f81daaf2bcd6d264
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -85,13 +85,25 @@ jobs:
       # For a task with its own browser script, add a separate bounded step here.
       # Start a local Vite server, await readiness, run the exact script with timeout,
       # save logs/screenshots in audit-results, and propagate the real exit status.
-      - name: Actual navigation trajectory parity
+      - name: Render resolution and group A/B
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p audit-results
-          timeout 4m node --experimental-strip-types scripts/navigation-live-parity.mjs 2>&1 | tee audit-results/navigation-live-parity.log
+          npm run dev -- --port 4173 --strictPort >audit-results/render-vite.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for i in {1..60}; do
+            if curl --silent --fail "$AUDIT_URL/ragdoll.html" >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" = 1
+          AUDIT_SOFTWARE=1 AUDIT_RENDER_SECONDS=4 timeout 7m node scripts/browser-render-ab.mjs 2>&1 | tee audit-results/browser-render-ab.log
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
