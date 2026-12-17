@@ -13,6 +13,7 @@ import {TimberEffects} from './timber-effects.ts';
 import {SpawnEffects} from './spawn-effects.ts';
 import type {TimberEffect} from './arena-destruction.ts';
 import {configureArenaSun,createOutdoorEnvironment} from './arena-lighting.ts';
+import {ShadowInvalidation} from './shadow-invalidation.ts';
 import {TIMBER,arenaHalf,type ArenaId} from './arena-layout.ts';
 import {terrainMeshData,waterMeshData} from './timber-terrain.ts';
 import {makeReferenceGround,paintGround} from './reference-ground.ts';
@@ -26,7 +27,7 @@ export class RagdollView{
  renderer=new THREE.WebGLRenderer({antialias:!matchMedia('(pointer:coarse)').matches,powerPreference:'high-performance'});
  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(42,1,.05,100);controls:OrbitControls;
  private renderQuality:RenderQuality='100';private coarsePointer=matchMedia('(pointer:coarse)');
- private sunlight=new THREE.DirectionalLight(0xffefd7,2.5);
+ private sunlight=new THREE.DirectionalLight(0xffefd7,2.5);private shadowInvalidation=new ShadowInvalidation();
  private batches:Record<Form|'shoe',THREE.InstancedMesh>;private armJoints:THREE.InstancedMesh;
  private anchorA=new THREE.Vector3();private anchorB=new THREE.Vector3();private anchorQ=new THREE.Quaternion();private anchorQ2=new THREE.Quaternion();private lookup:Record<Form|'shoe',Part[]>={box:[],ball:[],capsule:[],cylinder:[],shoe:[]};
  private tmp=new THREE.Object3D();private q=new THREE.Quaternion();private color=new THREE.Color();
@@ -49,6 +50,12 @@ export class RagdollView{
  constructor(private host:HTMLElement,private events:Events){
  const r=this.renderer;this.refreshPixelRatio();r.shadowMap.enabled=false;r.shadowMap.type=THREE.PCFSoftShadowMap;r.outputColorSpace=THREE.SRGBColorSpace;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.1;host.append(r.domElement);r.domElement.tabIndex=0;r.domElement.setAttribute('aria-label','Ragdoll sandbox. F places entities, right drag looks, middle drag pans, WASD moves, wheel zooms.');
  this.scene.background=new THREE.Color(0xdce9e7);this.scene.fog=new THREE.Fog(0xdce9e7,20,45);this.scene.add(new THREE.HemisphereLight(0xf1f7ff,0x917d64,1.35));this.scene.add(this.sunlight,this.sunlight.target);configureArenaSun(this.sunlight,'grid',matchMedia('(pointer:coarse)').matches);this.scene.environment=createOutdoorEnvironment(r).texture;this.scene.environmentIntensity=.38;
+ // WebGLRenderer invokes the scene hook after matrixWorld updates and
+ // before its shadow pass. Keep the global shadow system enabled; cache
+ // only this fixed sun, and respect explicit renderer/light invalidations.
+ this.sunlight.shadow.autoUpdate=false;
+ this.scene.onBeforeRender=(_renderer,_scene,camera)=>{if(r.shadowMap.enabled&&this.sunlight.castShadow&&!this.sunlight.shadow.autoUpdate&&this.shadowInvalidation.changed(this.scene,camera))this.sunlight.shadow.needsUpdate=true;};
+ r.domElement.addEventListener('webglcontextrestored',()=>{this.shadowInvalidation.invalidate();this.sunlight.shadow.needsUpdate=true;});
  this.floor=new THREE.Mesh(new THREE.BoxGeometry(24,1,24),new THREE.MeshStandardMaterial({color:0x9eb59a,roughness:.98}));this.floor.position.y=-.5;this.floor.receiveShadow=true;this.scene.add(this.floor);const td=terrainMeshData(),tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(td.vertices,3));tg.setIndex(new THREE.BufferAttribute(td.indices,1));tg.computeVertexNormals();paintGround(tg);this.terrainSurface=new THREE.Mesh(tg,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.98,flatShading:true,side:THREE.DoubleSide}));this.terrainSurface.receiveShadow=true;this.terrainSurface.castShadow=false;this.terrainSurface.visible=false;const wd=waterMeshData(),wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.BufferAttribute(wd.vertices,3));wg.setIndex(new THREE.BufferAttribute(wd.indices,1));wg.computeVertexNormals();this.streamSurface=new THREE.Mesh(wg,new THREE.MeshStandardMaterial({color:0x619ba6,roughness:.75,transparent:true,opacity:.84,depthWrite:false}));this.streamSurface.receiveShadow=true;this.streamSurface.visible=false;this.scene.add(this.terrainSurface,this.streamSurface,this.referenceGround);this.goalMarker.rotation.x=-Math.PI/2;this.goalMarker.visible=false;this.scene.add(this.goalMarker,this.placement.root);this.grid=new THREE.GridHelper(24,48,0x6f9587,0x88aa99);this.grid.position.y=.006;this.fort.group.visible=false;this.scene.add(this.grid,this.fort.group,this.timberFX.group,this.spawnFX.mesh);
  const mat=new THREE.MeshStandardMaterial({roughness:.72}),n=MAX_DUMMIES*15+MAX_PROPS;this.batches={box:new THREE.InstancedMesh(new RoundedBoxGeometry(1,1,1,2,.07),mat,n),ball:new THREE.InstancedMesh(new THREE.SphereGeometry(.5,24,16),mat,n),capsule:new THREE.InstancedMesh(new THREE.CapsuleGeometry(.5,1.5,6,12),mat,n),cylinder:new THREE.InstancedMesh(new THREE.CylinderGeometry(.5,.5,1,16),mat,n),shoe:new THREE.InstancedMesh(new RoundedBoxGeometry(1,1,1,3,.23),mat,MAX_DUMMIES*2)};
  for(const m of Object.values(this.batches)){m.count=0;m.castShadow=true;m.receiveShadow=true;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;this.scene.add(m);}
@@ -129,9 +136,9 @@ export class RagdollView{
  setRenderQuality(quality:RenderQuality){this.renderQuality=quality;this.refreshPixelRatio();}
  resize(){this.refreshPixelRatio();const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight);this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.updateReferenceFov();}
  setAnchors(b:boolean){this.dots.visible=b;}setDebug(b:boolean){this.debug.visible=b;}
- setShadows(b:boolean){this.renderer.shadowMap.enabled=b;this.sunlight.castShadow=b;this.scene.traverse(o=>{if(o instanceof THREE.Mesh){const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)m.needsUpdate=true;}});}
+ setShadows(b:boolean){this.shadowInvalidation.invalidate();this.sunlight.shadow.needsUpdate=true;this.renderer.shadowMap.enabled=b;this.sunlight.castShadow=b;this.scene.traverse(o=>{if(o instanceof THREE.Mesh){const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)m.needsUpdate=true;}});}
  sync(lab:RagdollLab,alpha:number,points:[V,V]|null){this.lab=lab;
- if(this.arena!==lab.arena){this.arena=lab.arena;const timber=this.arena==='timber';this.fort.group.visible=timber;this.grid.visible=!timber;this.floor.visible=!timber;this.floor.scale.set(1,1,1);this.floor.position.z=0;this.terrainSurface.visible=timber;this.streamSurface.visible=timber;this.referenceGround.visible=timber;this.floor.updateMatrixWorld(true);this.terrainSurface.updateMatrixWorld(true);this.referenceGround.updateMatrixWorld(true);this.camera.far=timber?150:100;this.camera.updateProjectionMatrix();configureArenaSun(this.sunlight,this.arena,matchMedia('(pointer:coarse)').matches);(this.floor.material as THREE.MeshStandardMaterial).color.setHex(timber?0xb5af79:0x9eb59a);(this.scene.fog as THREE.Fog).near=timber?60:20;(this.scene.fog as THREE.Fog).far=timber?105:45;this.resetCamera();}
+ if(this.arena!==lab.arena){this.shadowInvalidation.invalidate();this.arena=lab.arena;const timber=this.arena==='timber';this.fort.group.visible=timber;this.grid.visible=!timber;this.floor.visible=!timber;this.floor.scale.set(1,1,1);this.floor.position.z=0;this.terrainSurface.visible=timber;this.streamSurface.visible=timber;this.referenceGround.visible=timber;this.floor.updateMatrixWorld(true);this.terrainSurface.updateMatrixWorld(true);this.referenceGround.updateMatrixWorld(true);this.camera.far=timber?150:100;this.camera.updateProjectionMatrix();configureArenaSun(this.sunlight,this.arena,matchMedia('(pointer:coarse)').matches);(this.floor.material as THREE.MeshStandardMaterial).color.setHex(timber?0xb5af79:0x9eb59a);(this.scene.fog as THREE.Fog).near=timber?60:20;(this.scene.fog as THREE.Fog).far=timber?105:45;this.resetCamera();}
  for(let i=0;i<this.fists.length;i++){
  const m=this.fists[i],w=lab.fists.get(i);m.housing.visible=m.glove.visible=m.spring.visible=!!w;if(!w)continue;
  for(const [obj,a,b] of [[m.housing,w.previous,w.current],[m.glove,w.glovePrevious,w.gloveCurrent]] as const){obj.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);obj.quaternion.copy(a.q).slerp(this.q.copy(b.q),alpha);}
