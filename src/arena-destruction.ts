@@ -130,8 +130,24 @@ export class ArenaDestruction{
   if(trigger)this.triggerBlast(lab,trigger.point,trigger.velocity,held);
   if(this.effects.length>20)this.effects.splice(0,this.effects.length-20);
  }
+ private retireEscapedFragments(lab:RagdollLab,held?:Part|null){
+  // No age limit: reachable debris remains physical indefinitely. This
+  // plane is well below the lowest playable ground in both current arenas.
+  // Never retire a fragment during a grab, in zero/upward gravity, or
+  // while it is moving upward toward the playable space.
+  if(!(lab.gravity>0))return;
+  for(const p of [...lab.props]){
+   if(p===held||(p.def.name!=='Wood fragment'&&p.def.name!=='Barrel fragment')||!p.body.isDynamic())continue;
+   if(p.body.translation().y>=-20||p.body.linvel().y>0)continue;
+   this.motion.delete(p.body.handle);
+   for(const c of p.colliders??[p.collider])this.colliderPose.delete(c.handle);
+   this.stress.delete(p);
+   lab.removeProp(p);
+  }
+ }
  resolve(lab:RagdollLab,held?:Part|null){
   this.groundEffects(lab,held);
+  this.retireEscapedFragments(lab,held);
   for(const p of [...lab.props]){
    const barrel=p.def.name==='Barrel';if(!barrel&&(p.def.name!=='Crate'||!p.shell))continue;
    const work=this.work(lab,p),stress=(this.stress.get(p)??0)+Math.max(0,work-(barrel?12:7));
