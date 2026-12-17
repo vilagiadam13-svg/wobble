@@ -126,6 +126,36 @@ try{
  s=await state(mobile);assertGraphics(s,false,'50');assert.ok(s.scrollWidth<=s.viewport[0]+1);assert.ok(s.css[0]>s.viewport[0]*.9);
  await mobile.screenshot({path:'audit-results/playable-mobile.png'});
  await mobile.screenshot({path:'audit-results/playable-mobile-full.png',fullPage:true});
+ const mobileLayout=await mobile.evaluate(()=>{
+  const title=document.querySelector('.brand h1'),group=document.querySelector('.team-buttons'),g=group.getBoundingClientRect();
+  const buttons=[...group.querySelectorAll('button')].map(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right};});
+  const version=document.querySelector('.version'),header=document.querySelector('.topbar'),v=version.getBoundingClientRect(),h=header.getBoundingClientRect();
+  return {titleFits:title.scrollWidth<=title.clientWidth+1,teamsFit:buttons.every(r=>r.left>=g.left-1&&r.right<=g.right+1),versionFits:v.bottom<=h.bottom+1&&v.left>=h.left&&v.right<=h.right};
+ });
+ assert.deepEqual(mobileLayout,{titleFits:true,teamsFit:true,versionFits:true});
+ assert.equal(await mobile.locator('#place-confirm').textContent(),'Place');
+ assert.match(await mobile.locator('#touch-hint').textContent(),/Tap terrain/);
+ // User-like explicit Place after an orbit gesture: stable pre-scroll and
+ // trusted touchscreen tap, no synthetic click or forced anchor mutation.
+ const cdp=await mobile.context().newCDPSession(mobile);
+ const start=await mobile.locator('#viewport canvas').boundingBox();
+ const p={x:Math.round(start.x+start.width*.5),y:Math.round(start.y+start.height*.5)};
+ const gesture=(type,points=[])=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(p=>({x:p.x,y:p.y,id:0,radiusX:2,radiusY:2,force:1}))});
+ const beforeOrbit=(await state(mobile)).count;
+ await gesture('touchStart',[p]);await gesture('touchMove',[{x:p.x+36,y:p.y}]);await gesture('touchMove',[{x:p.x+55,y:p.y+8}]);await gesture('touchEnd');
+ await mobile.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+ assert.equal((await state(mobile)).count,beforeOrbit,'orbit must not place');
+ const ready=await mobile.evaluate(()=>({status:document.getElementById('placement-status').textContent,ghost:window.__playAudit.view.placement.root.visible}));
+ assert.ok(ready.ghost&&ready.status.startsWith('Ready'),JSON.stringify(ready));
+ const confirm=mobile.locator('#place-confirm');
+ await confirm.scrollIntoViewIfNeeded();
+ await mobile.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+ await mobile.evaluate(()=>{window.__confirmEvents=[];document.getElementById('place-confirm').addEventListener('click',e=>window.__confirmEvents.push({trusted:e.isTrusted}));});
+ const rect=await confirm.boundingBox();await mobile.touchscreen.tap(Math.round(rect.x+rect.width/2),Math.round(rect.y+rect.height/2));
+ await mobile.waitForFunction(n=>window.__playAudit.lab.dummyCount===n+1,beforeOrbit,{timeout:15000});
+ assert.deepEqual(await mobile.evaluate(()=>window.__confirmEvents),[{trusted:true}]);
+ console.log('PLAYABLE_MOBILE_EXPLICIT_PLACE_OK',JSON.stringify({before:beforeOrbit,after:(await state(mobile)).count,layout:mobileLayout}));
+ await cdp.detach();
  await mobile.setViewportSize({width:852,height:393});
  await mobile.waitForFunction(()=>{const v=window.__playAudit.view;return v.renderer.getSize(v.pointer.clone()).x===v.host.clientWidth&&v.renderer.getSize(v.pointer.clone()).y===v.host.clientHeight;});
  s=await state(mobile);assertGraphics(s,false,'50');assert.ok(s.scrollWidth<=s.viewport[0]+1);
