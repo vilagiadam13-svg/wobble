@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 1e5665a7243dface5841877ab7f8a4657d7fbf2b
+          - e26b4a20fc72b70400d4a0575836fcff8c750467
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -71,26 +71,16 @@ jobs:
             sleep 1
           done
           test "$ready" = 1
-          # Legacy scripts retain paused fixtures; QA owns their durable migration.
-          # Temporary URL-only workspace adaptation for this isolated UI branch.
-          sed -i "s@'/ragdoll.html'@'/ragdoll.html?debug=1'@g" scripts/browser-gameplay-audit.mjs scripts/barrel-browser-audit.mjs
-          git diff -- scripts/browser-gameplay-audit.mjs scripts/barrel-browser-audit.mjs | tee audit-results/debug-url-adaptation.diff
           set +e
           timeout 8m node scripts/browser-gameplay-audit.mjs 2>&1 | tee audit-results/gameplay.log
           gameplay_status=${PIPESTATUS[0]}
           timeout 6m node scripts/barrel-browser-audit.mjs 2>&1 | tee audit-results/barrel.log
           barrel_status=${PIPESTATUS[0]}
-          timeout 6m node scripts/browser-render-quality-audit.mjs 2>&1 | tee audit-results/render-quality.log
-          quality_status=${PIPESTATUS[0]}
-          timeout 9m node scripts/browser-playable-ui-audit.mjs 2>&1 | tee audit-results/playable-ui.log
-          playable_status=${PIPESTATUS[0]}
+          timeout 6m node scripts/browser-impact-log-identity-audit.mjs 2>&1 | tee audit-results/impact-identity.log
+          identity_status=${PIPESTATUS[0]}
           set -e
-          printf 'Render quality exit: %s\nPlayable UI exit: %s\n' "$quality_status" "$playable_status" | tee audit-results/ui-status.txt
-          for image in /tmp/barrel-intact.png /tmp/barrel-broken.png; do
-            if test -f "$image"; then cp "$image" audit-results/; fi
-          done
-          printf 'Candidate: %s\nGameplay exit: %s\nBarrel exit: %s\n' "$AUDIT_SHA" "$gameplay_status" "$barrel_status" | tee audit-results/status.txt
-          test "$gameplay_status" = 0 && test "$barrel_status" = 0 && test "$quality_status" = 0 && test "$playable_status" = 0
+          printf 'Candidate: %s\nGameplay exit: %s\nBarrel exit: %s\nImpact identity exit: %s\n' "$AUDIT_SHA" "$gameplay_status" "$barrel_status" "$identity_status" | tee audit-results/status.txt
+          test "$gameplay_status" = 0 && test "$barrel_status" = 0 && test "$identity_status" = 0
       # For a task with its own browser script, add a separate bounded step here.
       # Start a local Vite server, await readiness, run the exact script with timeout,
       # save logs/screenshots in audit-results, and propagate the real exit status.
