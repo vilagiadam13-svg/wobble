@@ -102,9 +102,10 @@ export function timberLayout(){
  // only the exposed slice: the slab already fills their hidden volume.
  // Its existing conservative navigation samples cover this projection.
  const gateFront=-13.55+.36/2,braceFront=-13.38+.23/2;
+ const gateBraces:typeof blocks=[];
  for(const y of [.62,2.8]){
   box(0,y,-13.38,4.9,.25,.23,dark);
-  blocks.push({p:v(0,y,(gateFront+braceFront)/2),size:v(4.9,.25,braceFront-gateFront),q:identity,walkable:false,tag:'gate-brace',navIgnore:true});
+  gateBraces.push({p:v(0,y,(gateFront+braceFront)/2),size:v(4.9,.25,braceFront-gateFront),q:identity,walkable:false,tag:'gate-brace',navIgnore:true});
  }
  // Connected deck nodes. At joints, rails must leave a corridor rather
  // than run across the path. Keep the existing deck and stair geometry.
@@ -412,6 +413,8 @@ export function timberLayout(){
  decor.push(...referenceSmallLandmarks());
  // One source of truth for newly physical decoration: collider uses the same pose and size.
  for(const d of decor)if(d.solid){const {tag,shape,navIgnore,bridge}=d.solid;blocks.push({p:d.p,size:d.size,q:d.q,walkable:false,tag,shape,navIgnore,bridge});}
+ // Keep every pre-existing static collider index stable; append new detail last.
+ blocks.push(...gateBraces);
  return {blocks,decor};
 }
 export const TIMBER=timberLayout();
