@@ -104,7 +104,7 @@ export class ArenaDestruction{
    // other objects; a fresh throw or quiet interval restores source recoil.
    const recoil=source?Math.pow(.58,this.recoilChain):1;
    const radial=Math.max(0,Math.min((source?2.8:10)*falloff*recoil,14-dot(vel,dir)));
-   const lift=Math.max(0,Math.min((source?6.4:7)*falloff*recoil,10-vel.y));
+   const lift=Math.max(0,Math.min((source?6.4:7.2)*falloff*recoil,10-vel.y));
    const dv=add(mul(dir,radial),v(0,lift,0)),impulse=mul(dv,body.mass());
    const w=body.angvel(),spin=Math.hypot(w.x,w.y,w.z);
    const lever=rotate(v(0,(i%2===0?1:-1)*.34*Math.max(0,1-spin/9),0),body.rotation());
