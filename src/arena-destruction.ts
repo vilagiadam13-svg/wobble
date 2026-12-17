@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import {add,sub,mul,rotate,v,type Part,type RagdollLab,type V,type Q} from './ragdoll.ts';
 import {LOG_TRAP,logCentres,logTrapRotation} from './arena-layout.ts';
+import {barrelPanels,barrelFractureGroups} from './barrel-shell.ts';
 import {fractureGroups,panelVolume} from './crate-shell.ts';
 type Motion={p:V;q:Q;com:V;vel:V;omega:V};
 const dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z;
@@ -17,8 +18,8 @@ export class ArenaDestruction{
  private logs:Part[]=[];private bindings:RAPIER.ImpulseJoint[]=[];private logStress=0;
  private effects:TimberEffect[]=[];private effectTick=0;private lastSlam=new Map<Part,number>();private lastRoll=new Map<Part,number>();
  drainEffects(){return this.effects.splice(0);}
- cratesBroken=0;logsReleased=false;
- reset(){this.effects=[];this.effectTick=0;this.lastSlam.clear();this.lastRoll.clear();this.motion.clear();this.colliderPose.clear();this.stress.clear();this.logs=[];this.bindings=[];this.logStress=0;this.cratesBroken=0;this.logsReleased=false;}
+ cratesBroken=0;barrelsBroken=0;logsReleased=false;
+ reset(){this.effects=[];this.effectTick=0;this.lastSlam.clear();this.lastRoll.clear();this.motion.clear();this.colliderPose.clear();this.stress.clear();this.logs=[];this.bindings=[];this.logStress=0;this.cratesBroken=0;this.barrelsBroken=0;this.logsReleased=false;}
  releaseLogs(lab:RagdollLab){
   if(this.logsReleased||this.logs.length!==5)return false;
   for(const j of this.bindings)lab.world.removeImpulseJoint(j,true);
@@ -32,7 +33,7 @@ export class ArenaDestruction{
  }
  capture(lab:RagdollLab){
   this.motion.clear();this.colliderPose.clear();
-  if(!lab.props.some(p=>p.def.name==='Crate'||p.def.name==='Heavy block')&&!this.logs.length)return;
+  if(!lab.props.some(p=>p.def.name==='Crate'||p.def.name==='Barrel'||p.def.name==='Heavy block')&&!this.logs.length)return;
   lab.world.forEachRigidBody(b=>{if(!b.isDynamic())return;this.motion.set(b.handle,{p:b.translation(),q:b.rotation(),com:b.worldCom(),vel:b.linvel(),omega:b.angvel()});
    for(let i=0;i<b.numColliders();i++){const c=b.collider(i);this.colliderPose.set(c.handle,{p:c.translation(),q:c.rotation()});}
   });
@@ -85,27 +86,36 @@ export class ArenaDestruction{
  resolve(lab:RagdollLab,held?:Part|null){
   this.groundEffects(lab);
   for(const p of [...lab.props]){
-   if(p.def.name!=='Crate'||!p.shell)continue;
-   const work=this.work(lab,p),stress=(this.stress.get(p)??0)+Math.max(0,work-7);
+   const barrel=p.def.name==='Barrel';if(!barrel&&(p.def.name!=='Crate'||!p.shell))continue;
+   const work=this.work(lab,p),stress=(this.stress.get(p)??0)+Math.max(0,work-(barrel?12:7));
    this.stress.set(p,stress);
-   if(stress<30||held===p)continue;
-   const groups=fractureGroups(lab.sceneSeed^Math.imul(-p.unit,2654435761));
-   const debris=lab.props.filter(p=>p.def.name==='Wood fragment').length;
+   if(stress<(barrel?55:30)||held===p)continue;
+   const seed=lab.sceneSeed^Math.imul(-p.unit,2654435761),groups=barrel?barrelFractureGroups(seed):fractureGroups(seed);
+   const debris=lab.props.filter(p=>p.def.name==='Wood fragment'||p.def.name==='Barrel fragment').length;
    if(debris+groups.length>24||lab.props.length+groups.length-1>64)continue;
-   const pose=p.body.translation(),q=p.body.rotation(),vel=p.body.linvel(),omega=p.body.angvel(),mass=p.body.mass(),panels=p.shell;
+   const pose=p.body.translation(),q=p.body.rotation(),vel=p.body.linvel(),omega=p.body.angvel(),mass=p.body.mass(),panels=barrel?barrelPanels(p.def.size):p.shell!;
    const volume=panels.reduce((s,p)=>s+panelVolume(p),0),com=p.body.worldCom();
-   this.stress.delete(p);lab.removeProp(p);this.cratesBroken++;
-   for(const ids of groups){
+   this.stress.delete(p);lab.removeProp(p);if(barrel)this.barrelsBroken++;else this.cratesBroken++;
+   const pieces=groups.map(ids=>{
     const faces=ids.map(i=>panels[i]),vol=faces.reduce((s,p)=>s+panelVolume(p),0);
     const center=mul(faces.reduce((s,p)=>add(s,mul(p.p,panelVolume(p))),v(0,0,0)),1/vol);
+    const length=Math.hypot(center.x,center.y,center.z);
+    const outward=length>.001?mul(center,1/length):v(0,0,0);
+    return {faces,vol,center,outward};
+   });
+   // Release the compressed shell when the bands fail. Use a small,
+   // work-limited, mass-balanced separation velocity, not an explosion.
+   const burst=barrel?Math.min(3.0,Math.sqrt(Math.max(0,stress-55)*.12/mass)+1.2):0;
+   const average=mul(pieces.reduce((sum,p)=>add(sum,mul(p.outward,p.vol)),v(0,0,0)),1/volume);
+   for(const {faces,vol,center,outward} of pieces){
     const shell=faces.map(p=>({...p,p:sub(p.p,center)}));
     const size=v(0,0,0);
     for(const f of shell){
      const x=rotate(v(f.size.x/2,0,0),f.q),y=rotate(v(0,f.size.y/2,0),f.q),z=rotate(v(0,0,f.size.z/2),f.q);
      for(const k of ['x','y','z'] as const)size[k]=Math.max(size[k],2*(Math.abs(f.p[k])+Math.abs(x[k])+Math.abs(y[k])+Math.abs(z[k])));
     }
-    const r=rotate(center,q),position=add(pose,r),piece=lab.spawnCustomProp('Wood fragment','box',size,mass*vol/volume,0xab7747,position,q,shell);
-    if(piece){piece.body.setLinvel(add(vel,cross(omega,sub(position,com))),true);piece.body.setAngvel(omega,true);}
+    const r=rotate(center,q),position=add(pose,r),piece=lab.spawnCustomProp(barrel?'Barrel fragment':'Wood fragment','box',size,mass*vol/volume,0xab7747,position,q,shell);
+    if(piece){piece.body.setLinvel(add(add(vel,cross(omega,sub(position,com))),rotate(mul(sub(outward,average),burst),q)),true);piece.body.setAngvel(omega,true);}
    }
   }
   if(!this.logsReleased&&this.logs.length){

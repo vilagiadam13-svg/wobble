@@ -81,6 +81,12 @@ Timber Fort is a reference-driven 40 x 40 m blockout, not finished art. Natural 
 - Browser audit usage: install optional Playwright 1.66.0 without modifying package files (`npm install --no-save --package-lock=false playwright@1.66.0`), install Chromium (`npx playwright install chromium`), run local dev server on port 4173, then `node scripts/browser-gameplay-audit.mjs`. Set CHROMIUM_PATH for an existing browser. Test instrumentation is confined to local dev responses; no production debug hooks.
 - TF-08 still blocked on single-bridge approval. TF-09/10/11/12/13 remain open. No claim of complete foundation.
 
+## Barrel destruction checkpoint
+- TF-22: `barrel-shell.ts` defines twelve tapered staves and two lids; intact art and fragment art share panel geometry. Seeded groups yield five or six rigid bodies with fourteen total colliders. Hoops remain attached to wooden sections; they are not extra physics bodies. Intact cylinder collider retained to avoid changing settled terrain fixtures.
+- Fracture uses actual measured contact work, higher resistance than crates, no ordinary contact damage. Fragments conserve total mass (12kg), inherit velocity and angular velocity, and receive a bounded mass-balanced separation. Crates and barrels share the existing 24 physical fragment cap; if the pool is full, further fractures are deferred. Held barrels defer fracture until release.
+- Seven new tests and **207/207** full suite, TypeScript/Vite and sequential performance benchmark passed. Chromium actual heavy collision, fragment mesh generation and reset cleanup passed; inspected actual intact/broken renders. Browser audit script `scripts/barrel-browser-audit.mjs` uses same local Playwright setup as gameplay audit. Synthetic test applies a stone's initial velocity; it does not claim manual player interaction or hardware FPS validation.
+- TF-23 added to track repeatable integrated gameplay validation; TF-08 still needs approval and remaining foundation tasks remain open. No guarantee of bug-free/glitch-free behavior until observed on real devices, and even then no absolute guarantee.
+
 ## Next action
 1. Resume TF-09 landmark inventory and reference-anchor comparison; then TF-10 collision/grounding audit. TF-08 remains blocked until single-bridge composition is explicitly approved. Do not wait on it to execute independent safe tasks. Owner requested review only when foundation is complete.
 2. If a physics defect persists, reproduce and isolate it in a new `fix/` branch from `develop`; no further map changes yet.

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {ConvexGeometry} from 'three/addons/geometries/ConvexGeometry.js';
+import {barrelPanels,isBarrelLid,staveVertices} from './barrel-shell.ts';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import type {PropKind} from './ragdoll.ts';
 import {cratePanels,type CratePanel} from './crate-shell.ts';
@@ -18,30 +20,36 @@ class Builder{
  box(x:number,y:number,z:number,w:number,h:number,d:number,c:number,rz=0){this.add(new THREE.BoxGeometry(w,h,d),c,[x,y,z],[0,0,rz]);}
  finish(){const g=mergeGeometries(this.pieces);if(!g)throw Error('Prop geometry merge failed');for(const p of this.pieces)p.dispose();g.computeBoundingBox();g.computeBoundingSphere();return g;}
 }
-function barrel(){
- const b=new Builder(),n=12,levels=[[-.48,.412],[-.34,.455],[0,.49],[.34,.455],[.48,.412]];
- b.add(new THREE.CylinderGeometry(.405,.405,.96,n),0x6d432e);
- for(let i=0;i<n;i++){
-  const a=(i-.49)*Math.PI*2/n,c=(i+.49)*Math.PI*2/n,verts:number[]=[];
-  for(let j=0;j<levels.length-1;j++){
-   const [y,r]=levels[j],[Y,R]=levels[j+1];
-   const p=[Math.cos(a)*r,y,Math.sin(a)*r],q=[Math.cos(c)*r,y,Math.sin(c)*r],P=[Math.cos(a)*R,Y,Math.sin(a)*R],Q=[Math.cos(c)*R,Y,Math.sin(c)*R];
-   verts.push(...p,...P,...q,...q,...P,...Q);
+function barrelPanelMesh(p:CratePanel){
+ const b=new Builder(),{x:w,y:h,z:t}=p.size;
+ if(isBarrelLid(p)){
+  b.add(new THREE.CylinderGeometry(w/2,w/2,h,12),0xa97543);
+  // Fine plank seams on both lid faces, inset inside the circular rim.
+  for(const sign of [-1,1])for(const z of [-w*.30,-w*.10,w*.10,w*.30]){
+   const length=2*Math.sqrt((w*.47)**2-z*z);
+   b.box(0,sign*(h/2+.0008),z,length,.0016,w*.012,0x5c3a25);
   }
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.computeVertexNormals();b.add(g,palette[i%palette.length]);
- }
- // Dark forged iron hoops, with raised rivets and wooden end caps.
- for(const [y,r] of [[-.35,.463],[0,.5],[.35,.463]]){
-  b.add(new THREE.CylinderGeometry(r,r,.064,n,1,true),0x414951,[0,y,0]);
-  for(let i=0;i<n;i+=3){const a=i*Math.PI*2/n; b.add(new THREE.IcosahedronGeometry(.019,0),0x81868a,[Math.cos(a)*r,y,Math.sin(a)*r]);}
- }
- for(const sign of [-1,1]){
-  b.add(new THREE.CylinderGeometry(.412,.412,.035,n),0x87512e,[0,sign*.4825,0]);
-  for(const z of [-.24,-.08,.08,.24]){
-   const w=Math.sqrt(.385**2-z*z)*2;b.box(0,sign*.499,z,w,.002,.009,0x503320);
+ }else{
+  const a=staveVertices(p.size),points:THREE.Vector3[]=[];
+  for(let i=0;i<a.length;i+=3)points.push(new THREE.Vector3(a[i],a[i+1],a[i+2]));
+  b.add(new ConvexGeometry(points),palette[p.face%palette.length]);
+  // Hoops split with their attached staves; no extra rigid bodies.
+  for(const y of [-h*.35,0,h*.35]){
+   const shift=y===0?0:-t*.16;
+   b.box(0,y,t/2+shift+t*.045,w*(y===0?1:.95),h*.066,t*.09,0x414951);
+   if(p.face%3===0)b.add(new THREE.IcosahedronGeometry(w*.065,0),0x81868a,[0,y,t/2+shift+t*.095]);
   }
  }
- return b.finish();
+ const g=b.finish();g.applyQuaternion(new THREE.Quaternion(p.q.x,p.q.y,p.q.z,p.q.w));g.translate(p.p.x,p.p.y,p.p.z);return g;
+}
+function barrelGeometry(panels:CratePanel[]){
+ const pieces=panels.map(barrelPanelMesh),g=mergeGeometries(pieces);
+ for(const p of pieces)p.dispose();if(!g)throw Error('Barrel shell merge failed');
+ g.computeBoundingBox();g.computeBoundingSphere();return g;
+}
+function barrel(){return barrelGeometry(barrelPanels({x:1,y:1,z:1}));}
+export function makeBarrelFragment(panels:CratePanel[]){
+ const m=new THREE.Mesh(barrelGeometry(panels),material);m.castShadow=true;m.receiveShadow=true;m.name='barrel-fragment';return m;
 }
 // Each panel is built as a real thin shell; frame ends meet instead of
 // sharing the same exterior plane. Rivets sit above the frame surface.

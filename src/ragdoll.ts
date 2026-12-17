@@ -4,6 +4,7 @@ import {rockHullVertices} from './reference-rock.ts';
 import {TIMBER,TIMBER_PROP_LAYOUT,arenaHalf,type ArenaId} from './arena-layout.ts';
 import {terrainHeight,collisionTerrainMeshData,terrainBase} from './timber-terrain.ts';
 import {ArenaDestruction} from './arena-destruction.ts';
+import {staveVertices,isBarrelLid} from './barrel-shell.ts';
 import {cratePanels,panelVolume,type CratePanel} from './crate-shell.ts';
 import {personality,beginDeathFace,type Face,type Personality} from './personality.ts';
 import type {SpringFist} from './spring-fist.ts';
@@ -98,7 +99,11 @@ export class RagdollLab{
   const shape=form==='cylinder'?RAPIER.ColliderDesc.cylinder(size.y/2,size.x/2):RAPIER.ColliderDesc.cuboid(size.x/2,size.y/2,size.z/2);
   const make=(desc:RAPIER.ColliderDesc,m:number)=>this.world.createCollider(desc.setMass(m).setFriction(.65).setRestitution(.12).setCollisionGroups((0x4000<<16)|0xffff),b);
   const volume=shell?.reduce((sum,p)=>sum+panelVolume(p),0)??1;
-  const colliders=shell?shell.map(p=>make(RAPIER.ColliderDesc.cuboid(p.size.x*.495,p.size.y*.495,p.size.z*.495).setTranslation(p.p.x,p.p.y,p.p.z).setRotation(p.q),mass*panelVolume(p)/volume)):[make(shape,mass)];
+  const colliders=shell?shell.map(p=>{
+   const desc=name==='Barrel fragment'?(isBarrelLid(p)?RAPIER.ColliderDesc.cylinder(p.size.y/2,p.size.x/2):RAPIER.ColliderDesc.convexHull(new Float32Array(staveVertices(p.size)))):RAPIER.ColliderDesc.cuboid(p.size.x*.495,p.size.y*.495,p.size.z*.495);
+   if(!desc)throw Error('Invalid fragment collider');
+   return make(desc.setTranslation(p.p.x,p.p.y,p.p.z).setRotation(p.q),mass*panelVolume(p)/volume);
+  }):[make(shape,mass)];
   const pose=snapshot(b),part:Part={def,body:b,collider:colliders[0],colliders,shell,unit:-(++this.propSerial),previous:pose,current:pose};
   this.props.push(part);return part;
  }
