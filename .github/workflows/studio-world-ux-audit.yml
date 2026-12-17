@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 9d918156b514158e85c78bdcaae2567078c190cd
+          - f8e636d40d75d2115f23f562ad2646f6ca4c94e3
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -46,11 +46,11 @@ jobs:
           node --version
           npm --version
           npm install --no-package-lock --no-audit --no-fund
-      - name: Exact targeted physical armor regression and typecheck
+      - name: Exact targeted terrain swing baseline and typecheck
         shell: bash
         run: |
           set -o pipefail
-          node --experimental-strip-types --test tests/footman-armor.test.mjs tests/footman-armor-high-slots.test.mjs 2>&1 | tee audit-results/armor.log
+          node --experimental-strip-types --test tests/terrain-swing-stability.test.mjs 2>&1 | tee audit-results/slope.log
           npx tsc --noEmit 2>&1 | tee audit-results/typecheck.log
       - name: Preserve audit evidence
         if: always()
