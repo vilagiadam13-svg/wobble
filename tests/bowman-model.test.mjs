@@ -54,3 +54,21 @@ test('sculpted V2 hood has depth, true open face, wider shoulder mantle and body
   console.log('BOWMAN_V2_HOOD',JSON.stringify({hood:b.getSize(new THREE.Vector3()).toArray(),mantle:m.getSize(new THREE.Vector3()).toArray(),meshes:model.stats().meshes,triangles:model.stats().triangles,eyeRays:12}));
  }finally{model.dispose();}
 });
+
+test('Bowman V2 grip refinement aligns hands with forearms and keeps bow upright in the draw pose',()=>{
+ for(const team of ['blue','red']){
+  const model=createBowman(team);try{
+   for(const pose of ['ready','draw','ready']){
+    model.setPose(pose);const s=model.stats();
+    for(const side of ['left','right']){
+     assert.ok(s.wristAlignment[side]>.99999,'hand longitudinal axis follows forearm, '+side);
+     assert.equal(model.root.getObjectByName(side+'-grip-thumb').parent,model.mounts.get(side+' hand'));
+    }
+    assert.ok(s.gripError<1e-7);
+    if(pose==='draw'){assert.ok(s.bowUp>.99999,'upright bow despite hand orientation');assert.ok(s.cheekDistance<.16,'draw palm near cheek, not chest');}
+    else assert.ok(s.bowUp>.8&&s.bowUp<.99,'relaxed carried bow tilt');
+    console.log('BOWMAN_GRIP_FIT',JSON.stringify({team,pose,wristAlignment:s.wristAlignment,bowUp:s.bowUp,cheekDistance:s.cheekDistance}));
+   }
+  }finally{model.dispose();}
+ }
+});
