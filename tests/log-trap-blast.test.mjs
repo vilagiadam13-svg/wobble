@@ -121,7 +121,7 @@ test('same impact log bursts on separated actual terrain and prop impacts, not s
   assert.equal(blasts(separate(lab,source)).length,0);lab.removeProp(target);
   landing(lab,source);const third=impact(lab,source,[lab.ground,lab.terrain]);assert.equal(third.hit.events.length,1);assert.equal(blasts(third.events).length,1);
   assert.equal(source.body.handle,handle);assert.equal(lab.destruction.blastCount,3);
-  assert.ok([first,second,third].every(x=>x.hit.delta.y>=3&&norm(x.hit.delta)<=Math.hypot(7,8)+.002),'marked log gets bounded upward recoil');assert.ok(logs.every(p=>lab.props.includes(p)));
+  assert.ok([first,second,third].every(x=>x.hit.delta.y>=3&&norm(x.hit.delta)<=Math.hypot(2.8,6.4)+.002),'marked log gets bounded upward recoil');assert.ok(logs.every(p=>lab.props.includes(p)));
   console.log('IMPACT_LOG_REPEAT',JSON.stringify([first,second,third].map(x=>({tick:x.hit.tick,impulse:x.hit.impulse,events:blasts(x.events).length,sourceDelta:x.hit.delta}))));
  }finally{lab.dispose();}
 });
@@ -149,7 +149,7 @@ for(const applyBlast of [false,true])test(applyBlast?'strong nearby response is 
    return ()=>{
     const by=id=>refs.flatMap((x,k)=>x.unit===id?[diff(x.body.linvel(),before[k])]:[]);
     const a=by(batId),b=by(fistId),far=by(farId),held=by(heldId);
-    if(applyBlast)assert.ok([a,b].every(ds=>Math.hypot(ds[0].x,ds[0].z)>=3.5&&ds[0].y>=1.8&&ds.every(d=>norm(d)<=Math.hypot(12,6)+.001&&norm(diff(d,ds[0]))<.002)));
+    if(applyBlast)assert.ok([a,b].every(ds=>Math.hypot(ds[0].x,ds[0].z)>=3.5&&ds[0].y>=1.8&&ds.every(d=>norm(d)<=Math.hypot(9.5,4.8)+.001&&norm(diff(d,ds[0]))<.002)));
     else assert.ok([...a,...b].every(d=>norm(d)<.001),'control has no velocity increment');
     assert.ok(far.every(d=>norm(d)<.001)&&held.every(d=>norm(d)<.001),'distant and grabbed rigs unchanged');
     assert.deepEqual(match.health,health);assert.deepEqual(counts(lab),initial);assert.equal(bat.remaining,charge);assert.ok(bat.joint&&fist.joint);
@@ -161,7 +161,7 @@ for(const applyBlast of [false,true])test(applyBlast?'strong nearby response is 
    };
   }};
   const result=impact(lab,source,[lab.ground,lab.terrain],options);
-  assert.equal(result.hit.events.length,applyBlast?1:0);if(applyBlast)assert.ok(result.hit.delta.y>=3&&norm(result.hit.delta)<=Math.hypot(7,8)+.002);else assert.ok(norm(result.hit.delta)<.001);
+  assert.equal(result.hit.events.length,applyBlast?1:0);if(applyBlast)assert.ok(result.hit.delta.y>=3&&norm(result.hit.delta)<=Math.hypot(2.8,6.4)+.002);else assert.ok(norm(result.hit.delta)<.001);
   console.log('IMPACT_LOG_ARMED',JSON.stringify(result.hit.response));
   // Step actual armed rigs through the physical landing. No scripted HP,
   // instant death, or direct pose writes from the blast itself.
@@ -211,8 +211,8 @@ test('actual heavy contact launches the marked log and nearby released logs, lea
   const hit=impact(lab,source,[lab.ground,lab.terrain],options).hit;
   assert.equal(hit.events.length,1);const point=hit.events[0].point,rs=hit.response;
   console.log('CARTOON_LOG_LAUNCH',JSON.stringify({tick:hit.tick,point,impulse:hit.impulse,logs:rs}));
-  assert.ok(rs[1].delta.y>=3&&norm(rs[1].delta)<=Math.hypot(7,8)+.002);
-  for(const i of [0,2]){const e=rs[i],d=diff(e.position,point);assert.ok(e.delta.y>=3&&Math.hypot(e.delta.x,e.delta.z)>=3);assert.ok(e.delta.x*d.x+e.delta.z*d.z>0,'nearby log moves radially outward');assert.ok(norm(e.spin)>.05,'off-center physical impulse produces tumble');assert.ok(norm(e.delta)<=Math.hypot(13,9)+.002);}
+  assert.ok(rs[1].delta.y>=3&&norm(rs[1].delta)<=Math.hypot(2.8,6.4)+.002);
+  for(const i of [0,2]){const e=rs[i],d=diff(e.position,point);assert.ok(e.delta.y>=3&&Math.hypot(e.delta.x,e.delta.z)>=3);assert.ok(e.delta.x*d.x+e.delta.z*d.z>0,'nearby log moves radially outward');assert.ok(norm(e.spin)>.05,'off-center physical impulse produces tumble');assert.ok(norm(e.delta)<=Math.hypot(10,7)+.002);}
   for(const i of [3,4])assert.ok(norm(rs[i].delta)<.001&&norm(rs[i].spin)<.001,'held/distant log remains unchanged');
   assert.ok(logs.every((p,i)=>lab.props.includes(p)&&p.body.handle===handles[i]&&p.body.mass()===masses[i]));
   assert.equal(lab.destruction.blastCount,1);
@@ -221,7 +221,7 @@ test('actual heavy contact launches the marked log and nearby released logs, lea
 
 test('uninterrupted self-recoil diminishes, separated fresh impacts regain full recoil',()=>{
  const {lab,source}=fixture();try{
-  landing(lab,source);const first=impact(lab,source,[lab.ground,lab.terrain],{tail:0}).hit;assert.equal(first.events.length,1);assert.ok(first.delta.y>=7.9);
+  landing(lab,source);const first=impact(lab,source,[lab.ground,lab.terrain],{tail:0}).hit;assert.equal(first.events.length,1);assert.ok(first.delta.y>=6.3);
   // Controlled fixture after the existing recharge, but inside the
   // continuous-bounce window. Still a real measured collision.
   pose(lab,source,v(0,70,-3),v(0,0,0));assert.equal(blasts(advance(lab,42)).length,0);
@@ -229,7 +229,7 @@ test('uninterrupted self-recoil diminishes, separated fresh impacts regain full 
   assert.equal(second.events.length,1);assert.ok(second.delta.y>3&&second.delta.y<first.delta.y*.7);
   assert.equal(blasts(separate(lab,source,125)).length,0);
   landing(lab,source);const third=impact(lab,source,[lab.ground,lab.terrain],{tail:0}).hit;
-  assert.equal(third.events.length,1);assert.ok(third.delta.y>=7.9);
+  assert.equal(third.events.length,1);assert.ok(third.delta.y>=6.3);
   console.log('CARTOON_RECOIL_RECHARGE',JSON.stringify({first:first.delta,second:second.delta,third:third.delta,ticks:[first.tick,second.tick,third.tick]}));
  }finally{lab.dispose();}
 });
