@@ -14,7 +14,8 @@ function fixture({rear=false,miss=false,slow=false,windowOpen=true,yaw=0}={}){
   // sphere is a reproducible test source, not a claim about AI parry timing.
   w.drop();const shield=w.shield.collider,body=w.shield.body,p=v(0,4,0),q={x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)};
   body.setTranslation(p,true);body.setRotation(q,true);body.setLinvel(v(0,0,0),true);body.setAngvel(v(0,0,0),true);body.setBodyType(RAPIER.RigidBodyType.Fixed,true);
-  const start=add(p,rotate(v(miss?1.1:0,0,rear?-.8:slow?.35:1.2),q)),vel=rotate(v(0,0,rear?5:slow?-.3:-5),q);
+  // Rear control approaches the real plate off-centre, bypassing its separate grip collider.
+  const start=add(p,rotate(v(miss?1.1:rear?.22:0,0,rear?-.8:slow?.35:1.2),q)),vel=rotate(v(0,0,rear?5:slow?-.3:-5),q);
   const b=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(start.x,start.y,start.z).setLinvel(vel.x,vel.y,vel.z).setCcdEnabled(true));
   const source=lab.world.createCollider(RAPIER.ColliderDesc.ball(.08).setMass(1.2).setRestitution(.15),b);
   lab.world.propagateModifiedBodyPositionsToColliders();
