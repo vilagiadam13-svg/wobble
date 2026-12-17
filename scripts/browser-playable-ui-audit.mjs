@@ -4,7 +4,7 @@ import {mkdir} from 'node:fs/promises';
 const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:4173');
 assert.ok(base.protocol==='http:'&&['127.0.0.1','localhost'].includes(base.hostname)&&!base.username&&!base.password,'local only');
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
-const key='wobble.lab.preferences.v1';
+const key='wobble.lab.preferences.v1',failures=[];
 const legacy={arena:'grid','spawn-team':'blue',shadows:true,'render-quality':'75',randomize:false,seed:'314159',gravity:'3.2',solver:'1','active-balance':false,'auto-recovery':false,'muscle-strength':'0.25','idle-motion':false,ffa:false,'physical-damage':false,'remove-corpses':false,colliders:true,anchors:true,speed:.25,preset:'side',advanced:true};
 const state=page=>page.evaluate(key=>{
  const {view,lab,clock}=window.__playAudit;
@@ -135,26 +135,71 @@ try{
  assert.deepEqual(mobileLayout,{titleFits:true,teamsFit:true,versionFits:true});
  assert.equal(await mobile.locator('#place-confirm').textContent(),'Place');
  assert.match(await mobile.locator('#touch-hint').textContent(),/Tap terrain/);
- // User-like explicit Place after an orbit gesture: stable pre-scroll and
- // trusted touchscreen tap, no synthetic click or forced anchor mutation.
+ // Preserve the actual #30 reproduction: orbit, then stable scroll and
+ // real tap on Place. Record trusted delivery and the production method call,
+ // which must occur exactly once even when Chromium omits the native click.
  const cdp=await mobile.context().newCDPSession(mobile);
+ const twoFrames=()=>mobile.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
  const start=await mobile.locator('#viewport canvas').boundingBox();
  const p={x:Math.round(start.x+start.width*.5),y:Math.round(start.y+start.height*.5)};
- const gesture=(type,points=[])=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(p=>({x:p.x,y:p.y,id:0,radiusX:2,radiusY:2,force:1}))});
+ const gesture=(type,points=[])=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(p=>({x:p.x,y:p.y,id:p.id??0,radiusX:2,radiusY:2,force:1}))});
  const beforeOrbit=(await state(mobile)).count;
  await gesture('touchStart',[p]);await gesture('touchMove',[{x:p.x+36,y:p.y}]);await gesture('touchMove',[{x:p.x+55,y:p.y+8}]);await gesture('touchEnd');
- await mobile.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+ await twoFrames();
  assert.equal((await state(mobile)).count,beforeOrbit,'orbit must not place');
  const ready=await mobile.evaluate(()=>({status:document.getElementById('placement-status').textContent,ghost:window.__playAudit.view.placement.root.visible}));
  assert.ok(ready.ghost&&ready.status.startsWith('Ready'),JSON.stringify(ready));
  const confirm=mobile.locator('#place-confirm');
- await confirm.scrollIntoViewIfNeeded();
- await mobile.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
- await mobile.evaluate(()=>{window.__confirmEvents=[];document.getElementById('place-confirm').addEventListener('click',e=>window.__confirmEvents.push({trusted:e.isTrusted}));});
- const rect=await confirm.boundingBox();await mobile.touchscreen.tap(Math.round(rect.x+rect.width/2),Math.round(rect.y+rect.height/2));
- await mobile.waitForFunction(n=>window.__playAudit.lab.dummyCount===n+1,beforeOrbit,{timeout:15000});
- assert.deepEqual(await mobile.evaluate(()=>window.__confirmEvents),[{trusted:true}]);
- console.log('PLAYABLE_MOBILE_EXPLICIT_PLACE_OK',JSON.stringify({before:beforeOrbit,after:(await state(mobile)).count,layout:mobileLayout}));
+ await mobile.evaluate(()=>{
+  const {view,lab}=window.__playAudit,b=document.getElementById('place-confirm');
+  window.__confirmTrace={events:[],calls:[],spawns:[]};
+  const trace=window.__confirmTrace;
+  const snapshot=()=>{const p=view.touchPlacement;return {count:lab.dummyCount,cache:p?{x:p.x,y:p.y,z:p.z}:null,status:document.getElementById('placement-status').textContent,ghost:view.placement.root.visible};};
+  for(const name of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture','touchstart','touchend','touchcancel','click','keydown','keyup'])document.addEventListener(name,e=>{
+   if(!(e.target instanceof Node)||!b.contains(e.target))return;
+   trace.events.push({name,trusted:e.isTrusted,pointerType:e.pointerType??null,id:e.pointerId??null,detail:e.detail??null,key:e.key??null,prevented:e.defaultPrevented,count:lab.dummyCount});
+  },true);
+  const original=view.confirmPlacement;
+  view.confirmPlacement=function(...args){trace.calls.push(snapshot());return original.apply(this,args);};
+  const spawn=view.events.place;
+  view.events.place=function(point,yaw){trace.spawns.push({point:{x:point.x,y:point.y,z:point.z},count:lab.dummyCount});return spawn.call(this,point,yaw);};
+ });
+ async function checkPlace(label,expected,input,requiredEvent){
+  await confirm.scrollIntoViewIfNeeded();await twoFrames();
+  const rect=await confirm.boundingBox();assert.ok(rect&&rect.width>30&&rect.height>20);
+  const q={x:Math.round(rect.x+rect.width/2),y:Math.round(rect.y+rect.height/2)};
+  const before=await mobile.evaluate(({x,y})=>{
+   const t=window.__confirmTrace;t.events.length=t.calls.length=t.spawns.length=0;
+   const {view,lab}=window.__playAudit,hit=document.elementFromPoint(x,y),button=document.getElementById('place-confirm');
+   return {count:lab.dummyCount,hit:!!hit&&button.contains(hit),cache:view.touchPlacement?{...view.touchPlacement}:null,status:document.getElementById('placement-status').textContent};
+  },q);
+  assert.ok(before.hit,label+' button must be actual hit target');
+  try{
+   await input(q);
+   // Observe delayed compatibility click as well as synchronous pointerup.
+   await mobile.waitForTimeout(400);await twoFrames();
+  }finally{
+   const trace=await mobile.evaluate(()=>window.__confirmTrace);
+   const after=(await state(mobile)).count;
+   console.log('PLAYABLE_PLACE_TRACE',JSON.stringify({label,expected,before,after,trace}));
+   assert.equal(after,before.count+expected,label+' spawn count');
+   assert.equal(trace.calls.length,expected,label+' confirm method count');
+   assert.equal(trace.spawns.length,expected,label+' placement callback count');
+   if(requiredEvent)assert.ok(trace.events.some(e=>e.name===requiredEvent&&e.trusted),label+' missing trusted '+requiredEvent);
+   if(expected&&before.cache)assert.deepEqual(trace.spawns[0].point,before.cache,label+' cached point changed');
+  }
+ }
+ try{
+  await checkPlace('orbit-then-touch',1,q=>mobile.touchscreen.tap(q.x,q.y),'pointerup');
+  await checkPlace('repeat-touch',1,q=>mobile.touchscreen.tap(q.x,q.y),'pointerup');
+  await checkPlace('swipe-on-button',0,async q=>{await gesture('touchStart',[q]);await gesture('touchMove',[{x:q.x,y:q.y-45}]);await gesture('touchMove',[{x:q.x,y:q.y-70}]);await gesture('touchEnd');},'pointerdown');
+  await checkPlace('cancel-on-button',0,async q=>{await gesture('touchStart',[q]);await gesture('touchCancel');},'pointerdown');
+  await checkPlace('two-finger-button',0,async q=>{await gesture('touchStart',[q]);await gesture('touchStart',[q,{x:q.x+18,y:q.y,id:1}]);await gesture('touchEnd');},'pointerdown');
+  await checkPlace('mouse-after-touch',1,q=>mobile.mouse.click(q.x,q.y),'click');
+  await checkPlace('keyboard-enter',1,async()=>{await confirm.focus();await mobile.keyboard.press('Enter');},'click');
+  await checkPlace('keyboard-space',1,async()=>{await confirm.focus();await mobile.keyboard.press('Space');},'click');
+  console.log('PLAYABLE_MOBILE_EXPLICIT_PLACE_OK',JSON.stringify({before:beforeOrbit,after:(await state(mobile)).count,layout:mobileLayout}));
+ }catch(error){console.log('PLAYABLE_EXPLICIT_PLACE_FAILURE',String(error));await mobile.screenshot({path:'audit-results/playable-place-failure.png',fullPage:true});failures.push(error);}
  await cdp.detach();
  await mobile.setViewportSize({width:852,height:393});
  await mobile.waitForFunction(()=>{const v=window.__playAudit.view;return v.renderer.getSize(v.pointer.clone()).x===v.host.clientWidth&&v.renderer.getSize(v.pointer.clone()).y===v.host.clientHeight;});
@@ -197,5 +242,6 @@ try{
  assert.equal(await denied.locator('#play-storage-warning').isVisible(),true);
  assert.match(await denied.locator('#play-storage-warning').textContent(),/unavailable/);
  assert.deepEqual(deniedErrors,[]);await denied.close();console.log('PLAYABLE_DENIED_STORAGE_OK');
+ if(failures.length)throw new AggregateError(failures,'Explicit Place regression failed; other sections completed');
  console.log('PLAYABLE_UI_AUDIT_OK');
 }finally{await browser.close();}
