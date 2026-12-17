@@ -147,18 +147,21 @@ export class FootmanWeapons{
   const attack=phase!==undefined,winding=attack&&phase!<0,u=Math.max(0,Math.min(1,phase??0)),sweep=attack?Math.cos(Math.PI*u):.45;
   // A third, genuinely different cut opens a line over a high guard.
   // Existing slash variants retain their proven target/force behavior.
-  const overhead=attack&&variant%3===2,wind=overhead&&winding?Math.max(0,Math.min(1,1+phase!)):1;
-  const sweepDir=overhead?unit(add(mul(dir,winding?.20:1),add(mul(right,winding?.32:.12*(1-u)),v(0,winding?.95:1.05-1.80*u,0)))):unit(add(mul(dir,.85),add(mul(right,sweep*(attack?1.05:.30)),v(0,attack&&guarded?(variant%2===0?.85:-.45):attack?.12:.65,0))));
-  if(!attack||!guarded||overhead&&winding)this.guardTarget=null;
-  const aim=attack&&guarded&&enemy!==undefined&&!(overhead&&winding)?this.visibleGuardDirection(enemy):null;
-  const swordDir=aim?unit(add(mul(aim,overhead?.75:.92),mul(sweepDir,overhead?.25:.08))):sweepDir;
+  const overhead=attack&&variant%3===2,thrust=attack&&variant%6===3,wind=(overhead||thrust)&&winding?Math.max(0,Math.min(1,1+phase!)):1;
+  // Thrust chambers the palm beside the hip, then extends the whole
+  // articulated arm. Keep the existing overhead every third move.
+  const sweepDir=thrust?unit(add(mul(dir,1),add(mul(right,winding?.16:.05),v(0,Math.max(-.35,Math.min(.35,target.y-p.y)),0)))):overhead?unit(add(mul(dir,winding?.20:1),add(mul(right,winding?.32:.12*(1-u)),v(0,winding?.95:1.05-1.80*u,0)))):unit(add(mul(dir,.85),add(mul(right,sweep*(attack?1.05:.30)),v(0,attack&&guarded?(variant%2===0?.85:-.45):attack?.12:.65,0))));
+  if(!attack||!guarded||(overhead||thrust)&&winding)this.guardTarget=null;
+  const aim=attack&&guarded&&enemy!==undefined&&!((overhead||thrust)&&winding)?this.visibleGuardDirection(enemy):null;
+  const swordDir=aim?unit(add(mul(aim,thrust?.70:overhead?.75:.92),mul(sweepDir,thrust?.30:overhead?.25:.08))):sweepDir;
   const pull=(item:FootmanItem,goal:V,cap:number)=>{
    if(!item.joint)return;const hand=item.hand,relative=sub(hand.body.linvel(),torso.body.linvel());
    const impulse=mul(bound(sub(mul(sub(goal,hand.body.translation()),attack?500:300),mul(relative,24)),cap*strength),FIXED_DT);
    hand.body.applyImpulse(impulse,true);torso.body.applyImpulse(mul(impulse,-1),true);
   };
-  const handGoal=overhead?add(p,add(mul(dir,winding?.18-.18*wind:.10+.57*u),add(mul(right,winding?.43:.43-.16*u),v(0,winding?-.30+.82*wind:.52-.49*u,0)))):add(p,add(mul(dir,attack?.60:.18),add(mul(right,.36+sweep*.14),v(0,attack&&guarded?(variant%2===0?.24:-.30):attack?.04:-.46,0))));
-  pull(this.sword,handGoal,overhead?(winding?230:390):attack?340:100);
+  const extension=Math.sin(Math.PI*.5*Math.min(1,u*1.35));
+  const handGoal=thrust?add(p,add(mul(dir,winding?.26-.18*wind:.08+.70*extension),add(mul(right,winding?.42:.42-.16*extension),v(0,winding?-.22:-.22+.25*extension,0)))):overhead?add(p,add(mul(dir,winding?.18-.18*wind:.10+.57*u),add(mul(right,winding?.43:.43-.16*u),v(0,winding?-.30+.82*wind:.52-.49*u,0)))):add(p,add(mul(dir,attack?.60:.18),add(mul(right,.36+sweep*.14),v(0,attack&&guarded?(variant%2===0?.24:-.30):attack?.04:-.46,0))));
+  pull(this.sword,handGoal,thrust?(winding?190:360):overhead?(winding?230:390):attack?340:100);
   // During a committed sword cut, retract the real shield towards the
   // left hip instead of bracing both arms forward simultaneously.
   // This opens a physical window in the guard, not a damage exception.
