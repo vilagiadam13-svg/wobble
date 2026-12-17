@@ -85,12 +85,10 @@ export class FootmanArmor{
  attached(unit:number){this.syncWorld();return (this.units.get(unit)??[]).filter(p=>p.attached);}
  pieces(unit:number){this.syncWorld();return this.units.get(unit)??[];}
  has(unit:number){this.syncWorld();return this.units.has(unit);}
- // Same-owner exact contact filter is registered for every proxy. First
- // twelve rigs also use their existing unique collision-group exclusion.
- // Higher slots share a safe armor-only bit until the combat integration
- // supplies exact armor/armor ownership filtering; their armor proxies
- // cannot collide with each other, but still collide with flesh/weapons.
- private mountedGroups(unit:number){const bit=unit<12?rigCollisionBit(unit):0x8000;return ((bit<<16)|(0xffff^bit))>>>0;}
+ // Unique low slots retain their broadphase exclusion. Higher slots share
+ // the armor-only membership bit, but must accept each other; the exact
+ // owner hook (with EventQueue) rejects only same-unit contacts.
+ private mountedGroups(unit:number){const bit=unit<12?rigCollisionBit(unit):0x8000;return ((bit<<16)|(unit<12?0xffff^bit:0xffff))>>>0;}
  private register(c:RAPIER.Collider,unit:number){this.lab.registerWeaponCollider(c,unit);}
  private unregister(c:RAPIER.Collider){this.lab.unregisterWeaponCollider(c);}
  equip(unit:number){
