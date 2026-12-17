@@ -10,6 +10,7 @@ const mix=(a:V,b:V,t:number)=>add(a,mul(sub(b,a),t));
 const ease=(t:number)=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 export const STOMP_LIFT=.50,STOMP_STRIKE=.32,STOMP_RECOVER=.40;
 export const STOMP_DURATION=STOMP_LIFT+STOMP_STRIKE+STOMP_RECOVER;
+export const STOMP_COOLDOWN=1.35;
 export type StompPlan={attacker:number;victim:number;foot:Part;support:Part;pelvis:Part;target:Part;start:V;endpoint:V;lift:V};
 export type StompCommand={phase:'lift'|'strike'|'recover';point:V;active:boolean};
 export type StompContact={part:Part;impulse:number;speed:number;direction:V};
@@ -28,6 +29,16 @@ export function stompSupport(lab:RagdollLab,foot:Part){
  return supported;
 }
 
+// Check JS object identity before touching any Rapier handle. A slot can be
+// reused after deletion or reset; its numeric ID is not a lifetime token.
+export function validStompPlan(lab:RagdollLab,plan:StompPlan,alive:(id:number)=>boolean){
+ const a=lab.units[plan.attacker],b=lab.units[plan.victim];
+ return !!a?.size&&!!b?.size&&a.get('pelvis')===plan.pelvis&&a.get(plan.foot.def.name)===plan.foot&&a.get(plan.support.def.name)===plan.support&&b.get('torso')===plan.target&&alive(plan.attacker)&&alive(plan.victim)&&!lab.limpUnits.has(plan.attacker)&&!lab.limpUnits.has(plan.victim)&&lab.enemies(plan.attacker,plan.victim)&&lab.gravity>.1;
+}
+export function stompTargetDown(lab:RagdollLab,plan:StompPlan){
+ const t=plan.target.body.translation(),floor=lab.supportHeight(t.x,t.z,t.y+.12);
+ return rotate(v(0,1,0),plan.target.body.rotation()).y<=.55&&t.y-floor<=.68&&t.y-floor>=-.04;
+}
 export function planStomp(lab:RagdollLab,attacker:number,victim:number,alive:(id:number)=>boolean):StompPlan|null{
  if(attacker===victim||!alive(attacker)||!alive(victim)||!lab.enemies(attacker,victim)||lab.limpUnits.has(attacker)||lab.limpUnits.has(victim)||lab.gravity<.1)return null;
  if(!lab.units[attacker]?.size||!lab.units[victim]?.size)return null;
@@ -60,7 +71,7 @@ export function stompCommand(plan:StompPlan,age:number):StompCommand{
  return {phase:'recover',point:mix(plan.endpoint,plan.start,ease((age-STOMP_LIFT-STOMP_STRIKE)/STOMP_RECOVER)),active:false};
 }
 export function driveStomp(lab:RagdollLab,plan:StompPlan,age:number,strength:number,alive:(id:number)=>boolean):StompCommand|null{
- if(!alive(plan.attacker)||!alive(plan.victim)||lab.limpUnits.has(plan.victim)||lab.limpUnits.has(plan.attacker)||!stompSupport(lab,plan.support)||!Number.isFinite(age)||age<0||age>=STOMP_DURATION||!Number.isFinite(strength)||strength<=0)return null;
+ if(!validStompPlan(lab,plan,alive)||!stompSupport(lab,plan.support)||!Number.isFinite(age)||age<0||age>=STOMP_DURATION||!Number.isFinite(strength)||strength<=0)return null;
  const command=stompCommand(plan,age),pelvis=plan.pelvis.body,p=pelvis.translation(),q=pelvis.rotation();
  const side=plan.foot.def.name.startsWith('left')?-1:1,hip=add(p,rotate(v(side*.16,-.02,0),q));
  const ankle=add(command.point,rotate(v(0,.10,-.075),q)),delta=sub(ankle,hip);
@@ -93,8 +104,63 @@ export function stompClosingSpeed(plan:StompPlan,part:Part){
 // Read actual post-solver contacts, not an overlap or distance hit.
 // The existing match owns HP, per-move arbitration and recoil.
 export function readStompContact(lab:RagdollLab,plan:StompPlan,part:Part,closingSpeed:number):StompContact|null{
- if(part.unit!==plan.victim||!lab.enemies(plan.attacker,plan.victim)||lab.limpUnits.has(plan.victim)||!Number.isFinite(closingSpeed)||closingSpeed<.65)return null;
+ if(!validStompPlan(lab,plan,()=>true)||part.unit!==plan.victim||lab.units[plan.victim]?.get(part.def.name)!==part||!Number.isFinite(closingSpeed)||closingSpeed<.65)return null;
  let impulse=0;
  lab.world.contactPair(plan.foot.collider,part.collider,m=>{for(let k=0;k<m.numContacts();k++)impulse+=Math.max(0,m.contactImpulse(k));});
  return impulse>=.35?{part,impulse,speed:closingSpeed,direction:v(0,-1,0)}:null;
+}
+
+// Isolated move lifecycle: caller retains ordinary controller and HP authority.
+// A scored move may finish recovery but never yield another scoring event.
+export class GroundStompMove{
+ private plan:StompPlan|null=null;
+ private age=0;
+ private cooldown=0;
+ private scored=false;
+ private armed=false;
+ private ended=false;
+ get active(){return this.plan!==null;}
+ get foot(){return this.plan?.foot??null;}
+ get remainingCooldown(){return this.cooldown;}
+ advance(){
+  this.cooldown=Math.max(0,this.cooldown-FIXED_DT);
+  if(this.ended){this.plan=null;this.ended=false;this.armed=false;}
+ }
+ start(lab:RagdollLab,attacker:number,victim:number,alive:(id:number)=>boolean){
+  if(this.plan||this.cooldown>0)return false;
+  const plan=planStomp(lab,attacker,victim,alive);if(!plan)return false;
+  this.plan=plan;this.age=0;this.scored=false;this.armed=false;this.ended=false;return true;
+ }
+ cancel(){
+  if(this.plan)this.cooldown=Math.max(this.cooldown,STOMP_COOLDOWN);
+  this.plan=null;this.armed=false;this.ended=false;
+ }
+ requestedFoot(lab:RagdollLab,alive:(id:number)=>boolean,held=false){
+  const p=this.plan;if(!p)return null;
+  if(held||!validStompPlan(lab,p,alive)||!stompSupport(lab,p.support)||!this.scored&&this.age<STOMP_LIFT+STOMP_STRIKE&&!stompTargetDown(lab,p)){this.cancel();return null;}
+  return p.foot;
+ }
+ drive(lab:RagdollLab,accepted:Part|null,strength:number,alive:(id:number)=>boolean,held=false){
+  this.armed=false;
+  const foot=this.requestedFoot(lab,alive,held),p=this.plan;
+  if(!p||!foot||accepted!==foot){this.cancel();return null;}
+  const cmd=driveStomp(lab,p,this.age,strength,alive);
+  if(!cmd){this.cancel();return null;}
+  this.armed=cmd.active&&!this.scored;
+  this.age+=FIXED_DT;
+  if(this.age>=STOMP_DURATION){this.ended=true;this.cooldown=STOMP_COOLDOWN;}
+  return cmd;
+ }
+ capture(lab:RagdollLab,alive:(id:number)=>boolean){
+  const p=this.plan;if(!p||!this.armed||this.scored||!validStompPlan(lab,p,alive))return [];
+  return Array.from(lab.units[p.victim].values(),part=>({part,speed:stompClosingSpeed(p,part)})).filter(x=>x.speed>=.65);
+ }
+ resolve(lab:RagdollLab,samples:readonly {part:Part;speed:number}[],alive:(id:number)=>boolean){
+  const p=this.plan;if(!p||!this.armed||this.scored||!validStompPlan(lab,p,alive))return null;
+  this.armed=false;
+  let best:StompContact|null=null;
+  for(const sample of samples){const hit=readStompContact(lab,p,sample.part,sample.speed);if(hit&&(!best||hit.impulse>best.impulse))best=hit;}
+  if(best)this.scored=true;
+  return best;
+ }
 }
