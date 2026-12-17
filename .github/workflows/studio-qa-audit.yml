@@ -18,9 +18,9 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 04639941d419682a4bd0e016804351aa875f111f
+          - f0466dcdd4de5b22329699a2be613fd96412b575
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 110
     env:
       AUDIT_SHA: ${{ matrix.candidate }}
       AUDIT_URL: http://127.0.0.1:4173
@@ -50,7 +50,7 @@ jobs:
         run: |
           set -o pipefail
           npm run build 2>&1 | tee audit-results/build.log
-          grep -F "v0.9.30 · Build ${AUDIT_SHA:0:8}" dist/ragdoll.html >/dev/null
+          grep -F "v0.9.31 · Build ${AUDIT_SHA:0:8}" dist/ragdoll.html >/dev/null
       - name: Actual autonomous punch reaction profile
         shell: bash
         run: |
@@ -71,6 +71,21 @@ jobs:
           done
           test "$ready" = 1
           BUILT_AUDIT_URL=http://127.0.0.1:4174 timeout 8m node scripts/browser-bowman-entry-audit.mjs 2>&1 | tee audit-results/bowman-entry.log
+      - name: Mandatory actual Footman placement and duel
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run dev -- --port 4173 --strictPort >audit-results/footman-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for i in {1..60}; do
+            if curl --silent --fail "$AUDIT_URL/ragdoll.html" >/dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          test "$ready" = 1
+          timeout 8m node scripts/browser-footman-audit.mjs 2>&1 | tee audit-results/footman.log
+          timeout 8m node scripts/browser-footman-duel-audit.mjs 2>&1 | tee audit-results/footman-duel.log
       - name: Actual cumulative Chromium audits
         shell: bash
         run: |
