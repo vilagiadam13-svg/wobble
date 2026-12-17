@@ -1,5 +1,6 @@
 import {v,rotate,type V,type RagdollLab} from './ragdoll.ts';
 import {galleryRoute} from './gallery-navigation.ts';
+import {clearSnapshotSegment} from './obstacle-segment-index.ts';
 import {TIMBER,arenaHalf} from './arena-layout.ts';
 import {CROSSINGS,BRIDGE_WIDTH,creekCenter,creekWidthScale} from './timber-terrain.ts';
 export type Obstacle={x:number;z:number;r:number;unit?:number};
@@ -200,6 +201,9 @@ export function routeAround(start:V,goal:V,obstacles:Obstacle[],half=12):V[]{
  }
  return smooth;
 }
+const countSnapshotTests=(n:number)=>{navigationCounters.obstacleTests+=n;};
+// Small snapshots are cheaper to scan directly; use indexing only for dense maps.
+const clearCached=(a:V,b:V,obstacles:Obstacle[])=>obstacles.length<96?clearSegment(a,b,obstacles):clearSnapshotSegment(a,b,obstacles,profileNavigation?countSnapshotTests:undefined);
 export class ArenaNavigation{
  private path:V[]=[];private goal:V|null=null;private refresh=0;private followingGallery=false;
  reset(){this.path=[];this.goal=null;this.refresh=0;this.followingGallery=false;}
@@ -213,10 +217,10 @@ export class ArenaNavigation{
    if(route)goal=route.waypoint;
   }
   const obstacles=navigationObstacles(lab);
-  if(!obstacles.length||clearSegment(start,goal,obstacles)){this.reset();return goal;}
+  if(!obstacles.length||clearCached(start,goal,obstacles)){this.reset();return goal;}
   this.refresh-=dt;
   if(this.refresh<=0||!this.goal||distance(this.goal,goal)>.8){this.path=routeAround(start,goal,obstacles,arenaHalf(lab.arena));this.goal={...goal};this.refresh=.4;}
-  while(this.path.length>1&&distance(start,this.path[0])<.95&&clearSegment(start,this.path[1],obstacles))this.path.shift();
+  while(this.path.length>1&&distance(start,this.path[0])<.95&&clearCached(start,this.path[1],obstacles))this.path.shift();
   if(!this.path.length){
    const inside=obstacles.filter(o=>distance(start,v(o.x,0,o.z))<o.r);
    if(!inside.length)return null;
