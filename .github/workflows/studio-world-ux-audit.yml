@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - c9f98067e6a09b9229ba2441fc9ac5fed693f997
+          - 203f9a6308e93a490f7ad76469d734e83765efe9
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
