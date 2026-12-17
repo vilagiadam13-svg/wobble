@@ -6,6 +6,7 @@ import {ActiveRagdollController} from '../../src/active-ragdoll.ts';
 import {FIXED_DT} from '../../src/clock.ts';
 import {createKnight,RIG} from './knight-geometry.mjs';
 
+async function boot(){
 await RAPIER.init();
 const host=document.querySelector('#viewport'),scene=new THREE.Scene();
 scene.background=new THREE.Color(0xdce5de);
@@ -83,3 +84,6 @@ function frame(now){if(previous===null)previous=now;const elapsed=Math.min(.067,
  if(!manual&&!paused){acc+=elapsed;let n=0;while(acc>=FIXED_DT&&n<8){acc-=FIXED_DT;n++;}if(n)step(n);}render();requestAnimationFrame(frame);
 }
 reset();size();render();window.__knightMotion={state,command,manual(on){manual=on;acc=0;if(on&&!controlLab){controlLab=new RagdollLab();reset();}else if(!on&&controlLab){controlLab.dispose();controlLab=null;reference=null;}},step(n){step(n);render();},cameraView(name){const c=mounts.get('pelvis').position;camera.position.set(c.x+(name==='side'?6:4),3,c.z+(name==='side'?0:6));controls.target.set(c.x,1.15,c.z);controls.update();render();}};requestAnimationFrame(frame);
+
+}
+boot().catch(error=>{document.getElementById('status').textContent='Physics initialization failed: '+error.message;console.error(error);});
