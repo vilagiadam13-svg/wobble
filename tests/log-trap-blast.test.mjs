@@ -134,9 +134,10 @@ for(const kind of ['ordinary','unregistered','held'])test('actual heavy contact 
   console.log('IMPACT_LOG_NEGATIVE',JSON.stringify({kind,impulse:result.hit.impulse}));
  }finally{lab.dispose();}
 });
-test('strong nearby response is coherent for equipped rigs, preserves distant and held rigs, no direct HP or new bodies',()=>{
+for(const applyBlast of [false,true])test(applyBlast?'strong nearby response is coherent for equipped rigs, preserves distant and held rigs, no direct HP or new bodies':'matched armed fixture without blast response (diagnostic control)',()=>{
  const {lab,source,logs}=fixture();try{
   landing(lab,source);
+  if(!applyBlast)lab.destruction.triggerBlast=()=>{};
   const options={tail:0,held:null,beforeResolve:()=>{
    const p=source.body.translation(),spawn=(x,z)=>lab.addDummyAt(v(x,lab.groundHeight(x,z),z),0,42);
    const batId=spawn(p.x+1.6,p.z),fistId=spawn(p.x-1.6,p.z),farId=spawn(p.x+11,p.z),heldId=spawn(p.x,p.z+2);
@@ -148,14 +149,15 @@ test('strong nearby response is coherent for equipped rigs, preserves distant an
    return ()=>{
     const by=id=>refs.flatMap((x,k)=>x.unit===id?[diff(x.body.linvel(),before[k])]:[]);
     const a=by(batId),b=by(fistId),far=by(farId),held=by(heldId);
-    assert.ok([a,b].every(ds=>Math.hypot(ds[0].x,ds[0].z)>=3.5&&ds[0].y>=1.8&&ds.every(d=>norm(d)<=Math.hypot(12,6)+.001&&norm(diff(d,ds[0]))<.002)));
+    if(applyBlast)assert.ok([a,b].every(ds=>Math.hypot(ds[0].x,ds[0].z)>=3.5&&ds[0].y>=1.8&&ds.every(d=>norm(d)<=Math.hypot(12,6)+.001&&norm(diff(d,ds[0]))<.002)));
+    else assert.ok([...a,...b].every(d=>norm(d)<.001),'control has no velocity increment');
     assert.ok(far.every(d=>norm(d)<.001)&&held.every(d=>norm(d)<.001),'distant and grabbed rigs unchanged');
     assert.deepEqual(match.health,health);assert.deepEqual(counts(lab),initial);assert.equal(bat.remaining,charge);assert.ok(bat.joint&&fist.joint);
     return {bat:a[0],fist:b[0],far:far[0],other:held[0],counts:initial};
    };
   }};
   const result=impact(lab,source,[lab.ground,lab.terrain],options);
-  assert.equal(result.hit.events.length,1);assert.ok(norm(result.hit.delta)<.001);
+  assert.equal(result.hit.events.length,applyBlast?1:0);assert.ok(norm(result.hit.delta)<.001);
   console.log('IMPACT_LOG_ARMED',JSON.stringify(result.hit.response));
   // Step actual armed rigs through the physical landing. No scripted HP,
   // instant death, or direct pose writes from the blast itself.
@@ -167,9 +169,9 @@ test('strong nearby response is coherent for equipped rigs, preserves distant an
    if(lab.integrityRepairs!==count)repairs.push({tick:lab.simulationTick,worst,units:lab.units.map((r,i)=>({i,p:r.get('pelvis')?.body.translation(),v:r.get('pelvis')?.body.linvel(),bat:!!lab.weapons.get(i)?.joint,fist:!!lab.fists.get(i)?.joint}))});
   };
   advance(lab,180);
-  console.log('IMPACT_RIG_REPAIR_TRACE',JSON.stringify({maximum,repairs}));
+  console.log('IMPACT_RIG_REPAIR_TRACE',JSON.stringify({applyBlast,maximum,repairs}));
   assert.ok(lab.parts.every(p=>Object.values(p.body.translation()).every(Number.isFinite)));
-  assert.equal(lab.integrityRepairs,before,'blast should not cause emergency rig separation repair');
+  assert.equal(lab.integrityRepairs,before,applyBlast?'blast should not cause emergency rig separation repair':'same unlaunched fixture must not require emergency repair');
   assert.ok(logs.every(p=>lab.props.includes(p)));
  }finally{lab.dispose();}
 });
