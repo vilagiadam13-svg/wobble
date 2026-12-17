@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 27dbe874de26be130bc4519521b7a75a78de5992
+          - 88be55c0f326a93becc95d54bf3a24988ec6989c
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -44,22 +44,18 @@ jobs:
       - name: Install project
         id: install
         run: npm install --no-package-lock --no-audit --no-fund
-      - name: Actual support-gated stomp and contact tests
-        if: matrix.candidate == '27dbe874de26be130bc4519521b7a75a78de5992'
+      - name: Actual Knight loaded gait and guard audit
+        if: matrix.candidate == '88be55c0f326a93becc95d54bf3a24988ec6989c'
         shell: bash
         run: |
           set -o pipefail
-          git show d6e21be8348b91270998642fdd1807a2d0086a27:src/active-ragdoll.ts > src/active-ragdoll-baseline.ts
-          STOMP_BASELINE=1 node --experimental-strip-types --test tests/ground-stomp.test.mjs tests/terrain-foot-contact.test.mjs 2>&1 | tee audit-results/stomp.log
-      - name: Remove temporary comparison source
-        if: always()
-        run: rm -f src/active-ragdoll-baseline.ts
-      - name: Type check stomp
+          node --experimental-strip-types --test tests/knight-combat.test.mjs 2>&1 | tee audit-results/knight.log
+      - name: Type check Knight
         if: always() && steps.install.conclusion == 'success'
         shell: bash
         run: |
           set -o pipefail
-          npx tsc --noEmit 2>&1 | tee audit-results/stomp-types.log
+          npx tsc --noEmit 2>&1 | tee audit-results/knight-types.log
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
