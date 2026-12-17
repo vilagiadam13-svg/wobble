@@ -121,7 +121,7 @@ try{
  assertGraphics(s,false,'100');assertLiveDefaults(s);assert.equal(s.stored,null,'fresh startup must not overwrite storage');
  await assertHidden(mobile);
  await mobile.selectOption('#arena','grid');await live(mobile,'grid');
- await mobile.selectOption('#render-quality','50');await place(mobile,true);
+ await mobile.selectOption('#render-quality','50');await place(mobile,true,-1.7,-1.7);
  await mobile.locator('#viewport canvas').scrollIntoViewIfNeeded();
  s=await state(mobile);assertGraphics(s,false,'50');assert.ok(s.scrollWidth<=s.viewport[0]+1);assert.ok(s.css[0]>s.viewport[0]*.9);
  await mobile.screenshot({path:'audit-results/playable-mobile.png'});
@@ -143,6 +143,9 @@ try{
  const start=await mobile.locator('#viewport canvas').boundingBox();
  const p={x:Math.round(start.x+start.width*.5),y:Math.round(start.y+start.height*.5)};
  const gesture=(type,points=[])=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(p=>({x:p.x,y:p.y,id:p.id??0,radiusX:2,radiusY:2,force:1}))});
+ // Preserve normal-mode live startup evidence above; hold the solver only for exact occupied-anchor input assertions.
+ await mobile.evaluate(()=>window.__playAudit.clock.setPaused(true));
+ await mobile.locator('#add-dummy').tap();await mobile.locator('#viewport canvas').scrollIntoViewIfNeeded();
  const beforeOrbit=(await state(mobile)).count;
  await gesture('touchStart',[p]);await gesture('touchMove',[{x:p.x+36,y:p.y}]);await gesture('touchMove',[{x:p.x+55,y:p.y+8}]);await gesture('touchEnd');
  await twoFrames();
@@ -164,7 +167,7 @@ try{
   const spawn=view.events.place;
   view.events.place=function(point,yaw){trace.spawns.push({point:{x:point.x,y:point.y,z:point.z},count:lab.dummyCount});return spawn.call(this,point,yaw);};
  });
- async function checkPlace(label,expected,input,requiredEvent){
+ async function checkPlace(label,expected,input,requiredEvent,expectedCalls=expected){
   await confirm.scrollIntoViewIfNeeded();await twoFrames();
   const rect=await confirm.boundingBox();assert.ok(rect&&rect.width>30&&rect.height>20);
   const q={x:Math.round(rect.x+rect.width/2),y:Math.round(rect.y+rect.height/2)};
@@ -183,7 +186,7 @@ try{
    const after=(await state(mobile)).count;
    console.log('PLAYABLE_PLACE_TRACE',JSON.stringify({label,expected,before,after,trace}));
    assert.equal(after,before.count+expected,label+' spawn count');
-   assert.equal(trace.calls.length,expected,label+' confirm method count');
+   assert.equal(trace.calls.length,expectedCalls,label+' confirm method count');
    assert.equal(trace.spawns.length,expected,label+' placement callback count');
    if(requiredEvent)assert.ok(trace.events.some(e=>e.name===requiredEvent&&e.trusted),label+' missing trusted '+requiredEvent);
    if(expected&&before.cache)assert.deepEqual(trace.spawns[0].point,before.cache,label+' cached point changed');
@@ -191,13 +194,25 @@ try{
  }
  try{
   await checkPlace('orbit-then-touch',1,q=>mobile.touchscreen.tap(q.x,q.y),'pointerup');
-  await checkPlace('repeat-touch',1,q=>mobile.touchscreen.tap(q.x,q.y),'pointerup');
+  await checkPlace('repeat-touch-blocked',0,q=>mobile.touchscreen.tap(q.x,q.y),'pointerup',1);
   await checkPlace('swipe-on-button',0,async q=>{await gesture('touchStart',[q]);await gesture('touchMove',[{x:q.x,y:q.y-45}]);await gesture('touchMove',[{x:q.x,y:q.y-70}]);await gesture('touchEnd');},'pointerdown');
   await checkPlace('cancel-on-button',0,async q=>{await gesture('touchStart',[q]);await gesture('touchCancel');},'pointerdown');
   await checkPlace('two-finger-button',0,async q=>{await gesture('touchStart',[q]);await gesture('touchStart',[q,{x:q.x+18,y:q.y,id:1}]);await gesture('touchEnd');},'pointerdown');
-  await checkPlace('mouse-after-touch',1,q=>mobile.mouse.click(q.x,q.y),'click');
-  await checkPlace('keyboard-enter',1,async()=>{await confirm.focus();await mobile.keyboard.press('Enter');},'click');
-  await checkPlace('keyboard-space',1,async()=>{await confirm.focus();await mobile.keyboard.press('Space');},'click');
+  // A fresh user-selected anchor for each successful input. Repeated placement at
+  // an occupied exact anchor must not shift the new fighter to a nearby position.
+  async function aimFresh(x,z){
+   await mobile.locator('#add-dummy').tap();await mobile.locator('#viewport canvas').scrollIntoViewIfNeeded();
+   await mobile.evaluate(()=>window.__playAudit.view.resetCamera());
+   await twoFrames();
+   const q=await mobile.evaluate(({x,z})=>{const {view}=window.__playAudit;const r=view.renderer.domElement.getBoundingClientRect();view.camera.updateMatrixWorld(true);const a=view.camera.position.clone().set(x,0,z).project(view.camera);return {x:Math.round(r.left+(a.x+1)*r.width/2),y:Math.round(r.top+(1-a.y)*r.height/2)};},{x,z});
+   const before=(await state(mobile)).count;
+   await gesture('touchStart',[q]);await gesture('touchMove',[{x:q.x+12,y:q.y}]);await gesture('touchEnd');await twoFrames();
+   assert.equal((await state(mobile)).count,before,'aiming orbit does not spawn');
+   const a=await mobile.evaluate(()=>({status:document.getElementById('placement-status').textContent,cache:window.__playAudit.view.touchPlacement}));assert.ok(a.cache&&a.status.startsWith('Ready'),JSON.stringify(a));
+  }
+  await aimFresh(1.7,-1.4);await checkPlace('mouse-after-touch',1,q=>mobile.mouse.click(q.x,q.y),'click');
+  await aimFresh(-1.7,1.4);await checkPlace('keyboard-enter',1,async()=>{await confirm.focus();await mobile.keyboard.press('Enter');},'click');
+  await aimFresh(1.7,1.4);await checkPlace('keyboard-space',1,async()=>{await confirm.focus();await mobile.keyboard.press('Space');},'click');
   console.log('PLAYABLE_MOBILE_EXPLICIT_PLACE_OK',JSON.stringify({before:beforeOrbit,after:(await state(mobile)).count,layout:mobileLayout}));
  }catch(error){console.log('PLAYABLE_EXPLICIT_PLACE_FAILURE',String(error));await mobile.screenshot({path:'audit-results/playable-place-failure.png',fullPage:true});failures.push(error);}
  await cdp.detach();
