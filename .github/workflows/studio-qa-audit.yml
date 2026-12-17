@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - f8b1d553e3a5792b4e59f8f2bd7dc27fc8116452
+          - ca62d3e51e9cec45d09d13b508d3eaacec57afca
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
@@ -42,11 +42,11 @@ jobs:
           node-version: '22'
       - name: Install project
         run: npm install --no-package-lock --no-audit --no-fund
-      - name: Exact armed landing diagnostic
+      - name: Exact blast scale core and build
         shell: bash
         run: |
           set -o pipefail
-          node --experimental-strip-types --test scripts/blast-landing-trace.mjs 2>&1 | tee audit-results/landing-trace.log
+          npm run build 2>&1 | tee audit-results/build.log
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
