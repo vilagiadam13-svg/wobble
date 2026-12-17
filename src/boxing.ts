@@ -176,10 +176,9 @@ export class BoxingMatch{
     if(Math.abs(q.y-p.y)>1.05||d>1.95||dot(dir,facing)<.30){f.phase=guarded?-.12*(i%2):0;f.action='approach';footman.drive(q,strength);continue;}
     f.phase+=FIXED_DT;
     if(f.phase>=(guarded?1.40:1.05)){f.phase=guarded?-.24*((f.serial+i)%2):0;f.serial++;}
-    const variant=f.serial+i,guardAim=guarded?this.lab.get(variant%2===0?'head':'right upper arm',j).body.translation():undefined;
     if(f.phase<0){f.action='guard';footman.drive(q,strength);}
-    else if(f.phase<.27){f.action='windup';footman.drive(q,strength,0,guarded,variant,guardAim);}
-    else if(f.phase<.62){f.action='strike';f.striking=true;footman.drive(q,strength,(f.phase-.27)/.35,guarded,variant,guardAim);}
+    else if(f.phase<.27){f.action='windup';footman.drive(q,strength,0,guarded,f.serial+i);}
+    else if(f.phase<.62){f.action='strike';f.striking=true;footman.drive(q,strength,(f.phase-.27)/.35,guarded,f.serial+i);}
     else{f.action='recover';footman.drive(q,strength);}
     continue;
    }
