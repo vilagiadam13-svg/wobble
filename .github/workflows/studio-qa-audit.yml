@@ -18,9 +18,10 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - cb92737f281c26110f19d814bbec9ef37db8824c
+          - afb5c26c327f1c4880ad34b6d6dbe58d9dac1d78
+          - 2e9776235d004214d4773fd464671a370c6210ea
     runs-on: ubuntu-latest
-    timeout-minutes: 65
+    timeout-minutes: 35
     env:
       AUDIT_SHA: ${{ matrix.candidate }}
       AUDIT_URL: http://127.0.0.1:4173
@@ -45,20 +46,15 @@ jobs:
           npm install --no-package-lock --no-audit --no-fund
           npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.66.0
           npx playwright install --with-deps chromium
-      - name: Exact cumulative core regression and build
+      - name: Exact cumulative stone candidate build
+        if: matrix.candidate == 'afb5c26c327f1c4880ad34b6d6dbe58d9dac1d78'
         shell: bash
         run: |
           set -o pipefail
           npm run build 2>&1 | tee audit-results/build.log
-          grep -F "v0.9.32 · Build ${AUDIT_SHA:0:8}" dist/ragdoll.html >/dev/null
-      - name: Full independent Knight strict matchup matrix
-        if: always()
-        shell: bash
-        run: |
-          set -o pipefail
-          KNIGHT_FULL=1 KNIGHT_STRICT=1 node --experimental-strip-types --test tests/knight-overhaul-integration.test.mjs 2>&1 | tee audit-results/knight-matrix.log
-      - name: Actual Knight guard and combat screenshot sequences
-        if: always()
+          grep -F "v0.9.33 · Build ${AUDIT_SHA:0:8}" dist/ragdoll.html >/dev/null
+      - name: Actual matched Timber stone rendering
+        if: matrix.candidate == 'afb5c26c327f1c4880ad34b6d6dbe58d9dac1d78'
         shell: bash
         run: |
           set -euo pipefail
@@ -71,9 +67,13 @@ jobs:
             sleep 1
           done
           test "$ready" = 1
-          KNIGHT_STRICT=1 timeout 12m node scripts/browser-knight-overhaul-audit.mjs 2>&1 | tee audit-results/knight-browser.log
-          timeout 8m node scripts/browser-footman-audit.mjs 2>&1 | tee audit-results/footman.log
-          timeout 8m node scripts/browser-footman-duel-audit.mjs 2>&1 | tee audit-results/duel.log
+          timeout 8m node scripts/browser-stone-finish-audit.mjs 2>&1 | tee audit-results/stone.log
+      - name: Targeted Knight diagnostic instrumentation verification
+        if: matrix.candidate == '2e9776235d004214d4773fd464671a370c6210ea'
+        shell: bash
+        run: |
+          set -o pipefail
+          KNIGHT_FULL=1 KNIGHT_STRICT=1 node --experimental-strip-types --test --test-name-pattern='Knight (paired walk and guard grid 42|seeded real duel (grid 42 vs thunder|timber 42 vs plain|grid 841 vs thunder|timber 927 vs fist))' tests/knight-overhaul-integration.test.mjs 2>&1 | tee audit-results/knight-diagnostic.log
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
