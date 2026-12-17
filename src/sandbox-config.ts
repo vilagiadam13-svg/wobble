@@ -15,6 +15,13 @@ export function modePreferences(input:unknown,debug:boolean):SandboxConfig{
 export function mergeModePreferences(previous:unknown,current:unknown,debug:boolean):SandboxConfig{
  return {...normalizeConfig(previous),...modePreferences(current,debug)};
 }
+// Corrupt local records are not imports: keep defaults and allow the next
+// intentional save to repair the record. Valid v1 preferences are retained.
+export function parseStoredConfig(raw:string|null):{settings:SandboxConfig;recovered:boolean}{
+ if(raw===null)return {settings:{},recovered:false};
+ try{return {settings:normalizeConfig(JSON.parse(raw)),recovered:false};}
+ catch{return {settings:{},recovered:true};}
+}
 const ranges:Record<string,[number,number]>={seed:[0,4294967295],gravity:[0,20],solver:[1,12],'muscle-strength':[.25,2]};
 export function normalizeConfig(input:unknown):SandboxConfig{
  if(!input||typeof input!=='object'||Array.isArray(input))throw new Error('Invalid settings object');
