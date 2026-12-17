@@ -1,8 +1,8 @@
 # Current checkpoint — start here
 
-Version: 0.9.15
-State: Timber physical foundation — elevation routing checkpoint verified; reference reconstruction not yet complete
-Updated: 2026-12-16
+Version: 0.9.16
+State: Director playtest snapshot — reviewed gate, equipment viewers and optional render quality; UI redesign pending
+Updated: 2026-12-17
 
 ## Branch and deployment
 - Integration base: `develop` (created from the last verified review commit). New tasks branch from its latest head. Consult Git for the actual head.
