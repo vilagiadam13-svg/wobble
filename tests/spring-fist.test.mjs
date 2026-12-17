@@ -68,3 +68,77 @@ test('Thunder Wobbler automatically raises its weapon against an aimed incoming 
  assert.equal(m.goal(1),null);assert.ok(bat.charged,'guard does not spend the electric charge');
  }finally{l.dispose();}
 });
+
+test('simultaneous real glove and bat contacts suppress special scoring with physical capture enabled',()=>{
+ // This is a deliberately isolated one-tick solver fixture, not an AI
+ // playtest. Keep actual weapon/torso shapes and equipped weapon identities;
+ // disable other rig colliders and constraints so they cannot score damage.
+ // Run both the generic physical-only path and a real-contact AI candidate.
+ function scenario(parry,aiCandidate){
+  const l=new RagdollLab();try{
+   l.reset('standing',42);l.addDummy('standing',false,43);l.addDummy('standing',false,44);
+   l.setGravity(0);
+   const m=new BoxingMatch(l,true),w=m.equipFist(0),bat=m.equipThunder(1);
+   const torso=l.get('torso',1),identity={x:0,y:0,z:0,w:1};
+   for(const p of l.parts){p.collider.setEnabled(p===torso);p.body.setLinvel(v(0,0,0),true);p.body.setAngvel(v(0,0,0),true);}
+   for(const c of l.joints)l.world.removeImpulseJoint(c.joint,true);
+   l.world.removeImpulseJoint(w.rail,true);
+   w.housingCollider.setEnabled(false);bat.handleCollider.setEnabled(false);
+   torso.body.setRotation(identity,true);
+   torso.body.setTranslation(v(3,4,.29),true);
+   // Put a live secondary within splash range; its colliders stay isolated.
+   l.get('pelvis',2).body.setTranslation(v(3.9,4,.29),true);
+   bat.body.setBodyType(RAPIER.RigidBodyType.Fixed,true);
+   bat.body.setRotation(identity,true);
+   bat.body.setTranslation(v(parry?3.23:5.23,3.18,0),true);
+   bat.hand.body.setTranslation(bat.body.translation(),true);
+   assert.ok(w.fire(v(0,0,1)));w.wasOutgoing=true;
+   w.glove.setTranslation(v(3,4,0),true);w.glove.setLinvel(v(10,0,16),true);w.glove.setAngvel(v(0,0,0),true);
+   l.world.propagateModifiedBodyPositionsToColliders();
+   m.manualStep();
+   if(aiCandidate){
+    // Construct the same candidate shape as fireFist, from actual motion,
+    // with the solver (not this queue entry) establishing the hit.
+    const motion=w.contactMotion(torso);
+    assert.ok(motion.distance<1.05&&motion.speed>3.2);
+    m.pending=[{attacker:0,victim:1,hand:w.hand,part:torso,speed:motion.speed,direction:motion.direction,fist:w}];
+   }
+   m.capturePhysics(true);
+   l.world.step();
+   const impulse=collider=>{let sum=0;l.world.contactPair(w.collider,collider,man=>{for(let k=0;k<man.numContacts();k++)sum+=Math.max(0,man.contactImpulse(k));});return sum;};
+   const batImpulse=impulse(bat.collider),bodyImpulse=impulse(torso.collider);
+   // read() observes actual manifolds and pre-solver velocities; it doesn't
+   // consume cooldowns or award damage. Require ordinary scoring potential
+   // in BOTH cases so an absent body impact cannot falsely pass the parry.
+   const impacts=m.physical.read(l),bodyImpact=impacts.find(h=>h.part===torso&&h.fist===w);
+   const solverVelocity=torso.body.linvel(),solverSecondary=l.get('pelvis',2).body.linvel();
+   console.log('PARRY_DUAL_CONTACT_INPUT',JSON.stringify({seed:42,parry,aiCandidate,batImpulse,bodyImpulse,impacts:impacts.map(h=>({unit:h.part.unit,zone:h.part.def.name,key:h.key,impulse:h.impulse,speed:h.speed,damage:h.damage}))}));
+   assert.ok(bodyImpulse>2,'fixture must produce real glove/torso contact');
+   assert.ok(bodyImpact?.damage>0,'fixture must establish positive ordinary damage from captured actual contact');
+   assert.ok(parry?batImpulse>=.12:batImpulse===0,'fixture must establish the intended actual bat contact');
+   assert.ok(impacts.every(h=>h.part===torso&&h.fist===w),'no unrelated damage sources in isolated fixture');
+   m.afterStep();
+   const result={parry,aiCandidate,batImpulse,bodyImpulse,ordinaryPotential:bodyImpact.damage,health:m.health,hits:m.hits,physicalHits:m.physicalHits,fistHits:m.fistHits,splashHits:m.splashHits,parries:m.parries,stun:m.fighters[1].stun,lastDamage:m.lastDamage,solverVelocity,scoredVelocity:torso.body.linvel()};
+   console.log('PARRY_DUAL_CONTACT_RESULT',JSON.stringify(result));
+   assert.equal(m.health[0],100);assert.equal(m.electricHits,0);
+   if(parry){
+    assert.equal(m.parries,1);assert.equal(w.parried,1);assert.equal(w.hit,true);
+    assert.equal(m.fistHits,0);assert.equal(w.hits,0);assert.equal(m.splashHits,0);
+    assert.equal(m.fighters[1].stun,0);assert.equal(m.health[2],100);
+    assert.deepEqual(torso.body.linvel(),solverVelocity,'no special launch after parry');
+    assert.deepEqual(l.get('pelvis',2).body.linvel(),solverSecondary);
+    // Ordinary impact HP policy is intentionally not decided by this test.
+    // If scored, it must be exactly one ordinary physical event.
+    assert.ok(m.hits<=1);assert.equal(m.hits,m.physicalHits);
+    assert.equal(m.health[1],m.hits?100-m.lastDamage:100);
+   }else{
+    assert.equal(m.parries,0);assert.equal(m.fistHits,1);assert.equal(w.hits,1);
+    assert.equal(m.hits,1,'AI + generic contact must not score the primary twice');
+    assert.equal(m.splashHits,1);assert.ok(m.health[1]<100&&m.health[2]<100);
+    assert.ok(m.fighters[1].stun>0);
+   }
+   return result;
+  }finally{l.dispose();}
+ }
+ for(const aiCandidate of [false,true]){scenario(false,aiCandidate);scenario(true,aiCandidate);}
+});
