@@ -11,12 +11,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - candidate: 7edae85d9429fe386fc3b45b55d28e949ab6e163
+          - candidate: 91cdc702598156f0218d367065ecf8d89b3df4b9
             scope: cursor
-          - candidate: 04ffc6b0e4228f1b9e720adb3a506d1fdab5a3b4
-            scope: stair
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 30
     env:
       AUDIT_SHA: ${{ matrix.candidate }}
       AUDIT_URL: http://127.0.0.1:4173
@@ -48,11 +46,20 @@ jobs:
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           for i in {1..60}; do if curl --silent --fail "$AUDIT_URL/ragdoll.html" >/dev/null; then break; fi; sleep 1; done
+          mkdir -p audit-results
+          set +e
           timeout 5m node scripts/browser-exact-cursor-placement-audit.mjs
+          cursor=$?
+          timeout 10m node scripts/browser-playable-ui-audit.mjs
+          mobile=$?
+          echo "cursor=$cursor mobile=$mobile"
+          test "$cursor" = 0 && test "$mobile" = 0
       - uses: actions/upload-artifact@v4
         if: always() && matrix.scope == 'cursor'
         with:
           name: cursor-targeted-evidence
-          path: /tmp/exact-cursor-roof.png
+          path: |
+            /tmp/exact-cursor-roof.png
+            audit-results/*.png
           if-no-files-found: warn
           retention-days: 7
