@@ -29,7 +29,7 @@ test('low-poly props are distinct closed-looking coloured meshes within collider
  }
  assert.equal(new Set(geometries).size,3);
 });
-test('holding a loose or previously attached bat by the handle damps spin and follows the mouse',()=>{
+test('holding a loose or previously attached bat pivots freely until explicit rotation locks it',()=>{
  for(const dropped of [false,true]){
   const l=new RagdollLab();try{
    l.reset('standing');const m=new BoxingMatch(l,true);
@@ -38,17 +38,19 @@ test('holding a loose or previously attached bat by the handle damps spin and fo
    w.body.setLinvel(v(0,0,0),true);w.body.setAngvel(v(0,35,0),true);
    const pose={p:w.body.translation(),q:w.body.rotation()},part={unit:w.owner,body:w.body,collider:w.handleCollider,def:{name:'Thunder Bat',form:'capsule',size:v(.18,1.37,.18)},current:pose,previous:pose};
    const g=new MouseGrab(),local=v(.025,-.10,0);g.begin(part,localToWorld(part,local));
-   let peak=0;for(let i=0;i<180;i++){
+   let peak=0,tilt=0;for(let i=0;i<180;i++){
     const t=i/60;g.move(v(3+Math.sin(t*5)*.8,3+Math.sin(t*2)*.3,Math.cos(t*4)*.5));g.step();l.step();
-    if(i>10)peak=Math.max(peak,length(w.body.angvel()));
+    if(i>10){peak=Math.max(peak,length(w.body.angvel()));tilt=Math.max(tilt,Math.hypot(w.axis.x,w.axis.z));}
    }
+   assert.ok(tilt>.35,'default handle grab must allow physical swinging');
+   const orientation=w.body.rotation(),axis=v(0,0,1);g.rotateHeld(axis,Math.PI/3);
    const target=v(4,3,0);g.move(target);
    for(let i=0;i<90;i++){g.step();l.step();}
    const error=length(sub(localToWorld(part,local),target));
    console.log('HANDLE_GRAB',JSON.stringify({dropped,peak,error,spin:length(w.body.angvel())}));
-   assert.ok(peak<12,'no helicopter spin after settling');
+   assert.ok(Number.isFinite(peak)&&peak<180,'free rotation remains bounded');
    assert.ok(error<.22);assert.ok(length(w.body.angvel())<.7);
-   assert.ok(w.axis.y>.95);g.release();
+   assert.ok(Math.abs(w.body.rotation().w*orientation.w+w.body.rotation().x*orientation.x+w.body.rotation().y*orientation.y+w.body.rotation().z*orientation.z)<.99,'explicit rotate must change orientation');g.release();
   }finally{l.dispose();}
  }
 });
