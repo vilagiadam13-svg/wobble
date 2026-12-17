@@ -32,8 +32,23 @@ try{
    await page.evaluate(()=>window.__knightAudit.clock.setPaused(true));
   }
   async function capture(label,side){
-   await page.evaluate(side=>{const a=window.__knightAudit,p=a.lab.get('pelvis',0).body.translation(),g=a.view.controls.target;g.set(p.x,p.y+.25,p.z);a.view.camera.position.set(p.x+(side?5:0),p.y+1,p.z+(side?0:5));a.view.controls.update();a.lab.collapse();a.view.sync(a.lab,1,null);a.view.render(performance.now());},side);
-   await page.locator('#viewport canvas').screenshot({path:'audit-results/knight-'+arena+'-'+label+'.png'});
+   // Read the actual WebGL frame synchronously after production render.
+   // Avoid Playwright locator's unrelated two-animation-frame layout
+   // stability wait, which timed out on the software-rendered Timber scene.
+   const shot=await page.evaluate(side=>{
+    const a=window.__knightAudit,p=a.lab.get('pelvis',0).body.translation(),g=a.view.controls.target;
+    g.set(p.x,p.y+.25,p.z);a.view.camera.position.set(p.x+(side?5:0),p.y+1,p.z+(side?0:5));a.view.controls.update();
+    a.lab.collapse();a.view.sync(a.lab,1,null);a.view.render(performance.now());
+    const canvas=a.view.renderer.domElement,gl=a.view.renderer.getContext(),pixel=new Uint8Array(4),colors=new Set();
+    for(let y=1;y<=5;y++)for(let x=1;x<=7;x++){gl.readPixels(Math.floor(canvas.width*x/8),Math.floor(canvas.height*y/6),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);colors.add(Array.from(pixel).join(','));}
+    return {png:canvas.toDataURL('image/png'),width:canvas.width,height:canvas.height,colors:colors.size};
+   },side);
+   assert.ok(shot.width>100&&shot.height>100&&shot.colors>2,'actual rendered frame must contain scene pixels');
+   assert.ok(shot.png.startsWith('data:image/png;base64,'));
+   const png=Buffer.from(shot.png.slice('data:image/png;base64,'.length),'base64');
+   assert.ok(png.length>1000&&png.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
+   await writeFile('audit-results/knight-'+arena+'-'+label+'.png',png);
+   console.log('KNIGHT_FRAME',JSON.stringify({arena,label,width:shot.width,height:shot.height,colors:shot.colors,bytes:png.length}));
   }
   async function sample(n){
    return await page.evaluate(n=>{const a=window.__knightAudit,m=a.match(),w=a.lab.footmanWeapons.get(0),frames=[];
