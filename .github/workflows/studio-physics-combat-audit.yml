@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 5087dbd13120c99d9c9e8377ebb38b4bf70b6525
+          - 55986b184ba86bced9eb5a0c803626fd837eb0a9
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -44,12 +44,12 @@ jobs:
       - name: Install project
         id: install
         run: npm install --no-package-lock --no-audit --no-fund
-      - name: Actual Knight loaded gait and guard audit
-        if: matrix.candidate == '5087dbd13120c99d9c9e8377ebb38b4bf70b6525'
+      - name: Actual Knight health lifecycle audit
+        if: matrix.candidate == '55986b184ba86bced9eb5a0c803626fd837eb0a9'
         shell: bash
         run: |
           set -o pipefail
-          node --experimental-strip-types --test tests/knight-combat.test.mjs tests/footman-weapons.test.mjs tests/footman-combat-integration.test.mjs 2>&1 | tee audit-results/knight.log
+          node --experimental-strip-types --test tests/knight-health.test.mjs tests/physical-contacts.test.mjs 2>&1 | tee audit-results/knight-health.log
       - name: Full core regression and production build
         if: always() && steps.install.conclusion == 'success'
         shell: bash
