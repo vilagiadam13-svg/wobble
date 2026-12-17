@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wobble | Equipment workshop</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e8e5dd;color:#263332;font:15px system-ui,sans-serif}
+header{padding:18px 24px;border-bottom:1px solid #c7cbc0;display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}
+h1{font-size:21px;margin:0}small{color:#596861}.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 24px}
+button{border:1px solid #aeb8ac;background:#faf9f2;color:#263332;padding:7px 12px;border-radius:4px;cursor:pointer}
+button[aria-pressed=true]{background:#354a45;color:white}#viewport{height:min(68vh,660px);min-height:320px;position:relative;background:#dce1d7}
+canvas{display:block;width:100%;height:100%}.caption{padding:12px 24px;display:flex;justify-content:center;gap:64px;flex-wrap:wrap}
+.caption b{display:block}.note{font-size:12px;color:#596861;padding:0 24px 16px}
+</style></head>
+<body><header><h1>Wobble / Equipment workshop</h1><small>01 — geometry prototype, not playable equipment</small></header>
+<div class="controls"><button id="front" aria-pressed="false">Front</button><button id="side" aria-pressed="false">Side</button><button id="three-quarter" aria-pressed="true">Three-quarter</button><button id="team" aria-pressed="false">Blue accent</button><button id="damage" aria-pressed="false">Damaged helmet</button></div>
+<div id="viewport"></div><div class="caption"><div><b>Footman sword</b><span id="sword-stats"></span></div><div><b>Open-face helmet</b><span id="helmet-stats"></span></div></div>
+<p class="note">Meters at rig scale. Skin-colored references: 0.18 m hand and 0.50 m head. No physics or armor scoring is implemented here.</p>
+<script type="module">
+import * as THREE from 'three';
+import {makeSword,makeHelmet,modelStats} from './models.mjs';
+const host=document.querySelector('#viewport'),scene=new THREE.Scene();scene.background=new THREE.Color(0xdce1d7);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;host.append(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xfff8eb,0x75837d,2.1));const sun=new THREE.DirectionalLight(0xfff3d9,2.2);sun.position.set(3,5,4);scene.add(sun);
+const fill=new THREE.DirectionalLight(0xc5ddf6,1.2);fill.position.set(-4,2,-3);scene.add(fill);
+const camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,30);
+const stages=new THREE.Group();scene.add(stages);
+const skin=new THREE.MeshStandardMaterial({color:0xe8b577,roughness:.88,flatShading:true});
+const hand=new THREE.Mesh(new THREE.IcosahedronGeometry(.09,1),skin);hand.position.set(-.42,.25,.20);stages.add(hand);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.25,16,10),skin);head.position.set(.58,.65,0);stages.add(head);
+const white=new THREE.MeshStandardMaterial({color:0xfff9ef}),pupil=new THREE.MeshStandardMaterial({color:0x273b3b});
+for(const x of [-.084,.084]){
+ const e=new THREE.Mesh(new THREE.SphereGeometry(.047,10,6),white);e.position.set(.58+x,.657,.232);e.scale.set(1,1,.6);stages.add(e);
+ const p=new THREE.Mesh(new THREE.SphereGeometry(.023,8,6),pupil);p.position.set(.58+x,.657,.259);p.scale.z=.35;stages.add(p);
+}
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0xc2cec0,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.05;scene.add(floor);
+let sword,helmet,blue=false,damaged=false,view='three-quarter';
+function dispose(root){if(!root)return;stages.remove(root);root.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});}
+function refresh(){
+ dispose(sword);dispose(helmet);
+ const color=blue?0x456f9c:0xa84339;sword=makeSword(color);helmet=makeHelmet(color,damaged);
+ sword.position.set(-.68,.25,0);helmet.position.set(.58,.65,0);stages.add(sword,helmet);
+ for(const [id,m] of [['sword-stats',sword],['helmet-stats',helmet]]){const s=modelStats(m);document.getElementById(id).textContent=s.triangles+' triangles · '+s.size.map(x=>x.toFixed(2)).join(' × ')+' m';}
+ render();
+}
+function render(){
+ const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1),a=w/h,scale=Math.max(.85,1.40/a);
+ renderer.setSize(w,h,false);camera.left=-scale*a;camera.right=scale*a;camera.top=scale;camera.bottom=-scale;camera.updateProjectionMatrix();
+ const positions={front:[0,.69,5],side:[5,.69,0], 'three-quarter':[2.7,1.9,5]};
+ // View each item from the same angle without hiding it behind the other.
+ const angle={front:0,side:-Math.PI/2,'three-quarter':-.45}[view];
+ for(const m of [sword,helmet])if(m)m.rotation.y=angle;
+ head.rotation.y=angle;
+ // Head eyes follow helmet rotation rather than staying in world space.
+ for(const m of stages.children){if(m===head||m===hand||m===sword||m===helmet)continue;}
+ // Keep the reference face aligned by rotating its offsets from the head.
+ const eyes=stages.children.filter(o=>o.material===white||o.material===pupil);
+ eyes.forEach((m,i)=>{const x=i<2?-.084:.084,z=i%2===0?.232:.259;m.position.set(.58+x*Math.cos(angle)+z*Math.sin(angle),.657,-x*Math.sin(angle)+z*Math.cos(angle));m.rotation.y=angle;});
+ // Fixed camera preserves side-by-side separation; per-item turntable provides exact side view.
+ camera.position.set(0,view==='three-quarter'?1.8:.69,5);camera.lookAt(0,.65,0);
+ renderer.render(scene,camera);
+}
+function setView(v){view=v;for(const k of ['front','side','three-quarter'])document.getElementById(k).setAttribute('aria-pressed',String(k===v));render();}
+for(const k of ['front','side','three-quarter'])document.getElementById(k).onclick=()=>setView(k);
+document.getElementById('team').onclick=e=>{blue=!blue;e.currentTarget.setAttribute('aria-pressed',String(blue));e.currentTarget.textContent=blue?'Red accent':'Blue accent';refresh();};
+document.getElementById('damage').onclick=e=>{damaged=!damaged;e.currentTarget.setAttribute('aria-pressed',String(damaged));refresh();};
+window.addEventListener('resize',render);
+window.__equipment={stats:()=>{const s=makeSword(),h=makeHelmet(),d=makeHelmet(0xa84339,true);const stats={sword:modelStats(s),helmet:modelStats(h),damaged:modelStats(d)};
+ const ray=new THREE.Raycaster(new THREE.Vector3(0,0,1),new THREE.Vector3(0,0,-1),0,1);
+ stats.faceOpen=ray.intersectObject(h,true).length===0;
+ ray.set(new THREE.Vector3(0,1,0),new THREE.Vector3(0,-1,0));stats.crownCovered=ray.intersectObject(h,true).length>0;
+ for(const m of [s,h,d])m.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});
+ return stats;},setView,render};
+refresh();
+</script></body></html>
