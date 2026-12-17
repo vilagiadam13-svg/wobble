@@ -17,7 +17,7 @@ const ground=new THREE.Mesh(new THREE.PlaneGeometry(24,24),new THREE.MeshStandar
 const grid=new THREE.GridHelper(24,24,0x8c9f94,0xb7c5b9);grid.position.y=.001;scene.add(grid);
 const camera=new THREE.PerspectiveCamera(36,1,.05,60);camera.position.set(4,3,6);
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.15,0);controls.enablePan=false;controls.minDistance=2;controls.maxDistance=14;controls.update();
-const lab=new RagdollLab(),controlLab=new RagdollLab(),root=new THREE.Group(),mounts=new Map(),meshes=new Map();
+const lab=new RagdollLab(),root=new THREE.Group(),mounts=new Map(),meshes=new Map();
 scene.add(root);
 const data=createKnight('blue'),nominal=new Map(RIG.map(([name,,,size])=>[name,size]));
 const swordBind=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),-1.35).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),.62)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),1));
@@ -30,10 +30,10 @@ for(const piece of data.pieces){
  m.name=piece.id;mounts.get(piece.part).add(m);meshes.set(piece.id,m);
  if(piece.id==='footman-sword')m.quaternion.copy(swordBind);if(piece.id==='heraldic-shield')m.quaternion.copy(shieldBind);
 }
-let actor,reference,goal=null,armed=true,armored=true,paused=false,manual=false,previous=null,acc=0,mode='idle',lastCenter=new THREE.Vector3(),follow=true;
+let actor,reference,controlLab=null,goal=null,armed=true,armored=true,paused=false,manual=false,previous=null,acc=0,mode='idle',lastCenter=new THREE.Vector3(),follow=true;
 function reset(pose='standing'){
- lab.reset(pose,42,false,'grid');controlLab.reset(pose,42,false,'grid');
- actor=new ActiveRagdollController(lab,0);reference=new ActiveRagdollController(controlLab,0);goal=null;mode=pose==='side'?'recover':'idle';acc=0;previous=null;
+ lab.reset(pose,42,false,'grid');
+ actor=new ActiveRagdollController(lab,0);if(controlLab){controlLab.reset(pose,42,false,'grid');reference=new ActiveRagdollController(controlLab,0);}goal=null;mode=pose==='side'?'recover':'idle';acc=0;previous=null;
  sync(false);lastCenter.copy(mounts.get('pelvis').position);camera.position.set(lastCenter.x+4,3,lastCenter.z+6);controls.target.set(lastCenter.x,1.15,lastCenter.z);controls.update();
 }
 function sync(track=true){
@@ -55,22 +55,22 @@ function command(action){
  }else if(action==='fall'){
   // Fixture disturbance is applied identically to both actual rigs. No
   // armor bodies, collision changes or animated teleport are introduced.
-  for(const world of [lab,controlLab])for(const part of world.units[0].values()){const vel=part.body.linvel();part.body.setLinvel(v(vel.x+3.1,vel.y,vel.z+.65),true);}
+  for(const world of [lab,controlLab].filter(Boolean))for(const part of world.units[0].values()){const vel=part.body.linvel();part.body.setLinvel(v(vel.x+3.1,vel.y,vel.z+.65),true);}
   goal=null;mode='fall';
  }else if(action==='idle'){goal=null;mode='idle';}
 }
-function step(n=1){for(let i=0;i<n;i++){actor.step({goal,idle:true});reference.step({goal,idle:true});lab.step();controlLab.step();}sync();}
+function step(n=1){for(let i=0;i<n;i++){actor.step({goal,idle:true});lab.step();if(controlLab){reference.step({goal,idle:true});controlLab.step();}}sync();}
 function state(){
  let positionError=0,rotationError=0,attachmentError=0,finite=true,bodies=0,colliders=0,refBodies=0,refColliders=0;
  for(const [name,g] of mounts){
-  const p=lab.get(name,0).body.translation(),q=lab.get(name,0).body.rotation(),a=controlLab.get(name,0).body.translation(),b=controlLab.get(name,0).body.rotation();
+  const p=lab.get(name,0).body.translation(),q=lab.get(name,0).body.rotation(),a=controlLab?.get(name,0).body.translation()??p,b=controlLab?.get(name,0).body.rotation()??q;
   positionError=Math.max(positionError,Math.hypot(p.x-a.x,p.y-a.y,p.z-a.z));rotationError=Math.max(rotationError,1-Math.min(1,Math.abs(q.x*b.x+q.y*b.y+q.z*b.z+q.w*b.w)));
   attachmentError=Math.max(attachmentError,g.position.distanceTo(new THREE.Vector3(p.x,p.y,p.z)),g.quaternion.angleTo(new THREE.Quaternion(q.x,q.y,q.z,q.w).normalize()));
   finite=finite&&g.matrixWorld.elements.every(Number.isFinite);
  }
- lab.world.forEachRigidBody(()=>bodies++);lab.world.forEachCollider(()=>colliders++);controlLab.world.forEachRigidBody(()=>refBodies++);controlLab.world.forEachCollider(()=>refColliders++);
+ lab.world.forEachRigidBody(()=>bodies++);lab.world.forEachCollider(()=>colliders++);controlLab?.world.forEachRigidBody(()=>refBodies++);controlLab?.world.forEachCollider(()=>refColliders++);
  const pelvis=lab.get('pelvis',0).body.translation(),visible=data.pieces.filter(p=>meshes.get(p.id).visible);
- return {tick:lab.simulationTick,mode,state:actor.state,pelvis:{...pelvis},finite,positionError,rotationError,attachmentError,bodies,colliders,refBodies,refColliders,joints:lab.joints.length,refJoints:controlLab.joints.length,repairs:lab.integrityRepairs,refRepairs:controlLab.integrityRepairs,triangles:visible.reduce((n,p)=>n+p.faces.length,0),drawMeshes:visible.length,armorPieces:visible.filter(p=>p.kind==='armor').length,swordBindError:meshes.get('footman-sword').quaternion.angleTo(swordBind),shieldBindError:meshes.get('heraldic-shield').quaternion.angleTo(shieldBind)};
+ return {tick:lab.simulationTick,mode,state:actor.state,pelvis:{...pelvis},finite,positionError,rotationError,attachmentError,bodies,colliders,refBodies,refColliders,joints:lab.joints.length,refJoints:controlLab?.joints.length??null,repairs:lab.integrityRepairs,refRepairs:controlLab?.integrityRepairs??null,referenceActive:!!controlLab,triangles:visible.reduce((n,p)=>n+p.faces.length,0),drawMeshes:visible.length,armorPieces:visible.filter(p=>p.kind==='armor').length,swordBindError:meshes.get('footman-sword').quaternion.angleTo(swordBind),shieldBindError:meshes.get('heraldic-shield').quaternion.angleTo(shieldBind)};
 }
 function size(){const w=host.clientWidth,h=host.clientHeight;renderer.setSize(Math.max(1,w),Math.max(1,h),false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();}
 new ResizeObserver(size).observe(host);
@@ -82,4 +82,4 @@ function render(){controls.update();renderer.render(scene,camera);const p=lab.ge
 function frame(now){if(previous===null)previous=now;const elapsed=Math.min(.067,(now-previous)/1000);previous=now;
  if(!manual&&!paused){acc+=elapsed;let n=0;while(acc>=FIXED_DT&&n<8){acc-=FIXED_DT;n++;}if(n)step(n);}render();requestAnimationFrame(frame);
 }
-reset();size();render();window.__knightMotion={state,command,manual(on){manual=on;acc=0;},step(n){step(n);render();},cameraView(name){const c=mounts.get('pelvis').position;camera.position.set(c.x+(name==='side'?6:4),3,c.z+(name==='side'?0:6));controls.target.set(c.x,1.15,c.z);controls.update();render();}};requestAnimationFrame(frame);
+reset();size();render();window.__knightMotion={state,command,manual(on){manual=on;acc=0;if(on&&!controlLab){controlLab=new RagdollLab();reset();}else if(!on&&controlLab){controlLab.dispose();controlLab=null;reference=null;}},step(n){step(n);render();},cameraView(name){const c=mounts.get('pelvis').position;camera.position.set(c.x+(name==='side'?6:4),3,c.z+(name==='side'?0:6));controls.target.set(c.x,1.15,c.z);controls.update();render();}};requestAnimationFrame(frame);
