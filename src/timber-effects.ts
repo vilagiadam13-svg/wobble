@@ -21,7 +21,7 @@ export class TimberEffects{
  get activeCount(){return this.puffs.length+this.chips.length+this.blast.activeCount;}
  emit(event:TimberEffect|TrapBlastEffect,camera:THREE.Vector3){
   if(event.kind==='blast'){
-   if(!this.blast.emit(event))return;
+   if(!this.blast.emit({kind:'blast',point:event.point,strength:event.strength,velocity:event.velocity}))return;
    if(this.blast.group.parent!==this.group)this.group.add(this.blast.group);
    const p=event.point,distance=Math.hypot(camera.x-p.x,camera.y-p.y,camera.z-p.z);
    if(Number.isFinite(distance))this.shake=Math.min(.12,Math.max(this.shake,.16*Math.min(1,event.strength)/(1+distance*.14)));
