@@ -33,7 +33,7 @@ async function run(arena,count){
    assert.ok(source.includes(anchor));
    await route.fulfill({response,body:source.replace(anchor,'window.__qualityPerf={view,lab,clock,controllers,match:()=>match,Controller:ActiveRagdollController,reset,frames,renderCosts}; '+anchor)});
   });
-  await page.goto(new URL('/ragdoll.html',base).href,{waitUntil:'networkidle'});
+  await page.goto(new URL('/ragdoll.html?debug=1',base).href,{waitUntil:'networkidle'});
   await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
   await page.selectOption('#render-quality','100');
   await page.evaluate(({arena,count,seed})=>{
