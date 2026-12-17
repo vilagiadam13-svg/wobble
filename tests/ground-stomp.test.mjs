@@ -4,7 +4,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,v,add,sub,rotate,mulQ} from '../src/ragdoll.ts';
 import {ActiveRagdollController} from '../src/active-ragdoll.ts';
 import {FIXED_DT} from '../src/clock.ts';
-import {planStomp,stompCommand,driveStomp,stompClosingSpeed,readStompContact,stompSupport,STOMP_LIFT,STOMP_STRIKE,STOMP_DURATION} from '../src/ground-stomp.ts';
+import {planStomp,stompCommand,driveStomp,stompClosingSpeed,readStompContact,stompSupport,STOMP_LIFT,STOMP_STRIKE,STOMP_DURATION,STOMP_COOLDOWN,GroundStompMove,validStompPlan} from '../src/ground-stomp.ts';
 await RAPIER.init();
 const length=p=>Math.hypot(p.x,p.y,p.z);
 function fixture(){
@@ -101,4 +101,49 @@ test('default controller has exact trajectory parity with pre-stomp controller',
   }finally{old.dispose();next.dispose();}
  }
  console.log('STOMP_DEFAULT_PARITY 960 exact ticks / all rig body positions, rotations, velocities');
+});
+
+test('stomp move scores once across real solver ticks and returns to stance before cooldown expires',()=>{
+ const {lab,a,b,c,alive}=fixture();try{
+  const move=new GroundStompMove();assert.ok(move.start(lab,a,b,alive));assert.equal(move.start(lab,a,b,alive),false);
+  let observations=0,scored=0,commands=0,peakImpulse=0;
+  for(let k=0;k<Math.ceil(STOMP_DURATION/FIXED_DT)+1;k++){
+   move.advance();const foot=move.requestedFoot(lab,alive);if(!foot)break;
+   c.step({idle:false,combatFoot:foot});
+   const cmd=move.drive(lab,c.drivenCombatFoot,1,alive);if(!cmd)break;
+   commands++;const samples=move.capture(lab,alive);observations+=samples.length;lab.step();
+   const hit=move.resolve(lab,samples,alive);
+   if(hit){scored++;peakImpulse=Math.max(peakImpulse,hit.impulse);assert.equal(move.resolve(lab,samples,alive),null);}
+  }
+  assert.equal(scored,1);assert.ok(commands>=Math.floor(STOMP_DURATION/FIXED_DT));assert.ok(move.remainingCooldown>0);
+  assert.equal(move.start(lab,a,b,alive),false);
+  for(let k=0;k<Math.ceil(STOMP_COOLDOWN/FIXED_DT)+2;k++){move.advance();c.step({idle:false});lab.step();}
+  assert.equal(move.active,false);assert.equal(move.remainingCooldown,0);assert.equal(c.state,'balancing');assert.equal(c.supportCount,2);assert.equal(lab.integrityRepairs,0);
+  console.log('STOMP_MOVE',JSON.stringify({observations,scored,commands,peakImpulse,cooldown:move.remainingCooldown,support:c.supportCount}));
+ }finally{lab.dispose();}
+});
+test('stale stomp plans reject removed and reused identities before touching freed bodies',()=>{
+ for(const removed of ['attacker','victim','reset']){
+  const {lab,a,b,alive}=fixture();try{
+   const move=new GroundStompMove();assert.ok(move.start(lab,a,b,alive));
+   const p=planStomp(lab,a,b,alive);assert.ok(p);
+   if(removed==='reset'){lab.reset('standing',42,true,'grid');lab.addDummyAt(v(0,0,0),0,42,'red');lab.addDummyAt(v(0,0,3),0,167,'blue');}
+   else{const id=removed==='attacker'?a:b;assert.ok(lab.removeDummy(id));assert.equal(lab.addDummyAt(v(0,0,3),0,314159,removed==='attacker'?'red':'blue'),id);}
+   assert.equal(validStompPlan(lab,p,alive),false);assert.equal(driveStomp(lab,p,.1,1,alive),null);assert.equal(readStompContact(lab,p,p.target,5),null);
+   assert.equal(move.requestedFoot(lab,alive),null);assert.equal(move.active,false);assert.ok(move.remainingCooldown>0);
+  }finally{lab.dispose();}
+ }
+});
+test('move cancels on held, recovered target, lost support, or unaccepted controller option',()=>{
+ for(const reason of ['held','recovered','support','rejected']){
+  const {lab,a,b,alive}=fixture();try{
+   const move=new GroundStompMove();assert.ok(move.start(lab,a,b,alive));
+   const p=planStomp(lab,a,b,alive);assert.ok(p);
+   if(reason==='recovered'){const t=p.target.body.translation();p.target.body.setTranslation(v(t.x,1.64,t.z),true);}
+   if(reason==='support'){p.support.body.setTranslation(v(0,4,0),true);lab.world.propagateModifiedBodyPositionsToColliders();lab.step();}
+   const foot=move.requestedFoot(lab,alive,reason==='held');
+   if(reason==='rejected'){assert.ok(foot);assert.equal(move.drive(lab,null,1,alive),null);}else assert.equal(foot,null);
+   assert.equal(move.active,false);assert.ok(move.remainingCooldown>0);
+  }finally{lab.dispose();}
+ }
 });
