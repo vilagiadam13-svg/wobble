@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 7800eecd437757a33f699bff3c7d21993098fdf5
+          - 248d17b8a70728458723f5e263850feea026e82a
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -53,7 +53,8 @@ jobs:
         run: |
           set -o pipefail
           npm run build 2>&1 | tee audit-results/build.log
-          grep -F "v0.9.16 · Build ${AUDIT_SHA:0:8}" dist/ragdoll.html
+          version=$(node -p "require('./package.json').version")
+          grep -F "v$version · Build ${AUDIT_SHA:0:8}" dist/ragdoll.html
       - name: Existing Chromium audits
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         shell: bash
@@ -92,13 +93,18 @@ jobs:
             timeout 5m node scripts/browser-render-quality-audit.mjs 2>&1 | tee audit-results/render-quality.log
             quality_status=${PIPESTATUS[0]}
           fi
+          trap_status=0
+          if test -f scripts/browser-log-trap-impact-audit.mjs; then
+            AUDIT_TRAP_INTEGRATED=1 timeout 8m node scripts/browser-log-trap-impact-audit.mjs 2>&1 | tee audit-results/trap-integrated.log
+            trap_status=${PIPESTATUS[0]}
+          fi
           set -e
           for image in /tmp/barrel-intact.png /tmp/barrel-broken.png; do
             if test -f "$image"; then cp "$image" audit-results/; fi
           done
           printf 'Candidate: %s\nGameplay exit: %s\nBarrel exit: %s\n' "$AUDIT_SHA" "$gameplay_status" "$barrel_status" | tee audit-results/status.txt
           printf 'Equipment exit: %s\nField kit exit: %s\n' "$equipment_status" "$field_status" | tee -a audit-results/status.txt
-          test "$gameplay_status" = 0 && test "$barrel_status" = 0 && test "$equipment_status" = 0 && test "$field_status" = 0 && test "$quality_status" = 0
+          test "$gameplay_status" = 0 && test "$barrel_status" = 0 && test "$equipment_status" = 0 && test "$field_status" = 0 && test "$quality_status" = 0 && test "$trap_status" = 0
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
