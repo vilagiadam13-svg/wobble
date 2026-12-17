@@ -40,12 +40,18 @@ try{
  const heavy=await impactState();console.log('KNIGHT_HEAVY_IMPACT',JSON.stringify(heavy));
  assert.equal(heavy.last?.status,'detached');assert.ok(heavy.last.impulse>light.last.impulse);
  assert.deepEqual(heavy.detached,['breastplate']);assert.equal(heavy.debris.length,1);assert.equal(heavy.bodies,2);assert.equal(heavy.colliders,2);
- assert.ok(heavy.debris[0].finite&&heavy.debris[0].distance>.10);assert.equal(await page.evaluate(()=>window.__knight.state().visibleArmor),9);await capture('chest-detached');
+ assert.ok(heavy.debris[0].finite&&heavy.debris[0].distance>.10);assert.equal(await page.evaluate(()=>window.__knight.state().visibleArmor),9);const framePoints=await page.evaluate(()=>window.__knight.impact.frame());assert.ok(framePoints.every(([x,y,z])=>Math.abs(x)<.95&&Math.abs(y)<.95&&Math.abs(z)<1),'detached plate remains framed');await capture('chest-detached');
  await page.selectOption('#hit-target','faceplate');await page.locator('#hit-heavy').click();await advance(90);
  const second=await impactState();console.log('KNIGHT_SECOND_IMPACT',JSON.stringify(second));
  assert.equal(second.last?.status,'detached');assert.deepEqual(second.detached,['breastplate','faceplate']);assert.ok(second.debris.every(d=>d.finite));await capture('two-plates-detached');
  await page.locator('#repair').click();const clean=await impactState();console.log('KNIGHT_REPAIR',JSON.stringify(clean));
  assert.equal(clean.bodies,baseline.bodies);assert.equal(clean.colliders,baseline.colliders);assert.equal(clean.debris.length,0);assert.equal(clean.detached.length,0);assert.equal(clean.sparks,0);assert.equal(await page.evaluate(()=>window.__knight.state().visibleArmor),10);
+ const perPlate=[];
+ for(const plate of s.armor){await page.selectOption('#hit-target',plate.id);await page.locator('#hit-heavy').click();await advance(75);
+  const x=await impactState();perPlate.push({id:plate.id,status:x.last?.status,impulse:x.last?.impulse,debris:x.debris.length,finite:x.debris.every(d=>d.finite),pointSource:x.last?.pointSource});
+  assert.equal(x.last?.status,'detached',plate.id+' heavy contact detaches');assert.deepEqual(x.detached,[plate.id]);assert.equal(x.debris.length,1);assert.ok(x.debris[0].finite);await page.locator('#repair').click();assert.equal((await impactState()).bodies,1);
+ }
+ console.log('KNIGHT_ALL_PLATES',JSON.stringify(perPlate));
  assert.deepEqual(errors,[],'no page or console errors');
  console.log('KNIGHT_PREVIEW_OK');
 }finally{await browser.close();}
