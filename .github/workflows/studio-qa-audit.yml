@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 5582869d3ed131b8c3fcc6258ca4cd5cf77f0c69
+          - 9f3906aa542a4a61244241986e50d156589091d4
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -76,15 +76,15 @@ jobs:
           gameplay_status=${PIPESTATUS[0]}
           timeout 6m node scripts/barrel-browser-audit.mjs 2>&1 | tee audit-results/barrel.log
           barrel_status=${PIPESTATUS[0]}
-          timeout 8m node scripts/browser-config-persistence-audit.mjs 2>&1 | tee audit-results/config-persistence.log
-          config_status=${PIPESTATUS[0]}
+          timeout 8m node scripts/browser-escaped-debris-audit.mjs 2>&1 | tee audit-results/escaped-debris.log
+          escaped_status=${PIPESTATUS[0]}
           set -e
           for image in /tmp/barrel-intact.png /tmp/barrel-broken.png; do
             if test -f "$image"; then cp "$image" audit-results/; fi
           done
           printf 'Candidate: %s\nGameplay exit: %s\nBarrel exit: %s\n' "$AUDIT_SHA" "$gameplay_status" "$barrel_status" | tee audit-results/status.txt
-          printf 'Config persistence exit: %s\n' "$config_status" | tee -a audit-results/status.txt
-          test "$gameplay_status" = 0 && test "$barrel_status" = 0 && test "$config_status" = 0
+          printf 'Escaped debris exit: %s\n' "$escaped_status" | tee -a audit-results/status.txt
+          test "$gameplay_status" = 0 && test "$barrel_status" = 0 && test "$escaped_status" = 0
       # For a task with its own browser script, add a separate bounded step here.
       # Start a local Vite server, await readiness, run the exact script with timeout,
       # save logs/screenshots in audit-results, and propagate the real exit status.
