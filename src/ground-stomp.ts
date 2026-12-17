@@ -87,7 +87,7 @@ export function stompClosingSpeed(plan:StompPlan,part:Part){
 // Read actual post-solver contacts, not an overlap or distance hit.
 // The existing match owns HP, per-move arbitration and recoil.
 export function readStompContact(lab:RagdollLab,plan:StompPlan,part:Part,closingSpeed:number):StompContact|null{
- if(part.unit!==plan.victim||lab.limpUnits.has(plan.victim)||!Number.isFinite(closingSpeed)||closingSpeed<.65)return null;
+ if(part.unit!==plan.victim||!lab.enemies(plan.attacker,plan.victim)||lab.limpUnits.has(plan.victim)||!Number.isFinite(closingSpeed)||closingSpeed<.65)return null;
  let impulse=0;
  lab.world.contactPair(plan.foot.collider,part.collider,m=>{for(let k=0;k<m.numContacts();k++)impulse+=Math.max(0,m.contactImpulse(k));});
  return impulse>=.35?{part,impulse,speed:closingSpeed,direction:v(0,-1,0)}:null;
