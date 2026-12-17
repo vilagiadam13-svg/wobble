@@ -38,7 +38,7 @@ test('real armor colliders add mass without extra mounted bodies or joints; remo
   assert.deepEqual(counts(lab),{...before,colliders:before.colliders+added});
   assert.ok(Math.abs(totalMass(lab)-mass-expectedMass)<.005);
   for(const p of a.attached(0)){assert.equal(p.part.def.name,ARMOR_SPECS[p.id].part);assert.ok(p.colliders.every(c=>c.parent().handle===p.part.body.handle));}
-  a.removeUnit(0);assert.deepEqual(counts(lab),before);assert.ok(Math.abs(totalMass(lab)-mass)<.005);
+  a.removeUnit(0);assert.deepEqual(counts(lab),before);assert.ok(Math.abs(totalMass(lab)-mass)<.005,'immediate removal restores mass: '+JSON.stringify({before:mass,after:totalMass(lab)}));
   assert.ok(a.equip(0));a.removeUnit(0);assert.ok(lab.removeDummy(0));
   const id=lab.addDummyAt(v(0,0,0),0,99);assert.equal(id,0);assert.equal(a.has(0),false);assert.ok(a.equip(0));
   lab.reset('standing',42,true,'grid');assert.equal(a.attached(0).length,0);assert.equal(a.debris.length,0);assert.deepEqual(counts(lab),{bodies:1,colliders:1,joints:0});
@@ -87,5 +87,28 @@ test('armored moving production rig has finite articulation and no self-wear dur
   console.log('FOOTMAN_REAL_MOTION',JSON.stringify({distance,end,maxGap,repairs:lab.integrityRepairs,wear:a.pieces(0).map(p=>({id:p.id,damage:p.damage,attached:p.attached}))}));
   assert.ok(Object.values(end).every(Number.isFinite));assert.ok(distance>.5);assert.ok(maxGap<.30);assert.equal(lab.integrityRepairs,0);
   assert.equal(a.attached(0).length,10);assert.ok(a.pieces(0).every(p=>p.damage===0),'normal walking does not wear armor');
+ }finally{lab.dispose();}
+});
+
+test('helmet proxy keeps the real eye opening and all eight other plate zones can physically break',()=>{
+ const lab=new RagdollLab();try{
+  let a=fixture(lab);a.equip(0);const h=lab.get('head'),shell=a.pieces(0).find(p=>p.id==='bucket-shell'),s=shell.scale;
+  const rayAt=(x,y)=>new RAPIER.Ray(add(h.body.translation(),rotate(v(x*s.x,y*s.y,.85*s.z),h.body.rotation())),rotate(v(0,0,-1),h.body.rotation()));
+  const first=(ray,cs)=>Math.min(Infinity,...cs.map(c=>c.castRay(ray,3,true)).filter(t=>t>=0));
+  const helmet=a.attached(0).filter(p=>p.part===h).flatMap(p=>p.colliders);
+  for(const x of [-.098,.098]){const ray=rayAt(x,.045);assert.ok(first(ray,[h.collider])<first(ray,helmet),'eye slit is not filled by an invisible collision proxy');}
+  const fixtures=[
+   ['breastplate',v(0,.01,.285),v(0,0,1)],['backplate',v(0,.01,-.247),v(0,0,-1)],
+   ['left-pauldron',v(-.20,.105,0),v(-1,0,0)],['right-pauldron',v(.20,.105,0),v(1,0,0)],
+   ['left-bracer',v(-.11,0,0),v(-1,0,0)],['right-bracer',v(.11,0,0),v(1,0,0)],
+   ['left-tasset',v(-.155,-.12,.25),v(0,0,1)],['right-tasset',v(.155,-.12,.25),v(0,0,1)]
+  ];
+  const results=[];
+  for(const [id,at,axis] of fixtures){a=fixture(lab);a.equip(0);const p=a.pieces(0).find(x=>x.id===id);
+   const hit=shoot(lab,a,p.part.def.name,v(at.x*p.scale.x,at.y*p.scale.y,at.z*p.scale.z),axis,24,3);
+   results.push({id,hit,attached:a.attached(0).length,members:a.debris.flatMap(d=>d.members.map(p=>p.id))});
+  }
+  console.log('FOOTMAN_ALL_PLATES',JSON.stringify(results));
+  for(const r of results){assert.ok(r.hit.hits.some(h=>h.id===r.id&&h.broken),r.id+' actual solver contact breaks its own zone');assert.deepEqual(r.members,[r.id]);assert.equal(r.attached,9);}
  }finally{lab.dispose();}
 });
