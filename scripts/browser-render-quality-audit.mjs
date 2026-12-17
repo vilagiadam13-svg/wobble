@@ -47,7 +47,7 @@ async function exercise(touch){
   await route.fulfill({response,body:source.replace('function controls()','window.__audit={view,lab,clock}; function controls()')});
  });
  await page.addInitScript(()=>{if(!localStorage.getItem('wobble.lab.preferences.v1'))localStorage.setItem('wobble.lab.preferences.v1',JSON.stringify({arena:'grid',randomize:false,seed:'42'}));});
- await page.goto(base+'/ragdoll.html',{waitUntil:'networkidle'});
+ await page.goto(base+'/ragdoll.html?debug=1',{waitUntil:'networkidle'});
  await page.locator('#loading').waitFor({state:'hidden',timeout:30000});
  await page.waitForFunction(()=>!!window.__audit);
  assert.equal(await page.locator('#render-quality').inputValue(),'100');
