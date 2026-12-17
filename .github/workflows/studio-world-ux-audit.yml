@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 44f7db740c3b9474dafb17262bdab6fa975b7f8a
+          - 844e984466598e6b08a42d9c11555c3c8b254ec8
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -76,12 +76,14 @@ jobs:
           gameplay_status=${PIPESTATUS[0]}
           timeout 6m node scripts/barrel-browser-audit.mjs 2>&1 | tee audit-results/barrel.log
           barrel_status=${PIPESTATUS[0]}
+          timeout 6m node scripts/bowman-model-preview.mjs 2>&1 | tee audit-results/bowman.log
+          bowman_status=${PIPESTATUS[0]}
           set -e
           for image in /tmp/barrel-intact.png /tmp/barrel-broken.png; do
             if test -f "$image"; then cp "$image" audit-results/; fi
           done
           printf 'Candidate: %s\nGameplay exit: %s\nBarrel exit: %s\n' "$AUDIT_SHA" "$gameplay_status" "$barrel_status" | tee audit-results/status.txt
-          test "$gameplay_status" = 0 && test "$barrel_status" = 0
+          test "$gameplay_status" = 0 && test "$barrel_status" = 0 && test "$bowman_status" = 0
       # For a task with its own browser script, add a separate bounded step here.
       # Start a local Vite server, await readiness, run the exact script with timeout,
       # save logs/screenshots in audit-results, and propagate the real exit status.
