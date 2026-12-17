@@ -137,10 +137,11 @@ for(const kind of ['ordinary','unregistered','held'])test('actual heavy contact 
 test('strong nearby response is coherent for equipped rigs, preserves distant and held rigs, no direct HP or new bodies',()=>{
  const {lab,source,logs}=fixture();try{
   landing(lab,source);
-  const result=impact(lab,source,[lab.ground,lab.terrain],{tail:0,beforeResolve:()=>{
+  const options={tail:0,held:null,beforeResolve:()=>{
    const p=source.body.translation(),spawn=(x,z)=>lab.addDummyAt(v(x,lab.groundHeight(x,z),z),0,42);
    const batId=spawn(p.x+1.6,p.z),fistId=spawn(p.x-1.6,p.z),farId=spawn(p.x+11,p.z),heldId=spawn(p.x,p.z+2);
    assert.ok([batId,fistId,farId,heldId].every(i=>i!==null));
+   options.held=lab.get('torso',heldId);
    const match=new BoxingMatch(lab,true),bat=match.equipThunder(batId),fist=match.equipFist(fistId),health=[...match.health];assert.ok(bat?.joint&&fist?.joint);
    const refs=[...lab.parts.map(p=>({unit:p.unit,body:p.body})),{unit:batId,body:bat.body},{unit:fistId,body:fist.body},{unit:fistId,body:fist.glove}];
    const before=refs.map(x=>x.body.linvel()),initial=counts(lab),charge=bat.remaining;
@@ -148,11 +149,12 @@ test('strong nearby response is coherent for equipped rigs, preserves distant an
     const by=id=>refs.flatMap((x,k)=>x.unit===id?[diff(x.body.linvel(),before[k])]:[]);
     const a=by(batId),b=by(fistId),far=by(farId),held=by(heldId);
     assert.ok([a,b].every(ds=>Math.hypot(ds[0].x,ds[0].z)>=3.5&&ds[0].y>=1.8&&ds.every(d=>norm(d)<=Math.hypot(12,6)+.001&&norm(diff(d,ds[0]))<.002)));
-    assert.ok(far.every(d=>norm(d)<.001));
+    assert.ok(far.every(d=>norm(d)<.001)&&held.every(d=>norm(d)<.001),'distant and grabbed rigs unchanged');
     assert.deepEqual(match.health,health);assert.deepEqual(counts(lab),initial);assert.equal(bat.remaining,charge);assert.ok(bat.joint&&fist.joint);
     return {bat:a[0],fist:b[0],far:far[0],other:held[0],counts:initial};
    };
-  }});
+  }};
+  const result=impact(lab,source,[lab.ground,lab.terrain],options);
   assert.equal(result.hit.events.length,1);assert.ok(norm(result.hit.delta)<.001);
   console.log('IMPACT_LOG_ARMED',JSON.stringify(result.hit.response));
   // Step actual armed rigs through the physical landing. No scripted HP,
