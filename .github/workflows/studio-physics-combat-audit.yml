@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - e91fd07aa1875dd7ed12b6063b0482d37dfa4403
+          - 16ccb214cb8d368e0d9c9587102cdc7f6ea96d1c
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -85,7 +85,7 @@ jobs:
       # For a task with its own browser script, add a separate bounded step here.
       # Start a local Vite server, await readiness, run the exact script with timeout,
       # save logs/screenshots in audit-results, and propagate the real exit status.
-      - name: Actual gait quality baseline profile
+      - name: Actual gait quality candidate profile
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         shell: bash
         run: |
