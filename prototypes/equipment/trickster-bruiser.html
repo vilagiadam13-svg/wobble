@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wobble | Trickster &amp; Thunder armor workshop</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e6ebe5;color:#2c3d37;font:14px system-ui,sans-serif}
+header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:16px 22px;border-bottom:1px solid #bec9c0}h1{font-size:23px;margin:0}small,.note{color:#596b62}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 265px;min-height:75vh}#viewport{height:calc(100vh - 120px);min-height:460px;position:relative;background:#d3dcd4}canvas{display:block;width:100%;height:100%;touch-action:none}
+aside{padding:16px;border-left:1px solid #b9c5bb;background:#f1f3ed}h2{font-size:15px;margin:0 0 8px}fieldset{border:0;margin:0 0 18px;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+button{border:1px solid #aeb8ac;background:#fbfaf3;color:#263332;padding:9px 11px;border-radius:4px;cursor:pointer}button[aria-pressed=true]{background:#354a45;color:white}
+.note,#stats{font-size:12px;line-height:1.55}.note{padding:0 22px}aside .note{padding:0}#stats{white-space:pre-line}
+#legend{position:absolute;left:8%;right:8%;top:12px;display:flex;justify-content:space-around;pointer-events:none;color:#354a45;font-weight:650}#legend[hidden]{display:none}
+@media(max-width:780px){.layout{grid-template-columns:1fr}#viewport{height:58vh;min-height:360px}aside{border-left:0;border-top:1px solid #b9c5bb}header{padding:12px}fieldset{margin-bottom:12px}}
+</style></head>
+<body><header><h1>Wobble / Trickster V2 / Thunder armor V3</h1><small>Actual 3D fitting prototypes · visual review only</small></header>
+<div class="layout"><div id="viewport" aria-label="Interactive 3D outfit and weapon viewer"><div id="legend" hidden><span>Current bat</span><span>Simplified bat</span></div></div><aside>
+<h2>Outfit</h2><fieldset><button id="trickster" aria-pressed="true">Spring Fist</button><button id="bruiser" aria-pressed="false">Thunder armor</button><button id="compare" aria-pressed="false">Compare bats</button></fieldset>
+<h2>Team</h2><fieldset><button id="red" aria-pressed="true">Red</button><button id="blue" aria-pressed="false">Blue</button></fieldset>
+<h2>Pose</h2><fieldset><button id="ready" aria-pressed="true">Ready</button><button id="held" aria-pressed="false">Action pose</button></fieldset>
+<h2>View</h2><fieldset><button id="front" aria-pressed="false">Front</button><button id="quarter" aria-pressed="true">Quarter</button><button id="side" aria-pressed="false">Side</button><button id="rear" aria-pressed="false">Rear</button></fieldset>
+<h2>Charge</h2><fieldset><button id="empty" aria-pressed="false">Empty</button><button id="half" aria-pressed="false">Half</button><button id="full" aria-pressed="true">Full</button></fieldset>
+<h2>Armor sample</h2><fieldset><button id="intact" aria-pressed="true">Intact</button><button id="worn" aria-pressed="false">Worn</button><button id="missing" aria-pressed="false">Missing plates</button></fieldset><p id="stats" role="status"></p><p class="note">The outfit is a cosmetic body-local fit. Five actual Knight-compatible removable metal pieces, no helmet or neon suit. Worn/missing buttons are staged review samples using the existing Knight wear renderer; live physical integration is pending. The bat comparison retains the grip origin and length; collision shapes remain unchanged in the game.</p></aside></div>
+<p class="note">Drag to orbit · scroll/pinch to zoom. This viewer uses the existing nominal rig and real weapon models.</p>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {createCostume,compareBats,modelStats,previewArmorDamage} from './trickster-bruiser-geometry.mjs';
+const host=document.querySelector('#viewport'),scene=new THREE.Scene();scene.background=new THREE.Color(0xdce5de);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;host.append(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xfff8eb,0x82968e,2.1));
+for(const [color,intensity,position] of [[0xffefd7,3,[-3,5,4]],[0xd0e6ff,1.6,[4,3,-3]]]){const l=new THREE.DirectionalLight(color,intensity);l.position.set(...position);scene.add(l);}
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0xc9d5cb,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.018;scene.add(floor);
+const camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,80),controls=new OrbitControls(camera,renderer.domElement);controls.enablePan=false;controls.enableDamping=false;controls.minZoom=.5;controls.maxZoom=3;
+const root=new THREE.Group();scene.add(root);
+let kind='trickster',team='red',pose='ready',charge=1,stage='intact',angle='quarter',model,bats;
+const views={front:[0,.13,1],quarter:[.63,.19,1],side:[1,.11,0],rear:[0,.13,-1]};
+function pressed(keys,value){for(const k of keys)document.getElementById(k).setAttribute('aria-pressed',String(k===value));}
+function frame(){
+ const box=new THREE.Box3().setFromObject(root),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3()),aspect=Math.max(.1,host.clientWidth/host.clientHeight),dir=new THREE.Vector3(...views[angle]).normalize();
+ const r=Math.max(size.y*.5,Math.hypot(size.x,size.z)*.5/Math.min(1,aspect))+.22;
+ camera.left=-r*aspect;camera.right=r*aspect;camera.top=r;camera.bottom=-r;camera.zoom=1;
+ controls.target.copy(center);camera.position.copy(center).addScaledVector(dir,7);camera.updateProjectionMatrix();controls.update();renderer.render(scene,camera);
+}
+function report(){
+ if(kind==='compare'){const a=modelStats(bats.old.group),b=modelStats(bats.simplified.group);return {kind,charge,old:a,simplified:b};}
+ return {...model.stats(),charge,stage,attachedArmor:[...model.armor].filter(([,p])=>p.parent).map(([id])=>id)};
+}
+function refresh(){
+ const s=report();document.querySelector('#stats').textContent=kind==='compare'?'Current: '+s.old.triangles+' triangles / '+s.old.meshes+' meshes\nSimplified: '+s.simplified.triangles+' triangles / '+s.simplified.meshes+' meshes':s.kind+' · '+s.team+' · '+s.pose+'\n'+s.triangles+' triangles · '+s.meshes+' meshes';
+}
+const cache=new Map();
+function rebuild(){
+ root.clear();
+ if(kind==='compare'){
+  bats??=compareBats();bats.old.group.position.set(-.39,.205*.82,0);bats.simplified.group.position.set(.39,.205*.82,0);root.add(bats.old.group,bats.simplified.group);
+  bats.old.update(charge);bats.simplified.update(charge);
+ }else{
+  const k=kind+'-'+team+'-'+(kind==='bruiser'?stage:'intact');if(!cache.has(k)){const sample=createCostume(kind,team);if(kind==='bruiser')previewArmorDamage(sample,stage);cache.set(k,sample);}model=cache.get(k);model.setPose(pose);model.updateCharge(charge);root.add(model.root);
+ }
+ document.querySelector('#legend').hidden=kind!=='compare';for(const id of ['red','blue','ready','held'])document.getElementById(id).disabled=kind==='compare';
+ for(const id of ['empty','half','full'])document.getElementById(id).disabled=kind==='trickster';
+ for(const id of ['intact','worn','missing'])document.getElementById(id).disabled=kind!=='bruiser';
+ refresh();frame();
+}
+for(const k of ['trickster','bruiser','compare'])document.getElementById(k).onclick=()=>{kind=k;pressed(['trickster','bruiser','compare'],k);rebuild();};
+for(const k of ['red','blue'])document.getElementById(k).onclick=()=>{team=k;pressed(['red','blue'],k);rebuild();};
+for(const k of ['ready','held'])document.getElementById(k).onclick=()=>{pose=k;pressed(['ready','held'],k);rebuild();};
+for(const k of Object.keys(views))document.getElementById(k).onclick=()=>{angle=k;pressed(Object.keys(views),k);frame();};
+for(const [k,c] of Object.entries({empty:0,half:.5,full:1}))document.getElementById(k).onclick=()=>{charge=c;pressed(['empty','half','full'],k);rebuild();};
+for(const k of ['intact','worn','missing'])document.getElementById(k).onclick=()=>{stage=k;pressed(['intact','worn','missing'],k);rebuild();};
+controls.addEventListener('change',()=>renderer.render(scene,camera));
+function resize(){renderer.setSize(Math.max(1,host.clientWidth),Math.max(1,host.clientHeight),false);frame();}
+function frameBounds(){
+ camera.updateMatrixWorld();root.updateMatrixWorld(true);let n=0;root.traverse(o=>{if(!o.isMesh)return;const p=o.geometry.getAttribute('position');for(let i=0;i<p.count;i++){const v=new THREE.Vector3().fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld).project(camera);n=Math.max(n,Math.abs(v.x),Math.abs(v.y));}});return n;
+}
+window.__street={stats:report,frameBounds,renderStats:()=>({...renderer.info.render})};
+rebuild();new ResizeObserver(resize).observe(host);resize();
+</script></body></html>
