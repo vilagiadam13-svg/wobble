@@ -126,12 +126,7 @@ export class BoxingMatch{
   const f=this.fighters[i];if(f.stun>0)return null;
   const fist=this.lab.fists.get(i);if(fist?.joint){if(fist.outgoing)return null;if(d<1.38){if(elevated)return null;const away=flat(sub(p,t)),dest=add(p,mul(away,1.35));return v(clamp(dest.x,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),0,clamp(dest.z,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}return d>2.08?targetGoal:null;}
   if(this.lab.weapons.get(i)?.joint){if(f.action==='block'&&f.defense>0)return null;if(d<BAT_RETREAT_DISTANCE){if(elevated)return null;const dir=flat(sub(t,p));const dest=add(p,mul(dir,-1.15));return v(clamp(dest.x,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),0,clamp(dest.z,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}return d>BAT_APPROACH_DISTANCE?targetGoal:null;}
-  if(this.lab.footmanWeapons.get(i)?.sword.joint){
-   // A blocked swordsman repositions using real gait rather than
-   // continuously driving through the opposing shield.
-   if(!elevated&&f.action==='recover'&&f.aim)return f.aim;
-   return d>1.52?targetGoal:null;
-  }
+  if(this.lab.footmanWeapons.get(i)?.sword.joint)return d>1.52?targetGoal:null;
   if(f.defense>0&&d<1.38)return null;
   if(!elevated&&f.action==='recover'&&f.serial%3===2&&d> .83&&d<1.55){const dir=flat(sub(t,p)),side=f.side?1:-1;return v(clamp(p.x+dir.z*side*.98-dir.x*.20,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),0,clamp(p.z-dir.x*side*.98-dir.z*.20,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}
   // Actual backward steps at clinch range; body keeps facing the opponent.
@@ -178,20 +173,13 @@ export class BoxingMatch{
     const guarded=!!this.lab.footmanWeapons.get(j)?.shield.joint;
     // Distinct melee cycle: approach/carry, deliberate windup, physical
     // sweep and recovery. Blade damage comes from real solver contacts.
-    if(Math.abs(q.y-p.y)>1.05||d>1.95||dot(dir,facing)<.30){f.phase=guarded?-.12*(i%2):0;f.aim=null;f.action='approach';footman.drive(q,strength);continue;}
+    if(Math.abs(q.y-p.y)>1.05||d>1.95||dot(dir,facing)<.30){f.phase=guarded?-.12*(i%2):0;f.action='approach';footman.drive(q,strength);continue;}
     f.phase+=FIXED_DT;
-    if(f.phase>=(guarded?1.75:1.05)){f.phase=0;f.serial++;f.aim=null;}
+    if(f.phase>=(guarded?1.40:1.05)){f.phase=guarded?-.24*((f.serial+i)%2):0;f.serial++;}
     if(f.phase<0){f.action='guard';footman.drive(q,strength);}
     else if(f.phase<.27){f.action='windup';footman.drive(q,strength,0,guarded,f.serial+i);}
     else if(f.phase<.62){f.action='strike';f.striking=true;footman.drive(q,strength,(f.phase-.27)/.35,guarded,f.serial+i);}
-    else{
-     f.action='recover';
-     if(guarded&&!f.aim&&((f.serial+i)%2===0)){
-      const side=v(-dir.z,0,dir.x),dest=add(p,add(mul(side,1.25),mul(dir,-.18)));
-      f.aim=v(clamp(dest.x,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),0,clamp(dest.z,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));
-     }
-     footman.drive(q,strength);
-    }
+    else{f.action='recover';footman.drive(q,strength);}
     continue;
    }
    // Finish a committed swing even if body yaw or distance briefly changes.
