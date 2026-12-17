@@ -93,18 +93,18 @@ export class ArenaDestruction{
   for(const [i,p] of this.logs.entries()){
    const body=p.body;if(body===held?.body||!body.isDynamic()||!lab.props.includes(p))continue;
    const com=body.worldCom(),offset=sub(com,point),distance=Math.hypot(offset.x,offset.y,offset.z),source=this.isImpactLog(p);
-   if(!Number.isFinite(distance)||(!source&&distance>=9))continue;
+   if(!Number.isFinite(distance)||(!source&&distance>=8))continue;
    const horizontal=Math.hypot(offset.x,offset.z),fallback=Math.hypot(velocity.x,velocity.z);
    const dir=horizontal>.05?v(offset.x/horizontal,0,offset.z/horizontal):fallback>.05?v(-velocity.x/fallback,0,-velocity.z/fallback):v(-Math.sin(LOG_TRAP.yaw),0,-Math.cos(LOG_TRAP.yaw));
-   const falloff=source?1:1-distance/9,vel=body.linvel();
+   const falloff=source?1:1-distance/8,vel=body.linvel();
    // Only add available velocity in the launch direction. Never stack
    // unbounded upward or radial increments on a fast-moving log.
    // A continuous self-propelled bounce sequence spends its launch budget.
    // Every eligible impact still emits the full visual burst and launches
    // other objects; a fresh throw or quiet interval restores source recoil.
    const recoil=source?Math.pow(.58,this.recoilChain):1;
-   const radial=Math.max(0,Math.min((source?3.5:13)*falloff*recoil,14-dot(vel,dir)));
-   const lift=Math.max(0,Math.min((source?8:9)*falloff*recoil,10-vel.y));
+   const radial=Math.max(0,Math.min((source?2.8:10)*falloff*recoil,14-dot(vel,dir)));
+   const lift=Math.max(0,Math.min((source?6.4:7)*falloff*recoil,10-vel.y));
    const dv=add(mul(dir,radial),v(0,lift,0)),impulse=mul(dv,body.mass());
    const w=body.angvel(),spin=Math.hypot(w.x,w.y,w.z);
    const lever=rotate(v(0,(i%2===0?1:-1)*.34*Math.max(0,1-spin/9),0),body.rotation());
@@ -131,7 +131,7 @@ export class ArenaDestruction{
    // full impulse on every bounce of the source. Its real collisions and
    // ordinary ragdoll damage remain enabled, as do all log launches.
    if(this.landingSolvers.has(pelvis.body.handle))continue;
-   const requested=delta(pelvis.body.translation(),12,6);if(!requested)continue;
+   const requested=delta(pelvis.body.translation(),9.5,4.8);if(!requested)continue;
    // Repeated bursts must not indefinitely add speed to an airborne rig.
    // Use the pelvis velocity to limit the shared outward/lift increment,
    // then distribute the same delta to every connected body as before.
