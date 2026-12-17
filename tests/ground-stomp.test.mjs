@@ -51,6 +51,7 @@ test('actual stomp moves the foot and produces only real descending solver conta
   let peak=0,hits=0,commands=0,aborted=false,min=Infinity,maxGap=0,trace=[];
   for(let k=0;k<Math.ceil(STOMP_DURATION/FIXED_DT);k++){
    const age=k*FIXED_DT;c.step({idle:false,combatFoot:p.foot});
+   if(c.drivenCombatFoot!==p.foot){aborted=true;break;}
    const command=driveStomp(lab,p,age,1,alive);
    if(!command){aborted=true;break;}
    commands++;
@@ -68,8 +69,8 @@ test('actual stomp moves the foot and produces only real descending solver conta
 test('optional combat foot restores ordinary support on cancellation and ignores foreign feet',()=>{
  const {lab,a,b,c,alive}=fixture();try{
   const p=planStomp(lab,a,b,alive);assert.ok(p);
-  c.step({idle:false,combatFoot:p.foot});assert.equal(c.supportCount,1);
-  c.step({idle:false});assert.equal(c.supportCount,2);
+  c.step({idle:false,combatFoot:p.foot});assert.equal(c.supportCount,1);assert.equal(c.drivenCombatFoot,p.foot);
+  c.step({idle:false});assert.equal(c.supportCount,2);assert.equal(c.drivenCombatFoot,null);
   c.step({idle:false,combatFoot:lab.get('right foot',b)});assert.equal(c.supportCount,2);
   c.step({idle:false,combatFoot:p.foot,grabbed:true});assert.equal(c.supportCount,2);
   c.step({idle:false,enabled:false,combatFoot:p.foot});assert.equal(c.supportCount,0);
