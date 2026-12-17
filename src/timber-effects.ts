@@ -42,7 +42,7 @@ export class TimberEffects{
   };
   for(let i=0;i<count;i++)add(this.puffs,DUST_CAP,false);
   for(let i=0;i<chipCount;i++)add(this.chips,DIRT_CAP,true);
-  if(slam){const distance=camera.distanceTo(new THREE.Vector3(p.x,p.y,p.z));this.shake=Math.min(.075,Math.max(this.shake,.10*k/(1+distance*.09)));}
+  if(slam){const distance=camera.distanceTo(new THREE.Vector3(p.x,p.y,p.z));this.shake=Math.max(this.shake,Math.min(.075,.10*k/(1+distance*.09)));}
  }
  update(dt:number){
   this.time+=dt;this.shake*=Math.exp(-dt*12);
