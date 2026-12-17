@@ -74,9 +74,10 @@ export class BoxingMatch{
  roamGoal(i:number){return this.roamPlans.get(i)?.goal??null;}
  pickupTarget(i:number):V|null{return this.pickupClaims.get(i)?.body.translation()??null;}
  pickupReach(i:number):V|null{const q=this.pickupTarget(i);if(!q)return null;const p=this.lab.get('pelvis',i).body.translation();return Math.hypot(q.x-p.x,q.z-p.z)<.66?q:null;}
+ pickupDiagnostic?: (reason:string)=>void;
  private tryPickup(i:number,w:LooseWeapon,strength:number){
   const torso=this.lab.get('torso',i),hand=this.lab.get('right hand',i),q=w.body.translation();
-  this.pullHand(hand,torso,q,330*strength,560,26);
+  this.pullHand(hand,torso,w instanceof SpringFist?add(q,v(0,.14,0)):q,330*strength,560,26);
   if(len(sub(q,hand.body.translation()))>PICKUP_GRIP_RADIUS)return false;
   // Align the actual grip using a bounded angular impulse before attaching.
   const goal=w instanceof ThunderBat?mulQ(hand.body.rotation(),GRIP_ROTATION):hand.body.rotation();
@@ -89,7 +90,7 @@ export class BoxingMatch{
   // assist only a genuinely close, safe, low-speed alignment of the same item.
   const rel=len(sub(w.body.linvel(),hand.body.linvel()));
   if(rel>2.5)return false;
-  if(len(sub(q,hand.body.translation()))>.22||Math.abs(error.w)<.94){if(!assistPickup(this.lab,w,hand))return false;}
+  if(len(sub(q,hand.body.translation()))>.03||Math.abs(error.w)<.999){if(!assistPickup(this.lab,w,hand,this.pickupDiagnostic))return false;}
   const old=w.owner;if(!w.attach(i))return false;
   if(w instanceof ThunderBat){this.lab.weapons.delete(old);this.lab.weapons.set(i,w);}else{this.lab.fists.delete(old);this.lab.fists.set(i,w);}
   this.pickupClaims.delete(i);this.pickups++;const f=this.fighters[i];f.phase=0;f.hit=false;f.launchDir=null;f.aim=null;f.action='guard';return true;
