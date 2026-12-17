@@ -28,3 +28,29 @@ test('Bowman nominal rig, finite geometry, bow fit and draw-string palm attachme
   }finally{model.dispose();}
  }
 });
+
+test('sculpted V2 hood has depth, true open face, wider shoulder mantle and body-local detail',()=>{
+ const model=createBowman('blue');try{
+  const head=model.mounts.get('head'),torso=model.mounts.get('torso');
+  const hood=model.root.getObjectByName('hood-crown'),lip=model.root.getObjectByName('hood-thick-lip'),mantle=model.root.getObjectByName('shoulder-mantle');
+  const bounds=o=>{o.geometry.computeBoundingBox();return o.geometry.boundingBox;};
+  const b=bounds(hood),m=bounds(mantle);
+  assert.ok(b.max.y>.39&&b.min.z<-.30&&b.max.z>.39&&b.max.x>.32,'actual volume beyond nominal .25m head radius');
+  assert.ok(m.max.x>.43&&m.min.x<-.43&&m.max.z>.27&&m.min.z<-.27,'wraparound shoulder cape beyond bare .285m torso half width');
+  assert.equal(hood.parent,head);assert.equal(lip.parent,head);assert.equal(mantle.parent,torso);
+  assert.ok(lip.geometry.getAttribute('position').count>100,'thick aperture is geometry, not painted outline');
+  const occluders=head.children.filter(o=>o.isMesh&&o.name.startsWith('hood-'));
+  for(const pose of ['ready','draw']){
+   model.setPose(pose);
+   for(const x of [-.098,.098])for(const angle of [-.43,0,.43]){
+    const target=new THREE.Vector3(x,.045,.268),start=target.clone().add(new THREE.Vector3(Math.sin(angle),0,Math.cos(angle)).multiplyScalar(2));
+    head.localToWorld(start);head.localToWorld(target);
+    const ray=new THREE.Raycaster(start,target.clone().sub(start).normalize(),0,start.distanceTo(target)-.001);
+    assert.equal(ray.intersectObjects(occluders,false).length,0,'eyes stay visible through actual hood opening in '+pose+' at angle '+angle);
+   }
+  }
+  for(const id of ['hood-opening-binding','hood-crown-seam','hoodie-front-bib','mantle-bound-hem','mantle-clasp-1','left-boot-shoe','right-boot-shoe','belt-buckle','quiver-strap-clasp','bow-arm-guard-ridge'])assert.ok(model.root.getObjectByName(id),id);
+  assert.ok(model.stats().triangles<10000,'bounded low-poly model budget');
+  console.log('BOWMAN_V2_HOOD',JSON.stringify({hood:b.getSize(new THREE.Vector3()).toArray(),mantle:m.getSize(new THREE.Vector3()).toArray(),meshes:model.stats().meshes,triangles:model.stats().triangles,eyeRays:12}));
+ }finally{model.dispose();}
+});
