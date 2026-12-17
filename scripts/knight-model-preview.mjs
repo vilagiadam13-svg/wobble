@@ -18,7 +18,7 @@ try{
  for(const p of s.armor){assert.ok(p.finite&&p.mounted,p.id+' finite and body-local mount');assert.equal(p.degenerate,0,p.id+' no zero-area faces');assert.equal(p.duplicate,0,p.id+' no exact duplicate faces');assert.equal(p.nonManifold,0,p.id+' closed indexed shell edges');assert.ok(p.positiveComponents,p.id+' all closed components face outward');}
  assert.ok(s.eyeOpen&&s.ventsOpen&&s.chinCovered&&s.crownCovered,'actual eye slot, lower face and crown coverage');
  assert.ok(s.gripCentered,'sword grip origin coincides with actual hand mount');assert.ok(s.guardMaxY<s.bracerMinY-.005,'crossguard clears forearm bracer in shared hand-local frame');
- const shieldFit=s=>{assert.ok(s.shieldGripCentered,'shield attached at palm grip origin');assert.ok(s.shieldNormal[2]>.98&&Math.abs(s.shieldNormal[1])<.03,'shield faces forward rather than upward');assert.ok(s.handForward>.30&&s.handAcross>.30&&s.shieldArmDirection[0]>.80,'left forearm guards across and in front of torso');};
+ const shieldFit=s=>{assert.ok(s.shieldGripCentered,'shield attached at palm grip origin');assert.ok(s.shieldBindError<1e-6&&s.shieldWristAngle<.40,'fixed palm-local bind and bounded wrist adjustment');assert.ok(s.shieldNormal[2]>.98&&Math.abs(s.shieldNormal[1])<.03,'shield faces forward rather than upward');assert.ok(s.handForward>.30&&s.handAcross>.30&&s.shieldArmDirection[0]>.80,'left forearm guards across and in front of torso');};
  shieldFit(s);
  const frame=()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
  const capture=async name=>{await frame();await page.screenshot({path:'audit-results/knight-'+name+'.png'});};
