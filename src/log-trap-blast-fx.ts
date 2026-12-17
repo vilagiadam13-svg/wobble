@@ -4,9 +4,9 @@ import {terrainHeight} from './timber-terrain.ts';
 type V={x:number;y:number;z:number};
 export type TrapBlastEffect={kind:'blast';point:V;strength:number;velocity:V};
 const spec={
- flash:{cap:4,count:3,colors:[0xfff1b1,0xffdb70,0xfffbdc]},
+ flash:{cap:4,count:4,colors:[0xfff1b1,0xffdb70,0xfffbdc]},
  core:{cap:20,count:16,colors:[0xffa22e,0xffca56,0xef6c22,0xffdf8a]},
- smoke:{cap:18,count:15,colors:[0x57534c,0x72675b,0x454742,0x93806a]},
+ smoke:{cap:18,count:15,colors:[0x625e56,0x80766b,0x514f4a,0x9a8b7b]},
  chips:{cap:26,count:22,colors:[0x9c6c42,0xc29a62,0x6f5842,0xa58a67]},
  sparks:{cap:24,count:20,colors:[0xffdc76,0xffa53a,0xfff0ac]},
  dust:{cap:12,count:10,colors:[0xc0a37b,0xd4b990,0xa98c68]}
@@ -26,11 +26,11 @@ function faceted(shape:THREE.BufferGeometry,seed:number){
  shape.computeVertexNormals();return shape;
 }
 function makePool(k:Layer):Pool{
- const g=faceted(k==='chips'||k==='sparks'?new THREE.TetrahedronGeometry(1,0):k==='smoke'||k==='dust'?new THREE.DodecahedronGeometry(1,0):new THREE.IcosahedronGeometry(1,0),layers.indexOf(k)*2.1);
+ const g=faceted(k==='chips'||k==='sparks'?new THREE.TetrahedronGeometry(1,0):k==='smoke'?new THREE.IcosahedronGeometry(1,1):k==='dust'?new THREE.DodecahedronGeometry(1,0):new THREE.IcosahedronGeometry(1,0),layers.indexOf(k)*2.1);
  const hot=k==='flash'||k==='sparks';
- const mat=hot?new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}):new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true,emissive:k==='core'?0xe5520b:0x000000,emissiveIntensity:k==='core'?.28:0});
+ const mat=hot?new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}):new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true,emissive:k==='core'?0xe5520b:k==='smoke'?0x65594d:0x000000,emissiveIntensity:k==='core'?.28:k==='smoke'?.20:0,transparent:k==='dust',opacity:k==='dust'?.48:1,depthWrite:k!=='dust'});
  const mesh=new THREE.InstancedMesh(g,mat,spec[k].cap);
- mesh.name='trap-blast-'+k;mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+ mesh.name='trap-blast-'+k;mesh.renderOrder=k==='dust'?3:0;mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
  const slots=Array.from({length:spec[k].cap},()=>({alive:false,age:0,life:1,delay:0,radius:0,phase:0,p:new THREE.Vector3(),v:new THREE.Vector3(),spin:new THREE.Vector3(),color:new THREE.Color()}));
  return {mesh,slots,cursor:0};
 }
@@ -60,7 +60,7 @@ export class LogTrapBlastFX{
     const a=r0+i*2*Math.PI/n+(this.rand()-.5)*.40,r=this.rand(),x=Math.cos(a),z=Math.sin(a);
     p.alive=true;p.age=0;p.phase=this.rand()*6.28;p.spin.set((this.rand()-.5)*9,(this.rand()-.5)*10,(this.rand()-.5)*9);
     p.color.setHex(s.colors[Math.floor(this.rand()*s.colors.length)]).multiplyScalar(.92+this.rand()*.13);
-    const scatter=(k==='flash'?.12:k==='core'?.28:k==='smoke'?.25:k==='dust'?.52:.32)*scale*(.45+r);
+    const scatter=(k==='flash'?.22:k==='core'?.30:k==='smoke'?.25:k==='dust'?.52:.32)*scale*(.45+r);
     const floor=terrainHeight(origin.x+x*scatter,origin.z+z*scatter);
     const y=Math.max(origin.y,floor)+(k==='flash'?.26:k==='core'?.19:k==='smoke'?.30:k==='dust'?.06:.12)*scale;
     p.p.set(origin.x+x*scatter,y,origin.z+z*scatter);
@@ -68,11 +68,11 @@ export class LogTrapBlastFX{
     // or letting arbitrary simulation speed turn sparks into long streaks.
     const vx=THREE.MathUtils.clamp(e.velocity.x,-8,8)*.055,vz=THREE.MathUtils.clamp(e.velocity.z,-8,8)*.055;
     const radial=(k==='flash'?1.7:k==='core'?4.4:k==='smoke'?1.45:k==='dust'?2.9:k==='chips'?5.0:7.0)*scale*(.55+r*.65);
-    const vertical=(k==='flash'?.9:k==='core'?3.3:k==='smoke'?2.1:k==='dust'?.16:k==='chips'?3.8:5.0)*scale*(.5+this.rand());
+    const vertical=(k==='flash'?2.5:k==='core'?3.7:k==='smoke'?2.7:k==='dust'?.12:k==='chips'?3.8:5.0)*scale*(.5+this.rand());
     p.v.set(x*radial+vx,vertical,z*radial+vz);
     p.delay=k==='smoke'?.08+this.rand()*.16:k==='dust'?.025+this.rand()*.055:k==='core'?this.rand()*.025:0;
     p.life=k==='flash'?.095+this.rand()*.04:k==='core'?.24+this.rand()*.14:k==='smoke'?.88+this.rand()*.42:k==='dust'?.52+this.rand()*.36:k==='chips'?.58+this.rand()*.30:.28+this.rand()*.30;
-    p.radius=(k==='flash'?.57:k==='core'?.24:k==='smoke'?.28:k==='dust'?.20:k==='chips'?.085:.033)*scale*(.68+this.rand()*.62);
+    p.radius=(k==='flash'?.25:k==='core'?.24:k==='smoke'?.26:k==='dust'?.14:k==='chips'?.085:.033)*scale*(.68+this.rand()*.62);
    }
   }
   this.group.visible=true;return true;
@@ -91,7 +91,7 @@ export class LogTrapBlastFX{
     const ballistic=k==='chips'||k==='sparks',drag=k==='dust'?3.0:k==='smoke'?1.65:k==='core'?3.3:ballistic?.7:5;
     p.v.x*=Math.exp(-step*drag);p.v.z*=Math.exp(-step*drag);
     p.v.y-=step*(ballistic?9.81:k==='core'?3.2:k==='smoke'?-.35:k==='dust'?0:2);
-    if(k==='smoke')p.v.y=Math.min(1.7,p.v.y);
+    if(k==='smoke')p.v.y=Math.min(2.2,p.v.y);
     p.p.addScaledVector(p.v,step);
     const floor=terrainHeight(p.p.x,p.p.z)+(k==='dust'?.05:.035);
     if(p.p.y<floor){p.p.y=floor;if(ballistic&&p.v.y<0){p.v.y=-p.v.y*.19;p.v.x*=.62;p.v.z*=.62;}else if(!ballistic)p.v.y=Math.max(0,p.v.y);}
@@ -104,13 +104,13 @@ export class LogTrapBlastFX{
     const t=(p.age-p.delay)/p.life,fade=Math.min(1,(1-t)*(k==='smoke'?2.5:4.5)),grow=k==='flash'?.45+1.6*Math.sin(Math.PI*t*.83):k==='core'?.62+1.85*t:k==='smoke'?.65+2.6*t:k==='dust'?.65+3.3*t:1;
     const size=p.radius*grow*fade;
     this.tmp.position.copy(p.p);
-    if(k==='sparks'){this.direction.copy(p.v);if(this.direction.lengthSq()<1e-8)this.direction.copy(this.up);this.tmp.quaternion.setFromUnitVectors(this.up,this.direction.normalize());}
+    if(k==='sparks'||k==='flash'){this.direction.copy(p.v);if(this.direction.lengthSq()<1e-8)this.direction.copy(this.up);this.tmp.quaternion.setFromUnitVectors(this.up,this.direction.normalize());}
     else this.tmp.rotation.set(p.phase+p.spin.x*p.age,p.spin.y*p.age,p.spin.z*p.age);
     if(k==='sparks')this.tmp.scale.set(size,size*(2.5+Math.min(4,p.v.length()*.35)),size);
-    else if(k==='dust')this.tmp.scale.set(size*1.35,size*.26,size*1.15);
+    else if(k==='dust')this.tmp.scale.set(size*1.65,size*.18,size*1.35);
     else if(k==='chips')this.tmp.scale.set(size*.65,size*2.15,size*.48);
-    else if(k==='flash')this.tmp.scale.set(size*1.15,size*.78,size);
-    else this.tmp.scale.set(size,size*(k==='smoke'?.9:1.04),size*.90);
+    else if(k==='flash')this.tmp.scale.set(size*.58,size*2.35,size*.58);
+    else this.tmp.scale.set(size,size*(k==='smoke'?1.16:1.04),size*.90);
     this.tmp.updateMatrix();mesh.setMatrixAt(n,this.tmp.matrix);mesh.setColorAt(n,p.color);n++;
    }
    mesh.count=n;mesh.visible=n>0;mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
