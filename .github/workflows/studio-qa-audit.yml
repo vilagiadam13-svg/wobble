@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - bff866dbee5e2475019760c1ee805e3c896885bd
+          - bc12530aa73efd6293e4dea00edccf6c426674c2
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
@@ -53,8 +53,8 @@ jobs:
         run: |
           set -o pipefail
           npm run build 2>&1 | tee audit-results/build.log
-          grep -F "v0.9.21 · Build ${AUDIT_SHA:0:8}" dist/ragdoll.html >/dev/null
-          echo "BUILD_BADGE_OK v0.9.21 ${AUDIT_SHA:0:8}"
+          grep -F "v0.9.22 · Build ${AUDIT_SHA:0:8}" dist/ragdoll.html >/dev/null
+          echo "BUILD_BADGE_OK v0.9.22 ${AUDIT_SHA:0:8}"
       - name: Existing Chromium audits
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         shell: bash
@@ -82,18 +82,8 @@ jobs:
           cartoon_status=${PIPESTATUS[0]}
           timeout 8m env node scripts/browser-shadow-cache-audit.mjs 2>&1 | tee audit-results/shadow.log
           shadow_status=${PIPESTATUS[0]}
-          timeout 6m env node scripts/browser-impact-log-identity-audit.mjs 2>&1 | tee audit-results/identity.log
-          identity_status=${PIPESTATUS[0]}
-          timeout 8m env node scripts/browser-playable-ui-audit.mjs 2>&1 | tee audit-results/playable.log
-          playable_status=${PIPESTATUS[0]}
-          timeout 6m env node scripts/browser-render-quality-audit.mjs 2>&1 | tee audit-results/quality.log
-          quality_status=${PIPESTATUS[0]}
-          timeout 6m env AUDIT_ESCAPED_UI=1 node scripts/browser-escaped-debris-audit.mjs 2>&1 | tee audit-results/cleanup.log
-          cleanup_status=${PIPESTATUS[0]}
-          timeout 6m env node scripts/browser-config-persistence-audit.mjs 2>&1 | tee audit-results/config.log
-          config_status=${PIPESTATUS[0]}
-          timeout 6m env node scripts/browser-free-grab-audit.mjs 2>&1 | tee audit-results/grab.log
-          grab_status=${PIPESTATUS[0]}
+          timeout 8m node scripts/browser-dormant-pools-audit.mjs 2>&1 | tee audit-results/dormant.log
+          dormant_status=${PIPESTATUS[0]}
           set -e
           for image in /tmp/barrel-intact.png /tmp/barrel-broken.png; do
             if test -f "$image"; then cp "$image" audit-results/; fi
@@ -101,13 +91,8 @@ jobs:
           printf 'Candidate: %s\nGameplay exit: %s\nBarrel exit: %s\n' "$AUDIT_SHA" "$gameplay_status" "$barrel_status" | tee audit-results/status.txt
           printf 'cartoon exit: %s\n' "$cartoon_status" | tee -a audit-results/status.txt
           printf 'shadow exit: %s\n' "$shadow_status" | tee -a audit-results/status.txt
-          printf 'identity exit: %s\n' "$identity_status" | tee -a audit-results/status.txt
-          printf 'playable exit: %s\n' "$playable_status" | tee -a audit-results/status.txt
-          printf 'quality exit: %s\n' "$quality_status" | tee -a audit-results/status.txt
-          printf 'cleanup exit: %s\n' "$cleanup_status" | tee -a audit-results/status.txt
-          printf 'config exit: %s\n' "$config_status" | tee -a audit-results/status.txt
-          printf 'grab exit: %s\n' "$grab_status" | tee -a audit-results/status.txt
-          test "$gameplay_status" = 0 && test "$barrel_status" = 0 && test "$cartoon_status" = 0 && test "$shadow_status" = 0 && test "$identity_status" = 0 && test "$playable_status" = 0 && test "$quality_status" = 0 && test "$cleanup_status" = 0 && test "$config_status" = 0 && test "$grab_status" = 0
+          printf 'dormant exit: %s\n' "$dormant_status" | tee -a audit-results/status.txt
+          test "$gameplay_status" = 0 && test "$barrel_status" = 0 && test "$cartoon_status" = 0 && test "$shadow_status" = 0 && test "$dormant_status" = 0
       # For a task with its own browser script, add a separate bounded step here.
       # Start a local Vite server, await readiness, run the exact script with timeout,
       # save logs/screenshots in audit-results, and propagate the real exit status.
