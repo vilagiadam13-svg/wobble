@@ -121,7 +121,7 @@ test('same impact log bursts on separated actual terrain and prop impacts, not s
   assert.equal(blasts(separate(lab,source)).length,0);lab.removeProp(target);
   landing(lab,source);const third=impact(lab,source,[lab.ground,lab.terrain]);assert.equal(third.hit.events.length,1);assert.equal(blasts(third.events).length,1);
   assert.equal(source.body.handle,handle);assert.equal(lab.destruction.blastCount,3);
-  assert.ok([first,second,third].every(x=>norm(x.hit.delta)<.001));assert.ok(logs.every(p=>lab.props.includes(p)));
+  assert.ok([first,second,third].every(x=>x.hit.delta.y>=3&&norm(x.hit.delta)<=Math.hypot(7,8)+.002),'marked log gets bounded upward recoil');assert.ok(logs.every(p=>lab.props.includes(p)));
   console.log('IMPACT_LOG_REPEAT',JSON.stringify([first,second,third].map(x=>({tick:x.hit.tick,impulse:x.hit.impulse,events:blasts(x.events).length,sourceDelta:x.hit.delta}))));
  }finally{lab.dispose();}
 });
@@ -161,7 +161,7 @@ for(const applyBlast of [false,true])test(applyBlast?'strong nearby response is 
    };
   }};
   const result=impact(lab,source,[lab.ground,lab.terrain],options);
-  assert.equal(result.hit.events.length,applyBlast?1:0);assert.ok(norm(result.hit.delta)<.001);
+  assert.equal(result.hit.events.length,applyBlast?1:0);if(applyBlast)assert.ok(result.hit.delta.y>=3&&norm(result.hit.delta)<=Math.hypot(7,8)+.002);else assert.ok(norm(result.hit.delta)<.001);
   console.log('IMPACT_LOG_ARMED',JSON.stringify(result.hit.response));
   // Step actual armed rigs through the physical landing. No scripted HP,
   // instant death, or direct pose writes from the blast itself.
@@ -179,5 +179,33 @@ for(const applyBlast of [false,true])test(applyBlast?'strong nearby response is 
   assert.ok(lab.parts.every(p=>Object.values(p.body.translation()).every(Number.isFinite)));
   assert.equal(lab.integrityRepairs,before,applyBlast?'blast should not cause emergency rig separation repair':'same unlaunched fixture must not require emergency repair');
   assert.ok(logs.every(p=>lab.props.includes(p)));
+ }finally{lab.dispose();}
+});
+
+test('actual heavy contact launches the marked log and nearby released logs, leaves held and distant logs alone',()=>{
+ const {lab,logs,source}=fixture();try{
+  const [a,,b,held,far]=logs,handles=logs.map(p=>p.body.handle),masses=logs.map(p=>p.body.mass());
+  landing(lab,source);
+  const options={tail:0,held,beforeResolve:()=>{
+   const p=source.body.translation();
+   pose(lab,a,v(p.x+2.8,p.y+.5,p.z+1),v(0,0,0));
+   pose(lab,b,v(p.x-2.8,p.y+.5,p.z-1),v(0,0,0));
+   pose(lab,held,v(p.x+2,p.y+.5,p.z-3),v(0,0,0));
+   pose(lab,far,v(p.x+18,p.y+.5,p.z),v(0,0,0));
+   const initial=counts(lab),before=logs.map(p=>({p:p.body.worldCom(),vel:p.body.linvel(),spin:p.body.angvel()}));
+   return ()=>{
+    const result=logs.map((p,i)=>({i,position:before[i].p,delta:diff(p.body.linvel(),before[i].vel),spin:diff(p.body.angvel(),before[i].spin)}));
+    assert.deepEqual(counts(lab),initial);
+    return result;
+   };
+  }};
+  const hit=impact(lab,source,[lab.ground,lab.terrain],options).hit;
+  assert.equal(hit.events.length,1);const point=hit.events[0].point,rs=hit.response;
+  console.log('CARTOON_LOG_LAUNCH',JSON.stringify({tick:hit.tick,point,impulse:hit.impulse,logs:rs}));
+  assert.ok(rs[1].delta.y>=3&&norm(rs[1].delta)<=Math.hypot(7,8)+.002);
+  for(const i of [0,2]){const e=rs[i],d=diff(e.position,point);assert.ok(e.delta.y>=3&&Math.hypot(e.delta.x,e.delta.z)>=3);assert.ok(e.delta.x*d.x+e.delta.z*d.z>0,'nearby log moves radially outward');assert.ok(norm(e.spin)>.05,'off-center physical impulse produces tumble');assert.ok(norm(e.delta)<=Math.hypot(13,9)+.002);}
+  for(const i of [3,4])assert.ok(norm(rs[i].delta)<.001&&norm(rs[i].spin)<.001,'held/distant log remains unchanged');
+  assert.ok(logs.every((p,i)=>lab.props.includes(p)&&p.body.handle===handles[i]&&p.body.mass()===masses[i]));
+  assert.equal(lab.destruction.blastCount,1);
  }finally{lab.dispose();}
 });
