@@ -172,9 +172,16 @@ for(const applyBlast of [false,true])test(applyBlast?'strong nearby response is 
    const count=lab.integrityRepairs;repair();
    if(lab.integrityRepairs!==count)repairs.push({tick:lab.simulationTick,worst,units:lab.units.map((r,i)=>({i,p:r.get('pelvis')?.body.translation(),v:r.get('pelvis')?.body.linvel(),bat:!!lab.weapons.get(i)?.joint,fist:!!lab.fists.get(i)?.joint}))});
   };
-  advance(lab,180);
+  // A recoiling source can legitimately produce subsequent blasts. Test
+  // restoration after the last actual launch rather than the first.
+  let lastBlast=lab.destruction.blastCount,lastBlastTick=lab.simulationTick,extra=0;
+  for(let i=0;i<720;i++){
+   advance(lab,1);if(lab.destruction.blastCount!==lastBlast){lastBlast=lab.destruction.blastCount;lastBlastTick=lab.simulationTick;}
+   extra=i+1;if(extra>=180&&lab.simulationTick-lastBlastTick>=125)break;
+  }
+  assert.ok(lab.simulationTick-lastBlastTick>=125,'fixture must reach a full quiet landing window');
   const restored=lab.units.map(r=>r.get('pelvis').body.additionalSolverIterations());
-  console.log('IMPACT_RIG_REPAIR_TRACE',JSON.stringify({applyBlast,maximum,repairs,restored}));
+  console.log('IMPACT_RIG_REPAIR_TRACE',JSON.stringify({applyBlast,maximum,repairs,restored,extra,lastBlast,lastBlastTick}));
   assert.deepEqual(restored,result.hit.response.solvers,'restore each original solver budget after landing window');
   assert.ok(lab.parts.every(p=>Object.values(p.body.translation()).every(Number.isFinite)));
   assert.equal(lab.integrityRepairs,before,applyBlast?'blast should not cause emergency rig separation repair':'same unlaunched fixture must not require emergency repair');
