@@ -79,7 +79,7 @@ export class BoxingMatch{
   // Normal approach stays unchanged. A stationary solo fighter just
   // outside reach can otherwise stop forever at the ordinary gait's
   // .85m arrival threshold. Engage the reach pose only in that dead zone.
-  const stalled=this.opponent(i)===null&&d<.85&&Math.hypot(vel.x,vel.z)<.12&&Math.abs(vel.y)<.12;
+  const stalled=this.pickupClaims.get(i) instanceof SpringFist&&this.opponent(i)===null&&d<.85&&Math.hypot(vel.x,vel.z)<.12&&Math.abs(vel.y)<.12;
   return d<.66||stalled?q:null;
  }
  pickupDiagnostic?: (reason:string)=>void;
