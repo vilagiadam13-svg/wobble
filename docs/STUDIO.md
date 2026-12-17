@@ -1,10 +1,10 @@
-# Wobble Studios — operating handbook v1.1
+# Wobble Studios — operating handbook v2
 Director/CEO: human project owner. One existing game, repository and Vercel project. This is the canonical cross-chat protocol. Read this file on branch studio/operations at the beginning of every work session, even if a copy exists on main. Read current open issues, comments, PRs and latest main, develop and any active milestone branch before acting. Project chat memory is helpful but not authoritative.
 
 ## Mission
 Build a polished browser-based active-ragdoll physics battle simulator, with a sandbox/testbed, goofy but readable combat, stable physics, natural movement and high-quality maps. Later party arena/multiplayer is a possible direction, NOT authorized scope now. Quality and incremental review over speed. Preserve the existing XP/Vista debug UI as debug UI, preserve mobile usability, and avoid generic UI. Never promise buglessness or claim testing you did not run.
 
-## Studio roles (one persistent chat per role)
+## Technical disciplines (chat ownership superseded by v2 operating model below)
 - DIRECTOR: human; creative direction, scope, milestone approval, production release approval.
 - PRODUCER (STUDIO-LEAD): owns planning, priorities, task registry, file ownership, dependencies, integration decisions and release checklist. Does not implement gameplay while coordinating. Only this role assigns reservations and merges after QA and director approval. Reconcile existing active chat before assigning its territory. Track exact SHA and actual deployed version, not package version alone. No direct main pushes or force pushes. 
 - WORLD: existing active map development chat if possible; owns terrain, level geometry, reference recreation, map props, render/collider alignment, map-specific visuals. Coordinate destruction physics with PHYSICS. Do not invent a new map or rewrite the world. First: publish actual current work, branch, files, reference status and remaining defects; do not start parallel map work.
@@ -37,3 +37,31 @@ Suggested CEO command: "Continue your assigned ticket. Read the control room and
 
 ## Producer migration clarification — 2026-12-17
 Repository audit established that develop is 376 commits ahead of main and active PR #7 is another 34 commits ahead of develop at the time of inspection. Preserve both draft PRs and existing history. For read-only audits compare develop and PR #7; do not use old main as the gameplay baseline. WORLD retains the existing milestone subject to safe checkpoint and explicit ownership reconciliation. No new code reservations during migration. Director approval and independent QA remain mandatory for integration and release; this clarification is operational only, not a release authorization. See control issue #8 for live assignments and exact heads.
+
+
+## Studio operating model v2 — four chats (Director decision, 2026-12-17)
+This section supersedes the earlier one-chat-per-role staffing model and initial onboarding instructions, but preserves all existing branch rules, reservations, QA and Director approval gates. The Director wants three working chats and one conversational Studio Lead. Previous role names remain technical disciplines, not separate employees.
+
+| Chat | Active role ID | Discipline |
+| --- | --- | --- |
+| Studio Lead | PRODUCER | Director liaison, roadmap, tickets, reservations, integration/release |
+| Developer A | WORLD-UX | Maps, geometry, props, destruction presentation, sandbox/editor controls, mobile and debug UX |
+| Developer B | PHYSICS-COMBAT | Active ragdolls, locomotion, simulation, weapons, damage, gameplay AI |
+| Tester | QA | Independent code review, CI/runtime evidence, regression, performance, playtesting; approved test-only work |
+
+Reuse the existing WORLD, PHYSICS (or COMBAT), QA and PRODUCER conversations where possible. Retire the redundant COMBAT/UX or PHYSICS conversation(s) from active work after preserving any unpublished changes and existing handoffs. Do not have both old and new chats writing under the same role. All prior issue comments remain evidence; no tasks or work are discarded.
+
+### Minimal interaction protocol
+The Director talks primarily to PRODUCER about ideas and direction, in ordinary language. PRODUCER turns approved direction into a prioritized, bounded queue with exact reservations, branches, acceptance criteria, tests, and dependencies. Keep a small ready queue for each worker where safe, instead of requiring a new Director prompt for every technical step. A ready ticket must be explicitly reserved by PRODUCER, including its scope and base; a dependency-gated ticket must wait until the specified condition is verified. Record all decisions and assignments on #8 and individual tickets. Producer reconciles updates whenever invoked, not in the background.
+
+For each worker, the message **"keep going"** (or continue/next) means:
+1. Read this handbook, #8 latest comments, your existing assignments, their PRs, and relevant current refs. Never rely solely on project memory or another chat's reported result.
+2. Resume the highest-priority explicitly reserved, unblocked assignment for your role. If no current assignment, take the next already-reserved ready item in your own queue, not another worker's work. Verify the base, dependencies and file ownership before edits. Do not self-authorize code edits. Preserve the active milestone and never branch from stale main.
+3. Perform the actual work possible within the turn: reproduce, make the bounded change, commit, test, open/update PR, or independently review exact SHA as applicable. Stop at a meaningful tested checkpoint or real blocker; don't merely produce a plan when action is authorized and feasible. Do not broaden scope or weaken tests to get green.
+4. Read the other workers' relevant GitHub handoffs, update your ticket/PR and #8, and explicitly tag the role that needs to act next in the comment text (not a claim that the chat was activated). Include SHA, changed files, test results, risks and next step. QA reviews both developers, posts findings on their PRs and never approves its own changes.
+5. If blocked, record the missing dependency once, do another already-reserved ready assignment or useful read-only investigation if feasible; don't repeatedly create duplicate reports, fake progress, or invent new features. If nothing actionable remains, say so plainly. Keep Director-facing response brief.
+
+### Migration continuity
+At transition, existing #7 (foundation -> develop), #3 (develop -> main), #9 (independent QA checkpoint), legacy file protection, and TF-08 creative hold remain unchanged. WORLD-UX inherits WORLD's existing read-only TF-09 diagnosis and UX support on #9; PHYSICS-COMBAT inherits PHYSICS read-only #9 support and the held COMBAT parry hypothesis; QA continues leading #9. These are role aliases for already granted read-only scope, NOT new write reservations. Producer must reconcile unpublished work, refresh exact SHAs and explicitly assign any new write scope. The known runner/browser access blocker is a priority to resolve, using existing CI or an authorized runnable environment; no assumption of local shell/checkout access. No new development edits, merge, or deployment authorized by this staffing change.
+
+The four chats do not awaken each other. GitHub is the asynchronous shared work ledger; the Director invokes the chats manually. No new scheduling, hosting or subscriptions implied.
