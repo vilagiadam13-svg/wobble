@@ -7,7 +7,7 @@ import {terrainHeight,yardMeshData} from '../src/timber-terrain.ts';
 import {TIMBER,TIMBER_HALF,LOG_TRAP,logCentres,localLogCentres,logTrapPoint} from '../src/arena-layout.ts';
 import {makeTimberFort} from '../src/arena-map-model.ts';
 import {arenaObstacles,routeAround,clearSegment} from '../src/arena-navigation.ts';
-import {resolvePlacement} from '../src/sandbox-catalog.ts';
+import {resolvePlacement,cursorSurface} from '../src/sandbox-catalog.ts';
 await RAPIER.init();
 test('expanded battlefield has physical ground at its new edges and retains the grid dimensions',()=>{
  const l=new RagdollLab();try{
@@ -16,7 +16,7 @@ test('expanded battlefield has physical ground at its new edges and retains the 
  for(let i=0;i<180;i++)l.step();
  const landed=rock.body.translation(),surface=terrainHeight(landed.x,landed.z);console.log('SOUTH_BANK',JSON.stringify({landed,surface}));assert.ok(landed.y-surface>.2&&landed.y-surface<.8);
  assert.ok(l.staticColliders.length>25);assert.equal(l.staticColliders.length,TIMBER.blocks.length);
- assert.ok(resolvePlacement(l,'plain',v(17.5,0,-1)).y>2);
+ const roof=TIMBER.blocks.find(b=>b.tag==='tower-roof');assert.ok(roof);const hit=cursorSurface(l,v(roof.p.x,25,roof.p.z),v(0,-1,0),40);assert.ok(hit&&hit.y>2);const spawn=resolvePlacement(l,'plain',hit);assert.ok(spawn&&spawn.y>2);assert.equal(spawn.x,hit.x);assert.equal(spawn.z,hit.z);
  l.reset('standing',42,true,'grid');assert.equal(l.ground.shape.halfExtents.x,12);
  }finally{l.dispose();}
 });
