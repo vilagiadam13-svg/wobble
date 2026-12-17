@@ -1,13 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
-import {RagdollLab,v,add,rotate} from '../src/ragdoll.ts';
+import {RagdollLab,v,add,rotate,sub,inv,mul} from '../src/ragdoll.ts';
 import {TIMBER} from '../src/arena-layout.ts';
 import {ActiveRagdollController} from '../src/active-ragdoll.ts';
 import {GALLERY_GRADES,gradePoint} from '../src/reference-galleries.ts';
 import {StaticSupportIndex} from '../src/static-support-index.ts';
 await RAPIER.init();
 
+// Frozen pre-index production narrow phase, kept independent of the
+// runtime implementation so this remains a meaningful regression test.
+function originalSupport(lab,x,z,maxY=Infinity){
+ let h=lab.groundHeight(x,z);
+ if(lab.arena!=='timber')return h;
+ for(const b of TIMBER.blocks){
+  if(!b.walkable)continue;
+  const normal=rotate(v(0,1,0),b.q),top=add(b.p,mul(normal,b.size.y/2));
+  if(normal.y<.5)continue;
+  const y=top.y-(normal.x*(x-top.x)+normal.z*(z-top.z))/normal.y;
+  if(y>maxY+.001||y<h)continue;
+  const local=rotate(sub(v(x,y,z),b.p),inv(b.q));
+  if(Math.abs(local.x)<=b.size.x/2+.001&&Math.abs(local.z)<=b.size.z/2+.001)h=y;
+ }
+ return h;
+}
 function queries(lab){
  const out=[];
  let seed=42;const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -28,9 +44,9 @@ test('static index exactly preserves actual support-height results at every samp
  const l=new RagdollLab();try{
   l.reset('standing',42,true,'timber');
   const index=new StaticSupportIndex(TIMBER.blocks),q=queries(l);
-  const old=q.map(([x,z,y])=>l.supportHeight(x,z,y));
+  const old=q.map(([x,z,y])=>originalSupport(l,x,z,y));
   const next=q.map(([x,z,y])=>index.height(x,z,y,l.groundHeight(x,z)));
-  for(let i=0;i<q.length;i++)assert.ok(Object.is(old[i],next[i]),'exact numerical parity at '+JSON.stringify(q[i])+' '+old[i]+' vs '+next[i]);
+  for(let i=0;i<q.length;i++){assert.ok(Object.is(old[i],next[i]),'exact numerical parity at '+JSON.stringify(q[i])+' '+old[i]+' vs '+next[i]);assert.ok(Object.is(old[i],l.supportHeight(...q[i])),'runtime supportHeight parity');}
   let total=0,max=0;for(const [x,z] of q){const count=index.candidateCount(x,z);total+=count;max=Math.max(max,count);}
   const average=total/q.length;assert.ok(average<index.faceCount*.35,'conservative index excludes most irrelevant faces');
   // Alternating timed batches on the same host. Measurements are
@@ -39,7 +55,7 @@ test('static index exactly preserves actual support-height results at every samp
   for(let repeat=0;repeat<5;repeat++){
    const methods=repeat%2?['indexed','original']:['original','indexed'];
    const t={};for(const method of methods){const start=performance.now();let sum=0;
-    for(const [x,z,y] of q)sum+=method==='original'?l.supportHeight(x,z,y):index.height(x,z,y,l.groundHeight(x,z));
+    for(const [x,z,y] of q)sum+=method==='original'?originalSupport(l,x,z,y):l.supportHeight(x,z,y);
     t[method]=performance.now()-start;checksum+=sum;
    }timings.push(t);
   }
@@ -71,9 +87,9 @@ test('indexed support queries preserve every real controller trajectory and phys
   const original=new RagdollLab(),indexed=new RagdollLab();
   try{
    let queries=0,candidates=0,sourceMs=0,indexMs=0;
-   const source=original.supportHeight.bind(original);
+   const source=(x,z,maxY)=>originalSupport(original,x,z,maxY),runtime=indexed.supportHeight.bind(indexed);
    original.supportHeight=(x,z,maxY=Infinity)=>{const t=performance.now(),h=source(x,z,maxY);sourceMs+=performance.now()-t;return h;};
-   indexed.supportHeight=(x,z,maxY=Infinity)=>{queries++;candidates+=index.candidateCount(x,z);const t=performance.now(),h=indexed.arena==='timber'?index.height(x,z,maxY,indexed.groundHeight(x,z)):indexed.groundHeight(x,z);indexMs+=performance.now()-t;return h;};
+   indexed.supportHeight=(x,z,maxY=Infinity)=>{queries++;candidates+=index.candidateCount(x,z);const t=performance.now(),h=runtime(x,z,maxY);indexMs+=performance.now()-t;return h;};
    original.reset('standing',42,true,'timber');indexed.reset('standing',42,true,'timber');
    const left=original.addDummyAt(route.start,route.yaw,route.seed),right=indexed.addDummyAt(route.start,route.yaw,route.seed);
    assert.equal(left,right);const A=new ActiveRagdollController(original,left),B=new ActiveRagdollController(indexed,right);
