@@ -33,35 +33,6 @@ function orb(m,c,r,col,n=12,lat=8){
 }
 function capsule(m,s,col){const r=s[0]/2,h=s[1]/2-r,n=12,rings=[];for(let i=1;i<=4;i++){const a=Math.PI*i/8;rings.push(circle(n,r*Math.sin(a),s[2]/2*Math.sin(a),-h-r*Math.cos(a)));}for(let i=0;i<4;i++){const a=Math.PI*i/8;rings.push(circle(n,r*Math.cos(a),s[2]/2*Math.cos(a),h+r*Math.sin(a)));}ringMesh(m,rings,col,false);const base=m.vertices.length-rings.length*n,lo=add(m,[0,-s[1]/2,0]),hi=add(m,[0,s[1]/2,0]);for(let i=0;i<n;i++){const j=(i+1)%n;tri(m,lo,base+j,base+i,col);const k=base+(rings.length-1)*n;tri(m,hi,k+i,k+j,col);}}
 function rivet(m,x,y,z){orb(m,[x,y,z],[.013,.013,.008],edge,6,3);}
-function helmet(){const m=mesh('bucket-shell','head','armor');
- const oct=[[-.235,.305],[.235,.305],[.321,.205],[.321,-.175],[.235,-.298],[-.235,-.298],[-.321,-.175],[-.321,.205]];
- const rings=[[.76,.325],[.96,.270],[1,.17],[1.035,.137],[1.025,.112],[1,-.018],[.97,-.258]],pts=rings.flatMap(([s,y])=>oct.map(([x,z])=>[x*s,y,z*s])),f=[],c=[];
- for(let k=0;k<rings.length-1;k++)for(let i=0;i<8;i++){if(k>=4&&i===0)continue;const j=(i+1)%8,a=k*8+i,b=k*8+j,d=(k+1)*8+i,e=(k+1)*8+j;f.push([a,d,e],[a,e,b]);const shade=k===0?light:k===2?iron:k===3?light:steel;c.push(shade,shade);}
- const top=pts.length;pts.push([0,.342,0]);for(let i=0;i<8;i++){f.push([top,i,(i+1)%8]);c.push(colors(light,steel,i));}
- patch(m,pts,f,c,p=>[p[0]*.936,p[1]>.26?p[1]-.018:p[1],p[2]*.936]);
- for(const x of [-.212,.212])rivet(m,x,.155,.299);
- return m;
-}
-function faceplate(){const m=mesh('faceplate','head','armor');
- const p=[[-.235,-.024,.306],[-.218,-.244,.309],[0,-.268,.341],[.218,-.244,.309],[.235,-.024,.306],[0,-.024,.341],[0,-.135,.341]],f=[[0,1,6],[1,2,6],[2,3,6],[3,4,6],[4,5,6],[5,0,6]];
- patch(m,p,f,[steel,steel,light,light,light,steel],a=>[a[0],a[1],a[2]-.023]);for(const x of [-.202,.202])for(const y of [-.055,-.211])rivet(m,x,y,.314);return m;
-}
-function cuirass(front){const m=mesh(front?'breastplate':'backplate','torso','armor'),s=front?1:-1;
- const outline=[[-.237,-.263,.187],[.237,-.263,.187],[.309,-.115,.175],[.318,.155,.166],[.231,.269,.182],[.115,.230,.199],[-.115,.230,.199],[-.231,.269,.182],[-.318,.155,.166],[-.309,-.115,.175]];
- const pts=outline.map(([x,y,z])=>[x,y,s*z]);
- for(const [x,y] of outline){const X=x*.89;pts.push([X,y*.89,s*((front?.247:.225)-Math.abs(X)*.145)]);}
- const ridge=s*(front?.247:.225);pts.push([0,-.234,ridge],[0,.015,ridge],[0,.208,ridge]);
- const f=[],cs=[];const t=(a,b,c,color)=>{f.push(s>0?[a,b,c]:[a,c,b]);cs.push(color);};
- for(let i=0;i<10;i++){const j=(i+1)%10;t(i,j,10+j,iron);t(i,10+j,10+i,edge);}
- // Broad left/right facets, centered ridge, inset bevel: no random triangle colors.
- const right=[20,11,12,13,14,15,22],left=[22,16,17,18,19,10,20];
- for(const [poly,c] of [[right,0xaab8be],[left,0x9caab1]])for(let i=0;i<poly.length-1;i++)t(21,poly[i],poly[i+1],c);
- // Top/bottom seam triangles close the remaining inner outline.
- t(20,10,11,steel);t(22,15,16,steel);
- patch(m,pts,f,cs,p=>[p[0],p[1],p[2]-s*.014]);
- if(front)for(const x of [-.19,.19])for(const y of [-.211,.195])rivet(m,x,y,.209);
- return m;
-}
 function shoulder(side){const s=side==='left'?-1:1,m=mesh(side+'-pauldron',side+' upper arm','armor');
  // Shoulder coverage faces outward; narrow inner edge leaves the torso/neck clear.
  const layer=(yTop,yLow,rt,rb,col)=>{const n=6,p=[],f=[];for(const [y,r] of [[yTop,rt],[yLow,rb]])for(let i=0;i<=n;i++){const a=-Math.PI*.56+i*Math.PI*1.12/n;p.push([s*Math.cos(a)*r,y,Math.sin(a)*r*.90]);}for(let i=0;i<n;i++){const a=i,b=i+1,c=i+n+2,d=i+n+1;f.push([a,d,c],[a,c,b]);}patch(m,p,f,col,q=>[q[0]*.87,q[1],q[2]*.87]);};
@@ -120,7 +91,7 @@ function cuirassV3(front){const m=mesh(front?'breastplate':'backplate','torso','
  const ridge=s*(front?.285:.247);pts.push([0,-.231,ridge-.018*s],[0,.015,ridge],[0,.204,ridge-.016*s],[.133,.043,s*(front?.264:.232)],[-.133,.043,s*(front?.264:.232)]);
  const f=[],cs=[],t=(a,b,c,color)=>{f.push(s>0?[a,b,c]:[a,c,b]);cs.push(color);};
  for(let i=0;i<10;i++){const j=(i+1)%10;t(i,j,10+j,i===4||i===5||i===6?edge:iron);t(i,10+j,10+i,i===0?light:edge);}
- for(const [poly,center,col] of [[[20,11,12,13,14,15,22,21],23,0xaab8c0],[[22,16,17,18,19,10,20,21],24,0x93a4ae]])for(let i=0;i<poly.length;i++)t(center,poly[i],poly[(i+1)%poly.length],i===0||i===4?light:col);
+ for(const [poly,center,col] of [[[20,11,12,13,14,15,22,21],23,0xaab8c0],[[22,16,17,18,19,10,20,21],24,0x93a4ae]])for(let i=0;i<poly.length;i++)t(center,poly[i],poly[(i+1)%poly.length],col);
  t(20,10,11,steel);t(22,15,16,steel);
  patch(m,pts,f,cs,p=>[p[0],p[1],p[2]-s*.016]);
  // Small leather side fastening tabs and iron rivet heads stay on plate.
@@ -135,7 +106,7 @@ function tasset(side){const s=side==='left'?-1:1,m=mesh(side+'-tasset','pelvis',
  // Two short overlapping lames, outside the thigh and well clear of knee.
  for(const [top,bottom,w,z] of [[.052,-.049,.119,.204],[-.041,-.168,.112,.227]]){
   const c=s*.155,p=[[c-w,top,z-.018],[c+w,top,z-.018],[c+w*.86,bottom+.013,z+.017],[c,bottom,z+.034],[c-w*.86,bottom+.013,z+.017],[c,(top+bottom)/2,z+.037]];
-  patch(m,p,[[0,1,5],[1,2,5],[2,3,5],[3,4,5],[4,0,5]],[light,steel,iron,iron,steel],q=>[q[0],q[1],q[2]-.013]);
+  patch(m,p,[[0,1,5],[1,2,5],[2,3,5],[3,4,5],[4,0,5]],[steel,steel,steel,steel,steel],q=>[q[0],q[1],q[2]-.013]);
   stud(m,c-w*.65,top-.026,z+.012,.011);stud(m,c+w*.65,top-.026,z+.012,.011);
  }return m;
 }
