@@ -87,11 +87,74 @@ function shield(team){const m=mesh('heraldic-shield','left hand','weapon');
  box(m,[0,.125,.055],[.065,.048,.122],iron);box(m,[0,-.125,.055],[.065,.048,.122],iron);box(m,[0,0,0],[.065,.25,.056],leather);return m;
 }
 function cloth(team){const m=mesh('short-tabard','pelvis','trim');box(m,[0,.082,0],[.558,.077,.337],leather);box(m,[0,.083,.176],[.098,.080,.025],iron);const p=[[-.125,.048,.182],[.125,.048,.182],[.103,-.22,.197],[0,-.25,.204],[-.103,-.22,.197]],f=[[0,1,2],[0,2,3],[0,3,4]];patch(m,p,f,team,q=>[q[0],q[1],q[2]-.009]);return m;}
+// V3: restrained plate detailing, real vent apertures, body-local tassets.
+// Keep all detail within its owning logical fragment; no extra debris bodies.
+function stud(m,x,y,z,r=.014){orb(m,[x,y,z],[r,r,.008],edge,6,3);}
+function helmetV3(){const m=mesh('bucket-shell','head','armor');
+ const oct=[[-.235,.305],[.235,.305],[.321,.205],[.321,-.175],[.235,-.298],[-.235,-.298],[-.321,-.175],[-.321,.205]];
+ const rings=[[.63,.337],[.89,.294],[.97,.252],[.985,.180],[1.045,.166],[1.055,.132],[1.00,.112],[.992,-.019],[.96,-.223],[.98,-.247],[.96,-.261]];
+ const pts=rings.flatMap(([s,y])=>oct.map(([x,z])=>[x*s,y,z*s])),f=[],c=[];
+ for(let k=0;k<rings.length-1;k++)for(let i=0;i<8;i++){if(k>=6&&i===0)continue;const j=(i+1)%8,a=k*8+i,b=k*8+j,d=(k+1)*8+i,e=(k+1)*8+j;f.push([a,d,e],[a,e,b]);
+  const shade=k===3||k===5||k===8?edge:k===4?iron:k===9?dark:i===0?0xa9b8bf:i===1||i===7?steel:0x8999a3;c.push(shade,shade);}
+ const top=pts.length;pts.push([0,.355,0]);for(let i=0;i<8;i++){f.push([top,i,(i+1)%8]);c.push(i%2?steel:light);}
+ patch(m,pts,f,c,p=>[p[0]*.936,p[1]>.26?p[1]-.018:p[1],p[2]*.936]);
+ for(const x of [-.207,-.103,0,.103,.207])stud(m,x,.149,.322,.012);
+ for(const x of [-.212,.212])stud(m,x,-.222,-.288,.013);
+ return m;
+}
+function faceplateV3(){const m=mesh('faceplate','head','armor');
+ // Four true vent slots below the real eye opening. Continuous shell with
+ // thickness on the aperture walls; no opaque plane or painted fake holes.
+ const xs=[-.235,-.157,-.121,-.062,-.026,.026,.062,.121,.157,.235],ys=[-.024,-.064,-.103,-.183,-.224,-.263],n=xs.length,p=[],f=[],cs=[];
+ for(let k=0;k<ys.length;k++)for(const x of xs){const a=Math.abs(x)/.235,y=ys[k]+(k===5?.026*a:0),z=.343-.043*a+(k===1?.008:k===4?.006:k===5?-.007:0);p.push([x*(k===5?.94:1),y,z]);}
+ for(let k=0;k<ys.length-1;k++)for(let i=0;i<n-1;i++){if(k===2&&[1,3,5,7].includes(i))continue;const a=k*n+i,b=a+1,d=a+n,e=d+1;f.push([a,d,e],[a,e,b]);const col=k===0||k===4?edge:i===4?light:i<4?steel:0xabb9c0;cs.push(col,col);}
+ patch(m,p,f,cs,a=>[a[0],a[1],a[2]-.019]);
+ for(const x of [-.204,.204])for(const y of [-.064,-.205])stud(m,x,y,.313,.014);
+ return m;
+}
+function cuirassV3(front){const m=mesh(front?'breastplate':'backplate','torso','armor'),s=front?1:-1;
+ // Curved front/back wrap toward side seams, with a forged center ridge.
+ const outline=[[-.245,-.263,.132],[.245,-.263,.132],[.318,-.125,.069],[.318,.145,.082],[.235,.269,.153],[.115,.232,.186],[-.115,.232,.186],[-.235,.269,.153],[-.318,.145,.082],[-.318,-.125,.069]];
+ const pts=outline.map(([x,y,z])=>[x,y,s*z]);
+ for(const [x,y,z] of outline){const X=x*.88;pts.push([X,y*.88,s*((front?.272:.238)-Math.abs(X)*.27+(z-.13)*.25)]);}
+ const ridge=s*(front?.285:.247);pts.push([0,-.231,ridge-.018*s],[0,.015,ridge],[0,.204,ridge-.016*s],[.133,.043,s*(front?.264:.232)],[-.133,.043,s*(front?.264:.232)]);
+ const f=[],cs=[],t=(a,b,c,color)=>{f.push(s>0?[a,b,c]:[a,c,b]);cs.push(color);};
+ for(let i=0;i<10;i++){const j=(i+1)%10;t(i,j,10+j,i===4||i===5||i===6?edge:iron);t(i,10+j,10+i,i===0?light:edge);}
+ for(const [poly,center,col] of [[[20,11,12,13,14,15,22,21],23,0xaab8c0],[[22,16,17,18,19,10,20,21],24,0x93a4ae]])for(let i=0;i<poly.length;i++)t(center,poly[i],poly[(i+1)%poly.length],i===0||i===4?light:col);
+ t(20,10,11,steel);t(22,15,16,steel);
+ patch(m,pts,f,cs,p=>[p[0],p[1],p[2]-s*.016]);
+ // Small leather side fastening tabs and iron rivet heads stay on plate.
+ for(const x of [-.265,.265])for(const y of [-.113,.128]){
+  const X=x>0?1:-1,ps=[[x-X*.038,y-.022,s*.192],[x+X*.043,y-.022,s*.099],[x+X*.043,y+.022,s*.099],[x-X*.038,y+.022,s*.192]];
+  patch(m,ps,[[0,1,2],[0,2,3]],leather,q=>[q[0],q[1],q[2]-s*.013]);
+  stud(m,x-X*.024,y,s*.181,.012);
+ }
+ return m;
+}
+function tasset(side){const s=side==='left'?-1:1,m=mesh(side+'-tasset','pelvis','armor');
+ // Two short overlapping lames, outside the thigh and well clear of knee.
+ for(const [top,bottom,w,z] of [[.052,-.049,.119,.204],[-.041,-.168,.112,.227]]){
+  const c=s*.155,p=[[c-w,top,z-.018],[c+w,top,z-.018],[c+w*.86,bottom+.013,z+.017],[c,bottom,z+.034],[c-w*.86,bottom+.013,z+.017],[c,(top+bottom)/2,z+.037]];
+  patch(m,p,[[0,1,5],[1,2,5],[2,3,5],[3,4,5],[4,0,5]],[light,steel,iron,iron,steel],q=>[q[0],q[1],q[2]-.013]);
+  stud(m,c-w*.65,top-.026,z+.012,.011);stud(m,c+w*.65,top-.026,z+.012,.011);
+ }return m;
+}
+// Every independently closed connected component must have outward winding.
+// Mirrored shoulder layers previously had negative volume.
+function orientClosed(m){
+ const adjacency=Array.from({length:m.vertices.length},()=>[]);for(let i=0;i<m.faces.length;i++)for(const v of m.faces[i])adjacency[v].push(i);
+ const visited=new Set();for(let i=0;i<m.faces.length;i++){if(visited.has(i))continue;const stack=[i],component=[];visited.add(i);
+  while(stack.length){const j=stack.pop();component.push(j);for(const v of m.faces[j])for(const k of adjacency[v])if(!visited.has(k)){visited.add(k);stack.push(k);}}
+  const volume=component.reduce((sum,j)=>{const [a,b,c]=m.faces[j].map(k=>m.vertices[k]);return sum+(a[0]*(b[1]*c[2]-b[2]*c[1])+a[1]*(b[2]*c[0]-b[0]*c[2])+a[2]*(b[0]*c[1]-b[1]*c[0]))/6;},0);
+  if(volume<0)for(const j of component){const [a,b,c]=m.faces[j];m.faces[j]=[a,c,b];}
+ }return m;
+}
+
 export function createKnight(team='blue'){
  const blue=team==='blue',accent=blue?0x315e9d:0x9c3536,skin=blue?0x9abbe1:0xe6a28d,body=blue?0x4d83cb:0xc34e46,pelvis=blue?0x315c9e:0x9b3735;
  const pieces=[];
  for(const [part,form,,size] of RIG){const m=mesh('body-'+part,part,'body'),color=part==='head'||part.endsWith('hand')?skin:part==='pelvis'?pelvis:body;if(form==='box')roundedBox(m,size,color);else if(form==='ball')orb(m,[0,0,0],size.map(x=>x/2),color,16,10);else capsule(m,size,color);pieces.push(m);}
  const eyes=mesh('wobbler-eyes','head','body');for(const x of [-.098,.098]){orb(eyes,[x,.045,.222],[.078,.093,.041],0xfff5dc,12,8);orb(eyes,[x,.045,.258],[.026,.032,.011],0x343b3c,10,6);}pieces.push(eyes);
- pieces.push(helmet(),faceplate(),cuirass(true),cuirass(false),shoulder('left'),shoulder('right'),bracer('left'),bracer('right'),cloth(accent),sword(),shield(accent));
+ pieces.push(...[helmetV3(),faceplateV3(),cuirassV3(true),cuirassV3(false),shoulder('left'),shoulder('right'),bracer('left'),bracer('right'),tasset('left'),tasset('right'),cloth(accent)].map(orientClosed),sword(),shield(accent));
  return {rig:RIG,pieces};
 }
