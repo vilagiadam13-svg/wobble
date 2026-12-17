@@ -8,6 +8,8 @@ import {REFERENCE_STUMPS,stumpBase} from '../src/reference-landmarks-detail.ts';
 import {terrainHeight,WATER_Y,sceneryHeight,sceneryTerrainMeshData} from '../src/timber-terrain.ts';
 import {unitRockGeometry,unitConeGeometry} from '../src/reference-rock.ts';
 import {makeReferenceGround} from '../src/reference-ground.ts';
+import {coplanarBoxGeometry} from '../src/coplanar-boxes.ts';
+import {arenaObstacles} from '../src/arena-navigation.ts';
 await RAPIER.init();
 test('every tagged solid visual shares its actual collision pose and geometry',()=>{
  const l=new RagdollLab();try{
@@ -116,4 +118,66 @@ test('every substantial gray rock touching the playable slab has a physical hull
   if(minX<20&&maxX>-20&&minZ<20&&maxZ>-20)assert.equal(d.solid?.shape,'rock',JSON.stringify(d.p));
  }
  g.dispose();
+});
+
+test('gate braces match the rendered collision surface without changing the existing gate clearance',()=>{
+ const l=new RagdollLab(),geometry=coplanarBoxGeometry(TIMBER.decor),material=new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),mesh=new THREE.Mesh(geometry,material);
+ try{
+  l.reset('standing',42,true,'timber');mesh.updateMatrixWorld(true);
+  const slab=TIMBER.blocks.findIndex(b=>b.p.x===0&&b.p.y===1.7&&b.p.z===-13.55&&b.size.x===5.3);
+  assert.ok(slab>=0);assert.deepEqual(TIMBER.blocks[slab].size,v(5.3,3.4,.36));
+  const nearest=(x,y)=>{
+   const origin=new THREE.Vector3(x,y,-12.5),direction=new THREE.Vector3(0,0,-1);
+   const visible=new THREE.Raycaster(origin,direction,0,2).intersectObject(mesh,false)[0];
+   assert.ok(visible,'visible gate surface');
+   const ray=new RAPIER.Ray(origin,direction);
+   let actual=Infinity;
+   for(const c of l.staticColliders){const t=c.castRay(ray,2,true);if(t>=0&&Number.isFinite(t))actual=Math.min(actual,t);}
+   return {visible:visible.distance,actual};
+  };
+  for(const y of [.62,2.8])for(const x of [-1,0,1]){
+   const {visible,actual}=nearest(x,y);
+   assert.ok(Math.abs(visible-.765)<.002,'unchanged rendered brace');
+   assert.ok(Math.abs(actual-visible)<.002,JSON.stringify({x,y,actual,visible}));
+  }
+  for(const x of [-1.2,0,1.2]){
+   const {actual,visible}=nearest(x,1.5);
+   assert.ok(Math.abs(actual-.87)<.002,'unchanged slab envelope away from braces');
+   assert.ok(Math.abs(visible-.94)<.002,'unchanged plank surface');
+  }
+  const braces=TIMBER.blocks.filter(b=>b.tag==='gate-brace');
+  assert.equal(braces.length,2);
+  assert.ok(braces.every(b=>b.navIgnore&&!b.walkable));
+  // Existing gate navigation samples already cover the entire protrusion.
+  const gateSamples=arenaObstacles(l).filter(o=>Math.abs(o.z+13.55)<1e-8&&Math.abs(o.x)<2.65);
+  assert.equal(gateSamples.length,6);
+  for(let i=0;i<=98;i++)for(const z of [-13.495,-13.265]){
+   const x=-2.45+i*.05;
+   assert.ok(gateSamples.some(o=>Math.hypot(o.x-x,o.z-z)<o.r),'brace within existing conservative obstacle envelope');
+  }
+ }finally{geometry.dispose();material.dispose();l.dispose();}
+});
+
+test('a small CCD probe contacts the gate brace before the slab without duplicate gate contacts',()=>{
+ const l=new RagdollLab();try{
+  l.reset('standing',42,true,'timber');l.setGravity(0);
+  const slab=TIMBER.blocks.findIndex(b=>b.p.x===0&&b.p.y===1.7&&b.p.z===-13.55&&b.size.x===5.3);
+  assert.ok(slab>=0);
+  for(const y of [.62,2.8]){
+   const index=TIMBER.blocks.findIndex(b=>b.tag==='gate-brace'&&b.p.y===y);
+   assert.ok(index>=0);
+   const body=l.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0,y,-12.9).setLinvel(0,0,-2).setCcdEnabled(true));
+   const shape=l.world.createCollider(RAPIER.ColliderDesc.ball(.035),body);
+   let braceHit=false,slabHit=false;
+   for(let i=0;i<45;i++){
+    l.world.step();
+    l.world.contactPair(shape,l.staticColliders[index],m=>{if(m.numSolverContacts()>0)braceHit=true;});
+    l.world.contactPair(shape,l.staticColliders[slab],m=>{if(m.numSolverContacts()>0)slabHit=true;});
+   }
+   assert.ok(braceHit,'actual solver contact on protruding brace');
+   assert.ok(!slabHit,'small frontal probe must not also contact recessed slab');
+   assert.ok(body.translation().z> -13.27,'probe must not cross brace face');
+   l.world.removeRigidBody(body);
+  }
+ }finally{l.dispose();}
 });
