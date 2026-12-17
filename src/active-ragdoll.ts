@@ -364,7 +364,8 @@ export class ActiveRagdollController{
     Math.abs(floor-this.lab.groundHeight(pelvis.x,pelvis.z))<.10&&
     Math.abs((rawGoal?.y??0)-this.lab.groundHeight(rawGoal?.x??pelvis.x,rawGoal?.z??pelvis.z))<.18;
    const slopeFrame=directGround&&!rush?surfaceFrame(this.lab,pelvis.x,pelvis.z,pelvis.y-.45):null;
-   const retainPlan=directGround&&(rush||!!slopeFrame&&slopeFrame.walkable&&slopeFrame.slope>.075);
+   const naturalSlope=!!slopeFrame&&slopeFrame.walkable&&slopeFrame.slope>.075;
+   const retainPlan=directGround&&(rush||naturalSlope);
    const planned=this.swingIndex;
    // Only lift a new swing leg if the other foot has a real floor contact.
    // If support is lost, discard the stale landing target immediately.
@@ -393,14 +394,14 @@ export class ActiveRagdollController{
      }
     }
     this.stepPhase=clamp((local-.08)/.83,0,1);
-    const u=this.stepPhase,ease=u*u*(3-2*u);
+    const u=this.stepPhase,ease=u*u*(3-2*u),arc=Math.sin(Math.PI*u),slopeArc=naturalSlope?arc*arc:arc;
     this.stepFoot=add(mul(this.swingStart,1-ease),mul(this.swingEnd,ease));
     const startFloor=this.lab.arena==='timber'?this.lab.supportHeight(this.swingStart.x,this.swingStart.z,this.swingStart.y+.12):0;
-    this.stepFoot.y=(terrain?this.swingStart.y:startFloor+.105)*(1-ease)+this.swingEnd.y*ease+Math.max(terrain?.32:rush?.27:.24,Math.min(.48,this.swingClearance+.10))*Math.sin(Math.PI*u);
+    this.stepFoot.y=(terrain?this.swingStart.y:startFloor+.105)*(1-ease)+this.swingEnd.y*ease+Math.max(naturalSlope?.23:terrain?.32:rush?.27:.24,Math.min(.48,this.swingClearance+.10))*slopeArc;
     if(this.lab.arena==='timber'){
      const clearance=terrainLanding(this.lab,foot.def.size,this.stepFoot.x,this.stepFoot.z,this.heading,floor+.40).y;
      // A rising bump between endpoints must not intersect the swing arc.
-     this.stepFoot.y=Math.max(this.stepFoot.y,clearance+.065*Math.sin(Math.PI*u));
+     this.stepFoot.y=Math.max(this.stepFoot.y,clearance+(naturalSlope?.045:.065)*slopeArc);
     }
     if(feet.includes(stance))feet=feet.filter(f=>f!==foot);
    }else{
