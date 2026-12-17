@@ -1,6 +1,6 @@
 import {surfaceFrame,terrainLanding,terrainDrive,TERRAIN_GAIT} from './terrain-locomotion.ts';
 import {FIXED_DT} from './clock.ts';
-import {ArenaNavigation,lowObstacleAhead} from './arena-navigation.ts';
+import {ArenaNavigation,lowObstacleAhead,lowObstacleHeightAhead} from './arena-navigation.ts';
 import {add,inv,mul,rotate,sub,v,type Connection,type Part,type RagdollLab,type V} from './ragdoll.ts';
 
 export type BalanceState='passive'|'balancing'|'fallen'|'recovering';
@@ -28,7 +28,7 @@ export class ActiveRagdollController{
  readonly unit:number;
  state:BalanceState='balancing';strength=1;supportCount=0;bracing=false;
  private navigation=new ArenaNavigation();private hopCooldown=0;hops=0;private lab:RagdollLab;private pelvis:Part;private torso:Part;private feet:Part[];private hands:Part[];private members:Part[];
- private motors:Motor[];private downTime=0;private phaseTime=0;private stableTime=0;private lastGain=-1;private age=0;private idleWeight=0;private gaze=0;private gazePitch=0;private held:Part|null=null;private reaching=false;handSupportCount=0;private idleEnabled=true;walking=false;catchingStep=false;private catchTime=0;private catchGoal:V|null=null;private gait=0;private walkWeight=0;private swingIndex=-1;private heading=0;private walkSpeed=0;private boxing=false;private brawlPose:Options['brawlPose']=null;private swingNormal:V=v(0,1,0);private swingStart:V|null=null;private swingEnd:V|null=null;private stepFoot:V|null=null;private stepPhase=0;private settleFoot=-1;private settleTime=0;
+ private motors:Motor[];private downTime=0;private phaseTime=0;private stableTime=0;private lastGain=-1;private age=0;private idleWeight=0;private gaze=0;private gazePitch=0;private held:Part|null=null;private reaching=false;handSupportCount=0;private idleEnabled=true;walking=false;catchingStep=false;private catchTime=0;private catchGoal:V|null=null;private gait=0;private walkWeight=0;private swingIndex=-1;private heading=0;private walkSpeed=0;private boxing=false;private brawlPose:Options['brawlPose']=null;private swingNormal:V=v(0,1,0);private swingStart:V|null=null;private swingEnd:V|null=null;private stepFoot:V|null=null;private stepPhase=0;private swingClearance=0;private settleFoot=-1;private settleTime=0;
  constructor(lab:RagdollLab,unitIndex=0){
   this.lab=lab;this.unit=unitIndex;
   this.pelvis=lab.get('pelvis',unitIndex);this.torso=lab.get('torso',unitIndex);
@@ -328,23 +328,26 @@ export class ActiveRagdollController{
   const rush=!!this.brawlPose&&this.brawlPose!=='stagger'&&!!options.combatTarget;
   const moving=this.walking&&(this.catchingStep||Math.abs(yawError)<(rush?1.12:.75));
   const travelHeading=this.walking&&(options.combatTarget||this.catchingStep)?Math.atan2(delta.x,delta.z):this.heading;
-  this.walkSpeed=moving?(detouring?Math.min(1.05,Math.max(.35,distance*.9)):rush?Math.min(1.90,Math.max(.55,(distance-.35)*1.48)):Math.min(1.15,Math.max(.12,(distance-.5)*.95))):0;
+  this.walkSpeed=moving?(detouring?Math.min(1.15,Math.max(.35,distance*.9)):rush?Math.min(1.95,Math.max(.55,(distance-.35)*1.48)):Math.min(1.30,Math.max(.12,(distance-.5)*1.05))):0;
   this.walkWeight+=( (this.walking?1:0)-this.walkWeight)*.08;
   if(this.walking){
    const old=this.swingIndex;
-   // On terrain, make slightly longer support phases; do not advance a new swing when both shoes are airborne.
-   this.gait+=(terrain&&!feet.length?0:FIXED_DT)*(terrain?(rush?1.04:.88):(rush?1.32+.25*Math.min(1,this.walkSpeed/1.90):.90+.24*Math.min(1,this.walkSpeed/1.15)));
+   // Pause the gait clock when the required stance foot loses contact.
+   // Re-entering a swing halfway through its phase used to rebuild a
+   // landing target every time a contact flickered, producing shoe jitter.
+   const rate=terrain?(rush?1.10:.96):(rush?1.32+.25*Math.min(1,this.walkSpeed/1.90):.90+.24*Math.min(1,this.walkSpeed/1.15));
+   const next=this.gait+FIXED_DT*rate,np=next%1,nl=(np*2)%1;
+   const candidate=nl>.08&&nl<.91?(np<.5?0:1):-1;
+   if(feet.length&&(candidate<0||feet.includes(this.feet[1-candidate])))this.gait=next;
    const phase=this.gait%1,local=(phase*2)%1;
    this.swingIndex=local>.08&&local<.91?(phase<.5?0:1):-1;
-   // Only lift a new swing leg if the other foot has a real floor contact.
-   // If support is lost, discard the stale landing target immediately.
-   if(this.swingIndex>=0&&!feet.includes(this.feet[1-this.swingIndex]))this.swingIndex=-1;
    if(this.swingIndex>=0){
     const foot=this.feet[this.swingIndex],stance=this.feet[1-this.swingIndex];
     if(old!==this.swingIndex||!this.swingStart||!this.swingEnd){
      const dir=v(Math.sin(travelHeading),0,Math.cos(travelHeading));
      const side=this.swingIndex===0?-.18:.18;
      this.swingStart=foot.body.translation();
+     this.swingClearance=lowObstacleHeightAhead(this.lab,this.unit,pelvis,dir);
      // World-space landing target: do not drag the target along with the torso.
      this.swingEnd=add(v(pelvis.x,.105,pelvis.z),add(v(Math.cos(this.heading)*side,0,-Math.sin(this.heading)*side),mul(dir,rush?Math.min(.50,.10+this.walkSpeed*.28):.075+this.walkSpeed*.43)));
      if(terrain){
@@ -362,7 +365,7 @@ export class ActiveRagdollController{
     const u=this.stepPhase,ease=u*u*(3-2*u);
     this.stepFoot=add(mul(this.swingStart,1-ease),mul(this.swingEnd,ease));
     const startFloor=this.lab.arena==='timber'?this.lab.supportHeight(this.swingStart.x,this.swingStart.z,this.swingStart.y+.12):0;
-    this.stepFoot.y=(terrain?this.swingStart.y:startFloor+.105)*(1-ease)+this.swingEnd.y*ease+(terrain?.32:rush?.27:.24)*Math.sin(Math.PI*u);
+    this.stepFoot.y=(terrain?this.swingStart.y:startFloor+.105)*(1-ease)+this.swingEnd.y*ease+Math.max(terrain?.32:rush?.27:.24,Math.min(.48,this.swingClearance+.10))*Math.sin(Math.PI*u);
     if(this.lab.arena==='timber'){
      const clearance=terrainLanding(this.lab,foot.def.size,this.stepFoot.x,this.stepFoot.z,this.heading,floor+.40).y;
      // A rising bump between endpoints must not intersect the swing arc.
@@ -408,8 +411,8 @@ export class ActiveRagdollController{
    for(const p of [this.pelvis,this.torso])p.body.applyTorqueImpulse(v(0,clamp(yawError*(rush?100:65)-p.body.angvel().y*(rush?17:13),rush?-85:-55,rush?85:55)*strength*FIXED_DT,0),true);
    if(this.swingIndex>=0&&this.stepFoot&&feet.includes(this.feet[1-this.swingIndex])){
     const foot=this.feet[this.swingIndex],err=sub(this.stepFoot,foot.body.translation()),vel=foot.body.linvel();
-    const cap=(terrain?490:rush?430:300)*strength;
-    const force=bound(v(err.x*(terrain?560:rush?475:350)-vel.x*(terrain?33:rush?27:24),err.y*(terrain?1300:rush?1050:850)-vel.y*(terrain?38:30),err.z*(terrain?560:rush?475:350)-vel.z*(terrain?33:rush?27:24)),cap);
+    const cap=(terrain?420:rush?430:300)*strength;
+    const force=bound(v(err.x*(terrain?560:rush?475:350)-vel.x*(terrain?33:rush?27:24),err.y*(terrain?1050:rush?1050:850)-vel.y*(terrain?42:30),err.z*(terrain?560:rush?475:350)-vel.z*(terrain?33:rush?27:24)),cap);
     this.support(foot,[this.pelvis],force,cap);
    }
   }
