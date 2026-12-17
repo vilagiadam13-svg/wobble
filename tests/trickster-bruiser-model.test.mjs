@@ -10,9 +10,16 @@ test('two costumes retain nominal rig mounts, distinct light outfits and exact p
  for(const team of ['red','blue'])for(const kind of ['trickster','bruiser']){
   const model=createCostume(kind,team);
   assert.deepEqual([...model.mounts.keys()],RIG.map(([n])=>n));
-  assert.ok(model.root.getObjectByName(kind==='trickster'?'left-floppy-cap':'vest-front-1'));
-  assert.ok(model.root.getObjectByName(kind==='trickster'?'cloth-tail-1-1':'knee-pad-1'));
-  const garment=model.root.getObjectByName(kind==='trickster'?'sculpted-tunic':'vest-shell');assert.ok(garment);garment.geometry.computeBoundingBox();const b=garment.geometry.boundingBox;assert.ok(b.max.x>.30&&b.max.z>.17&&b.min.z<-.17);assert.ok(garment.geometry.attributes.position.count>=240);assert.ok(model.root.getObjectByName('left-shoe-cover')&&model.root.getObjectByName('right-shoe-cover'));
+  assert.ok(model.root.getObjectByName(kind==='trickster'?'left-floppy-cap':'neo-chest'));
+  assert.ok(model.root.getObjectByName(kind==='trickster'?'cloth-tail-1-1':'neo-knee-1'));
+  const garment=model.root.getObjectByName(kind==='trickster'?'sculpted-tunic':'neo-undersuit');assert.ok(garment);garment.geometry.computeBoundingBox();const b=garment.geometry.boundingBox;assert.ok(b.max.x>.30&&b.max.z>.17&&b.min.z<-.17);assert.ok(garment.geometry.attributes.position.count>=240);assert.ok(model.root.getObjectByName(kind==='trickster'?'left-shoe-cover':'neo-boot--1')&&model.root.getObjectByName(kind==='trickster'?'right-shoe-cover':'neo-boot-1'));
+  if(kind==='bruiser'){
+   const chest=model.root.getObjectByName('neo-chest'),back=model.root.getObjectByName('neo-back-plate');assert.ok(back);chest.geometry.computeBoundingBox();const cb=chest.geometry.boundingBox;assert.ok(cb.max.z-cb.min.z>.045&&cb.max.x<.27);
+   for(const side of [-1,1]){const name=side<0?'left':'right';for(const [part,id] of [['upper arm','neo-shoulder'],['forearm','neo-forearm'],['thigh','neo-thigh'],['shin','neo-knee'],['foot','neo-toe']])assert.equal(model.root.getObjectByName(id+'-'+side).parent,model.mounts.get(name+' '+part));}
+   for(const name of ['neo-team-chest','neo-team-back','neo-team-shoulder-1','neo-team-shoulder--1'])assert.ok(model.root.getObjectByName(name));
+   assert.equal(model.root.getObjectByName('vest-front-1'),undefined);assert.equal(model.root.getObjectByName('headband-tail'),undefined);
+   const glowing=[];model.root.traverse(o=>{if(o.isMesh&&o.material.emissiveIntensity>0&&o.material.emissive.getHex()!==0&&!o.name.startsWith('charge')&&o.name!=='tip')glowing.push(o);});assert.ok(glowing.length<=4&&glowing.every(o=>o.material.emissiveIntensity<=.2));
+  }
   for(const pose of ['ready','held']){
    model.setPose(pose);const s=model.stats();assert.ok(s.finite&&s.eyeVisible&&s.gripError<eps);
    assert.ok(s.meshes>25&&s.meshes<85&&s.triangles>2000&&s.triangles<8000);
