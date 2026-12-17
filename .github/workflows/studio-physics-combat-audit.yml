@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 65cb96502b208a8531530ee8ebcfb61ea60d13fc
+          - 45f88da23daa10e37be4fb23fc9dc5a463075fd5
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -44,7 +44,7 @@ jobs:
         id: install
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Natural solo pickup and controls
-        if: matrix.candidate == '65cb96502b208a8531530ee8ebcfb61ea60d13fc'
+        if: matrix.candidate == '45f88da23daa10e37be4fb23fc9dc5a463075fd5'
         shell: bash
         run: |
           set -o pipefail
