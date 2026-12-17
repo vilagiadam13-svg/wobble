@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - e8e5532e52afdcf22abeaa57be23b6c6ff68abe4
+          - 7afcf6f9c52939fef22ac88a6e3391668ca0c981
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
@@ -43,11 +43,22 @@ jobs:
       - name: Install project and documented browser tooling
         run: |
           npm install --no-package-lock --no-audit --no-fund
-      - name: Knight full paired baseline and matchup matrix
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.66.0
+          npx playwright install --with-deps chromium
+      - name: Actual Knight guard and combat screenshot sequences
         shell: bash
         run: |
-          set -o pipefail
-          KNIGHT_FULL=1 node --experimental-strip-types --test tests/knight-overhaul-integration.test.mjs 2>&1 | tee audit-results/knight-baseline.log
+          set -euo pipefail
+          npm run dev -- --port 4173 --strictPort >audit-results/vite.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for i in {1..60}; do
+            if curl --silent --fail "$AUDIT_URL/ragdoll.html" >/dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          test "$ready" = 1
+          timeout 12m node scripts/browser-knight-overhaul-audit.mjs 2>&1 | tee audit-results/knight-browser.log
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
