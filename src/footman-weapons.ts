@@ -29,7 +29,11 @@ export class FootmanItem{
   this.lab=lab;this.owner=owner;this.kind=kind;this.hand=lab.get(kind==='sword'?'right hand':'left hand',owner);
   const bind=kind==='sword'?FOOTMAN_SWORD_BIND:FOOTMAN_SHIELD_BIND,p=this.hand.body.translation(),q=mulQ(this.hand.body.rotation(),bind);
   this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setGravityScale(1).setLinearDamping(.18).setAngularDamping(.8).setCcdEnabled(true).setAdditionalSolverIterations(4));
-  const groups=(0x4000<<16)|0xffff;
+  // Explicit low-slot owner exclusion in broadphase/CCD, not just
+  // solver contact hooks. This matches the equipped Thunder/Fist masks.
+  // High slots retain owner-aware hooks (shared rig bit must not mask foes).
+  const bit=owner<12?rigCollisionBit(owner):0x4000;
+  const groups=((bit<<16)|(owner<12?0xffff^bit:0xffff))>>>0;
   const create=(desc:RAPIER.ColliderDesc,mass:number)=>lab.world.createCollider(desc.setMass(mass).setFriction(.55).setRestitution(.08).setCollisionGroups(groups),this.body);
   if(kind==='sword'){
    // Convex blade follows the approved diamond section and tapered tip.
@@ -53,17 +57,6 @@ export class FootmanItem{
  }
  capture(){this.previous=this.current;}
  sync(){this.current=snapshot(this.body);}
- // Damp only excess rotation of the attached assembly. Matching the
- // angular velocity of the two bodies alone is insufficient: the palm
- // and off-center item COM must travel around their common grip.
- dampGripSpin(){
-  if(!this.joint)return;
-  for(const body of [this.hand.body,this.body]){
-   const omega=body.angvel(),speed=norm(omega);if(speed<=18)continue;
-   const delta=mul(omega,-(speed-18)/speed),frame=mulQ(body.rotation(),body.principalInertiaLocalFrame()),local=rotate(delta,inv(frame)),I=body.principalInertia();
-   body.applyTorqueImpulse(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),true);
-  }
- }
  get axis(){return rotate(v(0,1,0),this.body.rotation());}
  get tip(){return add(this.body.translation(),mul(this.axis,.955));}
  // Inertia-aware bounded angular assist. The torso receives the opposite
@@ -140,7 +133,6 @@ export class FootmanWeapons{
  }
  drive(target:V,strength:number,phase?:number,guarded=false,variant=0,enemy?:number){
   if(this.disposed)return;
-  this.sword.dampGripSpin();this.shield.dampGripSpin();
   const torso=this.lab.get('torso',this.unit),p=torso.body.translation(),dir=unit(v(target.x-p.x,0,target.z-p.z)),right=v(dir.z,0,-dir.x);
   const attack=phase!==undefined,u=Math.max(0,Math.min(1,phase??0)),sweep=attack?Math.cos(Math.PI*u):.45;
   const sweepDir=unit(add(mul(dir,.85),add(mul(right,sweep*(attack?1.05:.30)),v(0,attack&&guarded?(variant%2===0?.85:-.45):attack?.12:.65,0))));
