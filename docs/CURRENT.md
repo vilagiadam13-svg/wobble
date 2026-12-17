@@ -1,7 +1,7 @@
 # Current checkpoint — start here
 
-Version: 0.9.30
-State: Director playtest candidate — cumulative live UI, mobile placement, persistent graphics, mobility, free grab, reusable marked impact log with moderated cartoon recoil and compact VFX, exact shadow caching, dormant visual pool matrix traversal optimization, exact static support query acceleration, exact cursor placement, local corpse probe optimization, bounded real-contact punch recoil, adaptive obstacle segment index, face query locality and active-prefix GPU uploads, occupied weapon visual slots, route-grid reuse and destruction capture locality, synchronous navigation pose locality and shared fist bandage geometry, shared static bat palette and corrected body instance color invalidation; Bowman visual-only model workshop accessible from the sandbox (not playable), debris cleanup; staircase log clearance corrected; live armor pending
+Version: 0.9.31
+State: Director playtest candidate — cumulative live UI, mobile placement, persistent graphics, mobility, free grab, reusable marked impact log with moderated cartoon recoil and compact VFX, exact shadow caching, dormant visual pool matrix traversal optimization, exact static support query acceleration, exact cursor placement, local corpse probe optimization, bounded real-contact punch recoil, adaptive obstacle segment index, face query locality and active-prefix GPU uploads, occupied weapon visual slots, route-grid reuse and destruction capture locality, synchronous navigation pose locality and shared fist bandage geometry, shared static bat palette and corrected body instance color invalidation; playable armored Footman with physical sword/shield and breakable armor; Bowman visual-only model workshop accessible from the sandbox (not playable), debris cleanup; staircase log clearance corrected; live armor pending
 Updated: 2026-12-17
 
 ## Branch and deployment
