@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - ddc47a2be913b0fdaf2b141b7fea973c88f04426
+          - 135c00acded933732a8a098dfc166e1a43b2dc2f
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -43,11 +43,11 @@ jobs:
       - name: Install project
         id: install
         run: npm install --no-package-lock --no-audit --no-fund
-      - name: Targeted armed landing diagnostic
+      - name: Targeted gallery continuity and uneven terrain battle
         shell: bash
         run: |
           set -o pipefail
-          node --experimental-strip-types --test tests/log-trap-blast.test.mjs 2>&1 | tee audit-results/impact-rig-trace.log
+          node --experimental-strip-types --test tests/gallery-navigation.test.mjs tests/gallery-waypoint-continuity.test.mjs tests/trap-gallery-route-trace.test.mjs tests/terrain-foot-contact.test.mjs 2>&1 | tee audit-results/gallery-continuity.log
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
