@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,v,add,rotate} from '../src/ragdoll.ts';
 import {TIMBER} from '../src/arena-layout.ts';
+import {ActiveRagdollController} from '../src/active-ragdoll.ts';
+import {GALLERY_GRADES,gradePoint} from '../src/reference-galleries.ts';
 import {StaticSupportIndex} from '../src/static-support-index.ts';
 await RAPIER.init();
 
@@ -54,4 +56,43 @@ test('index preserves source ordering and maximum-height cutoff for overlapping 
  assert.equal(index.height(-2,2,-1,.4),.4,'ground semantics unchanged');
  assert.equal(index.height(100,100,Infinity,-.5),-.5);
  assert.equal(index.faceCount,4);
+});
+
+test('indexed support queries preserve every real controller trajectory and physical transform',()=>{
+ const index=new StaticSupportIndex(TIMBER.blocks),g=GALLERY_GRADES.find(g=>g.low.y===0),a=gradePoint(g,1),b=gradePoint(g,0);
+ const routes=[
+  {name:'natural uphill',start:v(-15,.008552852120109072,1),goal:v(-15,.3677113382298456,-2),yaw:Math.PI,seed:42,ticks:240},
+  {name:'natural downhill',start:v(-15,.3677113382298456,-2),goal:v(-15,.008552852120109072,1),yaw:2*Math.PI,seed:167,ticks:360},
+  {name:'gallery up',start:a,goal:b,yaw:Math.atan2(b.x-a.x,b.z-a.z),seed:42,ticks:900},
+  {name:'gallery down',start:b,goal:a,yaw:Math.atan2(a.x-b.x,a.z-b.z),seed:167,ticks:900}
+ ];
+ const results=[];
+ for(const route of routes){
+  const original=new RagdollLab(),indexed=new RagdollLab();
+  try{
+   let queries=0,candidates=0,sourceMs=0,indexMs=0;
+   const source=original.supportHeight.bind(original);
+   original.supportHeight=(x,z,maxY=Infinity)=>{const t=performance.now(),h=source(x,z,maxY);sourceMs+=performance.now()-t;return h;};
+   indexed.supportHeight=(x,z,maxY=Infinity)=>{queries++;candidates+=index.candidateCount(x,z);const t=performance.now(),h=indexed.arena==='timber'?index.height(x,z,maxY,indexed.groundHeight(x,z)):indexed.groundHeight(x,z);indexMs+=performance.now()-t;return h;};
+   original.reset('standing',42,true,'timber');indexed.reset('standing',42,true,'timber');
+   const left=original.addDummyAt(route.start,route.yaw,route.seed),right=indexed.addDummyAt(route.start,route.yaw,route.seed);
+   assert.equal(left,right);const A=new ActiveRagdollController(original,left),B=new ActiveRagdollController(indexed,right);
+   let maxPosition=0,maxRotation=0;
+   for(let i=0;i<route.ticks;i++){
+    A.step({goal:route.goal,idle:true});original.step();
+    B.step({goal:route.goal,idle:true});indexed.step();
+    assert.equal(A.state,B.state,route.name+' state at '+i);
+    for(const [name,p] of original.units[left]){
+     const q=indexed.get(name,right),t=p.body.translation(),u=q.body.translation(),r=p.body.rotation(),s=q.body.rotation();
+     maxPosition=Math.max(maxPosition,Math.abs(t.x-u.x),Math.abs(t.y-u.y),Math.abs(t.z-u.z));
+     maxRotation=Math.max(maxRotation,Math.abs(r.x-s.x),Math.abs(r.y-s.y),Math.abs(r.z-s.z),Math.abs(r.w-s.w));
+     assert.deepEqual(t,u,route.name+' '+name+' position at '+i);
+     assert.deepEqual(r,s,route.name+' '+name+' rotation at '+i);
+    }
+   }
+   assert.equal(original.integrityRepairs,indexed.integrityRepairs);assert.ok(queries>0);
+   results.push({route:route.name,ticks:route.ticks,queries,candidates,averageCandidates:candidates/queries,sourceMs,indexMs,maxPosition,maxRotation,repairs:indexed.integrityRepairs,pelvis:indexed.get('pelvis',right).body.translation()});
+  }finally{original.dispose();indexed.dispose();}
+ }
+ console.log('STATIC_SUPPORT_TRAJECTORY',JSON.stringify(results));
 });
