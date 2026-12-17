@@ -30,8 +30,9 @@ try{
   a.compare=()=>{
    shadow.autoUpdate=false;a.draw();const cached=a.pixels();
    shadow.autoUpdate=true;a.draw();const native=a.pixels();shadow.autoUpdate=false;
-   let changed=0,max=0;for(let i=0;i<cached.length;i++){const d=Math.abs(cached[i]-native[i]);if(d){changed++;max=Math.max(max,d);}}
-   return {changed,max,bytes:cached.length};
+   let changed=0,max=0,nonUniform=0;for(let i=0;i<cached.length;i++){const d=Math.abs(cached[i]-native[i]);if(d){changed++;max=Math.max(max,d);}if(cached[i]!==cached[i%4])nonUniform++;}
+   if(nonUniform<100)throw Error('pixel capture is blank/uniform');
+   return {changed,max,bytes:cached.length,nonUniform};
   };
   a.window=(mode,n=10)=>{
    shadow.autoUpdate=mode==='native';a.draw();gl.finish();const start=a.binds,t=performance.now(),samples=[];
@@ -81,6 +82,45 @@ try{
   return records;
  });console.log('SHADOW_REAL_ROLL',JSON.stringify(moving));assert.ok(moving.some(x=>x.binds===1));assert.ok(moving.every(x=>x.parity.changed===0));
  await reset('grid');await measure('grid-empty');
+ // Real fracture creates unique shell geometry; use the established actual
+ // barrel solver fixture, then ray-pick a fragment and drag it physically.
+ await page.locator('#mode-grab').click();
+ await page.evaluate(()=>{
+  const a=window.__shadowAudit,{lab,view}=a;lab.setGravity(0);
+  const target=lab.spawnProp('barrel',{x:0,y:1,z:0}),striker=lab.spawnProp('block',{x:2,y:1,z:0});
+  if(!target||!striker)throw Error('fracture fixture');a.target=target;a.striker=striker;
+  view.camera.position.set(1.8,2.4,4.6);view.controls.target.set(0,1,0);view.controls.update();a.sync();a.draw();
+ });
+ const fractured=await page.evaluate(()=>{
+  const a=window.__shadowAudit,{lab,view,step}=a,start=a.binds,old=view.propMeshes.get(a.target);
+  a.striker.body.setLinvel({x:-12,y:0,z:0},true);for(let i=0;i<24;i++)step();a.sync();
+  const pieces=lab.props.filter(p=>p.def.name==='Barrel fragment'),center=view.camera.position.clone().set(0,0,0);
+  for(const p of pieces)center.add(view.camera.position.clone().copy(p.body.translation()));
+  center.divideScalar(Math.max(1,pieces.length));view.controls.target.copy(center);view.camera.position.copy(center).add(view.camera.position.clone().set(1.8,2.4,4.6));view.controls.update();a.draw();
+  return {broken:lab.destruction.barrelsBroken,pieces:pieces.length,oldDetached:old.parent===null,refreshes:a.binds-start,parity:a.compare()};
+ });
+ console.log('SHADOW_REAL_FRACTURE',JSON.stringify(fractured));assert.equal(fractured.broken,1);assert.ok(fractured.pieces>=5&&fractured.pieces<=6&&fractured.oldDetached);assert.equal(fractured.refreshes,1);assert.equal(fractured.parity.changed,0);
+ await page.locator('#viewport canvas').scrollIntoViewIfNeeded();
+ const hit=await page.evaluate(()=>{
+  const a=window.__shadowAudit,{view,clock}=a,r=view.renderer.domElement.getBoundingClientRect();
+  const original=clock.setPaused;clock.setPaused=function(p){original.call(this,p);if(!p){this.setPaused=original;original.call(this,true);}};
+  for(const [part,mesh] of view.propMeshes){if(part.def.name!=='Barrel fragment')continue;
+   for(const panel of part.shell){const v=view.camera.position.clone().set(panel.p.x,panel.p.y,panel.p.z);mesh.localToWorld(v);v.project(view.camera);
+    const x=Math.round(r.left+(v.x+1)*r.width/2),y=Math.round(r.top+(1-v.y)*r.height/2);
+    if(x<r.left+10||x>r.right-70||y<r.top+10||y>r.bottom-10)continue;if(view.pick(x,y)?.part===part){a.fragment=part;return {x,y};}}
+  }return null;
+ });
+ assert.ok(hit,'real fragment pick');await page.mouse.move(hit.x,hit.y);await page.mouse.down();
+ const selected=await page.evaluate(()=>{const a=window.__shadowAudit;return a.grab.part===a.fragment&&a.view.selected===a.fragment&&a.clock.paused;});assert.equal(selected,true);
+ await page.evaluate(()=>{const a=window.__shadowAudit;for(const p of a.lab.props){p.body.setLinvel({x:0,y:0,z:0},true);p.body.setAngvel({x:0,y:0,z:0},true);}a.fragmentStart=a.fragment.body.translation();});
+ await page.mouse.move(hit.x+60,hit.y,{steps:5});
+ const dragged=await page.evaluate(()=>{
+  const a=window.__shadowAudit,t=a.binds;for(let i=0;i<35;i++)a.step();a.sync();a.draw();const p=a.fragment.body.translation(),s=a.fragmentStart;
+  return {refreshes:a.binds-t,distance:Math.hypot(p.x-s.x,p.y-s.y,p.z-s.z),parity:a.compare()};
+ });
+ await page.mouse.up();console.log('SHADOW_HELD_FRAGMENT',JSON.stringify(dragged));assert.ok(dragged.distance>.1);assert.equal(dragged.refreshes,1);assert.equal(dragged.parity.changed,0);
+ assert.ok(await page.evaluate(()=>!window.__shadowAudit.grab.part&&!window.__shadowAudit.view.selected));
+ await reset('grid');await page.evaluate(()=>window.__shadowAudit.lab.setGravity(9.81));
  await page.evaluate(()=>{
   const a=window.__shadowAudit,{lab,controllers,match,Controller}=a;
   for(let i=0;i<6;i++){const id=lab.addDummyAt({x:(i%2?1:-1)*1.5,y:0,z:-2+Math.floor(i/2)*2},0,42+i,i%2?'red':'blue');if(id===null)throw Error('fighter fixture');controllers[id]=new Controller(lab,id);match().addFighter(id);if(i===0)match().equipThunder(id);if(i===1)match().equipFist(id);}
@@ -109,5 +149,16 @@ try{
   for(let i=0;i<12;i++)await new Promise(resolve=>requestAnimationFrame(resolve));
   return {binds:binds-start,tickBefore:tick,tickAfter:clock.ticks,paused:clock.paused};
  });console.log('SHADOW_LIVE_STATIC',JSON.stringify(live));assert.equal(live.paused,false);assert.ok(live.tickAfter>live.tickBefore);assert.equal(live.binds,0);
+ await page.selectOption('#arena','timber');await page.waitForFunction(()=>window.__shadowAudit.lab.arena==='timber'&&window.__shadowAudit.view.arena==='timber');
+ const timberLive=await page.evaluate(async()=>{
+  const a=window.__shadowAudit,{view,lab,clock,step}=a,r=view.renderer,shadow=view.sunlight.shadow,real=r.setRenderTarget.bind(r);let binds=0;
+  // Advance a fixed settling interval with the real solver, then sample
+  // twelve actual normal-mode RAF frames while the clock runs.
+  clock.setPaused(true);for(let i=0;i<600;i++)step();lab.collapse();view.sync(lab,1,null);clock.setPaused(false);
+  r.setRenderTarget=(t,...rest)=>{if(t&&t===shadow.map)binds++;return real(t,...rest);};
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));const start=binds,tick=clock.ticks;
+  for(let i=0;i<12;i++)await new Promise(resolve=>requestAnimationFrame(resolve));
+  return {binds:binds-start,frames:12,tickBefore:tick,tickAfter:clock.ticks,paused:clock.paused,props:lab.props.length,sleeping:lab.props.filter(p=>p.body.isSleeping()).length};
+ });console.log('SHADOW_LIVE_TIMBER_SETTLED',JSON.stringify(timberLive));assert.equal(timberLive.paused,false);assert.ok(timberLive.tickAfter>timberLive.tickBefore);assert.ok(timberLive.binds<=12);
  assert.deepEqual(errors,[]);console.log('SHADOW_CACHE_AUDIT_OK');
 }finally{await browser.close();}
