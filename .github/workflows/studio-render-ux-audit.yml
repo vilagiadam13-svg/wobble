@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 66ee757c29b8db8dfa7cbdd31f3b2779f94dc123
+          - 94032550ef536ea7d89965a8304491b849b66ec5
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -79,7 +79,7 @@ jobs:
           timeout 10m node scripts/trickster-bruiser-preview.mjs 2>&1 | tee audit-results/trickster-bruiser-preview.log
           street_status=${PIPESTATUS[0]}
           set -e
-          printf 'Candidate: %s\nGameplay exit: %s\nBarrel exit: %s\nThunder Neo art preview exit: %s\n' "$AUDIT_SHA" "$gameplay_status" "$barrel_status" "$street_status" | tee audit-results/status.txt
+          printf 'Candidate: %s\nGameplay exit: %s\nBarrel exit: %s\nGrounded Thunder armor preview exit: %s\n' "$AUDIT_SHA" "$gameplay_status" "$barrel_status" "$street_status" | tee audit-results/status.txt
           test "$gameplay_status" = 0 && test "$barrel_status" = 0 && test "$street_status" = 0
       # For a task with its own browser script, add a separate bounded step here.
       # Start a local Vite server, await readiness, run the exact script with timeout,
