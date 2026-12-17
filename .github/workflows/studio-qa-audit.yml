@@ -18,8 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 1380c4a4ff50ae2eca5f1f9522821931ff1dc131
-          - 82a824be7189e92b4bba609dd5c49070ffb86350
+          - 741a4ac88912a9cfdeeb352ac3322d3fd54b47a2
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
@@ -41,20 +40,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install project
+      - name: Install project and documented browser tooling
         run: |
           npm install --no-package-lock --no-audit --no-fund
-          if [[ "$AUDIT_SHA" == "1380c4a4ff50ae2eca5f1f9522821931ff1dc131" ]]; then
-            npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.66.0
-            npx playwright install --with-deps chromium
-          fi
-      - name: Exact full core regression and build
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.66.0
+          npx playwright install --with-deps chromium
+      - name: Exact cumulative core regression and build
         shell: bash
         run: |
           set -o pipefail
           npm run build 2>&1 | tee audit-results/build.log
-      - name: Actual smaller blast Chromium audit
-        if: ${{ matrix.candidate == '1380c4a4ff50ae2eca5f1f9522821931ff1dc131' }}
+          grep -F "v0.9.23 · Build ${AUDIT_SHA:0:8}" dist/ragdoll.html >/dev/null
+      - name: Actual cumulative Chromium audits
         shell: bash
         run: |
           set -euo pipefail
@@ -67,7 +64,11 @@ jobs:
             sleep 1
           done
           test "$ready" = 1
+          timeout 8m node scripts/browser-gameplay-audit.mjs 2>&1 | tee audit-results/gameplay.log
+          timeout 6m node scripts/barrel-browser-audit.mjs 2>&1 | tee audit-results/barrel.log
           timeout 9m env AUDIT_TRAP_REPEAT=1 AUDIT_TRAP_CARTOON=1 node scripts/browser-log-trap-impact-audit.mjs 2>&1 | tee audit-results/cartoon.log
+          timeout 8m node scripts/browser-shadow-cache-audit.mjs 2>&1 | tee audit-results/shadow.log
+          timeout 8m node scripts/browser-dormant-pools-audit.mjs 2>&1 | tee audit-results/dormant.log
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
