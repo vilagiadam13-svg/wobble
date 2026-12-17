@@ -101,7 +101,7 @@ export class FootmanWeapons{
   const yaw=attack?.72-1.30*ease:.35;
   const radial=add(mul(dir,Math.cos(yaw)),mul(right,Math.sin(yaw)));
   const sweep=attack?Math.cos(Math.PI*u):.45;
-  const swordDir=guarded&&attack?unit(add(radial,v(0,.64-.77*ease,0))):unit(add(mul(dir,.85),add(mul(right,sweep*(attack?1.05:.30)),v(0,attack?.12:.65,0))));
+  const swordDir=guarded&&attack?unit(add(radial,v(0,.52-.65*ease,0))):unit(add(mul(dir,.85),add(mul(right,sweep*(attack?1.05:.30)),v(0,attack?.12:.65,0))));
   const pull=(item:FootmanItem,goal:V,cap:number)=>{
    if(!item.joint)return;const hand=item.hand,relative=sub(hand.body.linvel(),torso.body.linvel());
    const impulse=mul(bound(sub(mul(sub(goal,hand.body.translation()),attack?500:300),mul(relative,24)),cap*strength),FIXED_DT);
@@ -124,7 +124,10 @@ export class FootmanWeapons{
     part.body.applyImpulse(impulse,true);torso.body.applyImpulseAtPoint(mul(impulse,-1),h,true);
    }
   }else pull(this.sword,add(p,add(mul(dir,attack?.60:.30),add(mul(right,.36+sweep*.14),v(0,attack?.04:-.32,0)))),attack?340:170);
-  pull(this.shield,add(p,add(mul(dir,.42),add(mul(right,-.36),v(0,-.10,0)))),190);
-  this.sword.steer(swordDir,strength,attack);this.shield.steer(dir,strength);
+  // A shield is a guard, not a second high-force actuator pushing against
+  // an opposing shield every tick. Keep it nearer the body during a
+  // guarded duel and yield under contact while maintaining real solidity.
+  pull(this.shield,add(p,add(mul(dir,guarded?.20:.42),add(mul(right,guarded?-.43:-.36),v(0,guarded?-.23:-.10,0)))),guarded?70:190);
+  this.sword.steer(swordDir,strength,attack);this.shield.steer(dir,strength*(guarded?.30:1));
  }
 }
