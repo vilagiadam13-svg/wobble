@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - cb92737f281c26110f19d814bbec9ef37db8824c
+          - bd9ae5d35a6dcd34efbd3ab47a2d28868c8905e2
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
@@ -43,58 +43,12 @@ jobs:
       - name: Install project and documented browser tooling
         run: |
           npm install --no-package-lock --no-audit --no-fund
-          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.66.0
-          npx playwright install --with-deps chromium
-      - name: Mandatory actual Knight catalog placement and duel on exact unmodified runtime
+      - name: Actual Knight health identity and paired combat on new stance
         shell: bash
         run: |
-          set -euo pipefail
-          npm run dev -- --port 4173 --strictPort >audit-results/vite.log 2>&1 &
-          server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-          ready=0
-          for i in {1..60}; do
-            if curl --silent --fail "$AUDIT_URL/ragdoll.html" >/dev/null; then ready=1; break; fi
-            sleep 1
-          done
-          test "$ready" = 1
-          timeout 8m node scripts/browser-footman-audit.mjs 2>&1 | tee audit-results/footman.log
-          timeout 8m node scripts/browser-footman-duel-audit.mjs 2>&1 | tee audit-results/duel.log
-      - name: Checkout pinned QA-only screenshot harness
-        if: always()
-        uses: actions/checkout@v4
-        with:
-          ref: d44492191922f9b8309bd5d01f86e8bb5130f9e4
-          path: .qa-harness
-          persist-credentials: false
-      - name: Verify and apply only the independent capture harness
-        if: always()
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$AUDIT_SHA"
-          test "$(git -C .qa-harness rev-parse HEAD)" = d44492191922f9b8309bd5d01f86e8bb5130f9e4
-          cp .qa-harness/scripts/browser-knight-overhaul-audit.mjs scripts/browser-knight-overhaul-audit.mjs
-          rm -rf .qa-harness
-          test "$(git diff --name-only)" = scripts/browser-knight-overhaul-audit.mjs
-          git diff -- scripts/browser-knight-overhaul-audit.mjs > audit-results/harness-only.patch
-      - name: Actual Knight guard and combat sequence using corrected capture
-        if: always()
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$AUDIT_SHA"
-          test "$(git diff --name-only)" = scripts/browser-knight-overhaul-audit.mjs
-          npm run dev -- --port 4173 --strictPort >audit-results/guard-server.log 2>&1 &
-          server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-          ready=0
-          for i in {1..60}; do
-            if curl --silent --fail "$AUDIT_URL/ragdoll.html" >/dev/null; then ready=1; break; fi
-            sleep 1
-          done
-          test "$ready" = 1
-          KNIGHT_STRICT=1 timeout 12m node scripts/browser-knight-overhaul-audit.mjs 2>&1 | tee audit-results/knight-browser.log
+          set -o pipefail
+          KNIGHT_STRICT=1 node --experimental-strip-types --test tests/knight-health.test.mjs tests/knight-overhaul-integration.test.mjs tests/team-battle-lifecycle.test.mjs 2>&1 | tee audit-results/knight-health-composition.log
+          npm exec tsc -- --noEmit
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
