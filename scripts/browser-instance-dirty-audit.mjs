@@ -41,21 +41,23 @@ try{
   a.set=prefix=>{globalThis.__prefixControl=prefix;};
   a.render=view.render.bind(view);view.render=()=>{};a.now=performance.now();a.draw=()=>a.render(a.now);
   a.sync=(alpha=1)=>{view.setHealth(a.match().health);view.sync(a.lab,alpha,null);};
-  a.matrices=()=>[...Object.entries(view.batches),['armJoints',view.armJoints],['anchors',view.dots]].map(([name,m])=>({name,array:m.instanceMatrix.array}));
+  a.matrices=()=>[...Object.entries(view.batches),['armJoints',view.armJoints],['anchors',view.dots]].map(([name,m])=>({name,array:m.instanceMatrix.array,attribute:m.instanceMatrix,count:m.count,visible:m.visible}));
+  a.ranges=()=>a.matrices().map(({name,attribute,count,visible})=>({name,count,visible,version:attribute.version,ranges:attribute.updateRanges.map(x=>({...x}))}));
   let capture=null;const original=gl.bufferSubData.bind(gl);
   gl.bufferSubData=(target,offset,array,...args)=>{
    if(capture&&capture.arrays.has(array))capture.bytes+=(args.length>=2?args[1]:array.length)*array.BYTES_PER_ELEMENT;
    return original(target,offset,array,...args);
   };
   a.capture=()=>{
-   capture={arrays:new Set(a.matrices().map(x=>x.array)),bytes:0};a.draw();const uploaded=capture.bytes;capture=null;
+   const before=a.ranges();capture={arrays:new Set(a.matrices().map(x=>x.array)),bytes:0};a.draw();const uploaded=capture.bytes;capture=null;const after=a.ranges();
    const pixels=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
-   return {pixels,uploaded,draws:r.info.render.calls,triangles:r.info.render.triangles};
+   return {pixels,uploaded,draws:r.info.render.calls,triangles:r.info.render.triangles,before,after};
   };
   a.compare=(alphas)=>{
-   a.set(true);a.sync(0);a.draw();
-   a.set(false);for(const alpha of alphas)a.sync(alpha);const dirty=a.capture();
-   a.set(true);for(const alpha of alphas)a.sync(alpha);const prefix=a.capture();
+   // Give both controls the same alpha-zero starting GPU state and shadow history.
+   const warm=()=>{a.set(true);view.shadowInvalidation.invalidate();view.sunlight.shadow.needsUpdate=true;a.sync(0);a.draw();a.sync(0);a.draw();};
+   warm();a.set(false);for(const alpha of alphas)a.sync(alpha);const dirty=a.capture();
+   warm();a.set(true);for(const alpha of alphas)a.sync(alpha);const prefix=a.capture();
    let changed=0,nonuniform=0;for(let i=0;i<dirty.pixels.length;i++){if(dirty.pixels[i]!==prefix.pixels[i])changed++;if(dirty.pixels[i]!==dirty.pixels[i%4])nonuniform++;}
    const strip=({pixels,...rest})=>rest;
    a.set(false);
