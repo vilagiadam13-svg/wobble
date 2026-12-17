@@ -18,9 +18,9 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 7afcf6f9c52939fef22ac88a6e3391668ca0c981
+          - cb92737f281c26110f19d814bbec9ef37db8824c
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 65
     env:
       AUDIT_SHA: ${{ matrix.candidate }}
       AUDIT_URL: http://127.0.0.1:4173
@@ -45,7 +45,20 @@ jobs:
           npm install --no-package-lock --no-audit --no-fund
           npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.66.0
           npx playwright install --with-deps chromium
+      - name: Exact cumulative core regression and build
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee audit-results/build.log
+          grep -F "v0.9.32 · Build ${AUDIT_SHA:0:8}" dist/ragdoll.html >/dev/null
+      - name: Full independent Knight strict matchup matrix
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          KNIGHT_FULL=1 KNIGHT_STRICT=1 node --experimental-strip-types --test tests/knight-overhaul-integration.test.mjs 2>&1 | tee audit-results/knight-matrix.log
       - name: Actual Knight guard and combat screenshot sequences
+        if: always()
         shell: bash
         run: |
           set -euo pipefail
@@ -58,7 +71,9 @@ jobs:
             sleep 1
           done
           test "$ready" = 1
-          timeout 12m node scripts/browser-knight-overhaul-audit.mjs 2>&1 | tee audit-results/knight-browser.log
+          KNIGHT_STRICT=1 timeout 12m node scripts/browser-knight-overhaul-audit.mjs 2>&1 | tee audit-results/knight-browser.log
+          timeout 8m node scripts/browser-footman-audit.mjs 2>&1 | tee audit-results/footman.log
+          timeout 8m node scripts/browser-footman-duel-audit.mjs 2>&1 | tee audit-results/duel.log
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
