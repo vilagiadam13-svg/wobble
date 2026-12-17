@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - c8161fad34f208e6979279334390214f0a0dec12
+          - 5ab1970580e4d0c262362d9d9cade1ce12b97a47
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -43,11 +43,12 @@ jobs:
       - name: Install project
         id: install
         run: npm install --no-package-lock --no-audit --no-fund
-      - name: Targeted gallery continuity and uneven terrain battle
+      - name: Targeted real Footman equipment and AI
         shell: bash
         run: |
           set -o pipefail
-          node --experimental-strip-types --test tests/gallery-waypoint-continuity.test.mjs 2>&1 | tee audit-results/gallery-continuity.log
+          node --experimental-strip-types --test tests/footman-weapons.test.mjs 2>&1 | tee audit-results/footman-weapons.log
+          npx tsc --noEmit 2>&1 | tee audit-results/footman-types.log
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
