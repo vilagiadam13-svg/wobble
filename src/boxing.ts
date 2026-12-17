@@ -128,7 +128,11 @@ export class BoxingMatch{
   const y=this.lab.groundHeight(p.x,p.z);
   return this.lab.arena==='timber'&&this.lab.staticColliders.length&&p.y-y>clearance+1.05?this.lab.supportHeight(p.x,p.z,p.y-clearance):y;
  }
- goal(i:number):V|null{const pickup=this.pickupTarget(i);if(pickup){const p=this.lab.get('pelvis',i).body.translation();return Math.hypot(p.x-pickup.x,p.z-pickup.z)<.48?null:v(pickup.x,0,pickup.z);}const t=this.target(i);if(!t)return this.roamGoal(i);const p=this.lab.get('pelvis',i).body.translation(),d=Math.hypot(t.x-p.x,t.z-p.z);
+ goal(i:number):V|null{const pickup=this.pickupTarget(i);if(pickup){const p=this.lab.get('pelvis',i).body.translation();// On uneven ground a solo bat collector must stop stepping as soon
+   // as the actual reach pose starts. Continuing the gait while crouched
+   // moved the feet into the loose shaft and caused a fall.
+   const stop=this.lab.arena==='timber'&&this.opponent(i)===null&&this.pickupClaims.get(i) instanceof ThunderBat?.66:.48;
+   return Math.hypot(p.x-pickup.x,p.z-pickup.z)<stop?null:v(pickup.x,0,pickup.z);}const t=this.target(i);if(!t)return this.roamGoal(i);const p=this.lab.get('pelvis',i).body.translation(),d=Math.hypot(t.x-p.x,t.z-p.z);
   const ownFloor=this.navigationFloor(p,.45),targetFloor=this.navigationFloor(t,.80);
   const elevated=ownFloor-this.lab.groundHeight(p.x,p.z)>.45||targetFloor-this.lab.groundHeight(t.x,t.z)>.45;
   const targetGoal=v(t.x,elevated?targetFloor:0,t.z);
