@@ -85,7 +85,21 @@ try{
    await page.evaluate(n=>{for(let i=0;i<n;i++)window.__fxAudit.advance(1/60);},n);elapsed+=n/60;
    await frame();const s=await state();report('TRAP_FX_PHASE',{mode,label,name,elapsed,...s});
    assert.equal(s.tick,before.tick);assert.equal(s.paused,true);assert.deepEqual(s.world,before.world,'cosmetics cannot create or remove physics objects');assert.ok(s.finite&&s.active<=104&&s.draws<=6&&s.shake<=.142);
-   assert.ok(s.renderer.calls-before.renderer.calls<=6,'bounded extra renderer calls at fixed scene');
+   // Paired native draws within one JS task: camera, ropes, all other
+   // objects, shadow state and physics pose are identical. Render() itself
+   // updates camera shake/rope animation, so comparing separate RAFs can
+   // misattribute unrelated frustum changes to the effect.
+   const paired=await page.evaluate(()=>{
+    const {view}=window.__audit,g=view.timberFX.blast.group,visible=g.visible;
+    try{
+     g.visible=false;view.renderer.render(view.scene,view.camera);const off=view.renderer.info.render.calls;
+     g.visible=visible;view.renderer.render(view.scene,view.camera);const on=view.renderer.info.render.calls;
+     return {off,on,delta:on-off};
+    }finally{g.visible=visible;}
+   });
+   report('TRAP_FX_PAIRED_DRAWS',{mode,label,name,expected:s.draws,...paired});
+   assert.equal(paired.delta,s.draws,'only the visible blast instance layers add draws at the exact same camera/scene state');
+   assert.ok(paired.delta<=6,'bounded extra renderer calls at fixed scene');
    if(name==='onset')assert.ok(s.layers.flash>0&&s.layers.core>0&&s.layers.smoke===0);
    if(name==='expansion')assert.ok(s.layers.core>0&&s.layers.smoke>0&&s.layers.chips>0);
    if(name==='smoke')assert.ok(s.layers.smoke>0&&s.layers.flash===0&&s.layers.core===0);
