@@ -25,3 +25,5 @@ All major inventory groups represented: four lookout towers, main gate and palis
 Code ba80fcd adds 13 convex hulls matching four tower roof meshes and nine exposed mine stones. Tests compare real Rapier ray intersections to actual Three.js triangles at four sample points per hull and assert every substantial gray rock touching the playable slab has a physical hull. Existing mine entry, log trap, gallery and supply tests remain green. Tiny plants, ground pebbles, fabric and distant trees intentionally nonphysical. The complete classification and support/overlap sweep (TF-10) remains open.
 
 Next: use this inventory to work through remaining safe alignment and physical checks. TF-08 proposal affects several foreground anchors; preserve both crossings until owner explicitly approves the alternative. No claim of 100% reference fidelity yet.
+
+4c1cc86: corrected waterfall shelf support depth, wheel axis/bearings, canopy framing and lamp/log attachments. Both bridges and landmark anchors retained; these are structural corrections rather than a new composition. Full physical and navigation tests passed.

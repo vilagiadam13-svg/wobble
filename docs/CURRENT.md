@@ -74,6 +74,13 @@ Timber Fort is a reference-driven 40 x 40 m blockout, not finished art. Natural 
 - Direct touch placement restored on Timber: select catalog entry, viewport scrolls into view, tap terrain to spawn, drag to orbit. Multi-touch suppression; desktop F still required. Chromium touch tests confirmed spawn and no spawn from swipe. Real device confirmation pending.
 - Preview dpl_8hPZMSK9hgph2jmY9R1niLkvHnuo created from ff565fd. Confirm READY before reassigning foundation alias. Resume TF-09/10 and browser/performance gates; TF-08 still needs explicit approval.
 
+## Structural support and browser combat checkpoint
+- 4c1cc86: anchored waterfall shelf to actual creek bed, added waterwheel axle/bearings/supports and camp frame, adjusted lamp/log attachments. 199/199 tests and build passed.
+- b9d5096: committed reusable browser-gameplay-audit.mjs, optimized zero-work impact contacts without changing damage thresholds, fixed duplicate ground effect counting with regression. Exact committed code passed **200/200 tests**, sequential performance benchmark, TypeScript/Vite, and actual Chromium browser gameplay test. Desktop spawned four fighters via editor F, mouse clicks did not spawn; 600 actual app steps, 19 hits, blue wins with two survivors. Mobile emulation 393×852 spawned two fighters by tapping, 420 steps, eight hits. No page errors. Fixed stepping isolates actual app gameplay from slow software rendering; short live animation-loop sample also ran. Not full trap/pickup/corpse browser coverage.
+- Matched-host single 10-fighter simulation sample 7.368→7.117 ms/tick, p95 12.536→10.818, cleanup 1.011→.606 ms/tick. Chromium software renderer 1 FPS; not representative of device performance.
+- Browser audit usage: install optional Playwright 1.66.0 without modifying package files (`npm install --no-save --package-lock=false playwright@1.66.0`), install Chromium (`npx playwright install chromium`), run local dev server on port 4173, then `node scripts/browser-gameplay-audit.mjs`. Set CHROMIUM_PATH for an existing browser. Test instrumentation is confined to local dev responses; no production debug hooks.
+- TF-08 still blocked on single-bridge approval. TF-09/10/11/12/13 remain open. No claim of complete foundation.
+
 ## Next action
 1. Resume TF-09 landmark inventory and reference-anchor comparison; then TF-10 collision/grounding audit. TF-08 remains blocked until single-bridge composition is explicitly approved. Do not wait on it to execute independent safe tasks. Owner requested review only when foundation is complete.
 2. If a physics defect persists, reproduce and isolate it in a new `fix/` branch from `develop`; no further map changes yet.
