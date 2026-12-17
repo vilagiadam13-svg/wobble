@@ -5,7 +5,7 @@ export const TIMBER_BUNDLES:TimberBundle[]=[
  {x:WORKSHOP.x+.7,z:WORKSHOP.z-.25,length:1.35,r:.22,axis:'z',count:5},
  {x:-5.9,z:7.3,length:1.3,r:.22,axis:'z',count:5},
  // Rear storage stays on the yard side of the left stair, outside its rail envelope.
- {x:-4.5,z:-6.4,length:2.4,r:.325,axis:'x',count:3},
+ {x:-5.6,z:-5.1,length:2.4,r:.325,axis:'x',count:3},
  {...FRONT_TIMBER,length:1.25,r:.24,axis:'z',count:5}
 ];
 type Centre={u:number;y:number};
