@@ -37,17 +37,20 @@ try{
    const {view,lab}=window.__audit;
    
    // Independent direct collider ray query using Rapier's structural ray fields.
-   const ray=view.rays.ray,physicsRay={origin:ray.origin,dir:ray.direction};
+   view.ray(view.client.x,view.client.y);
+   const ray=view.rays.ray,physicsRay={origin:{x:ray.origin.x,y:ray.origin.y,z:ray.origin.z},dir:{x:ray.direction.x,y:ray.direction.y,z:ray.direction.z}};
    let t=Infinity;
    lab.world.forEachCollider(c=>{if(c.isEnabled()&&!c.isSensor()){const d=c.castRay(physicsRay,view.camera.far,true);if(d>=0)t=Math.min(t,d);}});
    const expected=Number.isFinite(t)?ray.at(t,ray.origin.clone()):null;
    const root=view.placement.root;
-   return {expected:expected&&{x:expected.x,y:expected.y,z:expected.z},ghost:{x:root.position.x,y:root.position.y,z:root.position.z},visible:root.visible,status:document.querySelector('#placement-status').textContent,mode:view.mode,placing:view.placing,overArena:view.overArena,client:{x:view.client.x,y:view.client.y},arena:view.arena};
+   const camera={p:view.camera.position.toArray(),target:view.controls.target.toArray(),dir:ray.direction.toArray(),origin:ray.origin.toArray(),groundCast:lab.ground.castRay(physicsRay,view.camera.far,true),colliders:lab.world.colliders.len()};
+   return {expected:expected&&{x:expected.x,y:expected.y,z:expected.z},ghost:{x:root.position.x,y:root.position.y,z:root.position.z},visible:root.visible,status:document.querySelector('#placement-status').textContent,mode:view.mode,placing:view.placing,overArena:view.overArena,client:{x:view.client.x,y:view.client.y},arena:view.arena,camera};
   });
   console.log('CURSOR_POINTER_TRACE',JSON.stringify({p,target,result}));return result;
  }
  // Set an oblique camera for a yard point; actual click uses the real pointer.
- await page.evaluate(()=>{const {view}=window.__audit;view.camera.position.set(1,16,12);view.controls.target.set(0,0,0);view.controls.update();});
+ await page.evaluate(()=>{const {view}=window.__audit;view.resetCamera();});
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  const ground=await page.evaluate(()=>window.__audit.lab.groundHeight(-2,-3));
  const aim=await project(-2,ground,-3),before=await inspect(aim);
  assert.ok(before.visible&&before.expected,JSON.stringify(before));assert.ok(Math.hypot(before.ghost.x-before.expected.x,before.ghost.z-before.expected.z)<.001);
