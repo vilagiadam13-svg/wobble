@@ -7,16 +7,13 @@ function block(g:THREE.Group,m:THREE.Material,x:number,y:number,z:number,sx:numb
 const shape=new THREE.Shape();for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,r=i%2?.022:.046,x=Math.cos(a)*r,y=Math.sin(a)*r;i?shape.lineTo(x,y):shape.moveTo(x,y);}shape.closePath();const star=new THREE.ExtrudeGeometry(shape,{depth:.006,bevelEnabled:false});
 class Coil extends THREE.Curve<THREE.Vector3>{constructor(){super();}getPoint(t:number){const a=t*Math.PI*2*10;return new THREE.Vector3(.076*Math.cos(a),.076*Math.sin(a),t);}}
 const springGeo=new THREE.TubeGeometry(new Coil(),100,.015,5,false);
-export function makeSpringFist(){const housing=new THREE.Group(),glove=new THREE.Group();
- block(housing,shell,0,.045,-.025,.29,.26,.32);block(housing,cream,0,.045,.17,.29,.27,.055);block(housing,dark,0,.045,.202,.19,.18,.025);
- for(const sign of [-1,1]){block(housing,blue,sign*.15,.045,-.02,.024,.15,.22);const m=new THREE.Mesh(star,gold);m.position.set(sign*.165,.048,-.02);m.rotation.y=sign*Math.PI/2;housing.add(m);}
- block(housing,red,0,.198,-.04,.13,.057,.12);for(const z of [-.14,.015])block(housing,dark,0,-.093,z,.24,.075,.075);
- block(glove,blue,0,0,-.12,.22,.23,.105);block(glove,cream,0,0,-.16,.23,.24,.035);const knuckles=block(glove,red,0,.018,.02,.165,.167,.19,ball);knuckles.name='glove-knuckles';block(glove,red,-.105,-.05,-.005,.074,.091,.114,ball);
- // Project the crossed strips directly onto the faceted knuckle mesh.
- // Keep the original outer-side placement, with no floating or buried bars.
- const bandage=new THREE.Group();bandage.name='glove-bandage-x';
+// Every factory uses the same knuckle mesh, local pose and projection.
+// Cache immutable geometry, never share Mesh instances or their transforms.
+let bandageGeometry:readonly THREE.BufferGeometry[]|null=null;
+function projectedBandage(knuckles:THREE.Mesh){
+ if(bandageGeometry)return bandageGeometry;
  const normal=new THREE.Vector3(.8,.26,.7).normalize(),right=new THREE.Vector3(normal.z,0,-normal.x).normalize(),up=new THREE.Vector3().crossVectors(normal,right);
- const centre=knuckles.position.clone(),ray=new THREE.Raycaster();knuckles.updateMatrixWorld(true);
+ const centre=knuckles.position.clone(),ray=new THREE.Raycaster();knuckles.updateMatrixWorld(true);const strips:THREE.BufferGeometry[]=[];
  for(const [index,angle] of [-Math.PI/4,Math.PI/4].entries()){
   const verts:number[]=[],indices:number[]=[],n=12,w=4;
   for(let j=0;j<=n;j++)for(let i=0;i<=w;i++){
@@ -29,6 +26,19 @@ export function makeSpringFist(){const housing=new THREE.Group(),glove=new THREE
   }
   for(let j=0;j<n;j++)for(let i=0;i<w;i++){const a=j*(w+1)+i,b=a+1,c=a+w+1,d=c+1;indices.push(a,b,d,a,d,c);}
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geometry.setIndex(indices);geometry.computeVertexNormals();
+  strips.push(geometry);
+ }
+ return bandageGeometry=strips;
+}
+export function makeSpringFist(){const housing=new THREE.Group(),glove=new THREE.Group();
+ block(housing,shell,0,.045,-.025,.29,.26,.32);block(housing,cream,0,.045,.17,.29,.27,.055);block(housing,dark,0,.045,.202,.19,.18,.025);
+ for(const sign of [-1,1]){block(housing,blue,sign*.15,.045,-.02,.024,.15,.22);const m=new THREE.Mesh(star,gold);m.position.set(sign*.165,.048,-.02);m.rotation.y=sign*Math.PI/2;housing.add(m);}
+ block(housing,red,0,.198,-.04,.13,.057,.12);for(const z of [-.14,.015])block(housing,dark,0,-.093,z,.24,.075,.075);
+ block(glove,blue,0,0,-.12,.22,.23,.105);block(glove,cream,0,0,-.16,.23,.24,.035);const knuckles=block(glove,red,0,.018,.02,.165,.167,.19,ball);knuckles.name='glove-knuckles';block(glove,red,-.105,-.05,-.005,.074,.091,.114,ball);
+ // Project the crossed strips directly onto the faceted knuckle mesh.
+ // Keep the original outer-side placement, with no floating or buried bars.
+ const bandage=new THREE.Group();bandage.name='glove-bandage-x';
+ for(const [index,geometry] of projectedBandage(knuckles).entries()){
   const strip=new THREE.Mesh(geometry,cream);strip.name='bandage-strip-'+index;bandage.add(strip);
  }
  glove.add(bandage);
