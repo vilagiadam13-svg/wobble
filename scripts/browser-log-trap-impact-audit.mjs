@@ -6,7 +6,7 @@ import {chromium} from 'playwright';
 import {mkdir} from 'node:fs/promises';
 const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:4173');
 assert.ok(base.protocol==='http:'&&['127.0.0.1','localhost'].includes(base.hostname)&&!base.username&&!base.password,'local only');
-const integrated=process.env.AUDIT_TRAP_INTEGRATED==='1',mode=integrated?'integrated':'visual-only';
+const repeat=process.env.AUDIT_TRAP_REPEAT==='1',integrated=repeat||process.env.AUDIT_TRAP_INTEGRATED==='1',mode=repeat?'repeat-impact':integrated?'integrated':'visual-only';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
 const report=(tag,value)=>console.log(tag,JSON.stringify(value));
 const errors=[],consoleErrors=[];
@@ -27,11 +27,35 @@ try{
   await page.waitForFunction(()=>{const {lab,clock,view}=window.__audit;return lab.arena==='timber'&&lab.sceneSeed===42&&clock.paused&&lab.dummyCount===0&&view.propMeshes.size===lab.props.length&&view.timberFX.activeCount===0;});
  };
  await reset();
- const baseline=await page.evaluate(()=>{
+ const baseline=await page.evaluate(async()=>{
   const {lab,view}=window.__audit;const fx=view.timberFX;
   const original=fx.update.bind(fx);fx.update=()=>{}; // freeze only cosmetics for deterministic captures
-  window.__fxAudit={advance:original,events:[]};
-  const real=view.timberImpact.bind(view);view.timberImpact=e=>{window.__fxAudit.events.push({tick:lab.simulationTick,kind:e.kind,point:{...e.point},strength:e.strength,velocity:{...e.velocity}});real(e);};
+  window.__fxAudit={advance:original,events:[],contacts:[]};
+  const {add,rotate}=await import('/src/ragdoll.ts');
+  // Observe the actual post-solver contact manifold before the resolver
+  // removes any target. No synthetic gameplay events or source impulses.
+  const resolve=lab.resolveDestruction.bind(lab);lab.resolveDestruction=(...args)=>{
+   const contacts=[];
+   for(const p of lab.props.filter(p=>p.def.name==='Log'&&(typeof lab.destruction.isImpactLog!=='function'||lab.destruction.isImpactLog(p))))lab.world.contactPairsWith(p.collider,other=>{
+    lab.world.contactPair(p.collider,other,(m,flip)=>{
+     for(let i=0;i<m.numContacts();i++){
+      const impulse=m.contactImpulse(i),local=flip?m.localContactPoint1(i):m.localContactPoint2(i);
+      if(impulse<20||!local)continue;
+      contacts.push({point:add(other.translation(),rotate(local,other.rotation())),impulse,source:p.body.handle,target:other.handle,ground:other.handle===lab.ground?.handle||other.handle===lab.terrain?.handle});
+     }
+    });
+   });
+   window.__fxAudit.contacts=contacts;return resolve(...args);
+  };
+  const real=view.timberImpact.bind(view);view.timberImpact=e=>{
+   let contact=null;
+   if(e.kind==='blast'){
+    const distance=c=>Math.hypot(c.point.x-e.point.x,c.point.y-e.point.y,c.point.z-e.point.z);
+    const closest=window.__fxAudit.contacts.slice().sort((a,b)=>distance(a)-distance(b))[0];
+    if(closest)contact={...closest,error:distance(closest)};
+   }
+   window.__fxAudit.events.push({tick:lab.simulationTick,kind:e.kind,point:{...e.point},strength:e.strength,velocity:{...e.velocity},contact});real(e);
+  };
   const count=()=>{let bodies=0,colliders=0,joints=0;lab.world.forEachRigidBody(()=>bodies++);lab.world.forEachCollider(()=>colliders++);lab.world.impulseJoints.forEach(()=>joints++);return {bodies,colliders,joints,props:lab.props.length,units:lab.dummyCount,meshes:view.propMeshes.size};};
   window.__fxAudit.count=count;return count();
  });
@@ -81,6 +105,7 @@ try{
    return {count:logs.length,bindings:lab.destruction.bindings.length,tick:lab.simulationTick,events:[...window.__fxAudit.events]};
   });
   assert.equal(initial.count,5);assert.equal(initial.bindings,5);assert.equal(initial.events.filter(e=>e.kind==='blast').length,0);
+  if(repeat)assert.equal(await page.evaluate(()=>window.__fxAudit.logs.filter(f=>window.__audit.lab.destruction.isImpactLog?.(f.p)).length),1,'repeat mode requires exactly one registered impact log');
   await page.locator('#viewport canvas').scrollIntoViewIfNeeded();
   const hit=await page.evaluate(()=>{
    const {view,clock}=window.__audit,r=view.renderer.domElement.getBoundingClientRect();
@@ -99,11 +124,63 @@ try{
    }return {blast:null,tick:lab.simulationTick,events:fx.events};
   });
   report('TRAP_REAL_TRIGGER',first);assert.ok(first.blast,'integrated mode must observe a real blast, never inject one');
-  assert.equal(first.blast.tick,first.tick);assert.ok(first.blast.strength>0&&first.blast.strength<=1);assert.ok(Object.values(first.blast.point).every(Number.isFinite));
+  assert.equal(first.blast.tick,first.tick);assert.ok(first.blast.strength>0&&first.blast.strength<=1);assert.ok(Object.values(first.blast.point).every(Number.isFinite));assert.ok(first.blast.contact&&first.blast.contact.error<.002&&first.blast.contact.impulse>=20,'real blast point must match actual solver contact');
   await phases('actual-log',first.blast.point);
   const after=await page.evaluate(()=>{const {lab,step}=window.__audit,fx=window.__fxAudit;for(let i=0;i<600;i++){step();fx.advance(1/60);}return {events:fx.events,logs:fx.logs.map(f=>{const p=f.p.body.translation();return {same:lab.props.includes(f.p)&&f.p.body.handle===f.handle,moved:Math.hypot(p.x-f.start.x,p.y-f.start.y,p.z-f.start.z)};})};});
   const types=Object.fromEntries(['blast','slam','roll'].map(k=>[k,after.events.filter(e=>e.kind===k).length]));report('TRAP_INTEGRATED_RESULT',{types,logs:after.logs});
-  assert.equal(types.blast,1);assert.ok(types.slam>0&&types.roll>0);assert.ok(after.logs.every(p=>p.same&&p.moved>.1));
+  assert.ok(types.slam>0&&types.roll>0);assert.ok(after.logs.every(p=>p.same&&p.moved>.1));
+  const natural=after.events.filter(e=>e.kind==='blast');
+  assert.ok(natural.every(e=>e.contact&&e.contact.error<.002&&e.contact.impulse>=20));
+  if(!repeat)assert.equal(types.blast,1);
+  else{
+   assert.ok(natural.length>=1);
+   const sourceHandle=await page.evaluate(()=>window.__fxAudit.logs.find(f=>window.__audit.lab.destruction.isImpactLog(f.p)).handle);
+   assert.ok(natural.every((e,i)=>e.contact.source===sourceHandle&&(!i||e.tick-natural[i-1].tick>=36)));
+   // Natural runout is variable, so require further distinct contacts in
+   // a controlled fixture. The same source body persists throughout.
+   const runImpact=async(kind)=>page.evaluate(async kind=>{
+    const {lab,view,step}=window.__audit,fx=window.__fxAudit;
+    const {LOG_TRAP}=await import('/src/arena-layout.ts');
+    const src=fx.logs.find(f=>lab.destruction.isImpactLog(f.p)),p=src.p;
+    const count=()=>fx.events.filter(e=>e.kind==='blast').length;
+    const pose=(p,xyz,vel)=>{
+     p.body.setTranslation(xyz,true);p.body.setRotation({x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2},true);
+     p.body.setLinvel(vel,true);p.body.setAngvel({x:0,y:0,z:0},true);lab.world.propagateModifiedBodyPositionsToColliders();
+    };
+    if(kind==='ground')fx.logs.filter(f=>f!==src).forEach((f,i)=>pose(f.p,{x:-18+i*4,y:65,z:-15},{x:0,y:0,z:0}));
+    // Quiet airborne gap is longer than recharge; no deferred timer burst.
+    pose(p,{x:0,y:70,z:-3},{x:0,y:0,z:0});const quiet=count();
+    for(let i=0;i<90;i++){step();fx.advance(1/60);}
+    if(count()!==quiet)throw Error('quiet airborne gap produced a blast');
+    let target=null;
+    if(kind==='ground'){
+     const x=9.5843,z=3.4157;
+     pose(p,{x,y:lab.groundHeight(x,z)+.9,z},{x:Math.sin(LOG_TRAP.yaw)*3.5,y:-5,z:Math.cos(LOG_TRAP.yaw)*3.5});
+    }else{
+     target=lab.spawnProp('block',{x:0,y:45,z:2});if(!target)throw Error('prop fixture spawn');
+     pose(p,{x:0,y:45,z:-1},{x:0,y:0,z:10});
+    }
+    const start=count(),startTick=lab.simulationTick;let hit=null;
+    for(let i=0;i<60;i++){
+     step();
+     if(count()>start){hit=fx.events.filter(e=>e.kind==='blast').at(-1);break;}
+     fx.advance(1/60);
+    }
+    lab.collapse();view.sync(lab,1,null);
+    return {kind,hit,startTick,quiet:count()-start,source:src.handle,target:target?.collider.handle??null,same:lab.props.includes(p)&&p.body.handle===src.handle,afterCount:count()};
+   },kind);
+   const ground=await runImpact('ground');report('TRAP_REPEAT_ACTUAL',ground);
+   assert.ok(ground.hit&&ground.same&&ground.quiet===1&&ground.hit.contact?.ground&&ground.hit.contact.source===sourceHandle&&ground.hit.contact.error<.002&&ground.hit.contact.impulse>=20);
+   await phases('repeat-ground',ground.hit.point);
+   const prop=await runImpact('prop');report('TRAP_REPEAT_ACTUAL',prop);
+   assert.ok(prop.hit&&prop.same&&prop.quiet===1&&prop.hit.contact?.target===prop.target&&!prop.hit.contact.ground&&prop.hit.contact.source===sourceHandle&&prop.hit.contact.error<.002&&prop.hit.contact.impulse>=20);
+   assert.ok(prop.hit.tick-ground.hit.tick>=36);
+   // Cosmetic timing and draw limits are unchanged for airborne impacts.
+   await phases('repeat-prop',prop.hit.point);
+   const end=await page.evaluate(()=>{const {lab,step}=window.__audit,fx=window.__fxAudit;const before=fx.events.filter(e=>e.kind==='blast').length;for(let i=0;i<25;i++){step();fx.advance(1/60);}return {before,after:fx.events.filter(e=>e.kind==='blast').length,sourceStillPresent:fx.logs.every(f=>lab.props.includes(f.p)&&f.p.body.handle===f.handle)};});
+   assert.equal(end.after,end.before,'persistent/recharge contacts must not spam bursts');assert.ok(end.sourceStillPresent);
+   report('TRAP_REPEAT_RUNTIME_OK',{sourceHandle,naturalCount:natural.length,ground:ground.hit,prop:prop.hit,end});
+  }
  }else{
   const point=await page.evaluate(async()=>{
    const {LOG_TRAP}=await import('/src/arena-layout.ts'),{terrainHeight}=await import('/src/timber-terrain.ts');
