@@ -75,7 +75,12 @@ export function driveStomp(lab:RagdollLab,plan:StompPlan,age:number,strength:num
   const relative=sub(part.body.linvel(),add(originVelocity,spin));
   const force=bound(sub(mul(sub(goal,pos),command.active?780:650),mul(relative,command.active?16:24)),cap*scale);
   const impulse=mul(force,FIXED_DT);
-  part.body.applyImpulse(impulse,true);pelvis.applyImpulseAtPoint(mul(impulse,-1),pos,true);
+  part.body.applyImpulse(impulse,true);
+  // Share the reciprocal load with the grounded core, as in the
+  // locomotion support actuator. A virtual lever at the distant shoe
+  // otherwise injects a large direct pitch torque into the pelvis.
+  pelvis.applyImpulse(mul(impulse,-.75),true);
+  lab.get('torso',plan.attacker).body.applyImpulse(mul(impulse,-.25),true);
  }
  return command;
 }
