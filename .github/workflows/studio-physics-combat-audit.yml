@@ -50,6 +50,12 @@ jobs:
         run: |
           set -o pipefail
           node --experimental-strip-types --test tests/knight-combat.test.mjs tests/footman-weapons.test.mjs tests/footman-combat-integration.test.mjs 2>&1 | tee audit-results/knight.log
+      - name: Full core regression and production build
+        if: always() && steps.install.conclusion == 'success'
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee audit-results/build.log
       - name: Type check Knight
         if: always() && steps.install.conclusion == 'success'
         shell: bash
