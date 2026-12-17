@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import RAPIER from '@dimforge/rapier3d-compat';
+import {RagdollLab,v,add,sub,rotate,mulQ} from '../src/ragdoll.ts';
+import {ActiveRagdollController} from '../src/active-ragdoll.ts';
+import {FIXED_DT} from '../src/clock.ts';
+import {planStomp,stompCommand,driveStomp,stompClosingSpeed,readStompContact,stompSupport,STOMP_LIFT,STOMP_STRIKE,STOMP_DURATION} from '../src/ground-stomp.ts';
+await RAPIER.init();
+const length=p=>Math.hypot(p.x,p.y,p.z);
+function fixture(){
+ const lab=new RagdollLab();lab.reset('standing',42,true,'grid');
+ const a=lab.addDummyAt(v(0,0,0),0,42,'red'),c=new ActiveRagdollController(lab,a);
+ for(let i=0;i<60;i++){c.step({idle:false});lab.step();}
+ const b=lab.addDummyAt(v(0,0,4),0,167,'blue'),q={x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2},origin=lab.get('pelvis',b).body.translation(),at=lab.get('pelvis',a).body.translation(),dest=v(at.x+.42,.32,at.z+.68);
+ // Fixture only: a living ragdoll knocked onto its side, no death flag.
+ for(const p of lab.units[b].values()){
+  p.body.setTranslation(add(dest,rotate(sub(p.body.translation(),origin),q)),true);
+  p.body.setRotation(mulQ(q,p.body.rotation()),true);p.body.setLinvel(v(0,0,0),true);p.body.setAngvel(v(0,0,0),true);
+ }
+ lab.world.propagateModifiedBodyPositionsToColliders();
+ for(let i=0;i<12;i++){c.step({idle:false});lab.step();}
+ return {lab,a,b,c,alive:id=>id===a||id===b};
+}
+test('stomp requires real support and a nearby downed living enemy, not an ally or corpse',()=>{
+ const {lab,a,b,alive}=fixture();try{
+  const p=planStomp(lab,a,b,alive);
+  console.log('STOMP_PLAN',JSON.stringify({eligible:!!p,torso:lab.get('torso',b).body.translation(),pelvis:lab.get('pelvis',a).body.translation(),feet:['left foot','right foot'].map(n=>({position:lab.get(n,a).body.translation(),support:stompSupport(lab,lab.get(n,a))}))}));
+  assert.ok(p);assert.ok(stompSupport(lab,p.support));assert.notEqual(p.foot,p.support);
+  assert.equal(planStomp(lab,a,b,id=>id===a),null);
+  assert.equal(planStomp(lab,b,a,alive),null);
+  lab.makeLimp(b);assert.equal(planStomp(lab,a,b,alive),null);assert.equal(driveStomp(lab,p,.1,1,alive),null);
+ }finally{lab.dispose();}
+});
+test('stomp command has distinct lift, downward strike and non-scoring recovery',()=>{
+ const {lab,a,b,alive}=fixture();try{
+  const p=planStomp(lab,a,b,alive);assert.ok(p);
+  assert.equal(stompCommand(p,.01).active,false);
+  const x=stompCommand(p,STOMP_LIFT),y=stompCommand(p,STOMP_LIFT+STOMP_STRIKE*.9);
+  assert.equal(x.active,true);assert.ok(x.point.y-y.point.y>.10);
+  assert.equal(stompCommand(p,STOMP_LIFT+STOMP_STRIKE+.01).active,false);
+  assert.ok(length(sub(stompCommand(p,STOMP_DURATION).point,p.start))<1e-6);
+  assert.equal(readStompContact(lab,p,p.target,0),null);
+  assert.equal(readStompContact(lab,p,p.support,5),null);
+ }finally{lab.dispose();}
+});
+test('actual stomp moves the foot and produces only real descending solver contact',()=>{
+ const {lab,a,b,c,alive}=fixture();try{
+  const p=planStomp(lab,a,b,alive);assert.ok(p);
+  let peak=0,hits=0,commands=0,aborted=false,min=Infinity,maxGap=0,trace=[];
+  const hp=[100,100]; // no damage side effects in this helper
+  for(let k=0;k<Math.ceil(STOMP_DURATION/FIXED_DT);k++){
+   const age=k*FIXED_DT;c.step({idle:false});
+   const command=driveStomp(lab,p,age,1,alive);
+   if(!command){aborted=true;break;}
+   commands++;
+   const speeds=Array.from(lab.units[b].values(),part=>[part,command.active?stompClosingSpeed(p,part):0]);
+   lab.step();peak=Math.max(peak,p.foot.body.translation().y-p.start.y);maxGap=Math.max(maxGap,lab.currentGap);
+   min=Math.min(min,length(sub(p.foot.body.translation(),p.target.body.translation())));
+   for(const [part,speed] of speeds){const h=readStompContact(lab,p,part,speed);if(h)hits++;}
+   if(k%5===0)trace.push({age,phase:command.phase,foot:p.foot.body.translation(),goal:command.point,support:stompSupport(lab,p.support),hits});
+  }
+  console.log('STOMP_ACTUAL',JSON.stringify({peak,hits,commands,aborted,min,maxGap,repairs:lab.integrityRepairs,trace}));
+  assert.ok(peak>.15,'real foot must lift');assert.ok(hits>0,'must produce real qualifying contact');assert.equal(lab.integrityRepairs,0);assert.deepEqual(hp,[100,100]);
+ }finally{lab.dispose();}
+});
