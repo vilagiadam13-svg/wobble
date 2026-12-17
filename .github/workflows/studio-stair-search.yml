@@ -1,0 +1,43 @@
+name: Stair relocation candidate search
+on:
+  push:
+    branches: [studio/qa/12-browser-ci]
+    paths: [.github/workflows/studio-stair-search.yml]
+permissions:
+  contents: read
+jobs:
+  relocation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { x: '-5.5', z: '-5.1' }
+          - { x: '-5.4', z: '-5.1' }
+          - { x: '-5.6', z: '-5.3' }
+          - { x: '-5.5', z: '-5.25' }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 04ffc6b0e4228f1b9e720adb3a506d1fdab5a3b4
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --no-package-lock --no-audit --no-fund
+      - name: Exploratory nearby bundle coordinates (not an exact committed release)
+        env:
+          X: ${{ matrix.x }}
+          Z: ${{ matrix.z }}
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const p='src/reference-timber.ts',s=fs.readFileSync(p,'utf8');
+          const a='{x:-5.6,z:-5.1,length:2.4,r:.325,axis:\'x\',count:3}';
+          if(!s.includes(a))throw Error('candidate base mismatch');
+          fs.writeFileSync(p,s.replace(a,a.replace('x:-5.6,z:-5.1','x:'+process.env.X+',z:'+process.env.Z)));
+          JS
+          git diff -- src/reference-timber.ts
+          node --experimental-strip-types --test tests/stair-bundle-clearance.test.mjs tests/gallery-locomotion.test.mjs tests/gallery-navigation.test.mjs tests/terrain-foot-contact.test.mjs tests/log-trap-blast.test.mjs tests/reusable-impact-log.test.mjs
