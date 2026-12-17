@@ -28,7 +28,9 @@ export class FootmanItem{
  constructor(lab:RagdollLab,owner:number,kind:FootmanItemKind){
   this.lab=lab;this.owner=owner;this.kind=kind;this.hand=lab.get(kind==='sword'?'right hand':'left hand',owner);
   const bind=kind==='sword'?FOOTMAN_SWORD_BIND:FOOTMAN_SHIELD_BIND,p=this.hand.body.translation(),q=mulQ(this.hand.body.rotation(),bind);
-  this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setGravityScale(1).setLinearDamping(.18).setAngularDamping(.8).setCcdEnabled(owner<12).setSoftCcdPrediction(owner<12?0:.18).setAdditionalSolverIterations(4));
+  this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setGravityScale(1).setLinearDamping(.18).setAngularDamping(.8).setCcdEnabled(false).setSoftCcdPrediction(.18).setAdditionalSolverIterations(4));
+  // Held fixed joints use solver-aware speculative CCD at every slot;
+  // free hard-CCD bodies may clamp separately during shield clashes.
   // Explicit low-slot owner exclusion in broadphase/CCD, not just
   // solver contact hooks. This matches the equipped Thunder/Fist masks.
   // High slots retain owner-aware hooks (shared rig bit must not mask foes).
