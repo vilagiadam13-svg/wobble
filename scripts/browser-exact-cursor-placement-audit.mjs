@@ -16,6 +16,7 @@ try{
  await page.locator('#loading').waitFor({state:'hidden',timeout:30000});
  await page.selectOption('#arena','timber');
  await page.evaluate(()=>window.__audit.clock.setPaused(true));
+ await page.waitForFunction(()=>window.__audit.view.arena==='timber'&&window.__audit.view.lab===window.__audit.lab);
  await page.locator('#add-dummy').click();
  await page.locator('#viewport canvas').scrollIntoViewIfNeeded();
  async function project(x,y,z){
@@ -27,9 +28,12 @@ try{
   },{x,y,z});
  }
  async function inspect(p){
+  const target=await page.evaluate(({x,y})=>{const el=document.elementFromPoint(x,y),canvas=window.__audit.view.renderer.domElement;return {canvas:el===canvas,tag:el?.tagName,id:el?.id,rect:canvas.getBoundingClientRect().toJSON()};},p);
+  assert.ok(target.canvas,JSON.stringify({p,target}));
   await page.mouse.move(p.x,p.y);
+  await page.mouse.click(p.x,p.y);
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-  return page.evaluate(async()=>{
+  const result=await page.evaluate(async()=>{
    const {view,lab}=window.__audit;
    
    // Independent direct collider ray query using Rapier's structural ray fields.
@@ -38,14 +42,15 @@ try{
    lab.world.forEachCollider(c=>{if(c.isEnabled()&&!c.isSensor()){const d=c.castRay(physicsRay,view.camera.far,true);if(d>=0)t=Math.min(t,d);}});
    const expected=Number.isFinite(t)?ray.at(t,ray.origin.clone()):null;
    const root=view.placement.root;
-   return {expected:expected&&{x:expected.x,y:expected.y,z:expected.z},ghost:{x:root.position.x,y:root.position.y,z:root.position.z},visible:root.visible,status:document.querySelector('#placement-status').textContent};
+   return {expected:expected&&{x:expected.x,y:expected.y,z:expected.z},ghost:{x:root.position.x,y:root.position.y,z:root.position.z},visible:root.visible,status:document.querySelector('#placement-status').textContent,mode:view.mode,placing:view.placing,overArena:view.overArena,client:{x:view.client.x,y:view.client.y},arena:view.arena};
   });
+  console.log('CURSOR_POINTER_TRACE',JSON.stringify({p,target,result}));return result;
  }
  // Set an oblique camera for a yard point; actual click uses the real pointer.
  await page.evaluate(()=>{const {view}=window.__audit;view.camera.position.set(1,16,12);view.controls.target.set(0,0,0);view.controls.update();});
  const ground=await page.evaluate(()=>window.__audit.lab.groundHeight(-2,-3));
  const aim=await project(-2,ground,-3),before=await inspect(aim);
- assert.ok(before.visible&&before.expected);assert.ok(Math.hypot(before.ghost.x-before.expected.x,before.ghost.z-before.expected.z)<.001);
+ assert.ok(before.visible&&before.expected,JSON.stringify(before));assert.ok(Math.hypot(before.ghost.x-before.expected.x,before.ghost.z-before.expected.z)<.001);
  assert.ok(Math.abs(before.expected.y-ground)<.15,'yard ray must remain on yard, not nearby roof');
  assert.ok(Math.abs(before.ghost.y-before.expected.y)<.06);
  await page.mouse.click(aim.x,aim.y);await page.keyboard.press('KeyF');
@@ -56,10 +61,10 @@ try{
  const roof=await page.evaluate(async()=>{const {TIMBER}=await import('/src/arena-layout.ts');return TIMBER.blocks.find(b=>b.tag==='tower-roof').p;});
  await page.evaluate(p=>{const {view}=window.__audit;view.camera.position.set(p.x+.5,p.y+12,p.z+1);view.controls.target.set(p.x,p.y,p.z);view.controls.update();},roof);
  const roofAim=await project(roof.x,roof.y+.65,roof.z),roofState=await inspect(roofAim);
- assert.ok(roofState.visible&&roofState.expected&&roofState.expected.y>2);
+ assert.ok(roofState.visible&&roofState.expected&&roofState.expected.y>2,JSON.stringify(roofState));
  assert.ok(Math.hypot(roofState.ghost.x-roofState.expected.x,roofState.ghost.z-roofState.expected.z)<.001);
  assert.ok(Math.abs(roofState.ghost.y-roofState.expected.y)<.08);
  await page.screenshot({path:'/tmp/exact-cursor-roof.png'});
  assert.deepEqual(errors,[]);
  console.log('EXACT_CURSOR_PLACEMENT_OK',JSON.stringify({yard:before,spawned,roof:roofState}));
-}finally{await browser.close();}
+}catch(error){const page=browser.contexts()[0]?.pages()[0];if(page)await page.screenshot({path:'/tmp/exact-cursor-roof.png'}).catch(()=>{});throw error;}finally{await browser.close();}
