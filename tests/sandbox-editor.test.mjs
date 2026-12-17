@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,MAX_DUMMIES,v,rotate} from '../src/ragdoll.ts';
+import {TIMBER} from '../src/arena-layout.ts';
 import {BoxingMatch} from '../src/boxing.ts';
 import {CATALOG,placementStatus,placementPosition,capacity,resolvePlacement,cursorSurface} from '../src/sandbox-catalog.ts';
 import {SandboxPreview} from '../src/sandbox-preview.ts';
@@ -76,10 +77,11 @@ test('cursor ray selects real static surfaces rather than raising a nearby groun
  const l=new RagdollLab();try{
  l.reset('standing',42,true,'timber');
  const ray=(x,z)=>cursorSurface(l,v(x,30,z),v(0,-1,0),60);
- const roof=ray(7.3,-12.1);assert.ok(roof&&roof.y>2,'actual roof ray hit');
- assert.equal(roof.x,7.3);assert.equal(roof.z,-12.1);
+ const roofBlock=TIMBER.blocks.find(b=>b.tag==='tower-roof');assert.ok(roofBlock);
+ const roof=ray(roofBlock.p.x,roofBlock.p.z);assert.ok(roof&&roof.y>2,'actual roof ray hit');
+ assert.equal(roof.x,roofBlock.p.x);assert.equal(roof.z,roofBlock.p.z);
  const yard=ray(0,0);assert.ok(yard&&Math.abs(yard.y-l.groundHeight(0,0))<.05);
- const ground=v(7.3,l.groundHeight(7.3,-12.1),-12.1);
+ const ground=v(roofBlock.p.x,l.groundHeight(roofBlock.p.x,roofBlock.p.z),roofBlock.p.z);
  const result=resolvePlacement(l,'plain',ground);assert.ok(!result||result.y<ground.y+.15,'ground request must never jump to roof');
  assert.equal(cursorSurface(l,v(0,30,0),v(0,1,0),10),null);
  const clear=resolvePlacement(l,'plain',yard);assert.ok(clear);assert.equal(clear.x,yard.x);assert.equal(clear.z,yard.z);
