@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - af4c9e85fe18297f471a77b2614f3aefabbf9030
+          - c192cb3876165671b53305df692595059a2f6d89
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -44,7 +44,7 @@ jobs:
         id: install
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Actual Footman guarded duel and physical equipment checks
-        if: matrix.candidate == 'af4c9e85fe18297f471a77b2614f3aefabbf9030'
+        if: matrix.candidate == 'c192cb3876165671b53305df692595059a2f6d89'
         shell: bash
         run: |
           set -o pipefail
