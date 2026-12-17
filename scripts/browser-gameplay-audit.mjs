@@ -10,7 +10,7 @@ async function init(page){
   assert.ok(source.includes('function controls()'));
   await route.fulfill({response,body:source.replace('function controls()','window.__audit={view,lab,step,clock,match:()=>match}; function controls()')});
  });
- await page.goto(base+'/ragdoll.html',{waitUntil:'networkidle'});
+ await page.goto(base+'/ragdoll.html?debug=1',{waitUntil:'networkidle'});
  await page.locator('#loading').waitFor({state:'hidden',timeout:30000});
  await page.selectOption('#arena','timber');await page.waitForFunction(()=>!!window.__audit);
  await page.evaluate(()=>window.__audit.clock.setPaused(true));
