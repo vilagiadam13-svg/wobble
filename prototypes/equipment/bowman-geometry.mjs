@@ -190,22 +190,30 @@ function bow(left){
  for(const y of [-.086,-.043,0,.043,.086])cylinder(g,'grip-wrap-'+y,[0,y,0],.012,.050,.050,[1,1,.8],palette.light,8);
  return g;
 }
-function solveArm(m,side,handTarget,bendHint){
+function solveArm(m,side,handTarget,bendHint,anatomical=false){
  const sign=side==='left'?-1:1,shoulder=new THREE.Vector3(sign*.39,1.8,0),hand=vec(handTarget),dir=hand.clone().sub(shoulder),d=dir.length(),a=.45,b=.47;
  if(d>=a+b||d<=Math.abs(a-b))throw Error('preview arm target outside nominal reach');
  dir.normalize();const along=(a*a-b*b+d*d)/(2*d),height=Math.sqrt(a*a-along*along),bend=vec(bendHint);
  bend.addScaledVector(dir,-bend.dot(dir)).normalize();const elbow=shoulder.clone().addScaledVector(dir,along).addScaledVector(bend,height);
  const upper=elbow.clone().sub(shoulder).normalize(),lower=hand.clone().sub(elbow).normalize(),down=new THREE.Vector3(0,-1,0);
  const place=(name,pos,q)=>{const g=m.get(side+' '+name);g.position.copy(pos);g.quaternion.copy(q);};
- const uq=new THREE.Quaternion().setFromUnitVectors(down,upper),lq=new THREE.Quaternion().setFromUnitVectors(down,lower);
+ let uq=new THREE.Quaternion().setFromUnitVectors(down,upper),lq=new THREE.Quaternion().setFromUnitVectors(down,lower);
+ // The elbow is a single flexion hinge, not two independently rolled
+ // capsules. Both bone frames share the same hinge axis. +Z is the
+ // flexion side; -Z is the rear/outside of the elbow.
+ if(anatomical){
+  const x=new THREE.Vector3().crossVectors(upper,lower).normalize().negate();
+  const boneQ=axis=>{const y=axis.clone().negate(),z=new THREE.Vector3().crossVectors(x,y).normalize();return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));};
+  uq=boneQ(upper);lq=boneQ(lower);
+ }
  place('upper arm',shoulder.clone().addScaledVector(upper,.225),uq);
  place('forearm',elbow.clone().addScaledVector(lower,.1875),lq);place('hand',hand,lq);
- return {upper:shoulder.distanceTo(elbow),lower:elbow.distanceTo(hand)};
+ return {upper:shoulder.distanceTo(elbow),lower:elbow.distanceTo(hand),elbow:elbow.toArray(),bendDegrees:THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(upper.dot(lower),-1,1))),hingeAlignment:new THREE.Vector3(1,0,0).applyQuaternion(uq).dot(new THREE.Vector3(1,0,0).applyQuaternion(lq))};
 }
 function disposeChildren(g){g.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});g.clear();}
 export function createBowman(team='blue',stance='extended'){
- if(!['original','extended'].includes(stance))throw Error('unknown Bowman fitting stance');
- const original=stance==='original';
+ if(!['original','extended','natural'].includes(stance))throw Error('unknown Bowman fitting stance');
+ const original=stance==='original',natural=stance==='natural';
  const root=new THREE.Group();root.name='bowman';const mounts=new Map(),accent=team==='blue'?0x386f9e:0xa3443d;
  for(const [name,,at] of RIG){const g=new THREE.Group();g.name='mount:'+name;g.position.set(...at);root.add(g);mounts.set(name,g);}
  for(const p of createKnight(team).pieces.filter(p=>p.kind==='body'))mounts.get(p.part).add(baseMesh(p,team));
@@ -222,8 +230,8 @@ export function createBowman(team='blue',stance='extended'){
  let pose='ready',fit;
  function setPose(next='ready'){
   if(!['ready','draw'].includes(next))throw Error('unknown bowman pose');pose=next;
-  const draw=pose==='draw',left=original?(draw?[-1.00,1.64,.27]:[-.55,1.12,.28]):(draw?[-1.19,1.97,.30]:[-.65,1.13,.37]),right=original?(draw?[-.075,1.64,.27]:[.40,1.09,.22]):(draw?[-.085,1.97,.30]:[.40,1.09,.22]);
-  fit={left:solveArm(mounts,'left',left,draw?(original?[0,-1,-.15]:[0,-.55,-1]):[-1,0,0]),right:solveArm(mounts,'right',right,draw?(original?[1,.65,-.55]:[1,.20,-1]):[1,0,0])};
+  const draw=pose==='draw',left=natural?(draw?[-1.22,1.93,.36]:[-.65,1.13,.37]):original?(draw?[-1.00,1.64,.27]:[-.55,1.12,.28]):(draw?[-1.19,1.97,.30]:[-.65,1.13,.37]),right=natural?(draw?[-.01,1.93,.36]:[.40,1.09,.22]):original?(draw?[-.075,1.64,.27]:[.40,1.09,.22]):(draw?[-.085,1.97,.30]:[.40,1.09,.22]);
+  fit={left:solveArm(mounts,'left',left,draw?(natural?[0,-1,0]:original?[0,-1,-.15]:[0,-.55,-1]):[-1,0,0],natural),right:solveArm(mounts,'right',right,draw?(natural?[1,0,-.18]:original?[1,.65,-.55]:[1,.20,-1]):[1,0,0],natural)};
   // Keep the hand's longitudinal axis in line with its actual forearm.
   // Choose only its roll from the desired palm-side direction; never flip
   // the wrist to force the bow's world orientation. Bow grip remains at origin.
@@ -235,8 +243,15 @@ export function createBowman(team='blue',stance='extended'){
    const x=new THREE.Vector3().crossVectors(y,z).normalize();
    hand.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));
   }
-  palmFrame('left',draw?up:new THREE.Vector3(0,0,1));
-  palmFrame('right',draw?new THREE.Vector3(0,0,1):new THREE.Vector3(0,0,1));
+  if(natural){
+   // Neutral wrist is the same frame as the forearm, not a second
+   // independently twisted joint. The bow socket rotates in the palm.
+   leftHand.quaternion.copy(mounts.get('left forearm').quaternion);
+   rightHand.quaternion.copy(mounts.get('right forearm').quaternion);
+  }else{
+   palmFrame('left',draw?up:new THREE.Vector3(0,0,1));
+   palmFrame('right',new THREE.Vector3(0,0,1));
+  }
   // Art-only weapon bind: upright bow in draw; a relaxed tilted carry in ready.
   // The relative socket rotation is independent of the forearm/wrist fit.
   const aim=draw?vec(left).sub(vec(right)).normalize():new THREE.Vector3(original?-.25:-.35,0,1).normalize();
