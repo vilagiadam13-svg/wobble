@@ -170,6 +170,6 @@ try{
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));const start=binds,tick=clock.ticks;
   for(let i=0;i<12;i++)await new Promise(resolve=>requestAnimationFrame(resolve));
   return {binds:binds-start,frames:12,tickBefore:tick,tickAfter:clock.ticks,paused:clock.paused,props:lab.props.length,sleeping:lab.props.filter(p=>p.body.isSleeping()).length};
- });console.log('SHADOW_LIVE_TIMBER_SETTLED',JSON.stringify(timberLive));assert.equal(timberLive.paused,false);assert.ok(timberLive.tickAfter>timberLive.tickBefore);assert.ok(timberLive.binds<=12);
+ });console.log('SHADOW_LIVE_TIMBER_SETTLED',JSON.stringify(timberLive));assert.equal(timberLive.paused,false);assert.ok(timberLive.tickAfter>timberLive.tickBefore);assert.equal(timberLive.sleeping,timberLive.props,'settled fixture must really sleep');assert.equal(timberLive.binds,0,'identical physical snapshots must not refresh shadows in normal live Timber');
  assert.deepEqual(errors,[]);console.log('SHADOW_CACHE_AUDIT_OK');
 }finally{await browser.close();}
