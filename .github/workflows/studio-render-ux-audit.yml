@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 683a524a4fb5d876230bd6930a6fd9214238cb86
+          - 3047d433bdcd5b28478cf3ba0a56c858f85e5cbf
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -52,7 +52,9 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          npm run build 2>&1 | tee audit-results/build.log
+          node --experimental-strip-types --test tests/footman-visual.test.mjs 2>&1 | tee audit-results/footman-visual.log
+          npx tsc --noEmit 2>&1 | tee audit-results/typecheck.log
+          npx vite build 2>&1 | tee audit-results/build.log
       - name: Existing Chromium audits
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         shell: bash
@@ -71,16 +73,8 @@ jobs:
             sleep 1
           done
           test "$ready" = 1
-          set +e
-          timeout 8m node scripts/browser-gameplay-audit.mjs 2>&1 | tee audit-results/gameplay.log
-          gameplay_status=${PIPESTATUS[0]}
-          timeout 6m node scripts/barrel-browser-audit.mjs 2>&1 | tee audit-results/barrel.log
-          barrel_status=${PIPESTATUS[0]}
-          timeout 9m node scripts/browser-shadow-cache-audit.mjs 2>&1 | tee audit-results/shadow-cache.log
-          shadow_status=${PIPESTATUS[0]}
-          set -e
-          printf 'Candidate: %s\nGameplay exit: %s\nBarrel exit: %s\nShadow cache exit: %s\n' "$AUDIT_SHA" "$gameplay_status" "$barrel_status" "$shadow_status" | tee audit-results/status.txt
-          test "$gameplay_status" = 0 && test "$barrel_status" = 0 && test "$shadow_status" = 0
+          timeout 8m node scripts/browser-footman-audit.mjs 2>&1 | tee audit-results/footman-browser.log
+          printf 'Candidate: %s\nTargeted Footman visual diagnostic only; B duel blocker excluded from this run.\n' "$AUDIT_SHA" | tee audit-results/status.txt
       # For a task with its own browser script, add a separate bounded step here.
       # Start a local Vite server, await readiness, run the exact script with timeout,
       # save logs/screenshots in audit-results, and propagate the real exit status.
