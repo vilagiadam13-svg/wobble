@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - ccb618ddf0e4b0cc68142e07a2dffe8f2aa370fa
+          - 0014da5f1bb0aaacf5e5677eb110150b3dddf7a6
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -45,7 +45,7 @@ jobs:
         id: install
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Actual Knight loaded gait and guard audit
-        if: matrix.candidate == 'ccb618ddf0e4b0cc68142e07a2dffe8f2aa370fa'
+        if: matrix.candidate == '0014da5f1bb0aaacf5e5677eb110150b3dddf7a6'
         shell: bash
         run: |
           set -o pipefail
