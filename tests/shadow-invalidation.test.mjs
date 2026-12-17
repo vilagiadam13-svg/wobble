@@ -5,6 +5,7 @@ import {ShadowInvalidation} from '../src/shadow-invalidation.ts';
 
 function fixture(){
  const cache=new ShadowInvalidation(),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera();
+ const sun=new THREE.DirectionalLight();sun.castShadow=true;scene.add(sun,sun.target);
  const mat=new THREE.MeshStandardMaterial(),g=new THREE.BoxGeometry(),group=new THREE.Group(),mesh=new THREE.Mesh(g,mat);
  mesh.castShadow=true;group.add(mesh);scene.add(group);
  const check=()=>{scene.updateMatrixWorld(true);return cache.changed(scene,camera);};
