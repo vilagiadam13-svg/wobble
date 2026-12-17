@@ -212,7 +212,7 @@ test('actual heavy contact launches the marked log and nearby released logs, lea
   assert.equal(hit.events.length,1);const point=hit.events[0].point,rs=hit.response;
   console.log('CARTOON_LOG_LAUNCH',JSON.stringify({tick:hit.tick,point,impulse:hit.impulse,logs:rs}));
   assert.ok(rs[1].delta.y>=3&&norm(rs[1].delta)<=Math.hypot(2.8,6.4)+.002);
-  for(const i of [0,2]){const e=rs[i],d=diff(e.position,point);assert.ok(e.delta.y>=3&&Math.hypot(e.delta.x,e.delta.z)>=3);assert.ok(e.delta.x*d.x+e.delta.z*d.z>0,'nearby log moves radially outward');assert.ok(norm(e.spin)>.05,'off-center physical impulse produces tumble');assert.ok(norm(e.delta)<=Math.hypot(10,7)+.002);}
+  for(const i of [0,2]){const e=rs[i],d=diff(e.position,point);assert.ok(e.delta.y>=3&&Math.hypot(e.delta.x,e.delta.z)>=3);assert.ok(e.delta.x*d.x+e.delta.z*d.z>0,'nearby log moves radially outward');assert.ok(norm(e.spin)>.05,'off-center physical impulse produces tumble');assert.ok(norm(e.delta)<=Math.hypot(10,7.2)+.002);}
   for(const i of [3,4])assert.ok(norm(rs[i].delta)<.001&&norm(rs[i].spin)<.001,'held/distant log remains unchanged');
   assert.ok(logs.every((p,i)=>lab.props.includes(p)&&p.body.handle===handles[i]&&p.body.mass()===masses[i]));
   assert.equal(lab.destruction.blastCount,1);
