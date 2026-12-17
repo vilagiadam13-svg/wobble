@@ -135,3 +135,16 @@ test('natural draw uses a common elbow flexion axis, a nearly straight bow arm a
   }finally{model.dispose();}
  }
 });
+
+test('reference draw places horizontal arrow beside lower face and keeps drawing elbow rearward',()=>{
+ const model=createBowman('blue','natural');try{
+  model.setPose('draw');const s=model.stats(),left=world(model.mounts.get('left hand')),right=world(model.mounts.get('right hand')),head=world(model.mounts.get('head'));
+  assert.ok(Math.abs(left.y-right.y)<1e-7&&Math.abs(left.z-right.z)<1e-7,'horizontal arrow through both palms');
+  assert.ok(head.y-right.y>.08&&head.y-right.y<.17,'nock at lower face, not collar');
+  assert.ok(s.fit.right.elbow[0]-right.x>.42,'drawing elbow extends away from nock');
+  assert.ok(Math.abs(s.fit.right.elbow[1]-right.y)<.06,'drawing elbow near hand height');
+  assert.ok(s.fit.left.elbow[1]<left.y&&s.fit.left.bendDegrees<20,'slight downward elbow on extended bow arm');
+  assert.ok(s.bowUp>.999999);
+  console.log('BOWMAN_REFERENCE_ANCHOR',JSON.stringify({left:left.toArray(),right:right.toArray(),head:head.toArray(),fit:s.fit}));
+ }finally{model.dispose();}
+});
