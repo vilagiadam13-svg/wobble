@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - ddce3e85c1d9bae7fcc0cc1081b8e4968e1cb13f
+          - ae0aacd0948eaa8f332959601e9f0e7f2272764e
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -40,19 +40,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install project and documented browser tooling
+      - name: Install project
         id: install
         run: |
           node --version
           npm --version
           npm install --no-package-lock --no-audit --no-fund
-          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.66.0
-          npx playwright install --with-deps chromium
-      - name: Stone finish focused regression
+      - name: Royal Riposte focused regression
         shell: bash
         run: |
           set -o pipefail
-          node --experimental-strip-types --test tests/stone-palette.test.mjs 2>&1 | tee audit-results/stone-finish.log
+          node --experimental-strip-types --test tests/royal-riposte.test.mjs 2>&1 | tee audit-results/royal-riposte.log
       - name: Exact candidate regression suite and build
         shell: bash
         run: |
@@ -60,20 +58,6 @@ jobs:
           npm run build 2>&1 | tee audit-results/build.log
           version=$(node -p "require('./package.json').version")
           grep -F "v$version · Build ${AUDIT_SHA:0:8}" dist/ragdoll.html
-      - name: Matched real Timber renders
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          npm run dev -- --port 4173 --strictPort >audit-results/vite.log 2>&1 &
-          server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-          for i in {1..60}; do
-            if curl --silent --fail "$AUDIT_URL/ragdoll.html" >/dev/null; then break; fi
-            sleep 1
-          done
-          curl --silent --fail "$AUDIT_URL/ragdoll.html" >/dev/null
-          timeout 5m node scripts/browser-stone-finish-audit.mjs 2>&1 | tee audit-results/stone-render.log
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
