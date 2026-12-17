@@ -61,6 +61,17 @@ try{
   const a=window.__shadowAudit,r=a.view.renderer,gl=r.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info');
   return {renderer:info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER),ratio:r.getPixelRatio(),buffer:[r.domElement.width,r.domElement.height],shadowSize:a.view.sunlight.shadow.mapSize.toArray()};
  });console.log('SHADOW_ENV',JSON.stringify(env));
+ // Actual cache decisions and renderer flags, including unsupported
+ // caster detail, make an unexpected all-refresh result diagnosable.
+ const diagnostic=await page.evaluate(()=>{
+  const a=window.__shadowAudit,{view}=a,cache=view.shadowInvalidation,s=view.sunlight.shadow,visible=[];
+  view.scene.traverseVisible(o=>{if(o.castShadow&&o.layers.test(view.camera.layers)){const m=o.material,g=o.geometry;visible.push({name:o.name,type:o.type,count:o.count,material:m?.type,transparent:m?.transparent,alphaTest:m?.alphaTest,alphaHash:m?.alphaHash,alphaMap:!!m?.alphaMap,displacement:!!m?.displacementMap,clipping:m?.clippingPlanes?.length,customDepth:!!o.customDepthMaterial,customDistance:!!o.customDistanceMaterial,morph:Object.keys(g?.morphAttributes??{}),positionVersion:g?.attributes.position?.version,indexVersion:g?.index?.version});}});
+  const original=cache.changed.bind(cache),decisions=[];
+  cache.changed=(scene,camera)=>{const prev=cache.casters.size,result=original(scene,camera);decisions.push({prev,result,valid:cache.valid,size:cache.casters.size,needs:s.needsUpdate});return result;};
+  s.autoUpdate=false;const states=[];for(let i=0;i<4;i++){const t=a.binds;a.draw();states.push({binds:a.binds-t,auto:s.autoUpdate,needs:s.needsUpdate,valid:cache.valid,size:cache.casters.size});}
+  cache.changed=original;return {visible,states,decisions,globalAuto:view.renderer.shadowMap.autoUpdate,globalNeeds:view.renderer.shadowMap.needsUpdate};
+ });console.log('SHADOW_CACHE_DIAGNOSTIC',JSON.stringify(diagnostic));
+ if(process.env.AUDIT_SHADOW_DIAG==='1'){console.log('SHADOW_DIAGNOSTIC_ONLY');process.exitCode=0;}else{
  const measure=async(label)=>{
   const result=await page.evaluate(label=>{const a=window.__shadowAudit;return {label,parity:a.compare(),windows:['native','cache','cache','native'].map(mode=>a.window(mode))};},label);
   console.log('SHADOW_STATIC_WINDOWS',JSON.stringify(result));assert.equal(result.parity.changed,0);
@@ -161,4 +172,5 @@ try{
   return {binds:binds-start,frames:12,tickBefore:tick,tickAfter:clock.ticks,paused:clock.paused,props:lab.props.length,sleeping:lab.props.filter(p=>p.body.isSleeping()).length};
  });console.log('SHADOW_LIVE_TIMBER_SETTLED',JSON.stringify(timberLive));assert.equal(timberLive.paused,false);assert.ok(timberLive.tickAfter>timberLive.tickBefore);assert.ok(timberLive.binds<=12);
  assert.deepEqual(errors,[]);console.log('SHADOW_CACHE_AUDIT_OK');
+ }
 }finally{await browser.close();}
