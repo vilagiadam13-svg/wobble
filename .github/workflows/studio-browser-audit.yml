@@ -101,7 +101,7 @@ jobs:
           fi
           trap_status=0
           if test -f scripts/browser-log-trap-impact-audit.mjs; then
-            AUDIT_TRAP_INTEGRATED=1 timeout 8m node scripts/browser-log-trap-impact-audit.mjs 2>&1 | tee audit-results/trap-integrated.log
+            AUDIT_TRAP_REPEAT=1 AUDIT_TRAP_CARTOON=1 timeout 9m node scripts/browser-log-trap-impact-audit.mjs 2>&1 | tee audit-results/trap-integrated.log
             trap_status=${PIPESTATUS[0]}
           fi
           playable_status=0
