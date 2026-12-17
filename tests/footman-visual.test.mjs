@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
+import {createKnight} from '../prototypes/equipment/knight-geometry.mjs';
+import {RagdollLab,v,add,rotate} from '../src/ragdoll.ts';
+import {BoxingMatch} from '../src/boxing.ts';
+import {ARMOR_IDS,footmanArmor} from '../src/footman-armor.ts';
+import {makeFootmanPiece,makeFootmanWear,updateFootmanWear,FootmanVisuals,makeFootmanGhost} from '../src/footman-visual.ts';
+import {CATALOG,isFighter,entry,resolvePlacement} from '../src/sandbox-catalog.ts';
+await RAPIER.init();
+const arr=a=>Array.from(a.array);
+const close=(a,b,tol=1e-5)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<tol;
+test('Footman uses exact approved team geometry and a separate placement ghost',()=>{
+ for(const team of ['red','blue'])for(const p of createKnight(team).pieces.filter(p=>p.kind!=='body')){
+  const a=makeFootmanPiece(team,p.id),b=makeFootmanPiece(team,p.id);
+  assert.notEqual(a,b);assert.equal(a.geometry,b.geometry);
+  assert.deepEqual(arr(a.geometry.attributes.position),Array.from(new Float32Array(p.faces.flatMap(f=>f.flatMap(i=>p.vertices[i])))));
+  assert.equal(a.geometry.attributes.color.count,p.faces.length*3);
+ }
+ assert.equal(makeFootmanGhost().children.length,13);
+ assert.equal(isFighter('footman'),true);assert.equal(CATALOG.filter(e=>e.kind==='footman').length,1);assert.ok(entry('footman').radius>entry('plain').radius);
+});
+test('contact marks clone only the worn plate, stay bounded, and do not damage a pristine unit',()=>{
+ const a=makeFootmanPiece('red','faceplate'),b=makeFootmanPiece('red','faceplate'),wear=makeFootmanWear(a),base=a.geometry;
+ const vertices=arr(base.attributes.position),colors=arr(base.attributes.color);
+ const p=new THREE.Vector3().fromBufferAttribute(base.attributes.position,0),n=new THREE.Vector3().fromBufferAttribute(base.attributes.normal,0).normalize();
+ assert.ok(updateFootmanWear(a,wear,[{point:p,normal:n,impulse:3.2}]));
+ assert.notEqual(a.geometry,base);assert.equal(b.geometry,base);assert.deepEqual(arr(base.attributes.position),vertices);assert.deepEqual(arr(base.attributes.color),colors);
+ assert.ok(wear.maxDent>0&&wear.maxDent<=.040001);assert.ok(wear.maxDarkening>0&&wear.maxDarkening<=.580001);
+ const first=wear.marks[0],before=arr(a.geometry.attributes.position);
+ assert.equal(updateFootmanWear(a,wear,[first]),false);assert.deepEqual(arr(a.geometry.attributes.position),before);
+ for(let i=0;i<10;i++)updateFootmanWear(a,wear,[{point:p,normal:n,impulse:5+i}]);
+ assert.equal(wear.marks.length,6);assert.ok(wear.maxDent<=.040001);
+ const scuffs=a.getObjectByName('impact-scuffs');if(scuffs){assert.ok(scuffs.geometry.attributes.position.count/3<=240);assert.equal(scuffs.castShadow,false);}
+ a.geometry.dispose();scuffs?.geometry.dispose();
+});
+test('actual armor contacts and compound release keep the same rendered pieces; reset clears visuals',()=>{
+ const lab=new RagdollLab(),visuals=new FootmanVisuals();try{
+  lab.reset('standing',42,false,'grid');lab.setGravity(0);const a=footmanArmor(lab);assert.ok(a.equip(0));const match=new BoxingMatch(lab);const equipment=match.equipFootmanWeapons(0);assert.ok(equipment);
+  visuals.sync(lab,1);const visor=a.pieces(0).find(p=>p.id==='faceplate'),shell=a.pieces(0).find(p=>p.id==='bucket-shell'),face=visuals.armor.get(visor).mesh,helmet=visuals.armor.get(shell).mesh;
+  assert.equal(visuals.root.children.length,ARMOR_IDS.length+3);
+  assert.ok(close(face.position,visor.part.body.translation()));assert.ok(close(visuals.weapons.get(equipment.sword).position,equipment.sword.body.translation()));
+  assert.ok(resolvePlacement(lab,'footman',v(0,0,0)));
+  // Fix only rig and equipment for reproducible real solver impacts.
+  for(const p of lab.parts)p.body.setBodyType(RAPIER.RigidBodyType.Fixed,true);
+  for(const w of [equipment.sword,equipment.shield])w.body.setBodyType(RAPIER.RigidBodyType.Fixed,true);
+  function shoot(at,axis,speed,mass){
+   const head=lab.get('head'),q=head.body.rotation(),origin=add(head.body.translation(),rotate(at,q)),n=rotate(axis,q),start=add(origin,v(n.x*.65,n.y*.65,n.z*.65));
+   const b=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(start.x,start.y,start.z).setLinvel(-n.x*speed,-n.y*speed,-n.z*speed).setCcdEnabled(true).setGravityScale(0));
+   const c=lab.world.createCollider(RAPIER.ColliderDesc.ball(.045).setMass(mass).setRestitution(.12),b);let hits=[];
+   for(let i=0;i<100;i++){a.capture();lab.step();a.resolve();visuals.sync(lab,1);hits=a.contacts.filter(h=>h.source.handle===c.handle);if(hits.length)break;}
+   lab.world.removeRigidBody(b);return hits;
+  }
+  const light=shoot(v(0,-.12*visor.scale.y,.36*visor.scale.z),v(0,0,1),3.8,.85);
+  assert.ok(light.some(h=>h.id==='faceplate'&&h.impulse>0));assert.ok(visor.attached);assert.ok(visuals.armor.get(visor).wear.maxDent>0);assert.equal(visuals.armor.get(visor).mesh,face);
+  const worn=face.geometry;
+  const heavy=shoot(v(0,.36*shell.scale.y,0),v(0,1,0),24,3);
+  assert.ok(heavy.some(h=>h.id==='bucket-shell'&&h.broken));const d=a.debris.find(x=>x.members.includes(shell));assert.ok(d);assert.ok(d.members.includes(visor));
+  assert.equal(visuals.armor.get(shell).mesh,helmet);assert.equal(visuals.armor.get(visor).mesh,face);assert.equal(face.geometry,worn);
+  assert.ok(close(face.position,d.current.p));assert.ok(close(helmet.position,d.current.p));
+  lab.reset('standing',42,true,'grid');visuals.sync(lab,1);assert.equal(visuals.root.children.length,0);assert.equal(visuals.armor.size,0);assert.equal(visuals.weapons.size,0);
+ }finally{lab.dispose();}
+});
