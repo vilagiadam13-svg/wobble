@@ -145,7 +145,7 @@ for(const applyBlast of [false,true])test(applyBlast?'strong nearby response is 
    options.held=lab.get('torso',heldId);
    const match=new BoxingMatch(lab,true),bat=match.equipThunder(batId),fist=match.equipFist(fistId),health=[...match.health];assert.ok(bat?.joint&&fist?.joint);
    const refs=[...lab.parts.map(p=>({unit:p.unit,body:p.body})),{unit:batId,body:bat.body},{unit:fistId,body:fist.body},{unit:fistId,body:fist.glove}];
-   const before=refs.map(x=>x.body.linvel()),initial=counts(lab),charge=bat.remaining;
+   const before=refs.map(x=>x.body.linvel()),initial=counts(lab),charge=bat.remaining,solvers=[batId,fistId,farId,heldId].map(i=>lab.get('pelvis',i).body.additionalSolverIterations());
    return ()=>{
     const by=id=>refs.flatMap((x,k)=>x.unit===id?[diff(x.body.linvel(),before[k])]:[]);
     const a=by(batId),b=by(fistId),far=by(farId),held=by(heldId);
@@ -153,7 +153,11 @@ for(const applyBlast of [false,true])test(applyBlast?'strong nearby response is 
     else assert.ok([...a,...b].every(d=>norm(d)<.001),'control has no velocity increment');
     assert.ok(far.every(d=>norm(d)<.001)&&held.every(d=>norm(d)<.001),'distant and grabbed rigs unchanged');
     assert.deepEqual(match.health,health);assert.deepEqual(counts(lab),initial);assert.equal(bat.remaining,charge);assert.ok(bat.joint&&fist.joint);
-    return {bat:a[0],fist:b[0],far:far[0],other:held[0],counts:initial};
+    const after=[batId,fistId,farId,heldId].map(i=>lab.get('pelvis',i).body.additionalSolverIterations());
+    if(applyBlast){assert.ok(after[0]>solvers[0]&&after[1]>solvers[1],'only launched connected rigs receive temporary solver assistance');}
+    else assert.deepEqual(after,solvers);
+    assert.deepEqual(after.slice(2),solvers.slice(2));
+    return {bat:a[0],fist:b[0],far:far[0],other:held[0],counts:initial,solvers,after};
    };
   }};
   const result=impact(lab,source,[lab.ground,lab.terrain],options);
@@ -169,7 +173,9 @@ for(const applyBlast of [false,true])test(applyBlast?'strong nearby response is 
    if(lab.integrityRepairs!==count)repairs.push({tick:lab.simulationTick,worst,units:lab.units.map((r,i)=>({i,p:r.get('pelvis')?.body.translation(),v:r.get('pelvis')?.body.linvel(),bat:!!lab.weapons.get(i)?.joint,fist:!!lab.fists.get(i)?.joint}))});
   };
   advance(lab,180);
-  console.log('IMPACT_RIG_REPAIR_TRACE',JSON.stringify({applyBlast,maximum,repairs}));
+  const restored=lab.units.map(r=>r.get('pelvis').body.additionalSolverIterations());
+  console.log('IMPACT_RIG_REPAIR_TRACE',JSON.stringify({applyBlast,maximum,repairs,restored}));
+  assert.deepEqual(restored,result.hit.response.solvers,'restore each original solver budget after landing window');
   assert.ok(lab.parts.every(p=>Object.values(p.body.translation()).every(Number.isFinite)));
   assert.equal(lab.integrityRepairs,before,applyBlast?'blast should not cause emergency rig separation repair':'same unlaunched fixture must not require emergency repair');
   assert.ok(logs.every(p=>lab.props.includes(p)));
