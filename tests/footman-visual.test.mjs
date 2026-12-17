@@ -41,7 +41,9 @@ test('actual armor contacts and compound release keep the same rendered pieces; 
   visuals.sync(lab,1);const visor=a.pieces(0).find(p=>p.id==='faceplate'),shell=a.pieces(0).find(p=>p.id==='bucket-shell'),face=visuals.armor.get(visor).mesh,helmet=visuals.armor.get(shell).mesh;
   assert.equal(visuals.root.children.length,ARMOR_IDS.length+3);
   assert.ok(close(face.position,visor.part.body.translation()));assert.ok(close(visuals.weapons.get(equipment.sword).position,equipment.sword.body.translation()));
-  assert.ok(resolvePlacement(lab,'footman',v(0,0,0)));
+  // Current cursor semantics reject occupied ground, never silently relocate.
+  assert.equal(resolvePlacement(lab,'footman',v(0,0,0)),null);
+  assert.deepEqual(resolvePlacement(lab,'footman',v(4,0,0)),v(4,0,0));
   // Fix only rig and equipment for reproducible real solver impacts.
   for(const p of lab.parts)p.body.setBodyType(RAPIER.RigidBodyType.Fixed,true);
   for(const w of [equipment.sword,equipment.shield])w.body.setBodyType(RAPIER.RigidBodyType.Fixed,true);
