@@ -8,18 +8,29 @@ const dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z;
 const cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
 const identity={x:0,y:0,z:0,w:1};
 export function impactWork(impulse:number,closing:number){return closing>=3&&impulse>=2?.5*impulse*closing:0;}
-export type TimberEffect={point:V;strength:number;kind:'slam'|'roll';velocity:V};
+export type TimberEffect={point:V;strength:number;kind:'slam'|'roll'|'blast';velocity:V};
 export function timberSlamStrength(impulse:number,closing:number){
  if(closing<1.6||impulse<30)return 0;
  return Math.min(1,Math.max(0,(.5*impulse*closing-45)/420));
+}
+// Fictional one-shot game effect at the foot of the timber ramp. All
+// distances and velocity changes here are gameplay parameters, not a
+// real-world explosive model. The actual solver supplies the contact.
+export const TRAP_BLAST_RADIUS=4.2;
+export const TRAP_BLAST_TOE=LOG_TRAP.length/2*Math.cos(LOG_TRAP.angle)+.12*Math.sin(LOG_TRAP.angle);
+export function trapBlastEligible(point:V,velocity:V,impulse:number){
+ const a=LOG_TRAP.yaw,c=Math.cos(a),s=Math.sin(a),x=point.x-LOG_TRAP.p.x,z=point.z-LOG_TRAP.p.z;
+ const along=x*s+z*c,side=x*c-z*s,forward=velocity.x*s+velocity.z*c;
+ return [point.x,point.y,point.z,velocity.x,velocity.y,velocity.z,impulse].every(Number.isFinite)&&
+  along>=TRAP_BLAST_TOE-.12&&along<=TRAP_BLAST_TOE+3&&Math.abs(side)<=LOG_TRAP.width/2+.4&&forward>=1.5&&impulse>=20;
 }
 export class ArenaDestruction{
  private motion=new Map<number,Motion>();private colliderPose=new Map<number,{p:V;q:Q}>();private stress=new Map<Part,number>();
  private logs:Part[]=[];private bindings:RAPIER.ImpulseJoint[]=[];private logStress=0;
  private effects:TimberEffect[]=[];private effectTick=0;private lastSlam=new Map<Part,number>();private lastRoll=new Map<Part,number>();
  drainEffects(){return this.effects.splice(0);}
- cratesBroken=0;barrelsBroken=0;logsReleased=false;
- reset(){this.effects=[];this.effectTick=0;this.lastSlam.clear();this.lastRoll.clear();this.motion.clear();this.colliderPose.clear();this.stress.clear();this.logs=[];this.bindings=[];this.logStress=0;this.cratesBroken=0;this.barrelsBroken=0;this.logsReleased=false;}
+ cratesBroken=0;barrelsBroken=0;logsReleased=false;blastTriggered=false;
+ reset(){this.effects=[];this.effectTick=0;this.lastSlam.clear();this.lastRoll.clear();this.motion.clear();this.colliderPose.clear();this.stress.clear();this.logs=[];this.bindings=[];this.logStress=0;this.cratesBroken=0;this.barrelsBroken=0;this.logsReleased=false;this.blastTriggered=false;}
  releaseLogs(lab:RagdollLab){
   if(this.logsReleased||this.logs.length!==5)return false;
   for(const j of this.bindings)lab.world.removeImpulseJoint(j,true);
@@ -58,8 +69,37 @@ export class ArenaDestruction{
    });
   });return total;
  }
- private groundEffects(lab:RagdollLab){
+ private triggerBlast(lab:RagdollLab,point:V,velocity:V,held?:Part|null){
+  if(this.blastTriggered)return;
+  this.blastTriggered=true;
+  const delta=(p:V,horizontal:number,vertical:number):V|null=>{
+   const dx=p.x-point.x,dy=p.y-point.y,dz=p.z-point.z,distance=Math.hypot(dx,dy,dz);
+   if(!Number.isFinite(distance)||distance>=TRAP_BLAST_RADIUS)return null;
+   const falloff=1-distance/TRAP_BLAST_RADIUS,radial=Math.hypot(dx,dz);
+   // At the exact center choose the downhill direction deterministically.
+   const x=radial>1e-5?dx/radial:Math.sin(LOG_TRAP.yaw),z=radial>1e-5?dz/radial:Math.cos(LOG_TRAP.yaw);
+   return v(x*horizontal*falloff,vertical*falloff,z*horizontal*falloff);
+  };
+  // One bounded velocity budget per rig, apportioned by body mass. Apply
+  // the same velocity delta to all limbs, so a nearby rig is not torn apart
+  // by a different per-limb radial force. No scripted HP or KO.
+  for(let i=0;i<lab.units.length;i++){
+   const rig=lab.units[i],pelvis=rig?.get('pelvis');if(!pelvis||lab.sinkingUnits.has(i)||held?.unit===i)continue;
+   const dv=delta(pelvis.body.translation(),5.8,3.2);if(!dv)continue;
+   for(const p of rig.values())if(p.body.isDynamic())p.body.applyImpulse(mul(dv,p.body.mass()),true);
+  }
+  for(const p of lab.props){
+   if(p===held||this.logs.includes(p)||!p.body.isDynamic())continue;
+   const dv=delta(p.body.worldCom(),3.4,2.1);if(!dv)continue;
+   // Small loose objects move readily; heavy stone retains its weight.
+   // Cap total impulse as well as velocity change for props.
+   p.body.applyImpulse(mul(dv,Math.min(p.body.mass(),45)),true);
+  }
+  this.effects.push({kind:'blast',point,strength:1,velocity});
+ }
+ private groundEffects(lab:RagdollLab,held?:Part|null){
   this.effectTick++;if(!lab.ground)return;
+  let blast:{point:V;velocity:V;impulse:number}|null=null;
   const heavy=lab.props.filter(p=>p.def.name==='Heavy block'||this.logsReleased&&p.def.name==='Log');
   for(const p of heavy){
    const motion=this.motion.get(p.body.handle);if(!motion)continue;
@@ -69,6 +109,10 @@ export class ArenaDestruction{
      const j=Math.max(0,m.contactImpulse(i));if(j<=0)continue;contact=true;impulse+=j;
      const local=flip?m.localContactPoint1(i):m.localContactPoint2(i);
      const groundPoint=local?add(surface.translation(),rotate(local,surface.rotation())):v(motion.p.x,0,motion.p.z);
+     // Only the five actual released trap logs may activate the one-shot
+     // effect, and only on a real downstream terrain solver contact.
+     if(!this.blastTriggered&&this.logsReleased&&p!==held&&this.logs.includes(p)&&local&&trapBlastEligible(groundPoint,motion.vel,j)&&(!blast||j>blast.impulse))
+      blast={point:groundPoint,velocity:motion.vel,impulse:j};
      const speed=Math.max(0,-this.velocity(p.body,groundPoint).y);
      if(!point||speed>closing){closing=speed;point=groundPoint;}
     }
@@ -81,10 +125,13 @@ export class ArenaDestruction{
     this.lastRoll.set(p,this.effectTick);this.effects.push({kind:'roll',point,strength:Math.min(.5,speed*.08),velocity:motion.vel});
    }
   }
+  // TypeScript does not track assignments made inside contact callbacks.
+  const trigger=blast as {point:V;velocity:V;impulse:number}|null;
+  if(trigger)this.triggerBlast(lab,trigger.point,trigger.velocity,held);
   if(this.effects.length>20)this.effects.splice(0,this.effects.length-20);
  }
  resolve(lab:RagdollLab,held?:Part|null){
-  this.groundEffects(lab);
+  this.groundEffects(lab,held);
   for(const p of [...lab.props]){
    const barrel=p.def.name==='Barrel';if(!barrel&&(p.def.name!=='Crate'||!p.shell))continue;
    const work=this.work(lab,p),stress=(this.stress.get(p)??0)+Math.max(0,work-(barrel?12:7));
