@@ -5,11 +5,11 @@ type V={x:number;y:number;z:number};
 export type TrapBlastEffect={kind:'blast';point:V;strength:number;velocity:V};
 const spec={
  flash:{cap:4,count:4,colors:[0xfff1b1,0xffdb70,0xfffbdc]},
- core:{cap:20,count:20,colors:[0xff8a16,0xffb52b,0xe94b13,0xffdf8a]},
- smoke:{cap:18,count:15,colors:[0x625e56,0x80766b,0x514f4a,0x9a8b7b]},
- chips:{cap:26,count:26,colors:[0x9c6c42,0xc29a62,0x6f5842,0xa58a67]},
- sparks:{cap:24,count:24,colors:[0xffdc76,0xffa53a,0xfff0ac]},
- dust:{cap:12,count:12,colors:[0xc0a37b,0xd4b990,0xa98c68]}
+ core:{cap:20,count:18,colors:[0xff8a16,0xffb52b,0xe94b13,0xffdf8a]},
+ smoke:{cap:18,count:12,colors:[0x625e56,0x80766b,0x514f4a,0x9a8b7b]},
+ chips:{cap:26,count:20,colors:[0x9c6c42,0xc29a62,0x6f5842,0xa58a67]},
+ sparks:{cap:24,count:18,colors:[0xffdc76,0xffa53a,0xfff0ac]},
+ dust:{cap:12,count:10,colors:[0xc0a37b,0xd4b990,0xa98c68]}
 } as const;
 type Layer=keyof typeof spec;
 const layers=Object.keys(spec) as Layer[];
@@ -53,7 +53,7 @@ export class LogTrapBlastFX{
  }
  emit(e:TrapBlastEffect){
   if(!finite(e.point)||!finite(e.velocity)||!Number.isFinite(e.strength)||e.strength<=0)return false;
-  const power=Math.min(1,e.strength),scale=.90+1.15*power,origin=e.point;
+  const power=Math.min(1,e.strength),scale=.65+.75*power,origin=e.point;
   for(const k of layers){
    const pool=this.pools[k],s=spec[k],n=Math.max(1,Math.round(s.count*(.55+.45*power))),r0=this.rand()*Math.PI*2;
    for(let i=0;i<n;i++){
@@ -92,7 +92,7 @@ export class LogTrapBlastFX{
     const ballistic=k==='chips'||k==='sparks',drag=k==='dust'?2.0:k==='smoke'?1.65:k==='core'?2.8:ballistic?.7:5;
     p.v.x*=Math.exp(-step*drag);p.v.z*=Math.exp(-step*drag);
     p.v.y-=step*(ballistic?9.81:k==='core'?3.2:k==='smoke'?-.35:k==='dust'?0:2);
-    if(k==='smoke')p.v.y=Math.min(3.4,p.v.y);
+    if(k==='smoke')p.v.y=Math.min(2.5,p.v.y);
     p.p.addScaledVector(p.v,step);
     const floor=terrainHeight(p.p.x,p.p.z)+(k==='dust'?.05:.035);
     if(p.p.y<floor){p.p.y=floor;if(ballistic&&p.v.y<0){p.v.y=-p.v.y*.19;p.v.x*=.62;p.v.z*=.62;}else if(!ballistic)p.v.y=Math.max(0,p.v.y);}
@@ -102,7 +102,7 @@ export class LogTrapBlastFX{
    const {mesh,slots}=this.pools[k];let n=0;
    for(const p of slots){
     if(!p.alive||p.age<p.delay)continue;
-    const t=(p.age-p.delay)/p.life,fade=Math.min(1,(1-t)*(k==='smoke'?2.5:4.5)),grow=k==='flash'?.45+1.6*Math.sin(Math.PI*t*.83):k==='core'?.62+1.85*t:k==='smoke'?.65+2.6*t:k==='dust'?.65+3.3*t:1;
+    const t=(p.age-p.delay)/p.life,fade=Math.min(1,(1-t)*(k==='smoke'?2.5:4.5)),grow=k==='flash'?.45+1.6*Math.sin(Math.PI*t*.83):k==='core'?.62+1.85*t:k==='smoke'?.65+2.0*t:k==='dust'?.65+2.6*t:1;
     const size=p.radius*grow*fade;
     this.tmp.position.copy(p.p);
     if(k==='sparks'||k==='flash'){this.direction.copy(p.v);if(this.direction.lengthSq()<1e-8)this.direction.copy(this.up);this.tmp.quaternion.setFromUnitVectors(this.up,this.direction.normalize());}
