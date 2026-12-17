@@ -18,8 +18,8 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - ca62d3e51e9cec45d09d13b508d3eaacec57afca
-          - c08bcb542edf3d7c79181e4f30214e54cef1d83d
+          - 1380c4a4ff50ae2eca5f1f9522821931ff1dc131
+          - 82a824be7189e92b4bba609dd5c49070ffb86350
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
@@ -44,18 +44,17 @@ jobs:
       - name: Install project
         run: |
           npm install --no-package-lock --no-audit --no-fund
-          if [[ "$AUDIT_SHA" == "ca62d3e51e9cec45d09d13b508d3eaacec57afca" ]]; then
+          if [[ "$AUDIT_SHA" == "1380c4a4ff50ae2eca5f1f9522821931ff1dc131" ]]; then
             npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.66.0
             npx playwright install --with-deps chromium
           fi
-      - name: Strict staircase compatibility core
-        if: ${{ matrix.candidate == 'c08bcb542edf3d7c79181e4f30214e54cef1d83d' }}
+      - name: Exact full core regression and build
         shell: bash
         run: |
           set -o pipefail
           npm run build 2>&1 | tee audit-results/build.log
       - name: Actual smaller blast Chromium audit
-        if: ${{ matrix.candidate == 'ca62d3e51e9cec45d09d13b508d3eaacec57afca' }}
+        if: ${{ matrix.candidate == '1380c4a4ff50ae2eca5f1f9522821931ff1dc131' }}
         shell: bash
         run: |
           set -euo pipefail
