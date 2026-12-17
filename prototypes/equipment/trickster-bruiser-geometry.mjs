@@ -44,28 +44,57 @@ function horn(head,n,points,radii,c){
  mesh(head,n,g,c,[0,0,0],[1,1,1],[0,0,0],{side:THREE.DoubleSide});
  orb(head,n+'-bell',points.at(-1),[.044,.044,.044],palette.brass);
 }
+// Garment volume built as chamfered polygon lofts over the unchanged body.
+// Eight vertices per ring, per-face two-tone cloth; no smooth plastic cylinders.
+function garment(g,n,rings,colors){
+ const ps=[],cs=[],tint=new THREE.Color();
+ const outline=(x,z,y)=>[[-x*.78,y,z],[0,y,z],[x*.78,y,z],[x,y,z*.57],[x,y,-z*.57],[x*.78,y,-z],[0,y,-z],[-x*.78,y,-z],[-x,y,-z*.57],[-x,y,z*.57]];
+ const rs=rings.map(([y,x,z])=>outline(x,z,y)),N=rs[0].length;
+ const tri=(a,b,c,color)=>{tint.setHex(color);for(const q of [a,b,c]){ps.push(...q);cs.push(tint.r,tint.g,tint.b);}};
+ for(let k=0;k<rs.length-1;k++)for(let i=0;i<N;i++){const j=(i+1)%N,a=rs[k][i],b=rs[k][j],c=rs[k+1][j],d=rs[k+1][i],tone=colors[(a[0]+b[0]+c[0]+d[0])<0?0:1];tri(a,d,b,tone);tri(b,d,c,tone);}
+ for(const [k,flip] of [[0,true],[rs.length-1,false]])for(let i=0;i<N;i++){const j=(i+1)%N,a=rs[k][i],b=rs[k][j],ctr=[0,a[1],0],tone=colors[(a[0]+b[0])<0?0:1];flip?tri(ctr,b,a,tone):tri(ctr,a,b,tone);}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(ps,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(cs,3));geo.computeVertexNormals();
+ return mesh(g,n,geo,0xffffff,[0,0,0],[1,1,1],[0,0,0],{vertexColors:true,side:THREE.DoubleSide});
+}
+function fold(g,n,points,c){return cloth(g,n,points,c);}
+function shoes(m,accent,kind){
+ for(const side of ['left','right']){
+  const foot=m.get(side+' foot'),shin=m.get(side+' shin');
+  // Shoe geometry fits around the existing foot and maintains the same ground plane.
+  garment(foot,side+'-shoe-cover',[[-.097,.119,.205],[-.057,.128,.218],[.065,.124,.208],[.106,.108,.174]],[palette.ink,palette.ink]);
+  box(foot,side+'-sole-edge',[0,-.071,.016],[.248,.035,.425],palette.leather);
+  fold(foot,side+'-shoe-tongue',[[-.069,.106,.017],[.069,.106,.017],[.054,.078,.13],[-.054,.078,.13]],kind==='trickster'?accent:palette.wrap);
+  cuff(shin,side+'-trouser-hem',-.142,.075,.106,.115,kind==='trickster'?accent:palette.leather,1.08);
+ }
+}
 function trickster(m,accent,secondary){
  const h=m.get('head'),t=m.get('torso'),p=m.get('pelvis');
  mesh(h,'jester-cap',new THREE.SphereGeometry(.268,12,5,0,Math.PI*2,0,1.08),accent,[0,.020,-.006],[1,1.06,1]);
  cuff(h,'jester-cap-band',.151,.035,.231,.215,palette.ink);
  horn(h,'left-floppy-cap',[[-.12,.235,-.01],[-.25,.36,-.016],[-.35,.31,-.027],[-.40,.19,-.015]],[.118,.090,.052,.008],accent);
  horn(h,'right-floppy-cap',[[.10,.237,-.022],[.23,.37,-.042],[.35,.39,-.055],[.42,.27,-.06]],[.110,.079,.049,.008],secondary);
- // Half-panel cloth follows the front/back torso, with a split waist and modest collar.
+ // Fitted two-tone torso with chamfered seams and dimensional collar.
+ garment(t,'sculpted-tunic',[[-.288,.282,.171],[-.19,.315,.187],[.04,.302,.179],[.215,.319,.184],[.285,.292,.164]],[accent,secondary]);
+ box(t,'tunic-front-seam',[0,-.025,.190],[.016,.45,.018],palette.ink);
+ box(t,'tunic-back-seam',[0,-.02,-.191],[.016,.43,.018],palette.ink);
+ for(let i=0;i<3;i++)orb(t,'tunic-button-'+i,[.014,.06-i*.107,.203],[.019,.019,.012],palette.brass);
  for(const s of [-1,1]){
-  const c=s<0?accent:secondary;
-  for(const z of [-1,1]){
-   const panel=cloth(t,'split-tunic-'+s+'-'+z,[[s*.012,.26,z*.161],[s*.27,.235,z*.161],[s*.28,-.24,z*.168],[s*.012,-.28,z*.174]],c);
-   if(z<0){panel.material.side=THREE.DoubleSide;}
-   cloth(p,'cloth-tail-'+s+'-'+z,[[s*.025,.10,z*.175],[s*.238,.10,z*.175],[s*.27,-.18,z*.193],[s*.13,-.25,z*.201]],c);
-  }
-  cloth(t,'collar-point-'+s,[[s*.025,.285,.175],[s*.235,.28,.16],[s*.14,.12,.19]],palette.cream);
-  orb(t,'collar-stud-'+s,[s*.14,.125,.195],[.025,.025,.018],palette.brass);
+  const tone=s<0?accent:secondary;
+  // Front and rear tails have ridge and offset hem, rather than flat rectangles.
+  for(const z of [-1,1])fold(p,'cloth-tail-'+s+'-'+z,[[s*.027,.098,z*.184],[s*.238,.098,z*.184],[s*.266,-.10,z*.208],[s*.155,-.29,z*.246],[s*.071,-.18,z*.213]],tone);
+  fold(t,'collar-point-'+s,[[s*.02,.292,.168],[s*.22,.284,.164],[s*.268,.196,.183],[s*.139,.094,.222]],palette.cream);
+  fold(t,'collar-fold-'+s,[[s*.03,.278,.177],[s*.16,.248,.199],[s*.139,.12,.225]],0xc8b48e);
+  orb(t,'collar-stud-'+s,[s*.139,.111,.229],[.024,.024,.016],palette.brass);
+  fold(t,'shoulder-back-'+s,[[s*.025,.285,-.177],[s*.25,.26,-.182],[s*.144,.12,-.205]],palette.cream);
   const a=m.get((s<0?'left':'right')+' upper arm');
-  cuff(a,'short-sleeve-'+s,.103,.19,.102,.107,c);
+  cuff(a,'short-sleeve-'+s,.095,.225,.105,.116,tone);
+  cuff(a,'sleeve-edge-'+s,-.014,.036,.114,.117,palette.cream);
   const f=m.get((s<0?'left':'right')+' forearm');
-  cuff(f,'jester-wrist-'+s,-.108,.103,.085,.087,palette.cream);
+  cuff(f,'jester-wrist-'+s,-.108,.103,.085,.090,palette.cream);
+  cuff(f,'jester-wrist-trim-'+s,-.145,.021,.092,.092,tone);
  }
  box(p,'soft-belt',[0,.085,0],[.554,.065,.341],palette.ink);box(p,'belt-clasp',[0,.085,.183],[.075,.061,.023],palette.brass);
+ shoes(m,accent,'trickster');
  // A tiny original smirk below the approved eyes; no face paint or licensed likeness.
  box(h,'crooked-smile',[.035,-.086,.236],[.095,.019,.016],palette.ink,[0,0,-.14]);
 }
@@ -74,21 +103,25 @@ function bruiser(m,accent){
  cuff(h,'fighter-headband',.151,.054,.215,.198,accent,1.04);
  box(h,'headband-knot',[.02,.155,-.221],[.082,.071,.061],palette.ink,[0,0,.2]);
  cloth(h,'headband-tail',[[.02,.15,-.25],[.10,.15,-.25],[.115,-.02,-.29],[.054,.01,-.28]],accent);
- // Open-front sleeveless vest with lapels, rather than a metal breastplate.
+ // Tapered sleeveless cloth shell over the original torso. Team shirt visible
+ // between asymmetric front edges; broad faceted lapels and raised seam detail.
+ garment(t,'vest-shell',[[-.269,.283,.168],[-.18,.316,.187],[.06,.306,.179],[.235,.322,.181],[.283,.292,.164]],[palette.ink,palette.ink]);
+ fold(t,'team-shirt-opening',[[-.093,.285,.188],[.093,.285,.188],[.045,.104,.203],[.037,-.254,.202],[-.037,-.254,.202],[-.045,.104,.203]],accent);
  for(const s of [-1,1]){
-  box(t,'vest-front-'+s,[s*.18,-.007,.161],[.215,.51,.055],palette.ink,[0,0,s*.035]);
-  box(t,'vest-side-'+s,[s*.288,-.015,0],[.045,.47,.29],palette.ink);
-  cloth(t,'vest-lapel-'+s,[[s*.068,.25,.198],[s*.205,.25,.195],[s*.113,.063,.20]],accent);
+  fold(t,'vest-front-'+s,[[s*.046,.254,.199],[s*.225,.244,.191],[s*.276,-.06,.188],[s*.22,-.244,.21],[s*.042,-.244,.215]],0x42464b);
+  fold(t,'vest-lapel-'+s,[[s*.058,.274,.211],[s*.216,.265,.203],[s*.173,.151,.221],[s*.071,.055,.23]],accent);
+  fold(t,'vest-pocket-'+s,[[s*.115,-.06,.219],[s*.23,-.045,.211],[s*.215,-.16,.22],[s*.118,-.17,.23]],palette.ink);
+  box(t,'pocket-seam-'+s,[s*.17,-.058,.229],[.116,.016,.012],palette.leather);
   const f=m.get((s<0?'left':'right')+' forearm'),shin=m.get((s<0?'left':'right')+' shin');
   cuff(f,'wrap-base-'+s,-.055,.23,.087,.096,palette.wrap);
   for(const y of [-.135,-.065,.005])cuff(f,'wrap-strip-'+s+'-'+y,y,.018,.099,.100,palette.cream);
-  // Soft knee pad on upper shin, not a new joint or armor plate.
   mesh(shin,'knee-pad-'+s,new THREE.IcosahedronGeometry(1,1),palette.ink,[0,.145,.087],[.105,.115,.045]);
   cuff(shin,'knee-strap-'+s,.14,.045,.099,.100,accent,1.08);
  }
- box(t,'vest-back',[0,-.007,-.161],[.545,.51,.055],palette.ink);
- cloth(t,'back-team-yoke',[[-.25,.25,-.196],[.25,.25,-.196],[.18,.13,-.2],[-.18,.13,-.2]],accent);
+ box(t,'vest-back-seam',[0,-.025,-.193],[.014,.43,.015],palette.leather);
+ fold(t,'back-team-yoke',[[-.25,.25,-.196],[.25,.25,-.196],[.18,.13,-.215],[-.18,.13,-.215]],accent);
  box(p,'fighter-belt',[0,.085,0],[.554,.075,.342],palette.leather);box(p,'fighter-buckle',[0,.085,.184],[.089,.066,.023],palette.iron);
+ shoes(m,accent,'bruiser');
 }
 function lathe(g,n,rings,c,glowing=false){
  const points=rings.map(([y,r])=>new THREE.Vector2(r*BAT_SCALE,(y-.205)*BAT_SCALE));
