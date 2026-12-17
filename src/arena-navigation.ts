@@ -3,8 +3,8 @@ import {galleryRoute} from './gallery-navigation.ts';
 import {TIMBER,arenaHalf} from './arena-layout.ts';
 import {CROSSINGS,BRIDGE_WIDTH,creekCenter,creekWidthScale} from './timber-terrain.ts';
 export type Obstacle={x:number;z:number;r:number;unit?:number};
-type NavigationCounters={steerCalls:number;arenaBuilds:number;corpseBuilds:number;pathSearches:number;obstacleTests:number};
-const navigationCounters:NavigationCounters={steerCalls:0,arenaBuilds:0,corpseBuilds:0,pathSearches:0,obstacleTests:0};
+type NavigationCounters={steerCalls:number;arenaBuilds:number;corpseBuilds:number;pathSearches:number;obstacleTests:number;routeGridBuilds:number;routeGridHits:number};
+const navigationCounters:NavigationCounters={steerCalls:0,arenaBuilds:0,corpseBuilds:0,pathSearches:0,obstacleTests:0,routeGridBuilds:0,routeGridHits:0};
 let profileNavigation=false;
 export function setNavigationProfiling(enabled:boolean){profileNavigation=enabled;for(const k of Object.keys(navigationCounters) as (keyof NavigationCounters)[])navigationCounters[k]=0;}
 export function readNavigationProfiling(){return {...navigationCounters};}
@@ -142,13 +142,11 @@ function heapPop(heap:HeapNode[]):HeapNode|undefined{
  if(heap.length){let i=0;while(true){const l=i*2+1,r=l+1;if(l>=heap.length)break;const c=r<heap.length&&heap[r].f<heap[l].f?r:l;if(heap[c].f>=last.f)break;heap[i]=heap[c];i=c;}heap[i]=last;}
  return first;
 }
-export function routeAround(start:V,goal:V,obstacles:Obstacle[],half=12):V[]{
- if(profileNavigation)navigationCounters.pathSearches++;
- if(!obstacles.length||clearSegment(start,goal,obstacles))return [goal];
- const step=half===12?.65:.60,side=half===12?33:Math.floor((half-1.2)*2/step)+1,lo=-(side-1)*step/2,N=side*side;
- const pos=(i:number)=>v(lo+(i%side)*step,0,lo+Math.floor(i/side)*step);
- const nearest=(p:V)=>({x:clamp(Math.round((p.x-lo)/step),0,side-1),z:clamp(Math.round((p.z-lo)/step),0,side-1)});
- const free=new Uint8Array(N);free.fill(1);
+type RouteGrid={free:Uint8Array;clearIndexed:(a:V,b:V)=>boolean};
+const routeGrids=new WeakMap<Obstacle[],Map<number,RouteGrid>>();
+function buildRouteGrid(obstacles:Obstacle[],step:number,side:number,lo:number):RouteGrid{
+ if(profileNavigation)navigationCounters.routeGridBuilds++;
+ const free=new Uint8Array(side*side);free.fill(1);
  const margin=0;
  for(const o of obstacles){
   const radius=o.r+margin,r2=radius*radius;
@@ -157,6 +155,26 @@ export function routeAround(start:V,goal:V,obstacles:Obstacle[],half=12):V[]{
   for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){const dx=lo+x*step-o.x,dz=lo+z*step-o.z;if(dx*dx+dz*dz<r2)free[x+side*z]=0;}
  }
  const clearIndexed=makeSegmentTester(obstacles);
+ return {free,clearIndexed};
+}
+function getRouteGrid(obstacles:Obstacle[],half:number,step:number,side:number,lo:number,reuseSnapshot:boolean):RouteGrid{
+ if(!reuseSnapshot)return buildRouteGrid(obstacles,step,side,lo);
+ // Only the private navigation snapshots are immutable for their lifetime.
+ // Old snapshots become collectible; no extension of the six-tick refresh.
+ let grids=routeGrids.get(obstacles);
+ if(!grids){grids=new Map();routeGrids.set(obstacles,grids);}
+ const previous=grids.get(half);
+ if(previous){if(profileNavigation)navigationCounters.routeGridHits++;return previous;}
+ const grid=buildRouteGrid(obstacles,step,side,lo);grids.set(half,grid);return grid;
+}
+// Public callers get a fresh grid by default; opt in only with an immutable snapshot.
+export function routeAround(start:V,goal:V,obstacles:Obstacle[],half=12,reuseSnapshot=false):V[]{
+ if(profileNavigation)navigationCounters.pathSearches++;
+ if(!obstacles.length||clearSegment(start,goal,obstacles))return [goal];
+ const step=half===12?.65:.60,side=half===12?33:Math.floor((half-1.2)*2/step)+1,lo=-(side-1)*step/2,N=side*side;
+ const pos=(i:number)=>v(lo+(i%side)*step,0,lo+Math.floor(i/side)*step);
+ const nearest=(p:V)=>({x:clamp(Math.round((p.x-lo)/step),0,side-1),z:clamp(Math.round((p.z-lo)/step),0,side-1)});
+ const {free,clearIndexed}=getRouteGrid(obstacles,half,step,side,lo,reuseSnapshot);
  const choose=(p:V,fromStart=false)=>{
   const c=nearest(p);let best=-1,bestD=Infinity;
   for(let radius=0;radius<side;radius++){
@@ -215,7 +233,7 @@ export class ArenaNavigation{
   const obstacles=navigationObstacles(lab);
   if(!obstacles.length||clearSegment(start,goal,obstacles)){this.reset();return goal;}
   this.refresh-=dt;
-  if(this.refresh<=0||!this.goal||distance(this.goal,goal)>.8){this.path=routeAround(start,goal,obstacles,arenaHalf(lab.arena));this.goal={...goal};this.refresh=.4;}
+  if(this.refresh<=0||!this.goal||distance(this.goal,goal)>.8){this.path=routeAround(start,goal,obstacles,arenaHalf(lab.arena),true);this.goal={...goal};this.refresh=.4;}
   while(this.path.length>1&&distance(start,this.path[0])<.95&&clearSegment(start,this.path[1],obstacles))this.path.shift();
   if(!this.path.length){
    const inside=obstacles.filter(o=>distance(start,v(o.x,0,o.z))<o.r);
