@@ -18,7 +18,8 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - fd6bb84a16473720edc897f14bc0e8f19a31a58a
+          - 2c31820a0bbfb925938b03f37255511fbdeace48
+          - f19b56ac7fa0cc5a17aed807cc3625f60e4afa40
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -44,11 +45,18 @@ jobs:
         id: install
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Targeted real Footman equipment and AI
+        if: matrix.candidate == '2c31820a0bbfb925938b03f37255511fbdeace48'
         shell: bash
         run: |
           set -o pipefail
           node --experimental-strip-types --test tests/footman-weapons.test.mjs tests/footman-armor.test.mjs tests/footman-armor-high-slots.test.mjs tests/footman-combat-integration.test.mjs 2>&1 | tee audit-results/footman-weapons.log
           npx tsc --noEmit 2>&1 | tee audit-results/footman-types.log
+      - name: Natural solo pickup baseline
+        if: matrix.candidate == 'f19b56ac7fa0cc5a17aed807cc3625f60e4afa40'
+        shell: bash
+        run: |
+          set -o pipefail
+          node --experimental-strip-types --test tests/assisted-weapon-pickup.test.mjs 2>&1 | tee audit-results/assisted-pickup.log
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
