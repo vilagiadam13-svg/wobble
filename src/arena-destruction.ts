@@ -47,7 +47,7 @@ export class ArenaDestruction{
   // Body orientation is never consumed; body position is used only by the
   // ground-effect fallback when a manifold lacks its local contact point.
   // Keep the original iteration and every dynamic collider pose/velocity.
-  const groundSources=new Set(lab.props.filter(p=>p.def.name==='Heavy block'||this.logsReleased&&p.def.name==='Log').map(p=>p.body.handle));
+  const groundSources=new Set(lab.props.filter(p=>p.def.name==='Heavy block'||p.def.name==='Log').map(p=>p.body.handle));
   lab.world.forEachRigidBody(b=>{if(!b.isDynamic())return;this.motion.set(b.handle,{p:groundSources.has(b.handle)?b.translation():undefined,com:b.worldCom(),vel:b.linvel(),omega:b.angvel()});
    for(let i=0;i<b.numColliders();i++){const c=b.collider(i);this.colliderPose.set(c.handle,{p:c.translation(),q:c.rotation()});}
   });
