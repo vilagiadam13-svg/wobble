@@ -112,7 +112,7 @@ export class ArenaDestruction{
   }
  }
  private triggerBlast(lab:RagdollLab,point:V,velocity:V,held?:Part|null){
-  this.recoilChain=this.blastTriggered&&this.effectTick-this.lastBlast<120?Math.min(8,this.recoilChain+1):0;
+  this.recoilChain=this.blastTriggered&&this.effectTick-this.lastBlast<120?Math.max(0,Math.min(8,this.recoilChain+1)):0;
   this.blastTriggered=true;this.blastCount++;this.lastBlast=this.effectTick;
   const delta=(p:V,horizontal:number,vertical:number):V|null=>{
    const dx=p.x-point.x,dy=p.y-point.y,dz=p.z-point.z,distance=Math.hypot(dx,dy,dz);
@@ -169,7 +169,7 @@ export class ArenaDestruction{
   // is never a deferred timer burst on an old contact.
   for(const [key,t] of this.impactEpisodes)if(this.effectTick-t>IMPACT_LOG_QUIET)this.impactEpisodes.delete(key);
   const p=this.logs[1];if(!this.logsReleased||!p||!lab.props.includes(p)||!p.body.isDynamic())return;
-  if(held?.body===p.body)this.recoilChain=0;
+  if(held?.body===p.body)this.recoilChain=-1;
   const motion=this.motion.get(p.body.handle),a=this.colliderPose.get(p.collider.handle);if(!motion||!a)return;
   let best:{point:V;work:number}|null=null;
   lab.world.contactPairsWith(p.collider,other=>{
