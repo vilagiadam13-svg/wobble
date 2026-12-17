@@ -1,5 +1,9 @@
 export const CONFIG_KEY='wobble.lab.preferences.v1';
 export const BOOL_IDS=['randomize','active-balance','auto-recovery','idle-motion','ffa','physical-damage','remove-corpses','colliders','anchors','shadows','advanced'] as const;
+export const RENDER_QUALITIES=['100','75','50'] as const;
+export type RenderQuality=typeof RENDER_QUALITIES[number];
+export function isRenderQuality(value:unknown):value is RenderQuality{return RENDER_QUALITIES.some(q=>q===value);}
+export function renderPixelRatio(quality:RenderQuality,dpr:number,coarse:boolean){return Math.min(Number.isFinite(dpr)&&dpr>0?dpr:1,coarse?1:1.5)*Number(quality)/100;}
 export type SandboxConfig=Record<string,string|boolean|number>;
 const ranges:Record<string,[number,number]>={seed:[0,4294967295],gravity:[0,20],solver:[1,12],'muscle-strength':[.25,2]};
 export function normalizeConfig(input:unknown):SandboxConfig{
@@ -10,6 +14,7 @@ export function normalizeConfig(input:unknown):SandboxConfig{
  if(x['spawn-team']==='red'||x['spawn-team']==='blue')out['spawn-team']=x['spawn-team'];
  if(typeof x.preset==='string'&&['standing','upright','side'].includes(x.preset))out.preset=x.preset;
  for(const [id,[lo,hi]] of Object.entries(ranges)){const val=x[id];if((typeof val==='number'||typeof val==='string'&&val.trim()!=='')&&Number.isFinite(Number(val)))out[id]=String(Math.max(lo,Math.min(hi,Number(val))));}
+ if(isRenderQuality(x['render-quality']))out['render-quality']=x['render-quality'];
  if(typeof x.speed==='number'&&[.25,.5,1].includes(x.speed))out.speed=x.speed;
  return out;
 }
