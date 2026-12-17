@@ -11,10 +11,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - candidate: 7d29181dd8aeacb77c7538b50cfd9bd2c432dcf4
+          - candidate: 32bb51ae9cade8d34f8658953c08daf956e1faf7
             scope: cursor
-          - candidate: 57cec7ea6a16d32c346dff66d4ef7a5e41c6e50f
-            scope: stair
     runs-on: ubuntu-latest
     timeout-minutes: 18
     env:
