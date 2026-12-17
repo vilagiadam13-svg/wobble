@@ -71,7 +71,7 @@ try{
   s.autoUpdate=false;const states=[];for(let i=0;i<4;i++){const t=a.binds;a.draw();states.push({binds:a.binds-t,auto:s.autoUpdate,needs:s.needsUpdate,valid:cache.valid,size:cache.casters.size});}
   cache.changed=original;return {visible,states,decisions,globalAuto:view.renderer.shadowMap.autoUpdate,globalNeeds:view.renderer.shadowMap.needsUpdate};
  });console.log('SHADOW_CACHE_DIAGNOSTIC',JSON.stringify(diagnostic));
- if(process.env.AUDIT_SHADOW_DIAG==='1'){console.log('SHADOW_DIAGNOSTIC_ONLY');process.exitCode=0;}else{
+ assert.ok(diagnostic.states.every(s=>s.valid&&s.size>0),'static Timber casters must be cacheable');
  const measure=async(label)=>{
   const result=await page.evaluate(label=>{const a=window.__shadowAudit;return {label,parity:a.compare(),windows:['native','cache','cache','native'].map(mode=>a.window(mode))};},label);
   console.log('SHADOW_STATIC_WINDOWS',JSON.stringify(result));assert.equal(result.parity.changed,0);
@@ -172,5 +172,4 @@ try{
   return {binds:binds-start,frames:12,tickBefore:tick,tickAfter:clock.ticks,paused:clock.paused,props:lab.props.length,sleeping:lab.props.filter(p=>p.body.isSleeping()).length};
  });console.log('SHADOW_LIVE_TIMBER_SETTLED',JSON.stringify(timberLive));assert.equal(timberLive.paused,false);assert.ok(timberLive.tickAfter>timberLive.tickBefore);assert.ok(timberLive.binds<=12);
  assert.deepEqual(errors,[]);console.log('SHADOW_CACHE_AUDIT_OK');
- }
 }finally{await browser.close();}
