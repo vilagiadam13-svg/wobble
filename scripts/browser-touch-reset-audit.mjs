@@ -12,7 +12,7 @@ async function init(page){
   assert.ok(source.includes('function controls()'),'production audit hook anchor');
   await route.fulfill({response,body:source.replace('function controls()','window.__audit={view,lab,step,clock,grab}; function controls()')});
  });
- await page.goto(new URL('/ragdoll.html',base).href,{waitUntil:'networkidle'});
+ await page.goto(new URL('/ragdoll.html?debug=1',base).href,{waitUntil:'networkidle'});
  await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
  await page.waitForFunction(()=>!!window.__audit);
  // Fix the seed via existing inputs before resetting the actual scene.
