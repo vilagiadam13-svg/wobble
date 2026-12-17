@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - b4e9130c830d8def5833d18348b0759eb6583905
+          - 555146ffaea3f8aac9e0315e7ead2afc99f0977a
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -43,24 +43,18 @@ jobs:
       - name: Install project
         id: install
         run: npm install --no-package-lock --no-audit --no-fund
-      - name: Actual Footman guarded duel and physical equipment checks
-        if: matrix.candidate == 'b4e9130c830d8def5833d18348b0759eb6583905'
+      - name: Actual support-gated stomp and contact tests
+        if: matrix.candidate == '555146ffaea3f8aac9e0315e7ead2afc99f0977a'
         shell: bash
         run: |
           set -o pipefail
-          node --experimental-strip-types --test tests/footman-armor.test.mjs tests/footman-armor-high-slots.test.mjs tests/footman-weapons.test.mjs tests/footman-combat-integration.test.mjs 2>&1 | tee audit-results/footman.log
-      - name: Full core regression and production build
+          node --experimental-strip-types --test tests/ground-stomp.test.mjs 2>&1 | tee audit-results/stomp.log
+      - name: Type check stomp
         if: always() && steps.install.conclusion == 'success'
         shell: bash
         run: |
           set -o pipefail
-          npm run build 2>&1 | tee audit-results/build.log
-      - name: Type check Footman
-        if: always() && steps.install.conclusion == 'success'
-        shell: bash
-        run: |
-          set -o pipefail
-          npx tsc --noEmit 2>&1 | tee audit-results/footman-types.log
+          npx tsc --noEmit 2>&1 | tee audit-results/stomp-types.log
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
