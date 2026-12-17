@@ -1,0 +1,58 @@
+name: Producer targeted regressions
+on:
+  push:
+    branches: [studio/qa/12-browser-ci]
+    paths: [.github/workflows/studio-producer-targeted.yml]
+permissions:
+  contents: read
+jobs:
+  targeted:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - candidate: 7d29181dd8aeacb77c7538b50cfd9bd2c432dcf4
+            scope: cursor
+          - candidate: 57cec7ea6a16d32c346dff66d4ef7a5e41c6e50f
+            scope: stair
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      AUDIT_SHA: ${{ matrix.candidate }}
+      AUDIT_URL: http://127.0.0.1:4173
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.candidate }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          test "$(git rev-parse HEAD)" = "$AUDIT_SHA"
+          npm install --no-package-lock --no-audit --no-fund
+      - name: Exact targeted regression
+        run: |
+          if [ "${{ matrix.scope }}" = cursor ]; then
+            node --experimental-strip-types --test tests/sandbox-editor.test.mjs tests/natural-terrain.test.mjs tests/timber-terrain.test.mjs tests/timber-foundation.test.mjs
+            npx tsc --noEmit
+          else
+            node --experimental-strip-types --test tests/stair-bundle-clearance.test.mjs tests/gallery-locomotion.test.mjs tests/gallery-navigation.test.mjs tests/terrain-foot-contact.test.mjs
+          fi
+      - name: Real cursor browser
+        if: ${{ matrix.scope == 'cursor' && !cancelled() }}
+        run: |
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.66.0
+          npx playwright install --with-deps chromium
+          npm run dev -- --port 4173 --strictPort >/tmp/cursor-vite.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..60}; do if curl --silent --fail "$AUDIT_URL/ragdoll.html" >/dev/null; then break; fi; sleep 1; done
+          timeout 5m node scripts/browser-exact-cursor-placement-audit.mjs
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.scope == 'cursor'
+        with:
+          name: cursor-targeted-evidence
+          path: /tmp/exact-cursor-roof.png
+          if-no-files-found: warn
+          retention-days: 7
