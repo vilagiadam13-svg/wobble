@@ -94,17 +94,22 @@ export class FootmanWeapons{
  dispose(){if(this.disposed)return;this.disposed=true;this.sword.dispose();this.shield.dispose();}
  // One physical arm target per hand, with bounded equal/opposite impulse.
  // phase 0..1 is the attack sweep; undefined is the default carry pose.
- drive(target:V,strength:number,phase?:number,guarded=false,variant=0){
+ drive(target:V,strength:number,phase?:number,guarded=false,variant=0,guardAim?:V){
   if(this.disposed)return;
   const torso=this.lab.get('torso',this.unit),p=torso.body.translation(),dir=unit(v(target.x-p.x,0,target.z-p.z)),right=v(dir.z,0,-dir.x);
   const attack=phase!==undefined,u=Math.max(0,Math.min(1,phase??0)),sweep=attack?Math.cos(Math.PI*u):.45;
-  const swordDir=unit(add(mul(dir,.85),add(mul(right,sweep*(attack?1.05:.30)),v(0,attack&&guarded?(variant%2===0?.85:-.45):attack?.12:.65,0))));
+  const aimed=attack&&guarded&&guardAim!==undefined;
+  const extend=aimed?Math.min(1,u/.66):0,stroke=extend*extend*(3-2*extend);
+  // Aim the real blade at an exposed body target from its current grip.
+  // The thrust comes from a physical hand pull, with no contact bypass.
+  const swordDir=aimed?unit(sub(guardAim!,this.sword.hand.body.translation())):unit(add(mul(dir,.85),add(mul(right,sweep*(attack?1.05:.30)),v(0,attack&&guarded?(variant%2===0?.85:-.45):attack?.12:.65,0))));
   const pull=(item:FootmanItem,goal:V,cap:number)=>{
    if(!item.joint)return;const hand=item.hand,relative=sub(hand.body.linvel(),torso.body.linvel());
    const impulse=mul(bound(sub(mul(sub(goal,hand.body.translation()),attack?500:300),mul(relative,24)),cap*strength),FIXED_DT);
    hand.body.applyImpulse(impulse,true);torso.body.applyImpulse(mul(impulse,-1),true);
   };
-  pull(this.sword,add(p,add(mul(dir,attack?.60:.30),add(mul(right,.36+sweep*.14),v(0,attack&&guarded?(variant%2===0?.24:-.30):attack?.04:-.32,0)))),attack?340:170);
+  const swordGoal=aimed?add(p,add(mul(dir,.24+.46*stroke),add(mul(right,.43-.18*stroke),v(0,variant%2===0?.28:.03,0)))):add(p,add(mul(dir,attack?.60:.30),add(mul(right,.36+sweep*.14),v(0,attack&&guarded?(variant%2===0?.24:-.30):attack?.04:-.32,0))));
+  pull(this.sword,swordGoal,attack?340:170);
   // During a committed sword cut, retract the real shield towards the
   // left hip instead of bracing both arms forward simultaneously.
   // This opens a physical window in the guard, not a damage exception.
