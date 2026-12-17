@@ -14,11 +14,11 @@ const cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
 // Exact approved knight-motion viewer binds; body origin is palm/grip.
 // Bind constants must be independent of ragdoll.ts initialization.
 const bindMul=(a:Q,b:Q):Q=>({x:a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y,y:a.w*b.y-a.x*b.z+a.y*b.w+a.z*b.x,z:a.w*b.z+a.x*b.y-a.y*b.x+a.z*b.w,w:a.w*b.w-a.x*b.x-a.y*b.y-a.z*b.z});
-const bindUnit=(x:number,y:number,z:number):V=>{const n=Math.hypot(x,y,z);return {x:x/n,y:y/n,z:z/n};};
-const shieldNormal=bindUnit(.84,-.15,.52),shieldFrom={x:-shieldNormal.z,y:0,z:shieldNormal.x,w:1-shieldNormal.y};
-const shieldN=Math.hypot(shieldFrom.x,shieldFrom.z,shieldFrom.w);
 export const FOOTMAN_SWORD_BIND=bindMul(bindMul(axisQ({x:0,y:0,z:1},-1.35),axisQ({x:1,y:0,z:0},.62)),axisQ({x:0,y:1,z:0},1));
-export const FOOTMAN_SHIELD_BIND=bindMul({x:-shieldFrom.x/shieldN,y:0,z:-shieldFrom.z/shieldN,w:shieldFrom.w/shieldN},axisQ({x:0,y:1,z:0},-.08));
+// The previous diagonal bind required the limited left wrist to twist
+// against the guard. Fit the plate to the actual neutral bent-arm pose
+// measured on the live-sized rig (palm origin unchanged).
+export const FOOTMAN_SHIELD_BIND:Q={x:.6021342815,y:-.2109343384,z:-.1254645944,w:.7597366075};
 export type FootmanItemKind='sword'|'shield';
 export class FootmanItem{
  readonly body:RAPIER.RigidBody;readonly collider:RAPIER.Collider;readonly colliders:RAPIER.Collider[];
@@ -28,7 +28,9 @@ export class FootmanItem{
  constructor(lab:RagdollLab,owner:number,kind:FootmanItemKind){
   this.lab=lab;this.owner=owner;this.kind=kind;this.hand=lab.get(kind==='sword'?'right hand':'left hand',owner);
   const bind=kind==='sword'?FOOTMAN_SWORD_BIND:FOOTMAN_SHIELD_BIND,p=this.hand.body.translation(),q=mulQ(this.hand.body.rotation(),bind);
-  this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setGravityScale(1).setLinearDamping(.18).setAngularDamping(.8).setCcdEnabled(owner<12).setSoftCcdPrediction(owner<12?0:.18).setAdditionalSolverIterations(4));
+  this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setGravityScale(1).setLinearDamping(.18).setAngularDamping(.8).setCcdEnabled(false).setSoftCcdPrediction(.18).setAdditionalSolverIterations(4));
+  // Held fixed joints use solver-aware speculative CCD at every slot;
+  // free hard-CCD bodies may clamp separately during shield clashes.
   // Explicit low-slot owner exclusion in broadphase/CCD, not just
   // solver contact hooks. This matches the equipped Thunder/Fist masks.
   // High slots retain owner-aware hooks (shared rig bit must not mask foes).
@@ -66,7 +68,15 @@ export class FootmanItem{
   const axis=rotate(this.kind==='sword'?v(0,1,0):v(0,0,1),this.body.rotation()),desired=unit(want);
   const angle=Math.acos(Math.max(-1,Math.min(1,dot(axis,desired))));
   let e=cross(axis,desired);if(norm(e)<.001&&angle>2)e=cross(axis,Math.abs(axis.y)<.8?v(0,1,0):v(1,0,0));
-  const target=bound(mul(unit(e),angle*(attack?12:7)),attack?14:7);
+  // Shield normal alone leaves the plate free to roll sideways. Align
+  // its local +Y with world-up projected onto the desired plate plane.
+  let angular=mul(unit(e),angle*(attack?12:7));
+  if(this.kind==='shield'){
+   const plateUp=rotate(v(0,1,0),this.body.rotation()),wantedUp=unit(sub(v(0,1,0),mul(desired,desired.y)));
+   const roll=Math.atan2(dot(cross(plateUp,wantedUp),axis),dot(plateUp,wantedUp));
+   angular=add(angular,mul(axis,roll*7));
+  }
+  const target=bound(angular,attack?14:7);
   const dw=bound(mul(sub(target,this.body.angvel()),.55),(attack?5:3)*strength);
   const inertiaImpulse=(body:RAPIER.RigidBody)=>{
    const frame=mulQ(body.rotation(),body.principalInertiaLocalFrame()),local=rotate(dw,inv(frame)),I=body.principalInertia();
@@ -134,25 +144,26 @@ export class FootmanWeapons{
  drive(target:V,strength:number,phase?:number,guarded=false,variant=0,enemy?:number){
   if(this.disposed)return;
   const torso=this.lab.get('torso',this.unit),p=torso.body.translation(),dir=unit(v(target.x-p.x,0,target.z-p.z)),right=v(dir.z,0,-dir.x);
-  const attack=phase!==undefined,u=Math.max(0,Math.min(1,phase??0)),sweep=attack?Math.cos(Math.PI*u):.45;
-  const sweepDir=unit(add(mul(dir,.85),add(mul(right,sweep*(attack?1.05:.30)),v(0,attack&&guarded?(variant%2===0?.85:-.45):attack?.12:.65,0))));
-  if(!attack||!guarded)this.guardTarget=null;
-  const aim=attack&&guarded&&enemy!==undefined?this.visibleGuardDirection(enemy):null;
-  // Preserve the proven hand trajectory and torque ceiling; steer the
-  // blade towards a physically reachable endpoint instead of forcing
-  // the palm to follow a new, joint-straining thrust.
-  const swordDir=aim?unit(add(mul(aim,.92),mul(sweepDir,.08))):sweepDir;
+  const attack=phase!==undefined,winding=attack&&phase!<0,u=Math.max(0,Math.min(1,phase??0)),sweep=attack?Math.cos(Math.PI*u):.45;
+  // A third, genuinely different cut opens a line over a high guard.
+  // Existing slash variants retain their proven target/force behavior.
+  const overhead=attack&&variant%3===2,wind=overhead&&winding?Math.max(0,Math.min(1,1+phase!)):1;
+  const sweepDir=overhead?unit(add(mul(dir,winding?.20:1),add(mul(right,winding?.32:.12*(1-u)),v(0,winding?.95:1.05-1.80*u,0)))):unit(add(mul(dir,.85),add(mul(right,sweep*(attack?1.05:.30)),v(0,attack&&guarded?(variant%2===0?.85:-.45):attack?.12:.65,0))));
+  if(!attack||!guarded||overhead&&winding)this.guardTarget=null;
+  const aim=attack&&guarded&&enemy!==undefined&&!(overhead&&winding)?this.visibleGuardDirection(enemy):null;
+  const swordDir=aim?unit(add(mul(aim,overhead?.75:.92),mul(sweepDir,overhead?.25:.08))):sweepDir;
   const pull=(item:FootmanItem,goal:V,cap:number)=>{
    if(!item.joint)return;const hand=item.hand,relative=sub(hand.body.linvel(),torso.body.linvel());
    const impulse=mul(bound(sub(mul(sub(goal,hand.body.translation()),attack?500:300),mul(relative,24)),cap*strength),FIXED_DT);
    hand.body.applyImpulse(impulse,true);torso.body.applyImpulse(mul(impulse,-1),true);
   };
-  pull(this.sword,add(p,add(mul(dir,attack?.60:.30),add(mul(right,.36+sweep*.14),v(0,attack&&guarded?(variant%2===0?.24:-.30):attack?.04:-.32,0)))),attack?340:170);
+  const handGoal=overhead?add(p,add(mul(dir,winding?.18-.18*wind:.10+.57*u),add(mul(right,winding?.43:.43-.16*u),v(0,winding?-.30+.82*wind:.52-.49*u,0)))):add(p,add(mul(dir,attack?.60:.18),add(mul(right,.36+sweep*.14),v(0,attack&&guarded?(variant%2===0?.24:-.30):attack?.04:-.46,0))));
+  pull(this.sword,handGoal,overhead?(winding?230:390):attack?340:100);
   // During a committed sword cut, retract the real shield towards the
   // left hip instead of bracing both arms forward simultaneously.
   // This opens a physical window in the guard, not a damage exception.
   const retract=attack&&guarded;
-  pull(this.shield,add(p,add(mul(dir,retract?.12:.42),add(mul(right,retract?-.56:-.36),v(0,retract?-.35:-.10,0)))),retract?105:190);
+  pull(this.shield,add(p,add(mul(dir,retract?.12:.35),add(mul(right,retract?-.56:-.32),v(0,retract?-.35:-.23,0)))),retract?105:115);
   this.sword.steer(swordDir,strength,attack);this.shield.steer(retract?unit(add(dir,mul(right,-.55))):dir,strength*(retract?.60:1));
  }
 }

@@ -178,7 +178,7 @@ export class BoxingMatch{
     f.phase+=FIXED_DT;
     if(f.phase>=(guarded?1.40:1.05)){f.phase=guarded?-.24*((f.serial+i)%2):0;f.serial++;}
     if(f.phase<0){f.action='guard';footman.drive(q,strength);}
-    else if(f.phase<.27){f.action='windup';footman.drive(q,strength,0,guarded,f.serial+i,j);}
+    else if(f.phase<.27){f.action='windup';footman.drive(q,strength,-1+f.phase/.27,guarded,f.serial+i,j);}
     else if(f.phase<.62){f.action='strike';f.striking=true;footman.drive(q,strength,(f.phase-.27)/.35,guarded,f.serial+i,j);}
     else{f.action='recover';footman.drive(q,strength);}
     continue;
