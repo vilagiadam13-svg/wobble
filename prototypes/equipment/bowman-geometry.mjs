@@ -109,26 +109,52 @@ function torsoArmor(t,accent){
  const tabRings=[[[-.06,.02,.28],[.06,.02,.28]], [[-.045,-.066,.28],[.045,-.066,.28]],[[0,-.095,.262],[.001,-.095,.262]]];
  loft(t,'team-tab',tabRings,[accent],{closed:false});
 }
+function octRing(y,x,z,front=0){return [[-x*.70,y,z+front],[x*.70,y,z+front],[x,y,z*.45+front],[x,y,-z*.50+front],[x*.70,y,-z+front],[-x*.70,y,-z+front],[-x,y,-z*.50+front],[-x,y,z*.45+front]];}
 function beltAndLegs(m,accent){
- const p=m.get('pelvis');cylinder(p,'waist-belt',[0,.083,0],.090,.294,.294,[1,1,.62],palette.dark,8);
- box(p,'belt-buckle',[0,.083,.194],[.098,.080,.030],palette.metal);
- box(p,'belt-buckle-inset',[0,.083,.211],[.054,.040,.008],palette.dark);
- for(const s of [-1,1]){
-  const side=s<0?'left':'right';
-  box(p,side+'-leather-skirt',[s*.146,-.075,.184],[.244,.218,.048],palette.leather,[.14,0,s*.07]);
-  cylinder(m.get(side+' shin'),side+'-boot-cuff',[0,-.087,0],.27,.110,.106,[1,1,1.08],palette.boot,8);
-  cylinder(m.get(side+' shin'),side+'-boot-trim',[0,.051,0],.048,.119,.119,[1,1,1.08],palette.dark,8);
+ const p=m.get('pelvis');
+ const belt=[octRing(.035,.310,.194),octRing(.124,.309,.196)];loft(p,'waist-belt',belt,[0x61412b,0x714c32,0x493020],{caps:true});
+ cord(p,'belt-upper-seam',belt[1],.008,0xb0834c,true);
+ cord(p,'belt-lower-seam',belt[0],.007,0x3e2a20,true);
+ const buckle=[[-.056,.039,.217],[.055,.039,.217],[.073,.063,.217],[.073,.117,.217],[.052,.137,.217],[-.052,.137,.217],[-.073,.117,.217],[-.073,.063,.217]];
+ cord(p,'belt-buckle',buckle,.014,0xc0a172,true);
+ segment(p,'belt-buckle-pin',[0,.088,.224],[.062,.088,.224],.008,.008,0xc0a172);
+ for(const sign of [-1,1]){
+  const side=sign<0?'left':'right',x=sign*.147;
+  const panel=[
+   [[x-.119,.037,.199],[x,.040,.223],[x+.119,.037,.199]],
+   [[x-.115,-.088,.208],[x,-.100,.249],[x+.115,-.088,.208]],
+   [[x-.087,-.197,.208],[x,-.218,.238],[x+.087,-.197,.208]]];
+  loft(p,side+'-leather-skirt',panel,[0x875b37,0x9e6d44,0x6d492e],{closed:false});
+  cord(p,side+'-skirt-edge',[panel[0][0],panel[1][0],...panel[2],panel[1][2],panel[0][2]],.008,0xb4814b);
+  const shin=m.get(side+' shin');
+  loft(shin,side+'-boot-cuff',[octRing(-.208,.110,.117),octRing(-.065,.119,.122),octRing(.097,.125,.129),octRing(.126,.132,.136)],[0x67472e,0x785238,0x583f2b,0x92633d],{caps:true});
+  const cuff=[octRing(.082,.137,.140),octRing(.147,.139,.145),octRing(.166,.130,.135)];
+  loft(shin,side+'-boot-trim',cuff,[0x9b6b43,0xae7e4f,0x7f5536],{caps:true});
+  cord(shin,side+'-boot-front-seam',[[0,.082,.141],[.007,-.052,.131],[0,-.196,.125]],.008,0x4c3525);
+  const foot=m.get(side+' foot');
+  loft(foot,side+'-boot-shoe',[octRing(-.103,.123,.208,.012),octRing(-.063,.127,.211,.012),octRing(.054,.114,.187,.005),octRing(.105,.103,.119,-.048)],[0x705038,0x825c3e,0x634630,0x96663f],{caps:true});
+  cord(foot,side+'-sole-edge',octRing(-.075,.127,.211,.012),.009,0x443226,true);
  }
- box(p,'belt-pouch',[.29,-.006,-.025],[.13,.185,.16],palette.dark,[0,0,-.08]);
- box(p,'belt-pouch-flap',[.30,.063,.056],[.145,.080,.035],palette.light);
- box(p,'team-belt-tail',[-.17,-.16,.217],[.103,.118,.020],accent);
+ const pouch=new THREE.Group();pouch.name='belt-pouch';pouch.position.set(.296,-.043,-.043);pouch.rotation.z=-.12;p.add(pouch);
+ loft(pouch,'pouch-body',[octRing(-.103,.060,.075),octRing(-.043,.089,.092),octRing(.064,.087,.085),octRing(.093,.069,.069)],[0x67432a,0x805536,0x573a29],{caps:true});
+ loft(pouch,'pouch-flap',[[[-.075,.078,.073],[0,.089,.087],[.075,.078,.073]],[[-.070,.006,.094],[0,-.019,.112],[.070,.006,.094]]],[0x9e7046,0xb18050],{closed:false});
+ solid(pouch,'pouch-stud',new THREE.DodecahedronGeometry(.015,0),0xc0a172,[0,.004,.115],[1,1,.6]);
 }
 function bracers(m){
  for(const side of ['left','right']){
-  const g=m.get(side+' forearm'),heavy=side==='left';
-  cylinder(g,side+'-leather-bracer',[0,0,0],heavy?.30:.19,heavy?.111:.093,.092,[1,1,1.10],palette.dark,8);
-  for(const y of heavy?[-.10,.10]:[-.057,.057])cylinder(g,side+'-bracer-strap-'+y,[0,y,0],.039,.117,.117,[1,1,1.07],palette.light,8);
-  if(heavy)box(g,'bow-arm-guard',[0,0,.117],[.132,.23,.034],palette.leather);
+  const g=m.get(side+' forearm'),heavy=side==='left',h=heavy?.154:.103;
+  const rings=[octRing(-h,.088,.095),octRing(-h*.70,.102,.107),octRing(h*.72,heavy?.117:.105,heavy?.122:.110),octRing(h,.112,.117)];
+  loft(g,side+'-leather-bracer',rings,[0x47372d,0x654a36,0x503b2e,0x75543b],{caps:true});
+  for(const [i,y] of [ -h*.68,h*.72].entries()){
+   const rr=i?heavy?.122:.111:.109;
+   loft(g,side+'-bracer-strap-'+i,[octRing(y-.022,rr,rr*1.04),octRing(y+.022,rr,rr*1.04)],[0x88603c,0xa47748,0x705033],{caps:true});
+   cord(g,side+'-bracer-clasp-'+i,[[.064,y-.018,.105],[.095,y-.018,.089],[.095,y+.018,.089],[.064,y+.018,.105]],.007,0xb99c72,true);
+  }
+  if(heavy){
+   const guard=[[[-.078,-.12,.084],[0,-.148,.130],[.078,-.12,.084]],[[-.090,.035,.092],[0,.035,.147],[.090,.035,.092]],[[-.066,.136,.092],[0,.155,.137],[.066,.136,.092]]];
+   loft(g,'bow-arm-guard',guard,[0x805736,0x92653f,0x664730],{closed:false});
+   cord(g,'bow-arm-guard-ridge',[guard[0][1],guard[1][1],guard[2][1]],.008,0xb78452);
+  }
  }
 }
 function quiver(t,accent){
@@ -142,7 +168,11 @@ function quiver(t,accent){
   segment(q,'quiver-arrow-'+i,[x,.28,z],[x,top,z],.009,.009,palette.woodLight,6);
   for(let j=0;j<3;j++)box(q,'quiver-fletch-'+i+'-'+j,[x,top-.063,z],[.064,.095,.008],i===1?accent:0xe1d6b7,[0,j*Math.PI/3,0]);
  }
- box(t,'quiver-cross-strap',[0,.02,.223],[.060,.58,.020],palette.dark,[0,0,-.62]);
+ // A curved visible sling follows the leather surface, avoiding a floating block.
+ const strap=[[[-.195,-.260,.207],[-.135,-.260,.217]],[[-.086,-.10,.228],[-.025,-.10,.234]],[[.050,.075,.298],[.111,.075,.300]],[[.174,.245,.267],[.229,.245,.252]]];
+ loft(t,'quiver-cross-strap',strap,[0x4d3525,0x65452e,0x593d29],{closed:false});
+ cord(t,'quiver-strap-edge',strap.map(row=>row[0]),.005,0xa17145);
+ cord(t,'quiver-strap-clasp',[[.045,.066,.309],[.101,.066,.309],[.126,.104,.299],[.071,.104,.300]],.008,0xb79a69,true);
 }
 function bow(left){
  const g=new THREE.Group();g.name='bow';left.add(g);
