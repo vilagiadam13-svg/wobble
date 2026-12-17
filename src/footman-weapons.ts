@@ -28,7 +28,7 @@ export class FootmanItem{
  constructor(lab:RagdollLab,owner:number,kind:FootmanItemKind){
   this.lab=lab;this.owner=owner;this.kind=kind;this.hand=lab.get(kind==='sword'?'right hand':'left hand',owner);
   const bind=kind==='sword'?FOOTMAN_SWORD_BIND:FOOTMAN_SHIELD_BIND,p=this.hand.body.translation(),q=mulQ(this.hand.body.rotation(),bind);
-  this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setGravityScale(1).setLinearDamping(.18).setAngularDamping(.8).setCcdEnabled(true).setAdditionalSolverIterations(4));
+  this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setGravityScale(1).setLinearDamping(.18).setAngularDamping(.8).setCcdEnabled(owner<12).setSoftCcdPrediction(owner<12?0:.18).setAdditionalSolverIterations(4));
   // Explicit low-slot owner exclusion in broadphase/CCD, not just
   // solver contact hooks. This matches the equipped Thunder/Fist masks.
   // High slots retain owner-aware hooks (shared rig bit must not mask foes).
@@ -89,7 +89,7 @@ export class FootmanItem{
   // Retain original owner exclusion while the grip overlaps the hand.
   // Other units and ground stay solid, with original release velocity.
   for(const c of this.colliders)c.setCollisionGroups((0x4000<<16)|(this.owner<12?0xffff^rigCollisionBit(this.owner):0xffff));
-  this.body.wakeUp();
+  this.body.setSoftCcdPrediction(0);this.body.enableCcd(true);this.body.wakeUp();
  }
  dispose(){
   if(this.disposed)return;this.drop();this.disposed=true;
