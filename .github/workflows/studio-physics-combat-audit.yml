@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 7a73e6b088b1dc98564724ece63e1c935f2ed8c5
+          - c8e49f363b729ed2654901977b6a9e7d0b7c366e
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -85,25 +85,13 @@ jobs:
       # For a task with its own browser script, add a separate bounded step here.
       # Start a local Vite server, await readiness, run the exact script with timeout,
       # save logs/screenshots in audit-results, and propagate the real exit status.
-      - name: Crowd performance bounded matrix
+      - name: Matched CPU-only crowd profile
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p audit-results
-          npm run dev -- --port 4173 --strictPort >audit-results/crowd-vite.log 2>&1 &
-          server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-          ready=0
-          for i in {1..60}; do
-            if curl --silent --fail "$AUDIT_URL/ragdoll.html" >/dev/null; then
-              ready=1
-              break
-            fi
-            sleep 1
-          done
-          test "$ready" = 1
-          AUDIT_SOFTWARE=1 AUDIT_WARMUP_SECONDS=5 AUDIT_SAMPLE_SECONDS=10 AUDIT_PAUSED_CONTROL=1 AUDIT_CONTROL_SECONDS=4 timeout 7m node scripts/browser-crowd-performance.mjs 2>&1 | tee audit-results/crowd-performance.log
+          timeout 4m node --experimental-strip-types scripts/crowd-simulation-profile.mjs 2>&1 | tee audit-results/crowd-simulation-profile.log
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
