@@ -47,17 +47,19 @@ function bracer():Proxy{
 function tasset(s:number):Proxy{
  const x=s*.155;return plate([[x-.119,.052,.186],[x+.119,.052,.186],[x+.112*.86,-.155,.244],[x,-.168,.261],[x-.112*.86,-.155,.244],[x,-.055,.264]],.013);
 }
+// Provisional royal Knight durability: ~1.8× original plate thresholds.
+// Mass, contact wear, coverage, debris and flesh routing are unchanged.
 export const ARMOR_SPECS:Record<ArmorId,Spec>={
- 'bucket-shell':{part:'head',mass:1.10,strength:22,proxies:[crown,cheek(4,7),cheek(7,10),cheek(10,14)]},
- faceplate:{part:'head',mass:.55,strength:11,proxies:[visor()]},
- breastplate:{part:'torso',mass:1.35,strength:28,proxies:[cuirass(true)]},
- backplate:{part:'torso',mass:1.10,strength:24,proxies:[cuirass(false)]},
- 'left-pauldron':{part:'left upper arm',mass:.35,strength:13,proxies:[shoulder(-1)]},
- 'right-pauldron':{part:'right upper arm',mass:.35,strength:13,proxies:[shoulder(1)]},
- 'left-bracer':{part:'left forearm',mass:.24,strength:10,proxies:[bracer()]},
- 'right-bracer':{part:'right forearm',mass:.24,strength:10,proxies:[bracer()]},
- 'left-tasset':{part:'pelvis',mass:.30,strength:11,proxies:[tasset(-1)]},
- 'right-tasset':{part:'pelvis',mass:.30,strength:11,proxies:[tasset(1)]},
+ 'bucket-shell':{part:'head',mass:1.10,strength:40,proxies:[crown,cheek(4,7),cheek(7,10),cheek(10,14)]},
+ faceplate:{part:'head',mass:.55,strength:20,proxies:[visor()]},
+ breastplate:{part:'torso',mass:1.35,strength:50,proxies:[cuirass(true)]},
+ backplate:{part:'torso',mass:1.10,strength:43,proxies:[cuirass(false)]},
+ 'left-pauldron':{part:'left upper arm',mass:.35,strength:23,proxies:[shoulder(-1)]},
+ 'right-pauldron':{part:'right upper arm',mass:.35,strength:23,proxies:[shoulder(1)]},
+ 'left-bracer':{part:'left forearm',mass:.24,strength:18,proxies:[bracer()]},
+ 'right-bracer':{part:'right forearm',mass:.24,strength:18,proxies:[bracer()]},
+ 'left-tasset':{part:'pelvis',mass:.30,strength:20,proxies:[tasset(-1)]},
+ 'right-tasset':{part:'pelvis',mass:.30,strength:20,proxies:[tasset(1)]},
 };
 export type ArmorMark={point:V;normal:V;impulse:number};
 export type ArmorPiece={id:ArmorId;unit:number;part:Part;scale:V;colliders:RAPIER.Collider[];damage:number;strength:number;marks:ArmorMark[];attached:boolean;lastWearTick:number};
