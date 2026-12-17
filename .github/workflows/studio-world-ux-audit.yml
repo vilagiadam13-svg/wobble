@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - b831f4f2ff3b2b74c647eb38aef560ae4fffd66a
+          - c4bdf255e15d04504483f541cfeb7aaabaeb2ebb
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -46,11 +46,11 @@ jobs:
           node --version
           npm --version
           npm install --no-package-lock --no-audit --no-fund
-      - name: Exact targeted terrain swing correction and typecheck
+      - name: Exact static support index parity and typecheck
         shell: bash
         run: |
           set -o pipefail
-          node --experimental-strip-types --test tests/terrain-swing-stability.test.mjs 2>&1 | tee audit-results/slope.log
+          node --experimental-strip-types --test tests/static-support-index.test.mjs 2>&1 | tee audit-results/support-index.log
           npx tsc --noEmit 2>&1 | tee audit-results/typecheck.log
       - name: Preserve audit evidence
         if: always()
