@@ -59,7 +59,9 @@ try{
  const imported=await snapshot();verify('import',imported);assert.deepEqual(imported.runtime,initial.runtime);
  for(const [name,content] of [['malformed.json','{broken'],['unsupported.json',JSON.stringify({format:'wobble-config',version:999,settings:{arena:'grid'}})],['empty.json',JSON.stringify({format:'wobble-config',version:1,settings:{unknown:true}})]]){
   await page.locator('#config-file').setInputFiles({name,mimeType:'application/json',buffer:Buffer.from(content)});
-  await page.waitForFunction(()=>document.getElementById('config-status').textContent.startsWith('Import failed:'));
+  // Wait for this specific asynchronous file handler, not a stale error from the previous file.
+  const message=name==='unsupported.json'?'Unsupported Wobble config':name==='empty.json'?'Config contains no supported settings':null;
+  await page.waitForFunction(message=>{const t=document.getElementById('config-status').textContent;return document.getElementById('config-file').value===''&&t.startsWith('Import failed:')&&(message===null||t.includes(message));},message);
   const failed=await snapshot();report('CONFIG_REJECTED',{name,status:failed.status});assert.deepEqual(failed.ui,imported.ui);assert.deepEqual(failed.stored,imported.stored);assert.deepEqual(failed.runtime,imported.runtime);
  }
  await page.locator('#config-file').setInputFiles(file);await page.waitForFunction(()=>document.getElementById('config-status').textContent.includes('Imported and saved'));
