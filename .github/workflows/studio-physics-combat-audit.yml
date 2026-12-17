@@ -18,8 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 6de1eacd52d4c1a03656339dcb010300164b6154
-          - 46293b7a05ccfe57b8b6f911860c443baa650c32
+          - c4ccb35ebe13d608dc8edf786e0c00503960df6a
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -52,11 +51,11 @@ jobs:
           node --experimental-strip-types --test tests/footman-weapons.test.mjs tests/footman-armor.test.mjs tests/footman-armor-high-slots.test.mjs tests/footman-combat-integration.test.mjs 2>&1 | tee audit-results/footman-weapons.log
           npx tsc --noEmit 2>&1 | tee audit-results/footman-types.log
       - name: Natural solo pickup assisted candidate
-        if: matrix.candidate == '46293b7a05ccfe57b8b6f911860c443baa650c32'
+        if: matrix.candidate == 'c4ccb35ebe13d608dc8edf786e0c00503960df6a'
         shell: bash
         run: |
           set -o pipefail
-          node --experimental-strip-types --test tests/assisted-weapon-pickup.test.mjs 2>&1 | tee audit-results/assisted-pickup.log
+          node --experimental-strip-types --test tests/weapon-pickup.test.mjs tests/assisted-weapon-pickup.test.mjs 2>&1 | tee audit-results/assisted-pickup.log
           npx tsc --noEmit 2>&1 | tee audit-results/assisted-pickup-types.log
       - name: Preserve audit evidence
         if: always()
