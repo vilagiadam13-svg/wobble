@@ -31,14 +31,7 @@ export function assistPickup(lab:RagdollLab,w:Weapon,hand:Part,diagnose?:(reason
  const obstacles:RAPIER.Collider[]=[];
  lab.world.forEachCollider(c=>{if(c.isEnabled()&&!c.isSensor()&&c.handle!==hand.collider.handle&&!bodies.some(b=>b.handle===c.parent()?.handle))obstacles.push(c);});
  const receivingForearm=hand.unit<12&&w instanceof SpringFist?lab.get('right forearm',hand.unit).collider:null;
- const sourceAxis=rotate(v(0,1,0),from.q);
- const orientationThrough=(direction:V)=>{
-  const desired=mul(direction,1/norm(direction)),axis=cross(sourceAxis,desired),w=1+sourceAxis.x*desired.x+sourceAxis.y*desired.y+sourceAxis.z*desired.z;
-  const length=Math.hypot(axis.x,axis.y,axis.z,w);
-  if(length<1e-5)return null;
-  return mulQ({x:axis.x/length,y:axis.y/length,z:axis.z/length,w:w/length},from.q);
- };
- const pathClear=(lift:number,waypoint?:Q)=>{for(const shape of shapes)for(const obstacle of obstacles){
+ const pathClear=(lift:number)=>{for(const shape of shapes)for(const obstacle of obstacles){
   // The fist housing's intended mounting envelope overlaps the receiving
   // forearm, which the factory-equipped collision mask excludes. No
   // exemption for the moving glove or any other body/solid.
@@ -46,13 +39,12 @@ export function assistPickup(lab:RagdollLab,w:Weapon,hand:Part,diagnose?:(reason
   // Compare exact narrow-phase contacts, not guessed object bounds.
   const initial=obstacle.contactShape(shape.c.shape,shape.c.translation(),shape.c.rotation(),0);
   const oldDepth=Math.max(0,-(initial?.distance??0));
-  const steps=waypoint?24:8;
-  for(let i=1;i<=steps;i++){
-   const t=i/steps,q=waypoint?(t<=.5?blendQ(from.q,waypoint,t*2):blendQ(waypoint,to.q,(t-.5)*2)):blendQ(from.q,to.q,t),p=add(add(add(mul(from.p,1-t),mul(to.p,t)),v(0,lift*Math.sin(Math.PI*t),0)),rotate(shape.local,q)),r=mulQ(q,shape.rotation);
+  for(let i=1;i<=8;i++){
+   const t=i/8,q=blendQ(from.q,to.q,t),p=add(add(add(mul(from.p,1-t),mul(to.p,t)),v(0,lift*Math.sin(Math.PI*t),0)),rotate(shape.local,q)),r=mulQ(q,shape.rotation);
    const hit=obstacle.contactShape(shape.c.shape,p,r,0);
-   if(hit&&hit.distance< -(i===steps?.012:Math.max(.018,oldDepth+.006))){
+   if(hit&&hit.distance< -(i===8?.012:Math.max(.018,oldDepth+.006))){
     const owner=lab.parts.find(p=>p.collider.handle===obstacle.handle);
-    diagnose?.((i===steps?'destination:':'sweep:')+(owner?.def.name??(obstacle===lab.ground?'ground':'solid')),{
+    diagnose?.((i===8?'destination:':'sweep:')+(owner?.def.name??(obstacle===lab.ground?'ground':'solid')),{
      lift,step:i,oldDepth,depth:-hit.distance,point:p,from:from.p,to:to.p,
      fromAxis:rotate(v(0,1,0),from.q),toAxis:rotate(v(0,1,0),to.q),
      shape:shape.c===w.collider?'distal':'housing/handle',terrain:lab.supportHeight(p.x,p.z,p.y+.10)
@@ -64,19 +56,7 @@ export function assistPickup(lab:RagdollLab,w:Weapon,hand:Part,diagnose?:(reason
  // Some naturally grounded long items need to lift out of their current
  // resting contact before turning. A small upward arc is still tested
  // against all real solid geometry; never accept an obstructed final pose.
- // The shortest quaternion arc can drive a long barrel downward when
- // its source and receiving directions oppose. Try the upper hemisphere
- // instead, with exact contact checks throughout and the same final pose.
- if(!pathClear(0)&&!pathClear(.14)){
-  if(!(w instanceof ThunderBat&&lab.arena==='timber'))return false;
-  const torso=lab.get('torso',hand.unit).body.translation(),away=sub(to.p,torso),horizontal=Math.hypot(away.x,away.z);
-  // A vertical waypoint may clear the terrain but hit the receiving
-  // torso/head. Route the barrel through the space outside that body
-  // instead, without excluding the torso or changing the grip.
-  const outward=horizontal>.05? v(away.x/horizontal,.24,away.z/horizontal):null;
-  const sideways=outward?orientationThrough(outward):null;
-  if(!sideways||!pathClear(.18,sideways))return false;
- }
+ if(!pathClear(0)&&!pathClear(.14))return false;
  const omega=hand.body.angvel(),linear=hand.body.linvel(),handCom=hand.body.worldCom();
  for(const body of bodies){
   const old=snapshot(body),local=rotate(sub(old.p,from.p),inv(from.q)),q=mulQ(to.q,mulQ(inv(from.q),old.q)),p=add(to.p,rotate(local,to.q));
