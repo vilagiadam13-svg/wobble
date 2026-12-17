@@ -27,8 +27,8 @@ function faceted(shape:THREE.BufferGeometry,seed:number){
 }
 function makePool(k:Layer):Pool{
  const g=faceted(k==='chips'||k==='sparks'?new THREE.TetrahedronGeometry(1,0):k==='smoke'||k==='dust'?new THREE.DodecahedronGeometry(1,0):new THREE.IcosahedronGeometry(1,0),layers.indexOf(k)*2.1);
- const hot=k==='flash'||k==='core'||k==='sparks';
- const mat=hot?new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}):new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true});
+ const hot=k==='flash'||k==='sparks';
+ const mat=hot?new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}):new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true,emissive:k==='core'?0xe5520b:0x000000,emissiveIntensity:k==='core'?.28:0});
  const mesh=new THREE.InstancedMesh(g,mat,spec[k].cap);
  mesh.name='trap-blast-'+k;mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
  const slots=Array.from({length:spec[k].cap},()=>({alive:false,age:0,life:1,delay:0,radius:0,phase:0,p:new THREE.Vector3(),v:new THREE.Vector3(),spin:new THREE.Vector3(),color:new THREE.Color()}));
