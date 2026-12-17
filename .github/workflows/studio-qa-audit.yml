@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 741a4ac88912a9cfdeeb352ac3322d3fd54b47a2
+          - 2bbbed426c8252333a1baa51e2b8bba5f66594dc
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
@@ -50,7 +50,7 @@ jobs:
         run: |
           set -o pipefail
           npm run build 2>&1 | tee audit-results/build.log
-          grep -F "v0.9.23 · Build ${AUDIT_SHA:0:8}" dist/ragdoll.html >/dev/null
+          grep -F "v0.9.24 · Build ${AUDIT_SHA:0:8}" dist/ragdoll.html >/dev/null
       - name: Actual cumulative Chromium audits
         shell: bash
         run: |
@@ -64,6 +64,8 @@ jobs:
             sleep 1
           done
           test "$ready" = 1
+          timeout 8m node scripts/browser-exact-cursor-placement-audit.mjs 2>&1 | tee audit-results/cursor.log
+          timeout 8m node scripts/browser-playable-ui-audit.mjs 2>&1 | tee audit-results/playable.log
           timeout 8m node scripts/browser-gameplay-audit.mjs 2>&1 | tee audit-results/gameplay.log
           timeout 6m node scripts/barrel-browser-audit.mjs 2>&1 | tee audit-results/barrel.log
           timeout 9m env AUDIT_TRAP_REPEAT=1 AUDIT_TRAP_CARTOON=1 node scripts/browser-log-trap-impact-audit.mjs 2>&1 | tee audit-results/cartoon.log
