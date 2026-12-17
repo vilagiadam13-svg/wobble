@@ -37,10 +37,14 @@ export function corpseObstacles(lab:RagdollLab,unit=-1,blockingOnly=false):Obsta
 export function lowObstacleHeightAhead(lab:RagdollLab,unit:number,start:V,dir:V){
  let height=0;
  for(const i of lab.limpUnits){if(i===unit||lab.sinkingUnits.has(i))continue;for(const p of lab.units[i]?.values()??[]){
-  const q=p.body.translation(),floor=lab.supportHeight(q.x,q.z,q.y+.12),top=corpseTop(p)-floor;
-  if(top<.10||top>.58)continue;
+  const q=p.body.translation();
   const dx=q.x-start.x,dz=q.z-start.z,along=dx*dir.x+dz*dir.z,side=Math.abs(dx*dir.z-dz*dir.x);
-  if(along>-.12&&along<.95&&side<.46)height=Math.max(height,top);
+  // Only locally reachable parts can affect this step. Test the original
+  // strict corridor first; do not query distant terrain/shape geometry.
+  if(!(along>-.12&&along<.95&&side<.46))continue;
+  const floor=lab.supportHeight(q.x,q.z,q.y+.12),top=corpseTop(p)-floor;
+  if(top<.10||top>.58)continue;
+  height=Math.max(height,top);
  }}return height;
 }
 export function lowObstacleAhead(lab:RagdollLab,unit:number,start:V,dir:V){
