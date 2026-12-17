@@ -66,7 +66,15 @@ export class FootmanItem{
   const axis=rotate(this.kind==='sword'?v(0,1,0):v(0,0,1),this.body.rotation()),desired=unit(want);
   const angle=Math.acos(Math.max(-1,Math.min(1,dot(axis,desired))));
   let e=cross(axis,desired);if(norm(e)<.001&&angle>2)e=cross(axis,Math.abs(axis.y)<.8?v(0,1,0):v(1,0,0));
-  const target=bound(mul(unit(e),angle*(attack?12:7)),attack?14:7);
+  // Shield normal alone leaves the plate free to roll sideways. Align
+  // its local +Y with world-up projected onto the desired plate plane.
+  let angular=mul(unit(e),angle*(attack?12:7));
+  if(this.kind==='shield'){
+   const plateUp=rotate(v(0,1,0),this.body.rotation()),wantedUp=unit(sub(v(0,1,0),mul(desired,desired.y)));
+   const roll=Math.atan2(dot(cross(plateUp,wantedUp),axis),dot(plateUp,wantedUp));
+   angular=add(angular,mul(axis,roll*7));
+  }
+  const target=bound(angular,attack?14:7);
   const dw=bound(mul(sub(target,this.body.angvel()),.55),(attack?5:3)*strength);
   const inertiaImpulse=(body:RAPIER.RigidBody)=>{
    const frame=mulQ(body.rotation(),body.principalInertiaLocalFrame()),local=rotate(dw,inv(frame)),I=body.principalInertia();
@@ -147,12 +155,12 @@ export class FootmanWeapons{
    const impulse=mul(bound(sub(mul(sub(goal,hand.body.translation()),attack?500:300),mul(relative,24)),cap*strength),FIXED_DT);
    hand.body.applyImpulse(impulse,true);torso.body.applyImpulse(mul(impulse,-1),true);
   };
-  pull(this.sword,add(p,add(mul(dir,attack?.60:.30),add(mul(right,.36+sweep*.14),v(0,attack&&guarded?(variant%2===0?.24:-.30):attack?.04:-.32,0)))),attack?340:170);
+  pull(this.sword,add(p,add(mul(dir,attack?.60:.18),add(mul(right,.36+sweep*.14),v(0,attack&&guarded?(variant%2===0?.24:-.30):attack?.04:-.46,0)))),attack?340:100);
   // During a committed sword cut, retract the real shield towards the
   // left hip instead of bracing both arms forward simultaneously.
   // This opens a physical window in the guard, not a damage exception.
   const retract=attack&&guarded;
-  pull(this.shield,add(p,add(mul(dir,retract?.12:.42),add(mul(right,retract?-.56:-.36),v(0,retract?-.35:-.10,0)))),retract?105:190);
+  pull(this.shield,add(p,add(mul(dir,retract?.12:.35),add(mul(right,retract?-.56:-.32),v(0,retract?-.35:-.23,0)))),retract?105:115);
   this.sword.steer(swordDir,strength,attack);this.shield.steer(retract?unit(add(dir,mul(right,-.55))):dir,strength*(retract?.60:1));
  }
 }
