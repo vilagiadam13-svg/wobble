@@ -81,7 +81,7 @@ export class FootmanArmor{
  readonly debris:ArmorDebris[]=[];readonly contacts:ArmorContact[]=[];
  readonly lab:RagdollLab;
  constructor(lab:RagdollLab){this.lab=lab;this.world=lab.world;}
- private syncWorld(){if(this.world===this.lab.world)return;this.world=this.lab.world;this.rigs.clear();this.units.clear();this.owners.clear();this.motions.clear();this.poses.clear();this.debris.length=this.contacts.length=0;this.captureTick=this.resolvedTick=-1;this.serial=0;}
+ syncWorld(){if(this.world===this.lab.world)return;this.world=this.lab.world;this.rigs.clear();this.units.clear();this.owners.clear();this.motions.clear();this.poses.clear();this.debris.length=this.contacts.length=0;this.captureTick=this.resolvedTick=-1;this.serial=0;}
  attached(unit:number){this.syncWorld();return (this.units.get(unit)??[]).filter(p=>p.attached);}
  pieces(unit:number){this.syncWorld();return this.units.get(unit)??[];}
  has(unit:number){this.syncWorld();return this.units.has(unit);}
@@ -197,4 +197,4 @@ export class FootmanArmor{
  collapse(){this.syncWorld();for(const d of this.debris)d.previous=d.current;}
 }
 const managers=new WeakMap<RagdollLab,FootmanArmor>();
-export function footmanArmor(lab:RagdollLab){let a=managers.get(lab);if(!a){a=new FootmanArmor(lab);managers.set(lab,a);}return a;}
+export function footmanArmor(lab:RagdollLab){let a=managers.get(lab);if(!a){a=new FootmanArmor(lab);managers.set(lab,a);}a.syncWorld();return a;}
