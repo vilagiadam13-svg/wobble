@@ -177,7 +177,7 @@ export class ActiveRagdollController{
    const armed=!!this.lab.fists.get(this.unit)?.joint&&name==='right wrist';
    if(firmWrist){angle=0;yaw=0;roll=0;}
    if(this.reaching&&m.role==='spine')angle=.36;
-   const drivenArm=!!this.lab.weapons.get(this.unit)?.joint&&(this.brawlPose==='engaged'||this.brawlPose==='ready')&&phase==='stand'&&name.startsWith('right ')&&(m.role==='shoulder'||m.role==='elbow');
+   const drivenArm=(!!this.lab.weapons.get(this.unit)?.joint&&(this.brawlPose==='engaged'||this.brawlPose==='ready')||!!this.lab.footmanWeapons.get(this.unit)?.sword.joint&&this.brawlPose==='engaged')&&phase==='stand'&&name.startsWith('right ')&&(m.role==='shoulder'||m.role==='elbow');
    const reachArm=this.reaching&&name.startsWith('right ')&&/^(shoulder|elbow|wrist)$/.test(m.role);
    const g=gain*m.yieldGain*swingGain*(reachArm?.10:firmWrist?4.5:armed?.10:drivenArm?.13:armGain)*(m.role==='neck'&&(this.walking||this.boxing)?4:1);
    const targets=[angle,yaw,roll];
