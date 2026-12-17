@@ -58,7 +58,8 @@ function walk(arena,seed,kind){
  const l=new RagdollLab();try{
   l.reset('standing',42,true,arena);
   const startZ=arena==='timber'?-7:-3,finishZ=startZ+6;
-  const id=spawn(l,kind,0,startZ,0,seed,'red'),m=new BoxingMatch(l,true),c=new ActiveRagdollController(l,id);
+  const m=new BoxingMatch(l,true),id=spawn(l,kind,0,startZ,0,seed,'red'),c=new ActiveRagdollController(l,id);
+  m.addFighter(id,kind==='footman'?'footman':'plain');assert.equal(m.health[id],kind==='footman'?140:100);assert.equal(m.maxHealth[id],m.health[id]);
   equip(l,m,id,kind);const w=l.footmanWeapons.get(id),idle=accumulator(),travel=accumulator();
   const start=l.get('pelvis',id).body.translation();
   for(let i=0;i<180;i++){tick(l,m,[c],()=>({goal:null,combatTarget:null}));if(i>=60)measure(l,id,c,w,idle,v(0,0,1));}
@@ -97,9 +98,12 @@ function duel(arena,seed,opponent,mirror){
  const l=new RagdollLab();try{
   l.reset('standing',42,true,arena);
   const z=arena==='timber'?-4:-0.0,dir=mirror?-1:1;
+  const m=new BoxingMatch(l,true);
   const a=spawn(l,'footman',0,z-2.5*dir,mirror?Math.PI:0,seed,mirror?'blue':'red');
   const b=spawn(l,opponent,0,z+2.5*dir,mirror?0:Math.PI,seed^0x9e3779b9,mirror?'red':'blue');
-  const m=new BoxingMatch(l,true),cs=[new ActiveRagdollController(l,a),new ActiveRagdollController(l,b)];
+  m.addFighter(a,'footman');m.addFighter(b,opponent==='footman'?'footman':'plain');
+  assert.deepEqual(m.maxHealth,[140,opponent==='footman'?140:100]);assert.deepEqual(m.health,m.maxHealth);
+  const cs=[new ActiveRagdollController(l,a),new ActiveRagdollController(l,b)];
   equip(l,m,a,'footman');equip(l,m,b,opponent);
   const armor=footmanArmor(l),w=l.footmanWeapons.get(a),actions={},out=accumulator(),start=[...m.health];
   let opposingContacts=0,firstContact=null,closest=Infinity,ticks=0;
