@@ -55,3 +55,18 @@ test('real cross-armor collision is available for both low and shared high slots
  assert.ok(Math.abs(low.first.tick-high.first.tick)<=3,'same physical approach reaches armor in either slot range');
  assert.ok(Math.abs(low.first.impulse-high.first.impulse)<Math.max(.5,low.first.impulse*.2),'slot allocation does not change impact strength');
 });
+
+test('direct debris access after empty reset never returns freed bodies',()=>{
+ const l=new RagdollLab();try{
+  l.reset('standing',42,false,'grid');l.setGravity(0);const a=footmanArmor(l);assert.ok(a.equip(0));
+  for(const p of l.parts)p.body.setBodyType(RAPIER.RigidBodyType.Fixed,true);
+  const h=l.get('head'),p=h.body.translation();
+  const b=l.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y+1,p.z).setLinvel(0,-24,0).setCcdEnabled(true));
+  l.world.createCollider(RAPIER.ColliderDesc.ball(.045).setMass(3),b);
+  for(let i=0;i<60&&!a.debris.length;i++)l.step();
+  assert.ok(a.debris.length>0,'actual detached body before reset');
+  l.reset('standing',42,true,'grid');
+  const current=footmanArmor(l);assert.equal(current.debris.length,0);assert.equal(current.contacts.length,0);
+  assert.equal(current.has(0),false);
+ }finally{l.dispose();}
+});
