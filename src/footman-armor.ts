@@ -12,7 +12,6 @@ const len=(a:V)=>Math.hypot(a.x,a.y,a.z);
 const finite=(a:V)=>[a.x,a.y,a.z].every(Number.isFinite);
 const unit=(a:V)=>len(a)>1e-8?mul(a,1/len(a)):v(0,0,1);
 const cap=(a:V,n:number)=>len(a)>n?mul(a,n/len(a)):a;
-const box=(x:number,y:number,z:number,hx:number,hy:number,hz:number):Proxy=>[-1,1].flatMap(a=>[-1,1].flatMap(b=>[-1,1].map(c=>[x+a*hx,y+b*hy,z+c*hz] as Point)));
 const plate=(points:Point[],thickness=.018):Proxy=>[...points,...points.map(([x,y,z])=>[x,y,z-Math.sign(z)*thickness] as Point)];
 // Collision proxies are intentionally simpler than approved V5 art. Keep
 // the eye slit and entire removable front opening physically unfilled.
@@ -67,12 +66,14 @@ export type ArmorContact={unit:number;id:ArmorId;part:Part;source:RAPIER.Collide
 type Motion={com:V;vel:V;omega:V};
 type ColliderPose={p:V;q:Q};
 const MAX_DEBRIS=40,DEBRIS_TICKS=1800,GRACE_TICKS=10;
-const nominal=new Map(parts.map(p=>[p.name,p.size]));
-const scaleFor=(p:Part)=>{const s=nominal.get(p.def.name)!;return v(p.def.size.x/s.x,p.def.size.y/s.y,p.def.size.z/s.z);};
+// Resolve the nominal dimensions lazily: ragdoll.ts imports this manager
+// when the lifecycle hooks are integrated, so do not read its exports at
+// module evaluation time.
+const scaleFor=(p:Part)=>{const s=parts.find(x=>x.name===p.def.name)!.size;return v(p.def.size.x/s.x,p.def.size.y/s.y,p.def.size.z/s.z);};
 function desc(points:Proxy,s:V){const a=new Float32Array(points.flatMap(([x,y,z])=>[x*s.x,y*s.y,z*s.z]));const d=RAPIER.ColliderDesc.convexHull(a);if(!d)throw new Error('Invalid footman armor proxy');return d;}
 function localPoint(p:ArmorPiece,point:V){const q=rotate(sub(point,p.part.body.translation()),inv(p.part.body.rotation()));return v(q.x/p.scale.x,q.y/p.scale.y,q.z/p.scale.z);}
 function motion(b:RAPIER.RigidBody):Motion{return {com:b.worldCom(),vel:b.linvel(),omega:b.angvel()};}
-const stationary:Motion={com:v(0,0,0),vel:v(0,0,0),omega:v(0,0,0)};
+const stationary:Motion={com:{x:0,y:0,z:0},vel:{x:0,y:0,z:0},omega:{x:0,y:0,z:0}};
 const velocity=(m:Motion,p:V)=>add(m.vel,cross(m.omega,sub(p,m.com)));
 export class FootmanArmor{
  private world:RagdollLab['world'];private rigs=new Map<number,Map<string,Part>>();private units=new Map<number,ArmorPiece[]>();
@@ -119,6 +120,12 @@ export class FootmanArmor{
   for(const p of this.lab.parts)this.owners.set(p.body.handle,p.unit);
   for(const w of this.lab.weapons.values())if(w.joint)this.owners.set(w.body.handle,w.owner);
   for(const w of this.lab.fists.values())if(w.joint){this.owners.set(w.body.handle,w.owner);this.owners.set(w.glove.handle,w.owner);}
+  // Optional until the independently authored sword/shield slice is
+  // composed. This avoids a runtime import cycle and identifies the actual
+  // attacking Footman, not the victim or a dropped item.
+  type HeldItem={body:RAPIER.RigidBody;joint:unknown};
+  const medieval=(this.lab as RagdollLab&{footmanWeapons?:Map<number,{sword:HeldItem;shield:HeldItem}>}).footmanWeapons;
+  if(medieval)for(const [i,w] of medieval)for(const item of [w.sword,w.shield])if(item.joint)this.owners.set(item.body.handle,i);
   for(const d of this.debris){d.previous=d.current;if(d.graceUntil>0)this.owners.set(d.body.handle,d.unit);}
   if(!this.units.size)return;
   this.world.forEachRigidBody(b=>{if(!b.isFixed())this.motions.set(b.handle,motion(b));});
