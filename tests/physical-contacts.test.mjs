@@ -69,7 +69,24 @@ test('walking into a stationary defeated ragdoll does not chip health',()=>{
  l.limpUnits.add(1);
  for(const p of l.units[1].values()){const q=p.body.translation();p.body.setTranslation(v(q.x,.3+q.z*.05,2+(q.y-1.22)),true);}
  for(let k=0;k<90;k++){l.step();}
+ const hits=[],read=m.physical.read.bind(m.physical);m.physical.read=lab=>{
+  const result=read(lab);for(const h of result)if(h.part.unit===0)hits.push({tick:lab.simulationTick,zone:h.part.def.name,key:h.key,impulse:h.impulse,speed:h.speed,damage:h.damage,state:c.state,velocity:l.get('pelvis',0).body.linvel(),corpseVelocity:l.get('pelvis',1).body.linvel()});
+  return result;
+ };
  for(let k=0;k<420;k++){c.step({goal:v(0,0,4)});m.manualStep();m.capturePhysics();l.step();m.afterStep([c]);}
- console.log('CORPSE_TRIP',JSON.stringify({health:m.health[0],hits:m.physicalHits}));assert.equal(m.health[0],100);
+ console.log('CORPSE_TRIP',JSON.stringify({health:m.health[0],hits:m.physicalHits,events:hits.slice(0,20)}));assert.equal(m.health[0],100);
+ }finally{l.dispose();}
+});
+
+test('a genuinely thrown defeated rig can still inflict real impact damage',()=>{
+ const l=new RagdollLab();try{
+  l.reset('standing',42,true,'grid');l.setGravity(0);l.addDummyAt(v(0,0,0));l.addDummyAt(v(0,0,-3));
+  l.makeLimp(1);const m=new BoxingMatch(l,true);m.fighters[1].hp=0;
+  for(const p of l.units[1].values())p.body.setLinvel(v(0,0,10),true);
+  const hits=[],read=m.physical.read.bind(m.physical);m.physical.read=lab=>{const result=read(lab);for(const h of result)if(h.part.unit===0&&h.key.includes('unit:1'))hits.push({zone:h.part.def.name,speed:h.speed,impulse:h.impulse,damage:h.damage});return result;};
+  for(let k=0;k<60;k++){m.manualStep();m.capturePhysics();l.step();m.afterStep();}
+  console.log('THROWN_CORPSE',JSON.stringify({health:m.health[0],hits}));
+  assert.ok(hits.some(h=>h.damage>0&&h.speed>=3.2&&h.impulse>=2),'real high-speed corpse contact still damages');
+  assert.ok(m.health[0]<100);
  }finally{l.dispose();}
 });

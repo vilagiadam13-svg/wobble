@@ -76,7 +76,7 @@ export class PhysicalContacts{
     if(b.bat?.joint&&b.bat.owner===a.part!.unit||b.fist?.joint&&b.fist.owner===a.part!.unit)return;
     const source=b.part?'unit:'+b.part.unit:b.bat?'bat:'+b.bat.owner:b.fist?'fist:'+b.fist.owner:'object:'+b.collider.handle;
     const key=a.part!.unit+'/'+source;if(this.cooling.has(key))return;
-    let impulse=0,speed=0,effectiveMass=0,direction=v(0,1,0);
+    let impulse=0,speed=0,effectiveMass=0,sourceApproach=0,direction=v(0,1,0);
     lab.world.contactPair(a.collider,b.collider,(m,flipped)=>{
      const n=m.normal(),normal=flipped?mul(n,-1):n;
      for(let k=0;k<m.numContacts();k++){
@@ -88,9 +88,22 @@ export class PhysicalContacts{
       const pointB=lb?add(b.pos,rotate(lb,b.rot)):b.pos;
       const va=add(a.vel,cross(a.omega,sub(pointA,a.com))),vb=add(b.vel,cross(b.omega,sub(pointB,b.com)));
       const rel=sub(va,vb),closing=Math.max(0,dot(rel,normal));
-      if(closing>speed){speed=closing;direction=mul(normal,-1);const inverse=inverseMassAt(a.body,sub(pointA,a.com),normal)+inverseMassAt(b.body,sub(pointB,b.com),normal);effectiveMass=inverse>0?1/inverse:0;}
+      if(closing>speed){speed=closing;sourceApproach=Math.max(0,-dot(vb,normal));direction=mul(normal,-1);const inverse=inverseMassAt(a.body,sub(pointA,a.com),normal)+inverseMassAt(b.body,sub(pointB,b.com),normal);effectiveMass=inverse>0?1/inverse:0;}
      }
     });
+    // A low passive corpse is a movable stepping surface, not an
+    // attacker. Limb motor speed alone must not score a strike against
+    // the walking fighter. Retain real falling/central-body impacts and
+    // a thrown corpse whose contact point approaches at damaging speed.
+    if(b.part&&lab.limpUnits.has(b.part.unit)){
+     const motion=this.groundMotion.get(a.part!.unit),sourceMotion=this.groundMotion.get(b.part.unit);
+     if(motion&&sourceMotion){
+      const fall=motion.down>2.6||motion.torsoDown>2.6&&motion.upright<.72;
+      const bodyClosing=Math.max(-dot(motion.velocity,direction),-dot(motion.torsoVelocity,direction));
+      const sourceSpeed=Math.hypot(sourceMotion.velocity.x,sourceMotion.velocity.y,sourceMotion.velocity.z);
+      if(!fall&&bodyClosing<4.5&&sourceApproach<3.2&&sourceSpeed<2.6)return;
+     }
+    }
     if((!b.body||b.body.isFixed())&&(b.collider===lab.ground||b.collider===lab.terrain||direction.y>.45)){
      const motion=this.groundMotion.get(a.part!.unit);if(!motion)return;
      const fall=motion.down>2.6||motion.torsoDown>2.6&&motion.upright<.72;

@@ -10,27 +10,41 @@ export function setNavigationProfiling(enabled:boolean){profileNavigation=enable
 export function readNavigationProfiling(){return {...navigationCounters};}
 const distance=(a:V,b:V)=>Math.hypot(a.x-b.x,a.z-b.z);
 const clamp=(a:number,l:number,h:number)=>Math.max(l,Math.min(h,a));
-export function corpseObstacles(lab:RagdollLab,unit=-1):Obstacle[]{
+// A prone body is a local stepping obstacle, not a wall in the route
+// planner. Tall portions/piles still block routes. Use real local ground.
+function corpseTop(p:RagdollLab['parts'][number]){
+ const q=p.body.rotation(),s=p.def.size,axis=rotate(v(0,1,0),q);
+ if(p.def.form==='ball')return p.body.translation().y+s.x/2;
+ if(p.def.form==='capsule')return p.body.translation().y+s.x/2+Math.abs(axis.y)*(s.y-s.x)/2;
+ const a=rotate(v(s.x/2,0,0),q),b=rotate(v(0,s.y/2,0),q),c=rotate(v(0,0,s.z/2),q);
+ return p.body.translation().y+Math.abs(a.y)+Math.abs(b.y)+Math.abs(c.y);
+}
+export function corpseObstacles(lab:RagdollLab,unit=-1,blockingOnly=false):Obstacle[]{
  if(profileNavigation)navigationCounters.corpseBuilds++;
  const result:Obstacle[]=[];
  for(const i of lab.limpUnits){if(i===unit||lab.sinkingUnits.has(i))continue;const rig=lab.units[i];if(!rig)continue;
   for(const p of rig.values()){
    if(!/head|torso|pelvis|thigh|shin/.test(p.def.name))continue;
    const q=p.body.translation(),s=p.def.size,axis=rotate(v(0,1,0),p.body.rotation());
-   if(q.y>1.3||q.y<-.3)continue;
+   const floor=lab.supportHeight(q.x,q.z,q.y+.12);
+   if(q.y-floor>1.3||q.y-floor<-.3)continue;
+   if(blockingOnly&&corpseTop(p)-floor<=.58)continue;
    const r=p.def.form==='ball'?s.x/2:p.def.form==='capsule'?s.x/2+Math.hypot(axis.x,axis.z)*(s.y-s.x)/2:Math.hypot(s.x,s.z)/2+s.y/2*Math.hypot(axis.x,axis.z);
    result.push({x:q.x,z:q.z,r:r+.28,unit:i});
   }
  }return result;
 }
-export function lowObstacleAhead(lab:RagdollLab,unit:number,start:V,dir:V){
+export function lowObstacleHeightAhead(lab:RagdollLab,unit:number,start:V,dir:V){
+ let height=0;
  for(const i of lab.limpUnits){if(i===unit||lab.sinkingUnits.has(i))continue;for(const p of lab.units[i]?.values()??[]){
-  const q=p.body.translation(),s=p.def.size,axis=rotate(v(0,1,0),p.body.rotation());
-  const top=q.y+(p.def.form==='ball'?s.x/2:p.def.form==='capsule'?s.x/2+Math.abs(axis.y)*(s.y-s.x)/2:Math.abs(axis.y)*s.y/2+Math.hypot(axis.x,axis.z)*Math.hypot(s.x,s.z)/2);
+  const q=p.body.translation(),floor=lab.supportHeight(q.x,q.z,q.y+.12),top=corpseTop(p)-floor;
   if(top<.10||top>.58)continue;
   const dx=q.x-start.x,dz=q.z-start.z,along=dx*dir.x+dz*dir.z,side=Math.abs(dx*dir.z-dz*dir.x);
-  if(along>.15&&along<.82&&side<.36)return true;
- }}return false;
+  if(along>-.12&&along<.95&&side<.46)height=Math.max(height,top);
+ }}return height;
+}
+export function lowObstacleAhead(lab:RagdollLab,unit:number,start:V,dir:V){
+ return lowObstacleHeightAhead(lab,unit,start,dir)>0;
 }
 function buildStaticArenaObstacles(lab:RagdollLab):Obstacle[]{
  const result:Obstacle[]=[];
@@ -68,10 +82,10 @@ function navigationObstacles(lab:RagdollLab):Obstacle[]{
  const tick=lab.simulationTick;let cache=obstacleCaches.get(lab);
  if(!cache||cache.world!==lab.world||cache.arena!==lab.arena){
   if(profileNavigation)navigationCounters.arenaBuilds++;
-  const fixed=buildStaticArenaObstacles(lab),dynamic=[...buildPropObstacles(lab),...corpseObstacles(lab,-1)];
+  const fixed=buildStaticArenaObstacles(lab),dynamic=[...buildPropObstacles(lab),...corpseObstacles(lab,-1,true)];
   cache={world:lab.world,arena:lab.arena,tick,fixed,all:[...fixed,...dynamic]};obstacleCaches.set(lab,cache);
  }else if(tick-cache.tick>=6){
-  const dynamic=[...buildPropObstacles(lab),...corpseObstacles(lab,-1)];
+  const dynamic=[...buildPropObstacles(lab),...corpseObstacles(lab,-1,true)];
   cache.all=[...cache.fixed,...dynamic];cache.tick=tick;
  }
  return cache.all;
