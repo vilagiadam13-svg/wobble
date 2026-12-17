@@ -20,7 +20,7 @@ export function canApproachPickup(lab:RagdollLab,hand:Part,w:Weapon){
 // Check actual collider shapes at interpolated poses, including the fist
 // rail's second body. The object can leave an existing shallow floor
 // contact, but must not cross a new obstacle or finish inside any solid.
-// Only the intended receiving palm is exempt. No world mutation on reject.
+// Only the intended palm and fist housing's own mount are exempt. No world mutation on reject.
 export function assistPickup(lab:RagdollLab,w:Weapon,hand:Part,diagnose?:(reason:string)=>void){
  if(!canApproachPickup(lab,hand,w)){diagnose?.('motion');return false;}
  const from=snapshot(w.body),to={p:hand.body.translation(),q:w instanceof ThunderBat?mulQ(hand.body.rotation(),GRIP_ROTATION):hand.body.rotation()};
@@ -30,7 +30,12 @@ export function assistPickup(lab:RagdollLab,w:Weapon,hand:Part,diagnose?:(reason
  }));
  const obstacles:RAPIER.Collider[]=[];
  lab.world.forEachCollider(c=>{if(c.isEnabled()&&!c.isSensor()&&c.handle!==hand.collider.handle&&!bodies.some(b=>b.handle===c.parent()?.handle))obstacles.push(c);});
+ const receivingForearm=hand.unit<12&&w instanceof SpringFist?lab.get('right forearm',hand.unit).collider:null;
  const pathClear=(lift:number)=>{for(const shape of shapes)for(const obstacle of obstacles){
+  // The fist housing's intended mounting envelope overlaps the receiving
+  // forearm, which the factory-equipped collision mask excludes. No
+  // exemption for the moving glove or any other body/solid.
+  if(w instanceof SpringFist&&shape.c===w.housingCollider&&obstacle.handle===receivingForearm?.handle)continue;
   // Compare exact narrow-phase contacts, not guessed object bounds.
   const initial=obstacle.contactShape(shape.c.shape,shape.c.translation(),shape.c.rotation(),0);
   const oldDepth=Math.max(0,-(initial?.distance??0));
