@@ -73,7 +73,15 @@ export class BoxingMatch{
  }
  roamGoal(i:number){return this.roamPlans.get(i)?.goal??null;}
  pickupTarget(i:number):V|null{return this.pickupClaims.get(i)?.body.translation()??null;}
- pickupReach(i:number):V|null{const q=this.pickupTarget(i);if(!q)return null;const p=this.lab.get('pelvis',i).body.translation();return Math.hypot(q.x-p.x,q.z-p.z)<(this.opponent(i)===null?.92:.66)?q:null;}
+ pickupReach(i:number):V|null{
+  const q=this.pickupTarget(i);if(!q)return null;
+  const pelvis=this.lab.get('pelvis',i).body,p=pelvis.translation(),d=Math.hypot(q.x-p.x,q.z-p.z),vel=pelvis.linvel();
+  // Normal approach stays unchanged. A stationary solo fighter just
+  // outside reach can otherwise stop forever at the ordinary gait's
+  // .85m arrival threshold. Engage the reach pose only in that dead zone.
+  const stalled=this.opponent(i)===null&&d<.85&&Math.hypot(vel.x,vel.z)<.12&&Math.abs(vel.y)<.12;
+  return d<.66||stalled?q:null;
+ }
  pickupDiagnostic?: (reason:string)=>void;
  private tryPickup(i:number,w:LooseWeapon,strength:number){
   const torso=this.lab.get('torso',i),hand=this.lab.get('right hand',i),q=w.body.translation();
@@ -120,7 +128,7 @@ export class BoxingMatch{
   const y=this.lab.groundHeight(p.x,p.z);
   return this.lab.arena==='timber'&&this.lab.staticColliders.length&&p.y-y>clearance+1.05?this.lab.supportHeight(p.x,p.z,p.y-clearance):y;
  }
- goal(i:number):V|null{const pickup=this.pickupTarget(i);if(pickup){const p=this.lab.get('pelvis',i).body.translation();return Math.hypot(p.x-pickup.x,p.z-pickup.z)<(this.opponent(i)===null?.82:.48)?null:v(pickup.x,0,pickup.z);}const t=this.target(i);if(!t)return this.roamGoal(i);const p=this.lab.get('pelvis',i).body.translation(),d=Math.hypot(t.x-p.x,t.z-p.z);
+ goal(i:number):V|null{const pickup=this.pickupTarget(i);if(pickup){const p=this.lab.get('pelvis',i).body.translation();return Math.hypot(p.x-pickup.x,p.z-pickup.z)<.48?null:v(pickup.x,0,pickup.z);}const t=this.target(i);if(!t)return this.roamGoal(i);const p=this.lab.get('pelvis',i).body.translation(),d=Math.hypot(t.x-p.x,t.z-p.z);
   const ownFloor=this.navigationFloor(p,.45),targetFloor=this.navigationFloor(t,.80);
   const elevated=ownFloor-this.lab.groundHeight(p.x,p.z)>.45||targetFloor-this.lab.groundHeight(t.x,t.z)>.45;
   const targetGoal=v(t.x,elevated?targetFloor:0,t.z);
