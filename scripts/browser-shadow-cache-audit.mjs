@@ -44,15 +44,15 @@ try{
  const reset=async(arena)=>{await page.selectOption('#arena',arena);await page.locator('#reset').click();await page.waitForFunction(a=>window.__shadowAudit.lab.arena===a&&window.__shadowAudit.view.arena===a&&window.__shadowAudit.clock.paused,arena);await page.evaluate(()=>{const a=window.__shadowAudit;a.sync();a.draw();});};
  const actual=async(label,action,expect)=>{
   const result=await page.evaluate(async({label,action})=>{
-   const a=window.__shadowAudit,{view,lab,step}=a,start=a.binds;
+   const a=window.__shadowAudit,{view,lab,step}=a,start=a.binds;let movement=null;
    if(action==='camera'){view.camera.position.x+=2;view.controls.update();}
    if(action==='step'){step();a.sync();}
-   if(action==='moving-prop'){const p=lab.props[0],x=p.body.translation();p.body.setTranslation({x:x.x+.35,y:x.y+.15,z:x.z},true);a.sync();}
+   if(action==='moving-prop'){const p=lab.props[0],x=p.body.translation(),before=view.propMeshes.get(p).position.clone();p.body.setTranslation({x:x.x+.35,y:x.y+.15,z:x.z},true);lab.world.propagateModifiedBodyPositionsToColliders();step();a.sync();const mesh=view.propMeshes.get(p),body=p.body.translation();movement={distance:mesh.position.distanceTo(before),error:Math.hypot(mesh.position.x-body.x,mesh.position.y-body.y,mesh.position.z-body.z)};if(movement.distance<.1||movement.error>1e-5)throw Error('fixture must actually change rendered pose');}
    if(action==='remove-prop'){lab.removeProp(lab.props[0]);a.sync();}
    if(action==='spawn-prop'){lab.spawnProp('crate',{x:0,y:1,z:0});a.sync();}
    if(action==='release'){if(!lab.destruction.releaseLogs(lab))throw Error('release fixture');}
    a.draw(action==='release'?16.67:0);const refreshes=a.binds-start;
-   return {label,refreshes,parity:a.compare(),size:[view.renderer.domElement.width,view.renderer.domElement.height],props:lab.props.length,units:lab.dummyCount};
+   return {label,refreshes,movement,parity:a.compare(),size:[view.renderer.domElement.width,view.renderer.domElement.height],props:lab.props.length,units:lab.dummyCount};
   },{label,action});
   console.log('SHADOW_TRANSITION',JSON.stringify(result));assert.equal(result.parity.changed,0,label+' stale shadow pixel mismatch');assert.equal(result.refreshes,expect,label+' shadow target binds');return result;
  };
