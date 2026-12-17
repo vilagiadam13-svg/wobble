@@ -100,7 +100,7 @@ export class BoxingMatch{
  get living(){return this.fighters.reduce((n,f,i)=>n+(f&&this.alive(i)?1:0),0);}
  removeDefeated(held:number|null=null,enabled=true){
   const dead:{unit:number;age:number}[]=[];
-  for(let i=0;i<this.fighters.length;i++){const f=this.fighters[i];if(f&&f.hp<=0&&this.lab.units[i]?.size)dead.push({unit:i,age:f.deadAge});}
+  for(let i=0;i<this.fighters.length;i++){const f=this.fighters[i];if(f&&f.rig===this.lab.units[i]&&f.hp<=0&&this.lab.units[i]?.size)dead.push({unit:i,age:f.deadAge});}
   const removed=this.corpseCleanup.step(this.lab,dead,held,enabled,i=>this.preserveDropped(i));
   for(const i of removed){this.pickupClaims.delete(i);this.roamPlans.delete(i);}
   return removed;
@@ -479,7 +479,7 @@ export class BoxingMatch{
   this.pending=[];
  }
  private resolveCombat(controllers?:ActiveRagdollController[]){
-  if(this.continuous){for(let i=0;i<this.fighters.length;i++){const f=this.fighters[i];if(!f||!this.lab.units[i]?.size)continue;if(f.hp>0&&this.lab.get('pelvis',i).body.translation().y< -3){f.hp=0;f.action='down';this.eliminations++;this.lab.makeLimp(i);controllers?.[i]?.goLimp();this.lab.weapons.get(i)?.drop();this.lab.fists.get(i)?.drop();}if(f.hp<=0)f.deadAge+=FIXED_DT;}}
+  if(this.continuous){for(let i=0;i<this.fighters.length;i++){const f=this.fighters[i];if(!f||f.rig!==this.lab.units[i]||!this.lab.units[i]?.size)continue;if(f.hp>0&&this.lab.get('pelvis',i).body.translation().y< -3){f.hp=0;f.action='down';this.eliminations++;this.lab.makeLimp(i);controllers?.[i]?.goLimp();this.lab.weapons.get(i)?.drop();this.lab.fists.get(i)?.drop();}if(f.hp<=0)f.deadAge+=FIXED_DT;}}
   if(this.finished)return;
   const parried=this.resolveParries();
   const best=new Map<number,{victim:number;damage:number;impulse:number;speed:number;zone:string;part:Part;direction:V;contact:V|null;weapon?:ThunderBat;fist?:SpringFist}>();
