@@ -28,6 +28,8 @@ test('stomp requires real support and a nearby downed living enemy, not an ally 
   assert.ok(p);assert.ok(stompSupport(lab,p.support));assert.notEqual(p.foot,p.support);
   assert.equal(planStomp(lab,a,b,id=>id===a),null);
   assert.equal(planStomp(lab,b,a,alive),null);
+  lab.teams.set(b,'red');assert.equal(planStomp(lab,a,b,alive),null);lab.teams.set(b,'blue');
+  assert.equal(readStompContact(lab,p,p.target,5),null,'no remote damage even with supplied closing speed');
   lab.makeLimp(b);assert.equal(planStomp(lab,a,b,alive),null);assert.equal(driveStomp(lab,p,.1,1,alive),null);
  }finally{lab.dispose();}
 });
@@ -47,7 +49,6 @@ test('actual stomp moves the foot and produces only real descending solver conta
  const {lab,a,b,c,alive}=fixture();try{
   const p=planStomp(lab,a,b,alive);assert.ok(p);
   let peak=0,hits=0,commands=0,aborted=false,min=Infinity,maxGap=0,trace=[];
-  const hp=[100,100]; // no damage side effects in this helper
   for(let k=0;k<Math.ceil(STOMP_DURATION/FIXED_DT);k++){
    const age=k*FIXED_DT;c.step({idle:false});
    const command=driveStomp(lab,p,age,1,alive);
@@ -60,6 +61,6 @@ test('actual stomp moves the foot and produces only real descending solver conta
    if(k%5===0)trace.push({age,phase:command.phase,foot:p.foot.body.translation(),goal:command.point,support:stompSupport(lab,p.support),hits});
   }
   console.log('STOMP_ACTUAL',JSON.stringify({peak,hits,commands,aborted,min,maxGap,repairs:lab.integrityRepairs,trace}));
-  assert.ok(peak>.15,'real foot must lift');assert.ok(hits>0,'must produce real qualifying contact');assert.equal(lab.integrityRepairs,0);assert.deepEqual(hp,[100,100]);
+  assert.ok(peak>.15,'real foot must lift');assert.ok(hits>0,'must produce real qualifying contact');assert.equal(lab.integrityRepairs,0);
  }finally{lab.dispose();}
 });
