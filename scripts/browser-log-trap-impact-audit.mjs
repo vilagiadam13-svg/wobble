@@ -45,7 +45,11 @@ try{
      }
     });
    });
-   window.__fxAudit.contacts=contacts;return resolve(...args);
+   window.__fxAudit.contacts=contacts;
+   const logs=lab.props.filter(p=>p.def.name==='Log'),before=logs.map(p=>({p,handle:p.body.handle,vel:p.body.linvel(),spin:p.body.angvel(),position:p.body.worldCom()}));
+   const result=resolve(...args),difference=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
+   window.__fxAudit.launches=before.map(x=>({handle:x.handle,marked:lab.destruction.isImpactLog?.(x.p)??false,position:x.position,delta:difference(x.p.body.linvel(),x.vel),spin:difference(x.p.body.angvel(),x.spin)}));
+   return result;
   };
   const real=view.timberImpact.bind(view);view.timberImpact=e=>{
    let contact=null;
@@ -54,7 +58,7 @@ try{
     const closest=window.__fxAudit.contacts.slice().sort((a,b)=>distance(a)-distance(b))[0];
     if(closest)contact={...closest,error:distance(closest)};
    }
-   window.__fxAudit.events.push({tick:lab.simulationTick,kind:e.kind,point:{...e.point},strength:e.strength,velocity:{...e.velocity},contact});real(e);
+   window.__fxAudit.events.push({tick:lab.simulationTick,kind:e.kind,point:{...e.point},strength:e.strength,velocity:{...e.velocity},contact,launches:e.kind==='blast'?window.__fxAudit.launches:undefined});real(e);
   };
   const count=()=>{let bodies=0,colliders=0,joints=0;lab.world.forEachRigidBody(()=>bodies++);lab.world.forEachCollider(()=>colliders++);lab.world.impulseJoints.forEach(()=>joints++);return {bodies,colliders,joints,props:lab.props.length,units:lab.dummyCount,meshes:view.propMeshes.size};};
   window.__fxAudit.count=count;return count();
@@ -85,7 +89,21 @@ try{
    await page.evaluate(n=>{for(let i=0;i<n;i++)window.__fxAudit.advance(1/60);},n);elapsed+=n/60;
    await frame();const s=await state();report('TRAP_FX_PHASE',{mode,label,name,elapsed,...s});
    assert.equal(s.tick,before.tick);assert.equal(s.paused,true);assert.deepEqual(s.world,before.world,'cosmetics cannot create or remove physics objects');assert.ok(s.finite&&s.active<=104&&s.draws<=6&&s.shake<=.142);
-   assert.ok(s.renderer.calls-before.renderer.calls<=6,'bounded extra renderer calls at fixed scene');
+   // Paired native draws within one JS task: camera, ropes, all other
+   // objects, shadow state and physics pose are identical. Render() itself
+   // updates camera shake/rope animation, so comparing separate RAFs can
+   // misattribute unrelated frustum changes to the effect.
+   const paired=await page.evaluate(()=>{
+    const {view}=window.__audit,g=view.timberFX.blast.group,visible=g.visible;
+    try{
+     g.visible=false;view.renderer.render(view.scene,view.camera);const off=view.renderer.info.render.calls;
+     g.visible=visible;view.renderer.render(view.scene,view.camera);const on=view.renderer.info.render.calls;
+     return {off,on,delta:on-off};
+    }finally{g.visible=visible;}
+   });
+   report('TRAP_FX_PAIRED_DRAWS',{mode,label,name,expected:s.draws,...paired});
+   assert.equal(paired.delta,s.draws,'only the visible blast instance layers add draws at the exact same camera/scene state');
+   assert.ok(paired.delta<=6,'bounded extra renderer calls at fixed scene');
    if(name==='onset')assert.ok(s.layers.flash>0&&s.layers.core>0&&s.layers.smoke===0);
    if(name==='expansion')assert.ok(s.layers.core>0&&s.layers.smoke>0&&s.layers.chips>0);
    if(name==='smoke')assert.ok(s.layers.smoke>0&&s.layers.flash===0&&s.layers.core===0);
@@ -125,6 +143,12 @@ try{
   });
   report('TRAP_REAL_TRIGGER',first);assert.ok(first.blast,'integrated mode must observe a real blast, never inject one');
   assert.equal(first.blast.tick,first.tick);assert.ok(first.blast.strength>0&&first.blast.strength<=1);assert.ok(Object.values(first.blast.point).every(Number.isFinite));assert.ok(first.blast.contact&&first.blast.contact.error<.002&&first.blast.contact.impulse>=20,'real blast point must match actual solver contact');
+  if(process.env.AUDIT_TRAP_CARTOON==='1'){
+   const launches=first.blast.launches,source=launches.find(x=>x.marked),near=launches.filter(x=>!x.marked&&Math.hypot(x.position.x-first.blast.point.x,x.position.y-first.blast.point.y,x.position.z-first.blast.point.z)<6);
+   assert.ok(source&&source.delta.y>=3&&Math.hypot(source.delta.x,source.delta.y,source.delta.z)<=Math.hypot(7,8)+.002,'marked source physically recoils');
+   assert.ok(near.length>=2&&near.filter(x=>x.delta.y>2&&Math.hypot(x.delta.x,x.delta.z)>2).length>=2,'natural release launches multiple ordinary logs');
+   report('CARTOON_REAL_LOG_LAUNCH',{source,near});
+  }
   await phases('actual-log',first.blast.point);
   const after=await page.evaluate(()=>{const {lab,step}=window.__audit,fx=window.__fxAudit;for(let i=0;i<600;i++){step();fx.advance(1/60);}return {events:fx.events,logs:fx.logs.map(f=>{const p=f.p.body.translation();return {same:lab.props.includes(f.p)&&f.p.body.handle===f.handle,moved:Math.hypot(p.x-f.start.x,p.y-f.start.y,p.z-f.start.z)};})};});
   const types=Object.fromEntries(['blast','slam','roll'].map(k=>[k,after.events.filter(e=>e.kind===k).length]));report('TRAP_INTEGRATED_RESULT',{types,logs:after.logs});
