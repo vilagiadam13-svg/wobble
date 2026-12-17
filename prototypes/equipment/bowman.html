@@ -9,12 +9,12 @@ button{border:1px solid #aeb8ac;background:#fbfaf3;color:#263332;padding:8px 11p
 #stats,.note{font-size:12px;line-height:1.55}.note{margin:10px 0}
 @media(max-width:780px){.layout{grid-template-columns:1fr}#viewport{height:58vh;min-height:320px}aside{border-left:0;border-top:1px solid #b9c5bb}}
 </style></head>
-<body><header><h1>Wobble / Bowman V2 · grip refinement</h1><small>Actual modular 3D geometry · visual-first prototype</small></header>
+<body><header><h1>Wobble / Bowman V3 · elbow correction</h1><small>Actual modular 3D geometry · visual-first prototype</small></header>
 <div class="layout"><div id="viewport" aria-label="Interactive Bowman model viewer"></div><aside>
 <h2>View</h2><fieldset><button id="front">Front</button><button id="quarter">Three-quarter</button><button id="side">Side</button><button id="rear">Rear</button><button id="grip-close">Inspect grip</button></fieldset>
 <h2>Pose</h2><fieldset><button id="ready">Ready</button><button id="draw">Draw bow</button></fieldset>
-<h2>Variants</h2><fieldset><button id="team">Red team</button><button id="compare">Compare Footman</button><button id="stance">Raised anchor (alternative)</button></fieldset>
-<p id="stats" role="status"></p><p class="note">Deep sculpted hood, layered leather shoulder cowl, bound seams, fitted boots, asymmetric forearm guard, belt pouch, back quiver, wooden bow and string. Default stance preserves the original arm positions and corrects wrist rotation only. Raised anchor is an optional comparison. The draw pose is a body-local fitting study. No projectile, combat, armor damage or other gameplay behavior is implemented here.</p>
+<h2>Variants</h2><fieldset><button id="team">Red team</button><button id="compare">Compare Footman</button><button id="stance">Old pose (comparison)</button></fieldset>
+<p id="stats" role="status"></p><p class="note">Deep sculpted hood, layered leather shoulder cowl, bound seams, fitted boots, asymmetric forearm guard, belt pouch, back quiver, wooden bow and string. Default stance uses a shared anatomical elbow hinge, a near-straight bow arm and neutral wrists. Old pose is a comparison only. The draw pose is a body-local fitting study. No projectile, combat, armor damage or other gameplay behavior is implemented here.</p>
 <p class="note">Drag to orbit · scroll/pinch to zoom. Footman comparison uses the approved nominal body and armor silhouette without weapons.</p></aside></div>
 <script type="module">
 import * as THREE from 'three';
@@ -27,7 +27,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:tru
 scene.add(new THREE.HemisphereLight(0xfff8eb,0x82968e,2.1));for(const [color,intensity,position] of [[0xffefd7,3,[-3,5,4]],[0xd0e6ff,1.6,[4,3,-3]]]){const light=new THREE.DirectionalLight(color,intensity);light.position.set(...position);scene.add(light);}
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0xc9d5cb,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.018;scene.add(floor);
 const camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,80),controls=new OrbitControls(camera,renderer.domElement);controls.enablePan=false;controls.minZoom=.35;controls.maxZoom=3;
-let team='blue',pose='ready',view='quarter',stance='original',compare=false,model,knight;
+let team='blue',pose='ready',view='quarter',stance='natural',compare=false,model,knight;
 function reference(){
  const root=new THREE.Group(),mounts=new Map();for(const [name,,at] of RIG){const g=new THREE.Group();g.position.set(...at);root.add(g);mounts.set(name,g);}
  for(const p of createKnight(team).pieces.filter(p=>p.kind!=='weapon')){
@@ -43,7 +43,7 @@ function update(){
  for(const id of ['ready','draw'])document.getElementById(id).setAttribute('aria-pressed',String(id===pose));
  document.getElementById('team').setAttribute('aria-pressed',String(team==='red'));
  document.getElementById('compare').setAttribute('aria-pressed',String(compare));
- document.getElementById('stance').setAttribute('aria-pressed',String(stance==='extended'));
+ document.getElementById('stance').setAttribute('aria-pressed',String(stance==='original'));
  const s=model.stats();document.querySelector('#stats').textContent=s.meshes+' meshes · '+s.triangles.toLocaleString()+' triangles · 15 body-local mounts';
  resize(false);render();
 }
@@ -65,7 +65,7 @@ document.getElementById('grip-close').onclick=()=>{
 for(const id of ['ready','draw'])document.getElementById(id).onclick=()=>{pose=id;model.setPose(pose);update();};
 document.getElementById('team').onclick=()=>{team=team==='blue'?'red':'blue';rebuild();};
 document.getElementById('compare').onclick=()=>{compare=!compare;update();};
-document.getElementById('stance').onclick=()=>{stance=stance==='original'?'extended':'original';rebuild();setView(view);};
+document.getElementById('stance').onclick=()=>{stance=stance==='original'?'natural':'original';rebuild();setView(view);};
 controls.addEventListener('change',render);new ResizeObserver(()=>resize()).observe(host);rebuild();setView(view);
 const rigMatches=RIG.every(([name,form,at,size])=>{const p=gameParts.find(x=>x.name===name);return p&&p.form===form&&at.every((n,i)=>n===p.at[['x','y','z'][i]])&&size.every((n,i)=>n===p.size[['x','y','z'][i]]);});
 window.__bowman={stats:()=>({...model.stats(),rigMatches,compare,view}),frameBounds:()=>{scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);let max=0;for(const root of [model.root,...(compare?[knight]:[])])root.traverse(o=>{if(!o.isMesh)return;o.geometry.computeBoundingBox();const b=o.geometry.boundingBox;for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z]){const p=o.localToWorld(new THREE.Vector3(x,y,z)).project(camera);max=Math.max(max,Math.abs(p.x),Math.abs(p.y));}});return max;},renderStats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles})};
