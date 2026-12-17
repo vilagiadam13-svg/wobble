@@ -3,7 +3,7 @@ import {RagdollView} from './ragdoll-view.ts';import {MouseGrab,applySeed} from 
 import {ActiveRagdollController} from './active-ragdoll.ts';
 import {BoxingMatch} from './boxing.ts';
 import {CONFIG_KEY,encodeConfig,decodeConfig,isRenderQuality,modePreferences,mergeModePreferences,parseStoredConfig,PLAYABLE_CONFIG_IDS,type SandboxConfig} from './sandbox-config.ts';
-import {CATALOG,entry,capacity,isFighter,isProp,placementStatus,placementPosition,resolvePlacement,type CatalogKind} from './sandbox-catalog.ts';
+import {CATALOG,entry,capacity,isFighter,isProp,evaluatePlacement,placementPosition,type CatalogKind} from './sandbox-catalog.ts';
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>{const e=document.getElementById(id);if(!e)throw new Error('Missing '+id);return e as T;};const btn=(id:string)=>el<HTMLButtonElement>(id),inp=(id:string)=>el<HTMLInputElement>(id);const set=(id:string,s:string)=>{el(id).textContent=s;};
 const debugMode=new URLSearchParams(location.search).get('debug')==='1';
 document.body.classList.toggle('playable',!debugMode);
@@ -62,8 +62,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
  }
  function place(point:V,yaw:number){
   const kind=selectedKind;if(!match||!kind)return;
-  const reason=placementStatus(lab,kind,point);if(reason){set('placement-status',reason);return;}
-  const base=resolvePlacement(lab,kind,point,yaw);if(!base)return;const pos=placementPosition(kind,base,yaw);
+  const result=evaluatePlacement(lab,kind,point,yaw),base=result.point;if(!base){set('placement-status',result.reason??'Blocked at cursor');return;}const pos=placementPosition(kind,base,yaw);
   if(isFighter(kind)){
    const unit=lab.addDummyAt(pos,yaw,(seed+Math.imul(++spawnSerial,2654435761))>>>0,selectedTeam());if(unit===null)return;
    controllers[unit]=new ActiveRagdollController(lab,unit);match.addFighter(unit);if(kind==='thunder')match.equipThunder(unit);if(kind==='fist')match.equipFist(unit);lab.spreadSpawn(unit);
