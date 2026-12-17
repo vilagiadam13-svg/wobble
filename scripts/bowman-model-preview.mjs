@@ -26,14 +26,14 @@ try{
  for(const v of ['front','quarter','side']){
   await page.locator('#'+v).click();await page.locator('#grip-close').click();
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
-  const s=await stats();assert.ok(s.bowUp>.99999&&s.wristAlignment.left>.99999&&s.wristAlignment.right>.99999&&s.stance==='original');
+  const s=await stats();assert.ok(s.bowUp>.99999&&s.wristAlignment.left>.99999&&s.wristAlignment.right>.99999&&s.stance==='natural'&&s.fit.left.bendDegrees<20&&s.fit.left.hingeAlignment>.999999&&s.fit.right.hingeAlignment>.999999);
   await page.screenshot({path:'audit-results/bowman-grip-'+v+'.png'});
  }
  await page.locator('#quarter').click();await page.locator('#stance').click();
- assert.equal((await stats()).stance,'extended');await capture('alternative-draw-quarter');
+ assert.equal((await stats()).stance,'original');await capture('old-draw-quarter');
  await page.locator('#grip-close').click();await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
- assert.ok((await stats()).cheekDistance<.16);await page.screenshot({path:'audit-results/bowman-alternative-grip.png'});
- await page.locator('#stance').click();assert.equal((await stats()).stance,'original');
+ await page.screenshot({path:'audit-results/bowman-old-grip.png'});
+ await page.locator('#stance').click();assert.equal((await stats()).stance,'natural');
  await page.locator('#quarter').click();await page.locator('#team').click();assert.equal((await stats()).team,'red');await capture('red-draw');
  await page.locator('#team').click();await page.locator('#ready').click();await page.locator('#front').click();await page.locator('#compare').click();await capture('footman-comparison');
  await page.locator('#compare').click();await page.setViewportSize({width:390,height:844});await page.locator('#quarter').click();await capture('mobile');
