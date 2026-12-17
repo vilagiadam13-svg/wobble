@@ -18,9 +18,9 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 2bbbed426c8252333a1baa51e2b8bba5f66594dc
+          - c0048d3b0a0809c09a4acf0e03dbe74310d84028
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 55
     env:
       AUDIT_SHA: ${{ matrix.candidate }}
       AUDIT_URL: http://127.0.0.1:4173
@@ -50,7 +50,12 @@ jobs:
         run: |
           set -o pipefail
           npm run build 2>&1 | tee audit-results/build.log
-          grep -F "v0.9.24 · Build ${AUDIT_SHA:0:8}" dist/ragdoll.html >/dev/null
+          grep -F "v0.9.25 · Build ${AUDIT_SHA:0:8}" dist/ragdoll.html >/dev/null
+      - name: Actual autonomous punch reaction profile
+        shell: bash
+        run: |
+          set -o pipefail
+          node scripts/punch-reaction-profile.mjs 2>&1 | tee audit-results/punch-profile.log
       - name: Actual cumulative Chromium audits
         shell: bash
         run: |
