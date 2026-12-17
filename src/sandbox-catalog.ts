@@ -1,5 +1,5 @@
 import {v,rotate,add,MAX_DUMMIES,MAX_PROPS,MAX_WEAPON_SLOTS,type V,type RagdollLab,type PropKind} from './ragdoll.ts';
-import {TIMBER} from './arena-layout.ts';
+import RAPIER from '@dimforge/rapier3d-compat';
 export type CatalogKind='plain'|'thunder'|'fist'|'crate'|'barrel'|'block'|'loose-bat'|'loose-fist';
 export type CatalogEntry={kind:CatalogKind;label:string;category:'Wobblers'|'Weapons'|'Props';radius:number;height:number;offset:number;size:V;button:string};
 export const CATALOG:CatalogEntry[]=[
@@ -22,49 +22,41 @@ export function capacity(lab:RagdollLab,kind:CatalogKind){
  if(isProp(kind))return lab.props.length<MAX_PROPS;
  return [...lab.weapons.keys(),...lab.fists.keys()].filter(i=>i>=MAX_DUMMIES).length<MAX_WEAPON_SLOTS-MAX_DUMMIES;
 }
-export function placementStatus(lab:RagdollLab,kind:CatalogKind,point:V|null):string|null{
- if(!capacity(lab,kind))return 'Entity limit reached';
- if(!point||!Number.isFinite(point.x)||!Number.isFinite(point.z))return 'Move cursor over arena';
- return null;
+type Placement={point:V|null;reason:string|null};
+const solid=(c:RAPIER.Collider)=>c.isEnabled()&&!c.isSensor();
+// Pick the actual first solid surface along the cursor ray, including non-walkable
+// roofs and loose bodies. Direct collider queries also see newly spawned bodies
+// before the next fixed step; never reuse the AI walkable-only ray for spawning.
+export function cursorSurface(lab:RagdollLab,origin:V,direction:V,maxDistance:number):V|null{
+ if(![origin.x,origin.y,origin.z,direction.x,direction.y,direction.z,maxDistance].every(Number.isFinite)||maxDistance<=0)return null;
+ const n=Math.hypot(direction.x,direction.y,direction.z);if(n<1e-8)return null;
+ const d=v(direction.x/n,direction.y/n,direction.z/n),ray=new RAPIER.Ray(origin,d);
+ let nearest=maxDistance,found=false;
+ lab.world.forEachCollider(c=>{if(!solid(c))return;const t=c.castRay(ray,nearest,true);if(t>=0&&t<=nearest){nearest=t;found=true;}});
+ return found?v(origin.x+d.x*nearest,origin.y+d.y*nearest,origin.z+d.z*nearest):null;
 }
-type Footprint={x:number;z:number;rx:number;rz:number;top:number};
-function occupied(lab:RagdollLab,structures=false):Footprint[]{
- const items:Footprint[]=[];
- const box=(p:V,s:V,q:{x:number;y:number;z:number;w:number})=>{
-  const a=rotate(v(s.x/2,0,0),q),b=rotate(v(0,s.y/2,0),q),c=rotate(v(0,0,s.z/2),q);
-  items.push({x:p.x,z:p.z,rx:Math.abs(a.x)+Math.abs(b.x)+Math.abs(c.x),rz:Math.abs(a.z)+Math.abs(b.z)+Math.abs(c.z),top:p.y+Math.abs(a.y)+Math.abs(b.y)+Math.abs(c.y)});
- };
- if(structures){if(lab.arena==='timber')for(const b of TIMBER.blocks)box(b.p,b.size,b.q);return items;}
- for(const p of [...lab.parts,...lab.props])if(!lab.sinkingUnits.has(p.unit))box(p.body.translation(),p.def.size,p.body.rotation());
- for(const w of lab.weapons.values()){const p=add(w.body.translation(),rotate(v(0,.50,0),w.body.rotation()));box(p,v(.20,1.37,.20),w.body.rotation());}
- for(const w of lab.fists.values()){box(w.body.translation(),v(.36,.40,.65),w.body.rotation());box(w.glove.translation(),v(.4,.4,.4),w.glove.rotation());}
- return items;
+// The cursor is authoritative. A small vertical sole/footprint correction on
+// natural terrain is allowed, but never search sideways or choose a nearby roof.
+export function evaluatePlacement(lab:RagdollLab,kind:CatalogKind,point:V|null,yaw=0):Placement{
+ if(!capacity(lab,kind))return {point:null,reason:'Entity limit reached'};
+ if(!point||![point.x,point.y,point.z,yaw].every(Number.isFinite))return {point:null,reason:'Move cursor over arena'};
+ const e=entry(kind),q=yawRotation(yaw),ground=lab.groundHeight(point.x,point.z);
+ let y=point.y;
+ if(!isFighter(kind)&&lab.arena==='timber'&&Math.abs(point.y-ground)<.08){
+  // Only the actual object's local footprint, not unrelated structure bounds.
+  const a=rotate(v(e.size.x/2,0,0),q),b=rotate(v(0,0,e.size.z/2),q);
+  for(const i of [-1,0,1])for(const j of [-1,0,1])y=Math.max(y,lab.groundHeight(point.x+i*a.x+j*b.x,point.z+i*a.z+j*b.z));
+ }else if(point.y>ground+.08)y+=.025;
+ const base=v(point.x,y,point.z);
+ // Reject genuinely occupied volume in place rather than teleporting the new
+ // entity. A deliberately aimed-at top surface is valid when the volume above
+ // it is clear. Slightly inset envelope avoids treating supporting contact as
+ // penetration. Natural terrain is handled by the footprint/sole logic.
+ const fighter=isFighter(kind),half=v(Math.max(.02,e.size.x/2-.025),Math.max(.02,e.size.y/2-.035),Math.max(.02,e.size.z/2-.025));
+ const centre=v(base.x,base.y+(fighter?e.size.y/2+.035:e.height),base.z),shape=new RAPIER.Cuboid(half.x,half.y,half.z);
+ let blocked=false;
+ lab.world.forEachCollider(c=>{if(blocked||!solid(c)||c.handle===lab.ground?.handle||c.handle===lab.terrain?.handle)return;if(c.intersectsShape(shape,centre,q))blocked=true;});
+ return blocked?{point:null,reason:'Blocked at cursor'}:{point:base,reason:null};
 }
-// Resolve occupancy automatically without spawning interpenetrating rigid bodies.
-// Props stack vertically; fighters use the closest viable ground position.
-export function resolvePlacement(lab:RagdollLab,kind:CatalogKind,point:V,yaw=0):V|null{
- if(placementStatus(lab,kind,point))return null;
- const items=occupied(lab),structures=occupied(lab,true),e=entry(kind);
- if(!isFighter(kind)){
-  const pos=placementPosition(kind,point,yaw),a=rotate(v(e.size.x/2,0,0),yawRotation(yaw)),b=rotate(v(0,0,e.size.z/2),yawRotation(yaw));
-  const rx=Math.abs(a.x)+Math.abs(b.x),rz=Math.abs(a.z)+Math.abs(b.z);
-  let base=lab.groundHeight(point.x,point.z);if(lab.arena==='timber')for(const dx of [-rx,0,rx])for(const dz of [-rz,0,rz])base=Math.max(base,lab.groundHeight(point.x+dx,point.z+dz));for(const o of [...items,...structures])if(Math.abs(o.x-pos.x)<o.rx+rx&&Math.abs(o.z-pos.z)<o.rz+rz)base=Math.max(base,o.top+.025);
-  return v(point.x,base,point.z);
- }
- const overlaps=(o:Footprint,p:V)=>Math.abs(o.x-p.x)<o.rx+.48&&Math.abs(o.z-p.z)<o.rz+.48;
- const roof=structures.filter(o=>overlaps(o,point)).reduce((h,o)=>Math.max(h,o.top+.05),-Infinity);
- if(Number.isFinite(roof)){const base=items.filter(o=>overlaps(o,point)).reduce((h,o)=>Math.max(h,o.top+.05),roof);return v(point.x,base,point.z);}
- const clear=(p:V)=>[...items,...structures].every(o=>o.top<.12||!overlaps(o,p));
- if(clear(point))return v(point.x,lab.groundHeight(point.x,point.z),point.z);
- // Local deterministic rings keep repeated clicks in a tight crowd without
- // injecting overlapping-collider impulses or teleporting existing bodies.
- for(let ring=1;ring<=20;ring++){
-  const radius=ring*.45,n=Math.max(12,Math.ceil(radius*2*Math.PI/.40));
-  for(let k=0;k<n;k++){const a=yaw+k*2*Math.PI/n+ring*.31,p=v(point.x+Math.sin(a)*radius,0,point.z+Math.cos(a)*radius);
-   if(clear(p))return v(p.x,lab.groundHeight(p.x,p.z),p.z);
-  }
- }
- // Extremely crowded yard: let gravity settle a new fighter from above.
- let base=lab.groundHeight(point.x,point.z);for(const o of items)if(Math.abs(o.x-point.x)<o.rx+.5&&Math.abs(o.z-point.z)<o.rz+.5)base=Math.max(base,o.top+.05);
- return v(point.x,base,point.z);
-}
+export function placementStatus(lab:RagdollLab,kind:CatalogKind,point:V|null,yaw=0):string|null{return evaluatePlacement(lab,kind,point,yaw).reason;}
+export function resolvePlacement(lab:RagdollLab,kind:CatalogKind,point:V,yaw=0):V|null{return evaluatePlacement(lab,kind,point,yaw).point;}
