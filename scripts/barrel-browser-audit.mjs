@@ -11,7 +11,7 @@ try{
   assert.ok(source.includes('function controls()'));
   await route.fulfill({response,body:source.replace('function controls()','window.__audit={view,lab,step,clock,grab}; function controls()')});
  });
- await page.goto(base+'/ragdoll.html',{waitUntil:'networkidle'});
+ await page.goto(base+'/ragdoll.html?debug=1',{waitUntil:'networkidle'});
  await page.locator('#loading').waitFor({state:'hidden',timeout:30000});
  // Pin the fixture seed before the arena change resets the scene.
  await page.evaluate(()=>{document.getElementById('randomize').checked=false;document.getElementById('seed').value='42';});
