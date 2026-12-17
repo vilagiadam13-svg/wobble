@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,v,add,rotate} from '../src/ragdoll.ts';
 import {LOG_TRAP,TIMBER,logTrapPoint} from '../src/arena-layout.ts';
-import {trapBlastEligible,TRAP_BLAST_RADIUS,TRAP_BLAST_TOE} from '../src/arena-destruction.ts';
+import {impactLogEligible,TRAP_BLAST_RADIUS,IMPACT_LOG_RECHARGE} from '../src/arena-destruction.ts';
 import {BoxingMatch} from '../src/boxing.ts';
 await RAPIER.init();
 const c=Math.cos(LOG_TRAP.yaw),s=Math.sin(LOG_TRAP.yaw);
@@ -52,118 +52,116 @@ test('real released trap logs: downstream terrain contacts and physical runout t
  }finally{lab.dispose();}
 });
 
-const identity={x:0,y:0,z:0,w:1};
-const location=(along,side=0)=>logTrapPoint(v(LOG_TRAP.p.x+side,0,LOG_TRAP.p.z+along));
-const forward=(speed,y=0)=>v(s*speed,y,c*speed);
-function groundHits(lab,logs,before){
- const hits=[];
- for(const [k,p] of logs.entries())for(const surface of new Set([lab.ground,lab.terrain])){
-  if(!surface)continue;
-  lab.world.contactPair(p.collider,surface,(man,flip)=>{
-   for(let j=0;j<man.numContacts();j++){
-    const impulse=Math.max(0,man.contactImpulse(j)),local=flip?man.localContactPoint1(j):man.localContactPoint2(j);
-    if(impulse<=0||!local)continue;
-    const point=add(surface.translation(),rotate(local,surface.rotation())),velocity=before[k];
-    hits.push({p,point,velocity,impulse,eligible:trapBlastEligible(point,velocity,impulse)});
-   }
-  });
- }
- return hits;
-}
-const vecDiff=(a,b)=>v(a.x-b.x,a.y-b.y,a.z-b.z);
+
+// Director explicitly superseded the one-shot trigger and downstream
+// restriction. Preserve actual solver, identity, reset and safety tests.
+const identity={x:0,y:0,z:0,w:1},horizontal={x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2};
 const norm=p=>Math.hypot(p.x,p.y,p.z);
-const counts=lab=>{let bodies=0,colliders=0;lab.world.forEachRigidBody(()=>bodies++);lab.world.forEachCollider(()=>colliders++);return {bodies,colliders,props:lab.props.length};};
-test('trap zone rejects weak, backward, slow, off-lane and invalid contacts',()=>{
- const center=location(TRAP_BLAST_TOE+1),speed=forward(3);
- assert.ok(trapBlastEligible(center,speed,40));
- for(const [p,vel,j] of [[location(TRAP_BLAST_TOE-.5),speed,40],[location(TRAP_BLAST_TOE+4),speed,40],[location(TRAP_BLAST_TOE+1,4),speed,40],[center,forward(.5),40],[center,forward(-4),40],[center,speed,19.99],[center,v(NaN,0,0),40]])assert.equal(trapBlastEligible(p,vel,j),false);
-});
-test('a natural release activates exactly one real blast and bounded coherent nearby motion',()=>{
- const lab=new RagdollLab();try{
-  lab.reset('standing',42,true,'timber');
-  const logRefs=lab.props.filter(p=>p.def.name==='Log'),handles=logRefs.map(p=>p.body.handle);
-  const eventHistory=[];
-  for(let i=0;i<120;i++){lab.step();lab.resolveDestruction();eventHistory.push(...lab.destruction.drainEffects());}
-  assert.equal(lab.destruction.blastTriggered,false);assert.equal(eventHistory.filter(e=>e.kind==='blast').length,0);
-  assert.equal(lab.destruction.releaseLogs(lab),true);assert.equal(lab.destruction.releaseLogs(lab),false);
-  let triggered=null;
-  for(let i=1;i<=360;i++){
-   const pre=logRefs.map(p=>p.body.linvel());lab.step();
-   const candidate=groundHits(lab,logRefs,pre).filter(h=>h.eligible).sort((a,b)=>b.impulse-a.impulse)[0];
-   if(candidate&&!lab.destruction.blastTriggered&&!triggered){
-    // Arrange target fixtures after the solver contact, before production
-    // resolution. They cannot change the naturally reached trigger tick.
-    const point=candidate.point;
-    const at=(d,z=0)=>v(point.x+c*d+s*z,0,point.z-s*d+c*z);
-    const near=at(2.0),far=at(TRAP_BLAST_RADIUS+4),heldAt=at(-2.2);
-    const spawn=p=>lab.addDummyAt(v(p.x,lab.groundHeight(p.x,p.z),p.z),0,42);
-    const a=spawn(near),b=spawn(far),h=spawn(heldAt);
-    assert.ok([a,b,h].every(id=>id!==null));
-    const m=new BoxingMatch(lab,true),hp=[...m.health];
-    const nearProp=at(1.7,-.6),farProp=at(8,1);
-    const prop=lab.spawnProp('crate',v(nearProp.x,lab.groundHeight(nearProp.x,nearProp.z)+.5,nearProp.z));
-    const distantProp=lab.spawnProp('block',v(farProp.x,lab.groundHeight(farProp.x,farProp.z)+.5,farProp.z));
-    assert.ok(prop&&distantProp);
-    const held=lab.get('torso',h),before=new Map([...lab.parts,...lab.props].map(p=>[p,p.body.linvel()]));
-    const countBefore=counts(lab);
-    lab.resolveDestruction(held);
-    const events=lab.destruction.drainEffects(),blasts=events.filter(e=>e.kind==='blast');
-    eventHistory.push(...events);
-    assert.equal(blasts.length,1);const blast=blasts[0];
-    assert.deepEqual(blast.point,point);assert.deepEqual(blast.velocity,candidate.velocity);assert.equal(blast.strength,1);
-    const deltas=id=>[...lab.units[id].values()].map(p=>vecDiff(p.body.linvel(),before.get(p)));
-    const da=deltas(a),db=deltas(b),dh=deltas(h),dp=vecDiff(prop.body.linvel(),before.get(prop)),df=vecDiff(distantProp.body.linvel(),before.get(distantProp));
-    const pelvis=lab.get('pelvis',a).body.translation(),away=v(pelvis.x-point.x,0,pelvis.z-point.z);
-    assert.ok(norm(da[0])>.2&&da[0].y>.1&&da[0].x*away.x+da[0].z*away.z>0,'near rig receives radial lift');
-    assert.ok(da.every(d=>norm(d)<=Math.hypot(5.8,3.2)+.001&&norm(vecDiff(d,da[0]))<.001),'one coherent mass-apportioned budget per rig');
-    assert.ok(db.every(d=>norm(d)<.0001)&&dh.every(d=>norm(d)<.0001),'far and held rigs unaffected');
-    assert.ok(norm(dp)>.1&&norm(dp)<=Math.hypot(3.4,2.1)+.001&&norm(df)<.0001);
-    assert.ok(logRefs.every(p=>norm(vecDiff(p.body.linvel(),before.get(p)))<.0001),'blast never changes trap log momentum');
-    assert.deepEqual(m.health,hp,'no scripted HP');
-    assert.deepEqual(counts(lab),countBefore,'blast creates no rigid bodies or debris');
-    triggered={tick:i,point,impulse:candidate.impulse,velocity:candidate.velocity,nearDelta:da[0],farDelta:db[0],heldDelta:dh[0],propDelta:dp,counts:countBefore};
-    // Remove controlled fixtures so later natural motion cannot affect
-    // duplicate-event or log-identity assertions.
-    for(const id of [a,b,h])lab.removeDummy(id);
-    lab.removeProp(prop);lab.removeProp(distantProp);
-   }else{lab.resolveDestruction();eventHistory.push(...lab.destruction.drainEffects());}
+const diff=(a,b)=>v(a.x-b.x,a.y-b.y,a.z-b.z);
+const counts=l=>{let bodies=0,colliders=0;l.world.forEachRigidBody(()=>bodies++);l.world.forEachCollider(()=>colliders++);return {bodies,colliders,props:l.props.length};};
+const blasts=events=>events.filter(e=>e.kind==='blast');
+function fixture(){
+ const lab=new RagdollLab();lab.reset('standing',42,true,'timber');tick(lab,120);
+ const logs=lab.props.filter(p=>p.def.name==='Log');assert.equal(logs.length,5);
+ assert.equal(logs.filter(p=>lab.destruction.isImpactLog(p)).length,1);assert.ok(lab.destruction.isImpactLog(logs[1]));
+ assert.equal(lab.destruction.blastCount,0);assert.equal(lab.destruction.releaseLogs(lab),true);assert.equal(lab.destruction.releaseLogs(lab),false);
+ for(const p of logs)p.body.setBodyType(RAPIER.RigidBodyType.Fixed,true);
+ return {lab,logs,source:logs[1]};
+}
+function pose(lab,p,pos,velocity){
+ p.body.setBodyType(RAPIER.RigidBodyType.Dynamic,true);p.body.setTranslation(pos,true);p.body.setRotation(horizontal,true);
+ p.body.setLinvel(velocity,true);p.body.setAngvel(v(0,0,0),true);lab.world.propagateModifiedBodyPositionsToColliders();
+}
+const landing=(lab,p)=>pose(lab,p,v(9.5843,lab.groundHeight(9.5843,3.4157)+.9,3.4157),v(s*3.5,-5,c*3.5));
+function advance(lab,n,held=null){const events=[];for(let i=0;i<n;i++){lab.step();lab.resolveDestruction(held);events.push(...lab.destruction.drainEffects());}return events;}
+function impact(lab,p,targets,options={}){
+ const events=[];let hit=null;
+ for(let i=0;i<60;i++){
+  lab.step();let impulse=0;
+  for(const col of new Set(targets)){if(!col)continue;lab.world.contactPair(p.collider,col,m=>{for(let j=0;j<m.numContacts();j++)impulse=Math.max(impulse,m.contactImpulse(j));});}
+  if(!hit&&impulse>20){
+   const before=p.body.linvel();const inspect=options.beforeResolve?.();
+   lab.resolveDestruction(options.held??null);const e=lab.destruction.drainEffects();events.push(...e);
+   hit={tick:lab.simulationTick,impulse,events:blasts(e),delta:diff(p.body.linvel(),before),response:inspect?.()};
+   events.push(...advance(lab,options.tail??30,options.held??null));break;
   }
-  console.log('TRAP_BLAST_ACTUAL',JSON.stringify({seed:42,triggered,blasts:eventHistory.filter(e=>e.kind==='blast').length,slams:eventHistory.filter(e=>e.kind==='slam').length,rolls:eventHistory.filter(e=>e.kind==='roll').length}));
-  assert.ok(triggered,'natural release must produce an eligible downstream solver contact');
-  assert.equal(lab.destruction.blastTriggered,true);assert.equal(eventHistory.filter(e=>e.kind==='blast').length,1);
-  assert.ok(logRefs.every((p,i)=>lab.props.includes(p)&&p.body.handle===handles[i]&&Math.abs(p.body.mass()-250)<.01&&Object.values(p.body.translation()).every(Number.isFinite)));
-  lab.reset('standing',42,true,'timber');assert.equal(lab.destruction.blastTriggered,false);assert.equal(lab.destruction.logsReleased,false);assert.equal(lab.destruction.drainEffects().length,0);
-  assert.equal(lab.destruction.releaseLogs(lab),true);let repeated=0;
-  for(let i=0;i<480;i++){lab.step();lab.resolveDestruction();repeated+=lab.destruction.drainEffects().filter(e=>e.kind==='blast').length;}
-  assert.equal(repeated,1,'reset rearms a single trigger');
+  lab.resolveDestruction(options.held??null);events.push(...lab.destruction.drainEffects());
+ }
+ assert.ok(hit,'fixture must make actual heavy solver contact');return {hit,events};
+}
+function separate(lab,p,n=90){
+ pose(lab,p,v(0,70,-3),v(0,0,0));return advance(lab,n);
+}
+test('heavy impact classifier rejects resting, weak, invalid contacts',()=>{
+ assert.ok(impactLogEligible(100,5));
+ for(const [j,s] of [[0,20],[19.9,20],[100,0],[100,2],[NaN,5],[100,Infinity]])assert.equal(impactLogEligible(j,s),false);
+});
+test('natural release preserves all five logs and only designated identity can burst; reset clears episode state',()=>{
+ const lab=new RagdollLab();try{
+  lab.reset('standing',42,true,'timber');const logs=lab.props.filter(p=>p.def.name==='Log'),handles=logs.map(p=>p.body.handle);
+  assert.equal(blasts(advance(lab,120)).length,0,'bound stack cannot burst');
+  assert.equal(lab.destruction.releaseLogs(lab),true);const events=advance(lab,480),b=blasts(events);
+  console.log('IMPACT_LOG_NATURAL',JSON.stringify({count:b.length,points:b.map(e=>e.point),blastCount:lab.destruction.blastCount}));
+  assert.ok(b.length>=1,'real natural release must produce at least one burst');assert.equal(b.length,lab.destruction.blastCount);
+  assert.ok(b.length<=1+Math.floor(480/IMPACT_LOG_RECHARGE),'recharge bounds event count');
+  assert.ok(logs.every((p,i)=>lab.props.includes(p)&&p.body.handle===handles[i]&&Math.abs(p.body.mass()-250)<.01));
+  lab.reset('standing',42,true,'timber');assert.equal(lab.destruction.blastCount,0);assert.equal(lab.destruction.blastTriggered,false);assert.equal(lab.destruction.logsReleased,false);assert.equal(lab.destruction.drainEffects().length,0);
+  assert.equal(lab.props.filter(p=>lab.destruction.isImpactLog(p)).length,1);assert.ok(!lab.destruction.isImpactLog(logs[1]));
+  tick(lab,120);assert.equal(lab.destruction.releaseLogs(lab),true);assert.ok(blasts(advance(lab,480)).length>=1);
  }finally{lab.dispose();}
 });
-for(const mode of ['unregistered log','slow registered log','outside zone'])test('actual terrain contact does not trigger: '+mode,()=>{
- const lab=new RagdollLab();try{
-  lab.reset('standing',42,true,'timber');tick(lab,120);
-  const logs=lab.props.filter(p=>p.def.name==='Log');
-  assert.equal(lab.destruction.releaseLogs(lab),true);
-  // Controlled initial fixture: keep the other four/five real logs still,
-  // then prove the intended candidate makes a real terrain contact.
-  for(const p of logs)p.body.setBodyType(RAPIER.RigidBodyType.Fixed,true);
-  const pos=mode==='outside zone'?v(0,0,-4):location(TRAP_BLAST_TOE+1.6);
-  pos.y=lab.groundHeight(pos.x,pos.z)+.8;
-  const p=mode==='unregistered log'?lab.spawnCustomProp('Log','cylinder',v(.78,3.3,.78),250,0x98633c,pos,{x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2}):logs[0];
-  assert.ok(p);
-  p.body.setBodyType(RAPIER.RigidBodyType.Dynamic,true);
-  p.body.setTranslation(pos,true);p.body.setRotation({x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2},true);
-  p.body.setLinvel(forward(mode==='slow registered log'?0:3,-4),true);p.body.setAngvel(v(0,0,0),true);
-  lab.world.propagateModifiedBodyPositionsToColliders();
-  let hit=null;
-  for(let i=1;i<=40;i++){
-   const before=[p.body.linvel()];lab.step();
-   const contacts=groundHits(lab,[p],before).filter(h=>h.impulse>=20);
-   hit=contacts.sort((a,b)=>b.impulse-a.impulse)[0]??null;
-   lab.resolveDestruction();assert.equal(lab.destruction.drainEffects().filter(e=>e.kind==='blast').length,0);
-   if(hit)break;
-  }
-  assert.ok(hit,'negative control must produce actual solver contact');
-  console.log('TRAP_BLAST_CONTROL',JSON.stringify({mode,point:hit.point,velocity:hit.velocity,impulse:hit.impulse,eligible:hit.eligible}));
-  assert.equal(hit.eligible,mode==='unregistered log');assert.equal(lab.destruction.blastTriggered,false);
+test('same impact log bursts on separated actual terrain and prop impacts, not sustained contact or cooldown timer',()=>{
+ const {lab,logs,source}=fixture();try{
+  const handle=source.body.handle;
+  landing(lab,source);const first=impact(lab,source,[lab.ground,lab.terrain]);
+  assert.equal(first.hit.events.length,1);assert.equal(blasts(first.events).length,1);
+  assert.equal(blasts(separate(lab,source)).length,0);
+  const target=lab.spawnProp('block',v(0,45,2));assert.ok(target);pose(lab,source,v(0,45,-1),v(0,0,10));
+  const second=impact(lab,source,[target.collider]);assert.equal(second.hit.events.length,1);assert.equal(blasts(second.events).length,1);
+  assert.equal(blasts(separate(lab,source)).length,0);lab.removeProp(target);
+  landing(lab,source);const third=impact(lab,source,[lab.ground,lab.terrain]);assert.equal(third.hit.events.length,1);assert.equal(blasts(third.events).length,1);
+  assert.equal(source.body.handle,handle);assert.equal(lab.destruction.blastCount,3);
+  assert.ok([first,second,third].every(x=>norm(x.hit.delta)<.001));assert.ok(logs.every(p=>lab.props.includes(p)));
+  console.log('IMPACT_LOG_REPEAT',JSON.stringify([first,second,third].map(x=>({tick:x.hit.tick,impulse:x.hit.impulse,events:blasts(x.events).length,sourceDelta:x.hit.delta}))));
+ }finally{lab.dispose();}
+});
+for(const kind of ['ordinary','unregistered','held'])test('actual heavy contact does not burst: '+kind,()=>{
+ const {lab,logs,source}=fixture();try{
+  const p=kind==='ordinary'?logs[0]:kind==='held'?source:lab.spawnCustomProp('Log','cylinder',v(.78,3.3,.78),250,0x98633c,v(0,10,0),horizontal);assert.ok(p);
+  landing(lab,p);const result=impact(lab,p,[lab.ground,lab.terrain],{held:kind==='held'?p:null});
+  assert.equal(blasts(result.events).length,0);assert.equal(lab.destruction.blastCount,0);
+  if(kind==='held')assert.equal(blasts(advance(lab,90)).length,0,'release cannot replay old held contact');
+  console.log('IMPACT_LOG_NEGATIVE',JSON.stringify({kind,impulse:result.hit.impulse}));
+ }finally{lab.dispose();}
+});
+test('strong nearby response is coherent for equipped rigs, preserves distant and held rigs, no direct HP or new bodies',()=>{
+ const {lab,source,logs}=fixture();try{
+  landing(lab,source);
+  const options={tail:0,held:null,beforeResolve:()=>{
+   const p=source.body.translation(),spawn=(x,z)=>lab.addDummyAt(v(x,lab.groundHeight(x,z),z),0,42);
+   const batId=spawn(p.x+1.6,p.z),fistId=spawn(p.x-1.6,p.z),farId=spawn(p.x+11,p.z),heldId=spawn(p.x,p.z+2);
+   assert.ok([batId,fistId,farId,heldId].every(i=>i!==null));
+   options.held=lab.get('torso',heldId);
+   const match=new BoxingMatch(lab,true),bat=match.equipThunder(batId),fist=match.equipFist(fistId),health=[...match.health];assert.ok(bat?.joint&&fist?.joint);
+   const refs=[...lab.parts.map(p=>({unit:p.unit,body:p.body})),{unit:batId,body:bat.body},{unit:fistId,body:fist.body},{unit:fistId,body:fist.glove}];
+   const before=refs.map(x=>x.body.linvel()),initial=counts(lab),charge=bat.remaining;
+   return ()=>{
+    const by=id=>refs.flatMap((x,k)=>x.unit===id?[diff(x.body.linvel(),before[k])]:[]);
+    const a=by(batId),b=by(fistId),far=by(farId),held=by(heldId);
+    assert.ok([a,b].every(ds=>Math.hypot(ds[0].x,ds[0].z)>=3.5&&ds[0].y>=1.8&&ds.every(d=>norm(d)<=Math.hypot(12,6)+.001&&norm(diff(d,ds[0]))<.002)));
+    assert.ok(far.every(d=>norm(d)<.001)&&held.every(d=>norm(d)<.001),'distant and grabbed rigs unchanged');
+    assert.deepEqual(match.health,health);assert.deepEqual(counts(lab),initial);assert.equal(bat.remaining,charge);assert.ok(bat.joint&&fist.joint);
+    return {bat:a[0],fist:b[0],far:far[0],other:held[0],counts:initial};
+   };
+  }};
+  const result=impact(lab,source,[lab.ground,lab.terrain],options);
+  assert.equal(result.hit.events.length,1);assert.ok(norm(result.hit.delta)<.001);
+  console.log('IMPACT_LOG_ARMED',JSON.stringify(result.hit.response));
+  // Step actual armed rigs through the physical landing. No scripted HP,
+  // instant death, or direct pose writes from the blast itself.
+  const before=lab.integrityRepairs;advance(lab,180);
+  assert.ok(lab.parts.every(p=>Object.values(p.body.translation()).every(Number.isFinite)));
+  assert.equal(lab.integrityRepairs,before,'blast should not cause emergency rig separation repair');
+  assert.ok(logs.every(p=>lab.props.includes(p)));
  }finally{lab.dispose();}
 });
