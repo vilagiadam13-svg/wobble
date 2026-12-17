@@ -60,12 +60,28 @@ export class ActiveRagdollController{
   let grounded=false;
   if(this.lab.arena!=='timber'){
    this.lab.world.contactPair(p.collider,g,m=>{for(let i=0;i<m.numSolverContacts();i++)if(m.solverContactDist(i)<.035)grounded=true;});
-   return grounded;
+   if(grounded)return true;
   }
   // Ground and elevated surfaces use the same upward-normal test. An
   // underside/side contact must never receive the pelvis' downward load.
   this.lab.world.contactPairsWith(p.collider,other=>{
-   if(grounded||!other.parent()?.isFixed())return;
+   if(grounded)return;
+   const body=other.parent();if(!body)return;
+   if(!body.isFixed()){
+    // A settled, low corpse can provide real upward shoe support just
+    // like a small movable obstacle. Do not treat other living rigs,
+    // carried corpses, wall-side contacts or airborne feet as ground.
+    if(!p.def.name.endsWith('foot')||!this.lab.limpUnits.size)return;
+    const pos=p.body.translation(),floor=this.lab.supportHeight(pos.x,pos.z,pos.y+.12);
+    if(pos.y-floor>.80)return;
+    let corpse=false;
+    for(const id of this.lab.limpUnits){
+     if(id===this.unit||this.lab.sinkingUnits.has(id))continue;
+     for(const part of this.lab.units[id]?.values()??[])if(part.collider.handle===other.handle){corpse=true;break;}
+     if(corpse)break;
+    }
+    if(!corpse)return;
+   }else if(this.lab.arena!=='timber')return;
    this.lab.world.contactPair(p.collider,other,(m,flip)=>{
     const normal=m.normal();if(normal.y*(flip?-1:1)>-.48)return;
     for(let i=0;i<m.numSolverContacts();i++)if(m.solverContactDist(i)<.035)grounded=true;
@@ -306,11 +322,14 @@ export class ActiveRagdollController{
   this.hopCooldown=Math.max(0,this.hopCooldown-FIXED_DT);
   const direct=rawGoal?normalized(v(rawGoal.x-pelvis.x,0,rawGoal.z-pelvis.z)):v(0,0,1);
   const plannedRoute=options.goal&&!grabbed&&!recovering?this.navigation.steer(this.lab,pelvis,options.goal,FIXED_DT,this.unit):rawGoal;
-  const hop=!!options.goal&&(!plannedRoute||Math.hypot(plannedRoute.x-pelvis.x,plannedRoute.z-pelvis.z)<.30)&&!grabbed&&!recovering&&!this.bracing&&this.state==='balancing'&&feet.length===2&&upright>.88&&gravity>1&&this.hopCooldown===0&&lowObstacleAhead(this.lab,this.unit,pelvis,direct);
+  const lowAhead=options.goal&&!options.pickup&&!grabbed&&!recovering?lowObstacleHeightAhead(this.lab,this.unit,pelvis,direct):0;
+  const facing=rotate(v(0,0,1),this.pelvis.body.rotation());
+  const blockedLow=lowAhead>0&&plannedRoute===rawGoal&&speed<.38&&facing.x*direct.x+facing.z*direct.z>.70&&hipHeight>.88;
+  const hop=!!options.goal&&(!plannedRoute||Math.hypot(plannedRoute.x-pelvis.x,plannedRoute.z-pelvis.z)<.30||blockedLow)&&!grabbed&&!recovering&&!this.bracing&&this.state==='balancing'&&feet.length===2&&upright>.88&&gravity>1&&this.hopCooldown===0&&lowObstacleAhead(this.lab,this.unit,pelvis,direct);
   if(hop){
    // A small ground-reaction impulse, once per grounded obstacle encounter.
    // No teleporting, and no repeated airborne acceleration.
-   const velocity=add(mul(direct,.85),v(0,Math.sqrt(2*gravity*.30),0));
+   const velocity=add(mul(direct,blockedLow?1.35:.85),v(0,Math.sqrt(2*gravity*(blockedLow?.34:.30)),0));
    for(const p of this.members)p.body.applyImpulse(mul(velocity,p.body.mass()),true);
    this.hops++;this.hopCooldown=1.25;
   }
@@ -328,19 +347,17 @@ export class ActiveRagdollController{
   const rush=!!this.brawlPose&&this.brawlPose!=='stagger'&&!!options.combatTarget;
   const moving=this.walking&&(this.catchingStep||Math.abs(yawError)<(rush?1.12:.75));
   const travelHeading=this.walking&&(options.combatTarget||this.catchingStep)?Math.atan2(delta.x,delta.z):this.heading;
-  this.walkSpeed=moving?(detouring?Math.min(1.15,Math.max(.35,distance*.9)):rush?Math.min(1.95,Math.max(.55,(distance-.35)*1.48)):Math.min(1.30,Math.max(.12,(distance-.5)*1.05))):0;
+  this.walkSpeed=moving?(detouring?Math.min(1.05,Math.max(.35,distance*.9)):rush?Math.min(1.90,Math.max(.55,(distance-.35)*1.48)):Math.min(1.15,Math.max(.12,(distance-.5)*.95))):0;
   this.walkWeight+=( (this.walking?1:0)-this.walkWeight)*.08;
   if(this.walking){
    const old=this.swingIndex;
-   // Pause the gait clock when the required stance foot loses contact.
-   // Re-entering a swing halfway through its phase used to rebuild a
-   // landing target every time a contact flickered, producing shoe jitter.
-   const rate=terrain?(rush?1.10:.96):(rush?1.32+.25*Math.min(1,this.walkSpeed/1.90):.90+.24*Math.min(1,this.walkSpeed/1.15));
-   const next=this.gait+FIXED_DT*rate,np=next%1,nl=(np*2)%1;
-   const candidate=nl>.08&&nl<.91?(np<.5?0:1):-1;
-   if(feet.length&&(candidate<0||feet.includes(this.feet[1-candidate])))this.gait=next;
+   // On terrain, make slightly longer support phases; do not advance a new swing when both shoes are airborne.
+   this.gait+=(terrain&&!feet.length?0:FIXED_DT)*(terrain?(rush?1.04:.88):(rush?1.32+.25*Math.min(1,this.walkSpeed/1.90):.90+.24*Math.min(1,this.walkSpeed/1.15)));
    const phase=this.gait%1,local=(phase*2)%1;
    this.swingIndex=local>.08&&local<.91?(phase<.5?0:1):-1;
+   // Only lift a new swing leg if the other foot has a real floor contact.
+   // If support is lost, discard the stale landing target immediately.
+   if(this.swingIndex>=0&&!feet.includes(this.feet[1-this.swingIndex]))this.swingIndex=-1;
    if(this.swingIndex>=0){
     const foot=this.feet[this.swingIndex],stance=this.feet[1-this.swingIndex];
     if(old!==this.swingIndex||!this.swingStart||!this.swingEnd){
@@ -411,8 +428,8 @@ export class ActiveRagdollController{
    for(const p of [this.pelvis,this.torso])p.body.applyTorqueImpulse(v(0,clamp(yawError*(rush?100:65)-p.body.angvel().y*(rush?17:13),rush?-85:-55,rush?85:55)*strength*FIXED_DT,0),true);
    if(this.swingIndex>=0&&this.stepFoot&&feet.includes(this.feet[1-this.swingIndex])){
     const foot=this.feet[this.swingIndex],err=sub(this.stepFoot,foot.body.translation()),vel=foot.body.linvel();
-    const cap=(terrain?420:rush?430:300)*strength;
-    const force=bound(v(err.x*(terrain?560:rush?475:350)-vel.x*(terrain?33:rush?27:24),err.y*(terrain?1050:rush?1050:850)-vel.y*(terrain?42:30),err.z*(terrain?560:rush?475:350)-vel.z*(terrain?33:rush?27:24)),cap);
+    const cap=(terrain?490:rush?430:300)*strength;
+    const force=bound(v(err.x*(terrain?560:rush?475:350)-vel.x*(terrain?33:rush?27:24),err.y*(terrain?1300:rush?1050:850)-vel.y*(terrain?38:30),err.z*(terrain?560:rush?475:350)-vel.z*(terrain?33:rush?27:24)),cap);
     this.support(foot,[this.pelvis],force,cap);
    }
   }
