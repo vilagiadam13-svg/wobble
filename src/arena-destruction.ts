@@ -17,7 +17,7 @@ export function timberSlamStrength(impulse:number,closing:number){
 export const TRAP_BLAST_RADIUS=6.5;
 export const IMPACT_LOG_RECHARGE=36;
 export const IMPACT_LOG_QUIET=6;
-const BLAST_LANDING_SOLVER_TICKS=120,BLAST_LANDING_ITERATIONS=12;
+const BLAST_LANDING_SOLVER_TICKS=120,BLAST_LANDING_ITERATIONS=24;
 export function impactLogEligible(impulse:number,closing:number){
  return Number.isFinite(impulse)&&Number.isFinite(closing)&&impulse>=20&&closing>=2.2&&impactWork(impulse,closing)>=45;
 }
@@ -104,6 +104,7 @@ export class ArenaDestruction{
    const dv=add(mul(dir,radial),v(0,lift,0)),impulse=mul(dv,body.mass());
    const w=body.angvel(),spin=Math.hypot(w.x,w.y,w.z);
    const lever=rotate(v(0,(i%2===0?1:-1)*.34*Math.max(0,1-spin/9),0),body.rotation());
+   if(Math.hypot(dv.x,dv.y,dv.z)>3)this.boostLandingSolver(body);
    body.applyImpulseAtPoint(impulse,add(com,lever),true);
   }
  }
@@ -122,7 +123,13 @@ export class ArenaDestruction{
   // by a different per-limb radial force. No scripted HP or KO.
   for(let i=0;i<lab.units.length;i++){
    const rig=lab.units[i],pelvis=rig?.get('pelvis');if(!pelvis||lab.sinkingUnits.has(i)||held?.unit===i)continue;
-   const dv=delta(pelvis.body.translation(),12,6);if(!dv)continue;
+   const requested=delta(pelvis.body.translation(),12,6);if(!requested)continue;
+   // Repeated bursts must not indefinitely add speed to an airborne rig.
+   // Use the pelvis velocity to limit the shared outward/lift increment,
+   // then distribute the same delta to every connected body as before.
+   const vel=pelvis.body.linvel(),h=Math.hypot(requested.x,requested.z),dir=h>1e-5?v(requested.x/h,0,requested.z/h):v(0,0,0);
+   const radial=Math.max(0,Math.min(h,14-dot(vel,dir))),lift=Math.max(0,Math.min(requested.y,8-vel.y));
+   const dv=add(mul(dir,radial),v(0,lift,0));
    if(Math.hypot(dv.x,dv.y,dv.z)>3)this.boostLandingSolver(pelvis.body);
    for(const p of rig.values())if(p.body.isDynamic())p.body.applyImpulse(mul(dv,p.body.mass()),true);
    // Attached equipment shares the rig's velocity increment, avoiding a
