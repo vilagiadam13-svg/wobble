@@ -11,8 +11,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - candidate: 32bb51ae9cade8d34f8658953c08daf956e1faf7
+          - candidate: 7edae85d9429fe386fc3b45b55d28e949ab6e163
             scope: cursor
+          - candidate: 04ffc6b0e4228f1b9e720adb3a506d1fdab5a3b4
+            scope: stair
     runs-on: ubuntu-latest
     timeout-minutes: 18
     env:
@@ -32,10 +34,10 @@ jobs:
       - name: Exact targeted regression
         run: |
           if [ "${{ matrix.scope }}" = cursor ]; then
-            node --experimental-strip-types --test tests/sandbox-editor.test.mjs tests/natural-terrain.test.mjs tests/timber-terrain.test.mjs tests/timber-foundation.test.mjs
+            node --experimental-strip-types --test tests/sandbox-editor.test.mjs tests/natural-terrain.test.mjs tests/timber-terrain.test.mjs tests/timber-foundation.test.mjs tests/timber-fort.test.mjs
             npx tsc --noEmit
           else
-            node --experimental-strip-types --test tests/stair-bundle-clearance.test.mjs tests/gallery-locomotion.test.mjs tests/gallery-navigation.test.mjs tests/terrain-foot-contact.test.mjs
+            npm run build
           fi
       - name: Real cursor browser
         if: ${{ matrix.scope == 'cursor' && !cancelled() }}
