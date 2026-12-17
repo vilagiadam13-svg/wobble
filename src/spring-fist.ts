@@ -35,7 +35,7 @@ export class SpringFist{
   if(this.joint||this.age>0||this.extension>.12)return false;const hand=this.lab.get('right hand',owner);
   if(len(sub(hand.body.translation(),this.body.translation()))>.22)return false;
   this.lab.enableWeaponWrist(owner);this.owner=owner;this.hand=hand;
-  const groups=(0x4000<<16)|0xffff;for(const c of [this.collider,this.housingCollider]){c.setCollisionGroups(groups);this.lab.unregisterWeaponCollider(c);this.lab.registerWeaponCollider(c,owner);}
+  const groups=owner<12?(rigCollisionBit(owner)<<16)|(0xffff^rigCollisionBit(owner)):(0x4000<<16)|0xffff;for(const c of [this.collider,this.housingCollider]){c.setCollisionGroups(groups);this.lab.unregisterWeaponCollider(c);this.lab.registerWeaponCollider(c,owner);}
   const id={x:0,y:0,z:0,w:1};this.joint=this.lab.world.createImpulseJoint(RAPIER.JointData.fixed(v(0,0,0),id,v(0,0,0),id),hand.body,this.body,true);
   this.joint.setContactsEnabled(false);return true;
  }
