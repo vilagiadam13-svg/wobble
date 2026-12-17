@@ -65,6 +65,7 @@ export const rigCollisionBit=(unit:number)=>unit<12?1<<unit:0x2000;
 export type PropKind='crate'|'barrel'|'block';
 export class RagdollLab{
  teams=new Map<number,Team>();private rigOwners=new Map<number,number>();private weaponOwners=new Map<number,number>();
+ private ownerEvents:RAPIER.EventQueue|null=null;
  private hooks:RAPIER.PhysicsHooks={filterContactPair:(a,b)=>{const wa=this.weaponOwners.get(a),wb=this.weaponOwners.get(b);return (wa!==undefined&&(wa===this.rigOwners.get(b)||wa===wb)||wb!==undefined&&wb===this.rigOwners.get(a))?null:RAPIER.SolverFlags.COMPUTE_IMPULSE;},filterIntersectionPair:()=>true};
  registerWeaponCollider(c:RAPIER.Collider,owner:number){if(owner<0||owner>=MAX_DUMMIES)return;this.weaponOwners.set(c.handle,owner);c.setActiveHooks(RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS);}
  unregisterWeaponCollider(c:RAPIER.Collider){this.weaponOwners.delete(c.handle);c.setActiveHooks(RAPIER.ActiveHooks.NONE);}
@@ -74,7 +75,7 @@ export class RagdollLab{
  constructor(){this.world=this.makeWorld();}
  private makeWorld(){const w=new RAPIER.World(v(0,-this.gravity,0));w.timestep=FIXED_DT;w.numSolverIterations=this.iterations;return w;}
  get dummyCount(){return this.units.filter(m=>m.size>0).length;}
- reset(mode:DropPose='upright',variationSeed?:number,empty=false,arena:ArenaId='grid'){this.world.free();this.world=this.makeWorld();this.arena=arena;this.staticColliders=[];this.destruction.reset();this.propSerial=0;this.sceneSeed=variationSeed??0;this.limpUnits.clear();this.sinkingUnits.clear();this.teams.clear();this.rigOwners.clear();this.weaponOwners.clear();this.props=[];this.weapons.clear();this.fists.clear();this.footmanWeapons.clear();this.faces.clear();this.parts=[];this.joints=[];this.necks=[];this.units=[];this.currentGap=0;this.peakGap=0;this.simulationTick=0;this.integrityRepairs=0;this.terrain=null;const timber=arena==='timber',half=arenaHalf(arena);
+ reset(mode:DropPose='upright',variationSeed?:number,empty=false,arena:ArenaId='grid'){this.ownerEvents?.free();this.ownerEvents=null;this.world.free();this.world=this.makeWorld();this.arena=arena;this.staticColliders=[];this.destruction.reset();this.propSerial=0;this.sceneSeed=variationSeed??0;this.limpUnits.clear();this.sinkingUnits.clear();this.teams.clear();this.rigOwners.clear();this.weaponOwners.clear();this.props=[];this.weapons.clear();this.fists.clear();this.footmanWeapons.clear();this.faces.clear();this.parts=[];this.joints=[];this.necks=[];this.units=[];this.currentGap=0;this.peakGap=0;this.simulationTick=0;this.integrityRepairs=0;this.terrain=null;const timber=arena==='timber',half=arenaHalf(arena);
  const g=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,timber?0:-.5,0));
  const yard=timber?collisionTerrainMeshData():null;
  this.ground=this.world.createCollider((yard?RAPIER.ColliderDesc.trimesh(yard.vertices,yard.indices,RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES):RAPIER.ColliderDesc.cuboid(half,.5,half)).setFriction(.85),g);
@@ -279,12 +280,17 @@ export class RagdollLab{
    this.integrityRepairs++;
   }
  }
- step(){for(const w of this.footmanWeapons.values())w.capture();for(const w of this.fists.values()){w.previous=w.current;w.glovePrevious=w.gloveCurrent;w.drive();}for(const w of this.weapons.values())w.previous=w.current;for(const p of [...this.parts,...this.props])p.previous=p.current;for(const n of this.necks)if(!this.limpUnits.has(n.a.unit))neckElasticity(n.b,n.a);this.capRigVelocity();this.destruction.capture(this);footmanArmor(this).capture();this.world.step(undefined,this.hooks);this.capRigVelocity();this.repairSeparatedRigs();for(const w of this.footmanWeapons.values())w.sync();for(const w of this.fists.values()){w.current=snapshot(w.body);w.gloveCurrent=snapshot(w.glove);w.tick();}for(const w of this.weapons.values()){w.current=snapshot(w.body);w.tick();}for(const p of [...this.parts,...this.props])p.current=snapshot(p.body);this.updateFaces();this.measure();this.simulationTick++;footmanArmor(this).resolve();}
+ step(){for(const w of this.footmanWeapons.values())w.capture();for(const w of this.fists.values()){w.previous=w.current;w.glovePrevious=w.gloveCurrent;w.drive();}for(const w of this.weapons.values())w.previous=w.current;for(const p of [...this.parts,...this.props])p.previous=p.current;for(const n of this.necks)if(!this.limpUnits.has(n.a.unit))neckElasticity(n.b,n.a);this.capRigVelocity();this.destruction.capture(this);footmanArmor(this).capture();
+  // Rapier's JS pipeline only forwards custom hooks through stepWithEvents.
+  // Allocate a queue lazily for equipment scenes; bare scenes retain the
+  // exact original path and deterministic solver order.
+  const equipped=this.footmanWeapons.size>0||this.units.some((_,i)=>footmanArmor(this).has(i));
+  if(equipped){this.ownerEvents??=new RAPIER.EventQueue(true);this.world.step(this.ownerEvents,this.hooks);}else this.world.step(undefined,this.hooks);this.capRigVelocity();this.repairSeparatedRigs();for(const w of this.footmanWeapons.values())w.sync();for(const w of this.fists.values()){w.current=snapshot(w.body);w.gloveCurrent=snapshot(w.glove);w.tick();}for(const w of this.weapons.values()){w.current=snapshot(w.body);w.tick();}for(const p of [...this.parts,...this.props])p.current=snapshot(p.body);this.updateFaces();this.measure();this.simulationTick++;footmanArmor(this).resolve();}
  collapse(){footmanArmor(this).collapse();for(const w of this.footmanWeapons.values()){w.sync();w.capture();}for(const w of this.fists.values()){w.previous=w.current;w.glovePrevious=w.gloveCurrent;}for(const p of [...this.parts,...this.props])p.previous=p.current;for(const w of this.weapons.values())w.previous=w.current;}
  endpoints(j:Connection):[V,V]{return [add(j.a.current.p,rotate(j.la,j.a.current.q)),add(j.b.current.p,rotate(j.lb,j.b.current.q))];}
  measure(){this.currentGap=0;for(const j of this.joints){const [a,b]=this.endpoints(j);this.currentGap=Math.max(this.currentGap,Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z));}this.peakGap=Math.max(this.peakGap,this.currentGap);}
  nudge(name:string){const p=this.get(name),c=p.body.translation();p.body.applyImpulseAtPoint(v(0,0,-p.body.mass()*3),v(c.x,c.y+.08,c.z),true);}
  setGravity(g:number){this.gravity=g;this.world.gravity=v(0,-g,0);for(const p of this.parts)p.body.wakeUp();for(const w of this.weapons.values())w.body.wakeUp();for(const w of this.footmanWeapons.values()){w.sword.body.wakeUp();w.shield.body.wakeUp();}}
  setIterations(n:number){this.iterations=n;this.world.numSolverIterations=n;for(const p of this.parts)p.body.wakeUp();}
- dispose(){this.world.free();this.terrain=null;this.staticColliders=[];this.destruction.reset();this.teams.clear();this.rigOwners.clear();this.weaponOwners.clear();this.props=[];this.weapons.clear();this.fists.clear();this.footmanWeapons.clear();this.faces.clear();this.parts=[];this.joints=[];this.units=[];this.necks=[];}
+ dispose(){this.ownerEvents?.free();this.ownerEvents=null;this.world.free();this.terrain=null;this.staticColliders=[];this.destruction.reset();this.teams.clear();this.rigOwners.clear();this.weaponOwners.clear();this.props=[];this.weapons.clear();this.fists.clear();this.footmanWeapons.clear();this.faces.clear();this.parts=[];this.joints=[];this.units=[];this.necks=[];}
 }
