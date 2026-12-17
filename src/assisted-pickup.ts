@@ -31,7 +31,7 @@ export function assistPickup(lab:RagdollLab,w:Weapon,hand:Part,diagnose?:(reason
  const obstacles:RAPIER.Collider[]=[];
  lab.world.forEachCollider(c=>{if(c.isEnabled()&&!c.isSensor()&&c.handle!==hand.collider.handle&&!bodies.some(b=>b.handle===c.parent()?.handle))obstacles.push(c);});
  const receivingForearm=hand.unit<12&&w instanceof SpringFist?lab.get('right forearm',hand.unit).collider:null;
- const pathClear=(lift:number,steps=8,delayed=false)=>{for(const shape of shapes)for(const obstacle of obstacles){
+ const pathClear=(lift:number,steps=8,delayed=false,staged=false)=>{for(const shape of shapes)for(const obstacle of obstacles){
   // The fist housing's intended mounting envelope overlaps the receiving
   // forearm, which the factory-equipped collision mask excludes. No
   // exemption for the moving glove or any other body/solid.
@@ -40,7 +40,12 @@ export function assistPickup(lab:RagdollLab,w:Weapon,hand:Part,diagnose?:(reason
   const initial=obstacle.contactShape(shape.c.shape,shape.c.translation(),shape.c.rotation(),0);
   const oldDepth=Math.max(0,-(initial?.distance??0));
   for(let i=1;i<=steps;i++){
-   const t=i/steps,u=delayed?Math.max(0,Math.min(1,(t-.15)/.70)):t,q=blendQ(from.q,to.q,u),p=add(add(add(mul(from.p,1-t),mul(to.p,t)),v(0,lift*Math.sin(Math.PI*t),0)),rotate(shape.local,q)),r=mulQ(q,shape.rotation);
+   const t=i/steps;
+   // Fully clear the resting contact before translating or rotating the long barrel.
+   const travel=staged?Math.max(0,Math.min(1,(t-.25)/.50)):t;
+   const u=staged?travel:delayed?Math.max(0,Math.min(1,(t-.15)/.70)):t;
+   const height=staged?lift*Math.min(1,t*4,(1-t)*4):lift*Math.sin(Math.PI*t);
+   const q=blendQ(from.q,to.q,u),p=add(add(add(mul(from.p,1-travel),mul(to.p,travel)),v(0,height,0)),rotate(shape.local,q)),r=mulQ(q,shape.rotation);
    const hit=obstacle.contactShape(shape.c.shape,p,r,0);
    if(hit&&hit.distance< -(i===steps?.012:Math.max(.018,oldDepth+.006))){
     const owner=lab.parts.find(p=>p.collider.handle===obstacle.handle);
@@ -55,7 +60,7 @@ export function assistPickup(lab:RagdollLab,w:Weapon,hand:Part,diagnose?:(reason
  // Long bats on uneven ground can need to clear the terrain before
  // turning their barrel. Try a short lift-first arc with denser checks;
  // final hand position and all solid-contact requirements are unchanged.
- if(!pathClear(0)&&!pathClear(.14)&&!(w instanceof ThunderBat&&lab.arena==='timber'&&pathClear(.34,24,true)))return false;
+ if(!pathClear(0)&&!pathClear(.14)&&!(w instanceof ThunderBat&&lab.arena==='timber'&&(pathClear(.34,24,true)||pathClear(.34,32,false,true))))return false;
  const omega=hand.body.angvel(),linear=hand.body.linvel(),handCom=hand.body.worldCom();
  for(const body of bodies){
   const old=snapshot(body),local=rotate(sub(old.p,from.p),inv(from.q)),q=mulQ(to.q,mulQ(inv(from.q),old.q)),p=add(to.p,rotate(local,to.q));
