@@ -12,17 +12,18 @@ button[aria-pressed=true]{background:#354a45;color:white}label{display:flex;gap:
 #stats{font-size:12px;color:#51645b;line-height:1.55}.note{font-size:12px;padding:10px 22px;margin:0}
 @media(max-width:780px){.layout{grid-template-columns:1fr}#viewport{height:62vh;min-height:360px}aside{border-left:0;border-top:1px solid #b9c5bb}}
 </style></head>
-<body><header><h1>Wobble / Footman V2</h1><small>Actual modular 3D geometry · visual prototype</small></header>
+<body><header><h1>Wobble / Footman V3</h1><small>Actual modular 3D geometry · isolated impact demo</small></header>
 <div class="layout"><div id="viewport" aria-label="Interactive knight model viewer"></div><aside>
 <h2>View</h2><fieldset><button id="front" aria-pressed="false">Front</button><button id="side" aria-pressed="false">Side</button><button id="rear" aria-pressed="false">Rear</button><button id="quarter" aria-pressed="true">Three-quarter</button></fieldset>
 <h2>Fit & armor</h2><fieldset><button id="bare" aria-pressed="false">Bare rig</button><button id="explode" aria-pressed="false">Exploded</button><button id="pose" aria-pressed="false">Bend arms</button><button id="team" aria-pressed="false">Red team</button><button id="weapons" aria-pressed="true">Sword + shield</button></fieldset>
-<h2>Separate armor pieces</h2><div id="chunks"></div><p id="stats"></p><p class="note">Select pieces to remove them or explode the assembly. This is a visual attachment/fit demonstration, not yet a physics or armor-damage simulation.</p></aside></div>
+<h2>Impact workshop</h2><label for="hit-target">Strike plate</label><select id="hit-target" style="max-width:100%;padding:7px;margin-bottom:8px"></select><fieldset><button id="hit-light" disabled>Light hit</button><button id="hit-heavy" disabled>Heavy hit</button><button id="repair" disabled>Repair all</button></fieldset><p id="impact-status" role="status">Loading physics…</p><p class="note">Real solver contact, dents, sparks and released rigid bodies. Fixed test stand; conservative convex proxies, provisional break threshold. Not final gameplay damage.</p><h2>Separate armor pieces</h2><div id="chunks"></div><p id="stats"></p><p class="note">Select pieces to remove them or explode the assembly. This is a fitting prototype, not live combat.</p></aside></div>
 <p class="note">Drag to orbit · scroll/pinch to zoom. Base rig uses the game’s nominal part sizes and centers; body surface tessellation is a preview approximation. No production changes.</p>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {parts as gameParts} from '../../src/ragdoll.ts';
 import {createKnight,RIG} from './knight-geometry.mjs';
+import {KnightBreakDemo} from './knight-break-demo.mjs';
 const host=document.querySelector('#viewport'),scene=new THREE.Scene();scene.background=new THREE.Color(0xdce5de);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;host.append(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xfff8eb,0x82968e,2.1));
@@ -34,8 +35,8 @@ const camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,80);
 const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=false;controls.enablePan=false;controls.minZoom=.65;controls.maxZoom=3.0;controls.maxPolarAngle=Math.PI*.49;controls.target.set(0,1.30,0);controls.addEventListener('change',()=>renderer.render(scene,camera));
 const modelRoot=new THREE.Group();scene.add(modelRoot);
 const centers=new Map(RIG.map(([name,,at])=>[name,new THREE.Vector3(...at)]));
-const mounts=new Map(),objects=new Map(),hidden=new Set();let data,team='blue',bare=false,exploded=false,pose=false,weapons=true;
-const explodeOffsets={'bucket-shell':[0,.33,-.15],'faceplate':[0,.13,.42],breastplate:[0,.04,.48],backplate:[0,.04,-.48],'left-pauldron':[-.34,.08,0],'right-pauldron':[.34,.08,0],'left-bracer':[-.32,-.06,0],'right-bracer':[.32,-.06,0]};
+const mounts=new Map(),objects=new Map(),hidden=new Set();let data,team='blue',bare=false,exploded=false,pose=false,weapons=true,demo=null;
+const explodeOffsets={'bucket-shell':[0,.33,-.15],'faceplate':[0,.13,.42],breastplate:[0,.04,.48],backplate:[0,.04,-.48],'left-pauldron':[-.34,.08,0],'right-pauldron':[.34,.08,0],'left-bracer':[-.32,-.06,0],'right-bracer':[.32,-.06,0],'left-tasset':[-.28,-.20,.42],'right-tasset':[.28,-.20,.42]};
 const pretty=id=>id.replace(/-/g,' ');
 function buildMesh(p){
  const positions=[],colors=[];p.faces.forEach((face,i)=>{const c=new THREE.Color(p.colors[i]);for(const idx of face){positions.push(...p.vertices[idx]);colors.push(c.r,c.g,c.b);}});
@@ -44,31 +45,34 @@ function buildMesh(p){
  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:metal?.67:.86,metalness:metal?.13:0,flatShading:true}));m.name=p.id;return m;
 }
 function rebuild(){
+ if(demo)demo.reset();
  modelRoot.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});modelRoot.clear();mounts.clear();objects.clear();data=createKnight(team);
  for(const [name,,at] of RIG){const group=new THREE.Group();group.name='mount:'+name;group.position.set(...at);mounts.set(name,group);modelRoot.add(group);}
  for(const p of data.pieces){const m=buildMesh(p);objects.set(p.id,m);mounts.get(p.part).add(m);if(p.id==='footman-sword')m.rotation.z=-.46;if(p.id==='heraldic-shield')m.rotation.y=-.15;}
- const container=document.querySelector('#chunks');container.replaceChildren();
- for(const p of data.pieces.filter(p=>p.kind==='armor')){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.id='piece-'+p.id;check.checked=!hidden.has(p.id);check.onchange=()=>{check.checked?hidden.delete(p.id):hidden.add(p.id);update();};label.append(check,document.createTextNode(pretty(p.id)));container.append(label);}
+ const container=document.querySelector('#chunks');container.replaceChildren();const target=document.querySelector('#hit-target'),selected=target.value;target.replaceChildren();
+ for(const p of data.pieces.filter(p=>p.kind==='armor')){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.id='piece-'+p.id;check.checked=!hidden.has(p.id);check.onchange=()=>{if(demo)demo.reset();check.checked?hidden.delete(p.id):hidden.add(p.id);update();};label.append(check,document.createTextNode(pretty(p.id)));container.append(label);const opt=document.createElement('option');opt.value=p.id;opt.textContent=pretty(p.id);target.append(opt);}
+ target.value=[...target.options].some(o=>o.value===selected)?selected:'breastplate';
  update();
 }
 function update(){
  for(const [name,g] of mounts){g.position.copy(centers.get(name));g.quaternion.identity();}
- if(pose&&!exploded){
-  for(const s of [-1,1]){
+ if(!exploded&&!bare&&(pose||weapons)){
+  for(const s of (pose?[-1,1]:[-1])){
    const side=s<0?'left':'right',shoulder=new THREE.Vector3(s*.39,1.8,0),elbow=new THREE.Vector3(s*.39,1.35,0);
-   const upper=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),s*.32),lower=upper.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-.76));
+   const upper=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),s*(pose?.32:.22)),lower=upper.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),pose?-.76:-.72));
    const movedElbow=elbow.clone().sub(shoulder).applyQuaternion(upper).add(shoulder);
    const a=mounts.get(side+' upper arm');a.position.copy(centers.get(side+' upper arm')).sub(shoulder).applyQuaternion(upper).add(shoulder);a.quaternion.copy(upper);
    for(const name of [side+' forearm',side+' hand']){const g=mounts.get(name);g.position.copy(centers.get(name)).sub(elbow).applyQuaternion(lower).add(movedElbow);g.quaternion.copy(lower);}
   }
  }
  for(const p of data.pieces){const m=objects.get(p.id);m.position.set(...(exploded&&explodeOffsets[p.id]||[0,0,0]));
-  m.visible=p.kind==='body'||(!bare&&(p.kind==='weapon'?weapons&&!exploded:p.kind==='armor'?!hidden.has(p.id):true));
+  m.visible=p.kind==='body'||(!bare&&(p.kind==='weapon'?weapons&&!exploded:p.kind==='armor'?!hidden.has(p.id)&&!demo?.detached.has(p.id):true));
  }
  const tris=data.pieces.filter(p=>p.kind==='armor').reduce((n,p)=>n+p.faces.length,0);
- document.querySelector('#stats').textContent='8 separate armor meshes · '+tris.toLocaleString()+' armor triangles · nominal 0.50 m head / 0.18 m hands';
- modelRoot.updateMatrixWorld(true);renderer.render(scene,camera);
+ document.querySelector('#stats').textContent='10 separate armor meshes · '+tris.toLocaleString()+' armor triangles · nominal 0.50 m head / 0.18 m hands';
+ modelRoot.updateMatrixWorld(true);updateImpactUI();renderer.render(scene,camera);
 }
+function updateImpactUI(){const state=demo?.state(),last=state?.last,target=document.querySelector('#hit-target').value,can=!!demo&&!bare&&!exploded&&!state.shot&&!state.detached.includes(target)&&!hidden.has(target);for(const id of ['hit-light','hit-heavy'])document.getElementById(id).disabled=!can;document.getElementById('repair').disabled=!demo;document.getElementById('impact-status').textContent=!demo?'Loading physics…':!last?'Choose a plate, then strike.':last.id+' · '+last.status+(last.impulse>0?' · '+last.impulse.toFixed(2)+' N·s':'')+(last.damage>0?' · wear '+Math.min(100,Math.round(last.damage/7*100))+'%':'');}
 function setView(v){
  const angles={front:0,side:Math.PI/2,rear:Math.PI,quarter:.43},a=angles[v];
  camera.position.set(Math.sin(a)*5,1.30+(v==='quarter'?.45:.06),Math.cos(a)*5);controls.target.set(0,1.30,0);camera.zoom=1;camera.updateProjectionMatrix();controls.update();
@@ -76,11 +80,14 @@ function setView(v){
  renderer.render(scene,camera);
 }
 function size(){const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1),a=w/h,s=Math.max(1.48,1.12/a);renderer.setSize(w,h,false);camera.left=-s*a;camera.right=s*a;camera.top=s;camera.bottom=-s;camera.updateProjectionMatrix();renderer.render(scene,camera);}
-function toggle(id,fn){document.getElementById(id).onclick=e=>{const b=e.currentTarget,on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',String(on));fn(on);update();};}
+function toggle(id,fn){document.getElementById(id).onclick=e=>{const b=e.currentTarget,on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',String(on));if(demo)demo.reset();fn(on);update();};}
 for(const v of ['front','side','rear','quarter'])document.getElementById(v).onclick=()=>setView(v);
 toggle('bare',on=>{bare=on;});toggle('explode',on=>{exploded=on;});toggle('pose',on=>{pose=on;});toggle('weapons',on=>{weapons=on;});
 toggle('team',on=>{team=on?'red':'blue';document.querySelector('#team').textContent=on?'Blue team':'Red team';rebuild();});
 window.addEventListener('resize',size);
+document.getElementById('hit-target').onchange=updateImpactUI;
+for(const [id,speed] of [['hit-light',3.5],['hit-heavy',15]])document.getElementById(id).onclick=()=>demo?.shoot(document.getElementById('hit-target').value,speed);
+document.getElementById('repair').onclick=()=>{demo?.reset();update();};
 window.__knight={
  stats(){
   const rigMatches=RIG.length===gameParts.length&&RIG.every(([name,form,at,size])=>{const p=gameParts.find(x=>x.name===name);return p&&p.form===form&&at.every((v,i)=>Math.abs(v-[p.at.x,p.at.y,p.at.z][i])<1e-10)&&size.every((v,i)=>Math.abs(v-[p.size.x,p.size.y,p.size.z][i])<1e-10);});
@@ -88,14 +95,18 @@ window.__knight={
    for(const [i,j,k] of p.faces){const x=new THREE.Vector3(...p.vertices[i]),y=new THREE.Vector3(...p.vertices[j]),z=new THREE.Vector3(...p.vertices[k]);if(y.sub(x).cross(z.sub(x)).lengthSq()<1e-20)degenerate++;
     const t=[i,j,k].map(i=>key(p.vertices[i])).sort().join('|');if(tris.has(t))duplicate++;tris.add(t);
     for(const [a,b] of [[i,j],[j,k],[k,i]]){const e=a<b?a+'/'+b:b+'/'+a;edges.set(e,(edges.get(e)||0)+1);}
-   }return {id:p.id,part:p.part,triangles:p.faces.length,finite:p.vertices.every(v=>v.every(Number.isFinite)),degenerate,duplicate,nonManifold:[...edges.values()].filter(n=>n!==2).length,mounted:objects.get(p.id).parent===mounts.get(p.part)};
+   }const adj=Array.from({length:p.vertices.length},()=>[]);p.faces.forEach((f,i)=>f.forEach(v=>adj[v].push(i)));const visited=new Set(),volumes=[];for(let i=0;i<p.faces.length;i++){if(visited.has(i))continue;const stack=[i];visited.add(i);let vol=0;while(stack.length){const j=stack.pop(),face=p.faces[j],[x,y,z]=face.map(k=>new THREE.Vector3(...p.vertices[k]));vol+=x.dot(y.cross(z))/6;for(const k of face)for(const l of adj[k])if(!visited.has(l)){visited.add(l);stack.push(l);}}volumes.push(vol);}
+   return {id:p.id,part:p.part,triangles:p.faces.length,finite:p.vertices.every(v=>v.every(Number.isFinite)),degenerate,duplicate,nonManifold:[...edges.values()].filter(n=>n!==2).length,positiveComponents:volumes.every(v=>v>1e-10),components:volumes.length,mounted:objects.get(p.id).parent===mounts.get(p.part)};
   });
   const shell=objects.get('bucket-shell'),face=objects.get('faceplate'),headY=2.23;modelRoot.updateMatrixWorld(true);
   const hits=(o,d,meshes,far=2)=>new THREE.Raycaster(new THREE.Vector3(...o),new THREE.Vector3(...d),0,far).intersectObjects(meshes,false);
   const eyeOpen=[-.098,.098].every(x=>hits([x,headY+.045,1],[0,0,-1],[shell,face],.74).length===0&&hits([x,headY+.045,1],[0,0,-1],[objects.get('wobbler-eyes')],.8).length>0);
+  const ventsOpen=[-.139,-.044,.044,.139].every(x=>hits([x,headY-.14,1],[0,0,-1],[shell,face],.74).length===0);
   const chinCovered=hits([0,headY-.12,1],[0,0,-1],[face],.85).length>0,crownCovered=hits([0,headY+1,0],[0,-1,0],[shell],.85).length>0;
-  return {rigMatches,armor:a,armorTriangles:a.reduce((n,p)=>n+p.triangles,0),eyeOpen,chinCovered,crownCovered};
+  return {rigMatches,armor:a,armorTriangles:a.reduce((n,p)=>n+p.triangles,0),eyeOpen,ventsOpen,chinCovered,crownCovered};
  },
- state(){return {visibleArmor:data.pieces.filter(p=>p.kind==='armor'&&objects.get(p.id).visible).length,armorOffsets:data.pieces.filter(p=>p.kind==='armor').map(p=>objects.get(p.id).position.length()),pose,exploded,bare,team};},setView};
+ state(){return {visibleArmor:data.pieces.filter(p=>p.kind==='armor'&&objects.get(p.id).visible).length,armorOffsets:data.pieces.filter(p=>p.kind==='armor').map(p=>objects.get(p.id).position.length()),pose,exploded,bare,team};},setView,impact:{ready:()=>!!demo,manual(on){if(demo)demo.manual=on;},shoot:(id,speed)=>demo?.shoot(id,speed),step(n){demo?.step(n);renderer.render(scene,camera);},state:()=>demo?.state(),reset(){demo?.reset();update();}}};
 rebuild();size();setView('quarter');
+KnightBreakDemo.create(scene,id=>objects.get(id),()=>{update();}).then(d=>{demo=d;updateImpactUI();}).catch(e=>{document.getElementById('impact-status').textContent='Physics init failed: '+e.message;console.error(e);});
+function animation(now){if(demo?.advance(now))renderer.render(scene,camera);requestAnimationFrame(animation);}requestAnimationFrame(animation);
 </script></body></html>
