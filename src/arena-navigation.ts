@@ -198,7 +198,8 @@ export function routeAround(start:V,goal:V,obstacles:Obstacle[],half=12):V[]{
  return smooth;
 }
 const countSnapshotTests=(n:number)=>{navigationCounters.obstacleTests+=n;};
-const clearCached=(a:V,b:V,obstacles:Obstacle[])=>clearSnapshotSegment(a,b,obstacles,profileNavigation?countSnapshotTests:undefined);
+// Small snapshots are cheaper to scan directly; use indexing only for dense maps.
+const clearCached=(a:V,b:V,obstacles:Obstacle[])=>obstacles.length<96?clearSegment(a,b,obstacles):clearSnapshotSegment(a,b,obstacles,profileNavigation?countSnapshotTests:undefined);
 export class ArenaNavigation{
  private path:V[]=[];private goal:V|null=null;private refresh=0;private followingGallery=false;
  reset(){this.path=[];this.goal=null;this.refresh=0;this.followingGallery=false;}
