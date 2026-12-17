@@ -35,9 +35,9 @@ test('real plate contacts and breaking do not score HP through intact armor, exp
   assert.ok(exposed.flesh>0&&exposed.health<100);assert.equal(exposed.plate.length,0);
  }finally{l.dispose();}
 });
-test('equipped and armored Footmen use actual combat solver without self-wear during carry',()=>{
+for(const [seedA,seedB] of [[42,167],[167,42]])test('equipped and armored Footmen use actual combat solver without self-wear during carry: '+seedA+'/'+seedB,()=>{
  const l=new RagdollLab();try{
-  l.reset('standing',42,true,'grid');const a=l.addDummyAt(v(0,0,-2.5),0,42,'red'),b=l.addDummyAt(v(0,0,2.5),Math.PI,167,'blue'),armor=footmanArmor(l),m=new BoxingMatch(l,true);
+  l.reset('standing',42,true,'grid');const a=l.addDummyAt(v(0,0,-2.5),0,seedA,'red'),b=l.addDummyAt(v(0,0,2.5),Math.PI,seedB,'blue'),armor=footmanArmor(l),m=new BoxingMatch(l,true);
   const ws=[m.equipFootmanWeapons(a),m.equipFootmanWeapons(b)];for(const i of [a,b])assert.ok(armor.equip(i));
   const cs=[new ActiveRagdollController(l,a),new ActiveRagdollController(l,b)];let ownerImpulses=0,wear=0,strikes=0,peakGap=0,peakGrip=0,firstContact=null;const trace=[],pairs=new Map();
   for(let i=0;i<1200;i++){
@@ -59,7 +59,7 @@ test('equipped and armored Footmen use actual combat solver without self-wear du
    wear=armor.pieces(a).concat(armor.pieces(b)).reduce((n,p)=>n+p.damage,0);
    if(m.finished||firstContact!==null&&strikes>0&&wear>0&&m.hits>0)break;
   }
-  console.log('FOOTMAN_COMBINED',JSON.stringify({strikes,firstContact,wear,ownerImpulses,peakGap,peakGrip,repairs:l.integrityRepairs,health:m.health,hits:m.hits,pairs:[...pairs],trace}));
+  console.log('FOOTMAN_COMBINED',JSON.stringify({seedA,seedB,strikes,firstContact,wear,ownerImpulses,peakGap,peakGrip,repairs:l.integrityRepairs,health:m.health,hits:m.hits,pairs:[...pairs],trace}));
   assert.ok(strikes>0&&firstContact!==null&&wear>0);assert.equal(ownerImpulses,0);assert.ok(peakGrip<.12);assert.equal(l.integrityRepairs,0);
   l.removeDummy(a);assert.equal(armor.has(a),false);assert.equal(l.footmanWeapons.has(a),false);
   l.reset('standing',42,true,'grid');assert.equal(l.footmanWeapons.size,0);assert.equal(armor.pieces(b).length,0);assert.equal(armor.debris.length,0);
