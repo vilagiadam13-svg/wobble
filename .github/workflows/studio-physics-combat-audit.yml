@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 60ed1e058eaaacb729e5c0d9d136d0ef79d2049f
+          - 6e3cd831139ec1dc1666b9acf60cd5e598262700
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -40,14 +40,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install project and documented browser tooling
+      - name: Install project
         id: install
-        run: |
-          node --version
-          npm --version
-          npm install --no-package-lock --no-audit --no-fund
-          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.66.0
-          npx playwright install --with-deps chromium
+        run: npm install --no-package-lock --no-audit --no-fund
       - name: Targeted armed landing diagnostic
         shell: bash
         run: |
