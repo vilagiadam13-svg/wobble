@@ -58,3 +58,35 @@ for(const arena of ['grid','timber'])test(arena+' walking maintains finite physi
   assert.ok(l.parts.every(p=>Object.values(p.body.translation()).every(Number.isFinite)));
  }finally{l.dispose();}
 });
+
+for(const seed of [42,167])test('Timber direct rush keeps a stable landing plan through brief shoe-contact loss: '+seed,()=>{
+ const l=new RagdollLab();try{
+  l.reset('standing',seed,true,'timber');
+  const id=l.addDummyAt(v(0,l.groundHeight(0,-7),-7),0,seed,'red');assert.notEqual(id,null);
+  const c=new ActiveRagdollController(l,id);
+  for(let i=0;i<120;i++){c.step();l.step();l.resolveDestruction();l.destruction.drainEffects();}
+  const start=l.get('pelvis',id).body.translation(),goal=v(start.x,0,start.z+6);
+  let phase=null,plan=null,replans=0,falls=0,lastState=null,arrival=null,progress5=0,peakGap=0;
+  for(let i=0;i<900;i++){
+   c.step({idle:true,goal,combatTarget:v(goal.x,1.6,goal.z),brawlPose:'ready'});
+   l.step();
+   if(c.state==='fallen'&&lastState!=='fallen')falls++;
+   lastState=c.state;
+   if(c.walking){
+    const p=Math.floor(c.gait*2);
+    if(p!==phase){phase=p;plan=null;}
+    if(c.swingIndex>=0&&c.swingStart){if(plan&&plan!==c.swingStart)replans++;plan=c.swingStart;}
+   }else{phase=null;plan=null;}
+   l.resolveDestruction();l.destruction.drainEffects();
+   const pos=l.get('pelvis',id).body.translation();
+   if(i===299)progress5=pos.z-start.z;
+   if(arrival===null&&Math.hypot(pos.x-goal.x,pos.z-goal.z)<1)arrival=(i+1)/60;
+   peakGap=Math.max(peakGap,l.currentGap);
+  }
+  console.log('DIRECT_RUSH_REGRESSION',JSON.stringify({seed,replans,falls,arrival,progress5,peakGap,repairs:l.integrityRepairs}));
+  assert.ok(arrival!==null&&arrival<7.5,'reach the six-metre target promptly');
+  assert.ok(replans<=20,'do not repeatedly discard the same landing plan');
+  assert.equal(falls,0,'unobstructed direct rush must not fall');
+  assert.equal(l.integrityRepairs,0);
+ }finally{l.dispose();}
+});
