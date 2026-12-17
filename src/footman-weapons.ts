@@ -27,7 +27,7 @@ export class FootmanItem{
  constructor(lab:RagdollLab,owner:number,kind:FootmanItemKind){
   this.lab=lab;this.owner=owner;this.kind=kind;this.hand=lab.get(kind==='sword'?'right hand':'left hand',owner);
   const bind=kind==='sword'?FOOTMAN_SWORD_BIND:FOOTMAN_SHIELD_BIND,p=this.hand.body.translation(),q=mulQ(this.hand.body.rotation(),bind);
-  this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setGravityScale(1).setLinearDamping(.18).setAngularDamping(.8).setCcdEnabled(true).setAdditionalSolverIterations(4));
+  this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setGravityScale(1).setLinearDamping(.18).setAngularDamping(.8).setCcdEnabled(true).setAdditionalSolverIterations(12));
   const groups=(0x4000<<16)|0xffff;
   const create=(desc:RAPIER.ColliderDesc,mass:number)=>lab.world.createCollider(desc.setMass(mass).setFriction(.55).setRestitution(.08).setCollisionGroups(groups),this.body);
   if(kind==='sword'){
@@ -73,7 +73,7 @@ export class FootmanItem{
   // Retain original owner exclusion while the grip overlaps the hand.
   // Other units and ground stay solid, with original release velocity.
   for(const c of this.colliders)c.setCollisionGroups((0x4000<<16)|(this.owner<12?0xffff^rigCollisionBit(this.owner):0xffff));
-  this.body.wakeUp();
+  this.body.setAdditionalSolverIterations(4);this.body.wakeUp();
  }
  dispose(){
   if(this.disposed)return;this.drop();this.disposed=true;
