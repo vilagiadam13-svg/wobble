@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - ae0aacd0948eaa8f332959601e9f0e7f2272764e
+          - fc6461a36b62378a3a1bec3edacdaa9b11975252
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -46,11 +46,11 @@ jobs:
           node --version
           npm --version
           npm install --no-package-lock --no-audit --no-fund
-      - name: Royal Riposte focused regression
+      - name: Knight shield contact focused regression
         shell: bash
         run: |
           set -o pipefail
-          node --experimental-strip-types --test tests/royal-riposte.test.mjs 2>&1 | tee audit-results/royal-riposte.log
+          node --experimental-strip-types --test tests/knight-shield-contact.test.mjs 2>&1 | tee audit-results/knight-shield-contact.log
       - name: Exact candidate regression suite and build
         shell: bash
         run: |
