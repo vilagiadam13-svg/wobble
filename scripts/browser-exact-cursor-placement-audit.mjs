@@ -28,11 +28,12 @@ try{
  }
  async function inspect(p){
   await page.mouse.move(p.x,p.y);
-  await page.waitForTimeout(140);
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   return page.evaluate(async()=>{
    const {view,lab}=window.__audit;
    
-   // Independent direct collider ray query using Rapier's structural ray fields.\n   const ray=view.rays.ray,physicsRay={origin:ray.origin,dir:ray.direction};
+   // Independent direct collider ray query using Rapier's structural ray fields.
+   const ray=view.rays.ray,physicsRay={origin:ray.origin,dir:ray.direction};
    let t=Infinity;
    lab.world.forEachCollider(c=>{if(c.isEnabled()&&!c.isSensor()){const d=c.castRay(physicsRay,view.camera.far,true);if(d>=0)t=Math.min(t,d);}});
    const expected=Number.isFinite(t)?ray.at(t,ray.origin.clone()):null;
