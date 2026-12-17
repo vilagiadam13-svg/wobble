@@ -1,4 +1,4 @@
-name: Studio browser audit (isolated pilot)
+name: Studio browser audit (isolated candidates)
 
 on:
   push:
@@ -10,32 +10,38 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: studio-browser-audit-pilot
-  cancel-in-progress: true
-
 jobs:
   exact-head-browser:
+    # Add only Producer-approved full commit SHAs here; jobs are isolated.
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        candidate:
+          - a631d5457102ca7d0e8894736f98bfa8a3ba3b4c
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      AUDIT_SHA: a631d5457102ca7d0e8894736f98bfa8a3ba3b4c
+      AUDIT_SHA: ${{ matrix.candidate }}
       AUDIT_URL: http://127.0.0.1:4173
       CI: 'true'
     steps:
       - name: Checkout exact foundation candidate
         uses: actions/checkout@v4
         with:
-          ref: a631d5457102ca7d0e8894736f98bfa8a3ba3b4c
+          ref: ${{ matrix.candidate }}
           persist-credentials: false
       - name: Verify checkout
         run: |
-          git rev-parse HEAD
+          [[ "$AUDIT_SHA" =~ ^[0-9a-f]{40}$ ]]
+          mkdir -p audit-results
+          git rev-parse HEAD | tee audit-results/candidate.txt
           test "$(git rev-parse HEAD)" = "$AUDIT_SHA"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Install project and documented browser tooling
+        id: install
         run: |
           node --version
           npm --version
@@ -43,8 +49,12 @@ jobs:
           npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.66.0
           npx playwright install --with-deps chromium
       - name: Exact candidate regression suite and build
-        run: npm run build
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee audit-results/build.log
       - name: Existing Chromium audits
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -76,7 +86,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: studio-browser-audit-pilot
+          name: studio-browser-audit-${{ matrix.candidate }}
           path: audit-results/
           if-no-files-found: warn
           retention-days: 7
