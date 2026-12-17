@@ -20,11 +20,11 @@ export const FOOTMAN_SHIELD_BIND=mulQ(inv(fromTo(v(0,-1,0),unit(v(.84,-.15,.52))
 export type FootmanItemKind='sword'|'shield';
 export class FootmanItem{
  readonly body:RAPIER.RigidBody;readonly collider:RAPIER.Collider;readonly colliders:RAPIER.Collider[];
- readonly hand:Part;readonly kind:FootmanItemKind;readonly owner:number;
+ readonly hand:Part;readonly kind:FootmanItemKind;readonly owner:number;readonly lab:RagdollLab;
  joint:RAPIER.ImpulseJoint|null;previous:Pose;current:Pose;
  private disposed=false;
- constructor(readonly lab:RagdollLab,owner:number,kind:FootmanItemKind){
-  this.owner=owner;this.kind=kind;this.hand=lab.get(kind==='sword'?'right hand':'left hand',owner);
+ constructor(lab:RagdollLab,owner:number,kind:FootmanItemKind){
+  this.lab=lab;this.owner=owner;this.kind=kind;this.hand=lab.get(kind==='sword'?'right hand':'left hand',owner);
   const bind=kind==='sword'?FOOTMAN_SWORD_BIND:FOOTMAN_SHIELD_BIND,p=this.hand.body.translation(),q=mulQ(this.hand.body.rotation(),bind);
   this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setGravityScale(1).setLinearDamping(.18).setAngularDamping(.8).setCcdEnabled(true).setAdditionalSolverIterations(4));
   const bit=rigCollisionBit(owner),groups=(bit<<16)|(0xffff^bit);
@@ -81,10 +81,10 @@ export class FootmanItem{
  }
 }
 export class FootmanWeapons{
- readonly sword:FootmanItem;readonly shield:FootmanItem;
+ readonly sword:FootmanItem;readonly shield:FootmanItem;readonly lab:RagdollLab;readonly unit:number;
  private disposed=false;
- constructor(readonly lab:RagdollLab,readonly unit:number){
-  lab.enableFirmWrist(unit);
+ constructor(lab:RagdollLab,unit:number){
+  this.lab=lab;this.unit=unit;lab.enableFirmWrist(unit);
   this.sword=new FootmanItem(lab,unit,'sword');this.shield=new FootmanItem(lab,unit,'shield');
  }
  capture(){this.sword.capture();this.shield.capture();}
