@@ -12,7 +12,7 @@ for(const arena of ['grid','timber'])for(const kind of ['thunder','fist'])for(co
   const x=0,z=arena==='grid'?-4:-7,id=l.addDummyAt(v(x,l.groundHeight(x,z),z),0,seed),m=new BoxingMatch(l,true),c=new ActiveRagdollController(l,id);
   const px=x+.50,pz=z+1.65,w=m.spawnLoose(kind,v(px,l.groundHeight(px,pz)+1.3,pz),seed===42?0:Math.PI*.65);
   assert.ok(w&&!w.joint);const handle=w.body.handle,collider=w.collider.handle,slot=w.owner;
-  let minHand=Infinity,claims=0,reaches=0,walking=0,falls=0,prev=c.state,acquired=null;const rejected={};m.pickupDiagnostic=reason=>{rejected[reason]=(rejected[reason]??0)+1;};const trace=[];
+  let minHand=Infinity,claims=0,reaches=0,walking=0,falls=0,prev=c.state,acquired=null;const rejected={},groundSamples=[];m.pickupDiagnostic=(reason,detail)=>{rejected[reason]=(rejected[reason]??0)+1;if(detail&&reason.endsWith(':ground')&&groundSamples.length<24)groundSamples.push({reason,...detail});};const trace=[];
   for(let t=0;t<1200;t++){
    m.preparePickups();m.prepareRoam(true);if(m.pickupTarget(id))claims++;if(m.pickupReach(id))reaches++;
    c.step({enabled:m.alive(id),strength:m.power(id),idle:true,goal:m.goal(id),combatTarget:m.pickupTarget(id)??m.target(id),pickup:m.pickupReach(id),brawlPose:m.stance(id),defensiveLean:m.lean(id)});
@@ -22,7 +22,7 @@ for(const arena of ['grid','timber'])for(const kind of ['thunder','fist'])for(co
    if(w.joint){acquired=t+1;break;}
   }
   console.log('AUTONOMOUS_PICKUP',JSON.stringify({arena,kind,seed,acquired,claims,reaches,minHand,walking,falls,repairs:l.integrityRepairs,health:m.health[0],rejected}));
-  if(acquired===null)console.log('PICKUP_FAILURE_TRACE',JSON.stringify({arena,kind,seed,trace}));
+  if(acquired===null){console.log('PICKUP_FAILURE_TRACE',JSON.stringify({arena,kind,seed,trace}));console.log('PICKUP_GROUND_CONTACTS',JSON.stringify({arena,kind,seed,groundSamples}));}
   assert.ok(acquired!==null,'solo fighter must actually acquire naturally placed item');
   const map=kind==='thunder'?l.weapons:l.fists;assert.equal(map.get(id),w);assert.equal(map.has(slot),false);assert.equal(w.body.handle,handle);assert.equal(w.collider.handle,collider);assert.equal(w.owner,id);
   assert.ok(norm(sub(w.body.translation(),l.get('right hand',id).body.translation()))<.12);assert.equal(l.integrityRepairs,0);assert.equal(m.health[0],100);
