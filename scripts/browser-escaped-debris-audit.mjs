@@ -1,11 +1,14 @@
-// Diagnostic only: real gravity-on impacts, then a clearly labeled
-// synthetic stress budget fixture. No new off-map removal policy.
+// Baseline diagnostic by default. AUDIT_ESCAPED_CLEANUP=1 asserts the
+// reviewed #51 policy; AUDIT_ESCAPED_UI=1 additionally requires #58's
+// actual catalog refresh and render registry cleanup. Synthetic budget
+// setup is labeled separately from real solver impact.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:4173');
 assert.ok(base.protocol==='http:'&&['127.0.0.1','localhost'].includes(base.hostname)&&!base.username&&!base.password,'local only');
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
 const report=(tag,value)=>console.log(tag,JSON.stringify(value));
+const requireUI=process.env.AUDIT_ESCAPED_UI==='1',requireCleanup=requireUI||process.env.AUDIT_ESCAPED_CLEANUP==='1';
 const errors=[],consoleErrors=[];
 try{
  const page=await browser.newPage({viewport:{width:1280,height:800}});
@@ -13,7 +16,7 @@ try{
  await page.route('**/src/ragdoll-main.ts*',async route=>{
   const response=await route.fetch(),source=await response.text(),anchor='function controls()';
   assert.ok(source.includes(anchor));
-  await route.fulfill({response,body:source.replace(anchor,'window.__audit={view,lab,step,clock}; '+anchor)});
+  await route.fulfill({response,body:source.replace(anchor,'window.__audit={view,lab,step,clock,controls}; '+anchor)});
  });
  await page.goto(new URL('/ragdoll.html?debug=1',base).href,{waitUntil:'networkidle'});
  await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
@@ -52,6 +55,14 @@ try{
  const stillEscaped=later.debris.filter(p=>p.escaped&&escapedInitial.some(x=>x.handle===p.handle));
  const persisted=stillEscaped.length;
  assert.ok(later.debris.every(p=>Object.values(p.position).every(Number.isFinite)));
+ if(requireCleanup){
+  assert.ok(escapedInitial.length>0,'real impact must actually produce escaped originals');
+  assert.equal(persisted,0,'escaped original bodies must be reclaimed');
+  for(const p of escapedInitial)assert.ok(!later.debris.some(x=>x.handle===p.handle));
+  const reachable=afterImpact.debris.filter(p=>p.position.y> -1);
+  assert.ok(reachable.length>0&&reachable.every(p=>later.debris.some(x=>x.handle===p.handle&&x.registered)),'reachable original pieces remain registered');
+  assert.equal(later.bodies,afterImpact.bodies-escapedInitial.length);assert.equal(later.props,afterImpact.props-escapedInitial.length);assert.equal(later.meshes,later.props);assert.ok(later.colliders<afterImpact.colliders);
+ }
  // Isolate capacity accounting, using the exact same real escaped pieces.
  const capacity=await page.evaluate(async()=>{
   const {lab,step,view}=window.__audit;
@@ -76,7 +87,32 @@ try{
  report('ESCAPED_CAPACITY',capacity);
  assert.ok(capacity.debris<=24);assert.equal(capacity.meshes,capacity.props);assert.equal(capacity.full.props,64);assert.equal(capacity.full.capacity,false);
  const blockedOnlyByEscaped=capacity.remaining.filter(x=>x.budgetBlocks&&x.couldFitWithoutEscaped&&x.propCapAllows);
- report('ESCAPED_DIAGNOSIS',{initialEscaped:escapedInitial.length,persisted600Ticks:persisted,escapedCountedInCapacity:capacity.full.escapedStillRegistered,blockedOnlyByEscaped,policy:'diagnostic, no removal policy selected'});
+ report('ESCAPED_DIAGNOSIS',{initialEscaped:escapedInitial.length,persisted600Ticks:persisted,escapedCountedInCapacity:capacity.full.escapedStillRegistered,blockedOnlyByEscaped,mode:requireCleanup?'fixed policy regression':'baseline diagnostic'});
+ if(requireUI){
+  // Controlled initial state at the public capacity cap. Use actual
+  // existing fracture mesh, not a synthetic removal. Refresh controls
+  // once to establish the disabled baseline; never call controls after
+  // the actual Step click, which must take the production refresh path.
+  const before=await page.evaluate(()=>{
+   const {lab,view,controls}=window.__audit;lab.collapse();view.sync(lab,1,null);controls();
+   const p=lab.props.find(p=>p.def.name==='Barrel fragment'||p.def.name==='Wood fragment'),mesh=view.propMeshes.get(p);
+   if(!p||!mesh)throw Error('real fragment mesh missing');
+   const handle=p.body.handle,colliders=p.body.numColliders();let disposed=0;mesh.geometry.addEventListener('dispose',()=>disposed++);
+   window.__cleanupFixture={p,mesh,handle,colliders,disposed:()=>disposed};
+   p.body.setTranslation({x:30,y:-25,z:0},true);p.body.setLinvel({x:0,y:-1,z:0},true);lab.world.propagateModifiedBodyPositionsToColliders();
+   let bodies=0,cols=0;lab.world.forEachRigidBody(()=>bodies++);lab.world.forEachCollider(()=>cols++);
+   return {props:lab.props.length,meshes:view.propMeshes.size,bodies,colliders:cols,tick:lab.simulationTick,buttonDisabled:document.getElementById('spawn-crate').disabled};
+  });
+  assert.equal(before.props,64);assert.equal(before.meshes,64);assert.equal(before.buttonDisabled,true);
+  await page.locator('#step').click();
+  await page.waitForFunction(()=>{const {lab,view}=window.__audit,f=window.__cleanupFixture;return !lab.props.includes(f.p)&&!view.propMeshes.has(f.p)&&!document.getElementById('spawn-crate').disabled;});
+  const after=await page.evaluate(()=>{
+   const {lab,view}=window.__audit,f=window.__cleanupFixture;let bodies=0,cols=0;lab.world.forEachRigidBody(()=>bodies++);lab.world.forEachCollider(()=>cols++);
+   return {props:lab.props.length,meshes:view.propMeshes.size,bodies,colliders:cols,tick:lab.simulationTick,buttonDisabled:document.getElementById('spawn-crate').disabled,bodyGone:!lab.world.getRigidBody(f.handle),disposed:f.disposed(),sceneGone:f.mesh.parent===null,removedColliders:f.colliders};
+  });
+  report('ESCAPED_UI_REFRESH',{before,after});assert.equal(after.tick,before.tick+1);assert.equal(after.props,63);assert.equal(after.meshes,63);assert.equal(after.bodies,before.bodies-1);assert.equal(after.colliders,before.colliders-after.removedColliders);assert.equal(after.buttonDisabled,false);assert.equal(after.bodyGone,true);assert.equal(after.disposed,1);assert.equal(after.sceneGone,true);
+  await page.locator('#spawn-crate').click();assert.equal(await page.locator('#placement-tools').isVisible(),true,'reopened catalog actually selectable');
+ }
  await reset();assert.deepEqual(await snapshot(),baseline,'reset must free all bodies, colliders and registries');
  assert.deepEqual(errors,[]);assert.deepEqual(consoleErrors,[]);report('ESCAPED_DEBRIS_AUDIT_OK',{seed:42,persisted600Ticks:persisted,blockedOnlyByEscaped:blockedOnlyByEscaped.length,errors,consoleErrors});
 }finally{report('ESCAPED_DIAGNOSTICS',{errors,consoleErrors});await browser.close();}
