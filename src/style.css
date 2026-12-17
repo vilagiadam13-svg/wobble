@@ -8,3 +8,98 @@
 
 /* Team selector: matches the original XP controls, not the physics filter. */
 .ragdoll-lab .team-picker{padding-bottom:7px}.team-buttons{display:flex;gap:5px}.team-buttons button{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;padding:4px;min-height:33px;color:#24374a}.team-swatch{display:block;width:12px;height:12px;border:1px solid #0004;border-radius:2px;box-shadow:inset 1px 1px #fff5}.team-red .team-swatch{background:#d55444}.team-blue .team-swatch{background:#367dd5}.team-buttons strong{font-size:10px;font-weight:normal;min-width:16px;text-align:right}.team-buttons .team-red.selected{background:linear-gradient(#fff0e8,#efb8b2);border-color:#b7473e;box-shadow:inset 0 0 0 1px #fff,inset 0 0 0 2px #e28b82}.team-buttons .team-blue.selected{background:linear-gradient(#f0f7ff,#b9d5fa);border-color:#367dd5;box-shadow:inset 0 0 0 1px #fff,inset 0 0 0 2px #87b2ed}@media(max-width:850px){.ragdoll-lab .team-picker{grid-column:1/-1}}
+
+/* Player-facing editor only. The internal ?debug=1 and Physics Lab keep the
+   original XP styling and controls. No visual filter on the WebGL canvas. */
+.ragdoll-lab:not(.playable) .play-only,.ragdoll-lab.playable [data-debug-only]{display:none!important}
+.ragdoll-lab.playable{
+ --face:#171a1f;--accent:#b1d5cd;--surface:#20242a;--line:#343b42;--fg:#e4e9ec;--muted:#a1aeb7;
+ font:13px/1.35 "Segoe UI",system-ui,sans-serif;color:var(--fg);color-scheme:dark;
+ background:#111317;min-height:100dvh;
+}
+.playable .shell{margin:0;width:100%;max-width:none;min-height:100dvh;border:0;border-radius:0;box-shadow:none;background:var(--face);overflow:visible}
+.playable .topbar{height:52px;padding:0 16px;gap:12px;background:#1a1e23;border:0;border-bottom:1px solid var(--line);text-shadow:none;color:var(--fg)}
+.playable .brand{gap:10px;flex:1}
+.playable .brand h1{font-size:15px;font-weight:650;letter-spacing:-.03em}
+.playable .mark{display:grid;place-items:center;width:26px;height:26px;flex:none;border:1px solid #556862;border-radius:5px;background:#2c3936;color:#c5e0d9;font:bold 16px/1 monospace}
+.playable .version{color:var(--muted);font:10px/1.3 ui-monospace,Consolas,monospace;text-align:right}
+.playable .play-hud{display:flex;align-items:center;gap:12px;flex:none;font:11px/1.3 ui-monospace,Consolas,monospace;color:var(--muted)}
+.playable #play-status{display:flex;align-items:center;gap:5px;color:#b1d5cd}
+.playable #play-status::before{content:"";width:6px;height:6px;border-radius:50%;background:#82c3ad}
+.playable .play-framerate{min-width:55px;white-space:nowrap;text-align:right}
+.playable .play-framerate strong{font-weight:600;color:var(--fg);font-variant-numeric:tabular-nums}
+.playable .layout{display:grid;grid-template-columns:minmax(0,1fr) 276px;grid-template-areas:"stage panel" "tools panel";grid-template-rows:minmax(0,1fr) auto;gap:8px;padding:8px;height:calc(100dvh - 52px);min-height:460px}
+.playable .stage{height:auto;min-height:0;border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.playable #viewport{inset:38px 0 28px}
+.playable .stage-top,.playable .stage-bottom{background:#1b2025;border-color:var(--line);color:var(--muted);padding:3px 9px}
+.playable .stage-top{height:38px}
+.playable .stage-top strong{color:var(--fg);font-size:12px;font-weight:600}
+.playable .stage-bottom{height:28px;display:block;font:10px/21px ui-monospace,Consolas,monospace;text-overflow:ellipsis}
+.playable .stage-bottom span{border:0;padding:0}
+.playable .loading{inset:38px 0 28px;background:#20242a;color:var(--fg)}
+.playable .panel{display:flex;flex-direction:column;max-height:none;overflow:auto;min-height:0;gap:8px;padding:0;scrollbar-color:#4b545b #1b2025;scrollbar-width:thin}
+.playable .panel-section{position:relative;flex:none;border:1px solid var(--line);border-radius:5px;background:var(--surface);padding:10px;margin:0;box-shadow:none;min-width:0}
+.playable .panel-section h2{position:static;background:none;padding:0;margin:0 0 8px;font-size:10px;line-height:1.3;color:#b7c3ca;font-weight:650;letter-spacing:.10em;text-transform:uppercase}
+.playable .scene-panel{order:-3}
+.playable .team-picker{order:-2}
+.playable .catalog{order:-1}
+.playable button,.playable select{border:1px solid #414a53;border-radius:4px;background:#2a3036;color:var(--fg);min-height:32px;box-shadow:none;font-size:12px}
+.playable button{padding:5px 9px}
+.playable button:hover:not(:disabled){background:#363e45;border-color:#69747c;box-shadow:none}
+.playable button:focus-visible,.playable select:focus-visible,.playable input:focus-visible,.playable canvas:focus-visible{outline:2px solid #b1d5cd;outline-offset:2px}
+.playable button:disabled,.playable select:disabled{opacity:.42}
+.playable .muted{color:var(--muted);font-size:11px;margin-top:5px}
+.playable .scene-panel label[for="arena"]{display:none}
+.playable .scene-panel .row{margin-top:7px}
+.playable #reset{color:#e6c6b3}
+.playable #fight-status{color:#b4c6ce}
+.playable .team-buttons button{min-height:38px;color:var(--fg);gap:8px}
+.playable .team-swatch{border-color:#ffffff20;border-radius:3px}
+.playable .team-buttons .team-red.selected{background:#4b302f;border-color:#c46a5f;box-shadow:inset 0 0 0 1px #c46a5f;color:#ffd2c9}
+.playable .team-buttons .team-blue.selected{background:#293c55;border-color:#6494d0;box-shadow:inset 0 0 0 1px #6494d0;color:#d0e3ff}
+.playable .team-buttons strong{font:11px ui-monospace,Consolas,monospace;margin-left:auto}
+.playable .catalog-heading{color:var(--muted);font-size:10px;font-weight:500;letter-spacing:.02em;border-bottom:1px solid var(--line);margin:7px 0 4px;padding-bottom:3px}
+.playable .catalog-grid{gap:5px}
+.playable .catalog-tile{background:#262c32;border:1px solid #414a53;gap:3px;min-height:67px;padding:4px 2px;color:var(--fg);font-size:10px}
+.playable .catalog-tile svg{width:34px;height:34px;filter:none}
+.playable .catalog-tile.selected,.playable .walk-toolbar .selected{background:#324641;border-color:#81a99c;color:#def5ed;box-shadow:inset 0 0 0 1px #81a99c}
+.playable .catalog-info{border:1px solid var(--line);border-radius:4px;background:#171b20;color:var(--fg);min-height:36px;margin-top:8px}
+.playable .catalog-info p{color:#a7c7b9;font-size:10px}
+.playable .catalog-info p.blocked{color:#e9a29a}
+.playable #placement-tools .row{margin-bottom:5px}
+.playable #place-confirm{width:100%;background:#344a43;border-color:#6f988a;color:#ecfff8}
+.playable .graphics-panel label[for="render-quality"]{display:block;margin:8px 0 4px}
+.playable .check{min-height:28px;color:var(--fg)}
+.playable .check input{accent-color:#83b0a1}
+.playable .walk-toolbar{gap:6px}
+.playable .walk-toolbar button{min-height:36px;font-size:12px}
+@media(max-width:850px){
+ .playable .topbar{height:48px;padding:0 8px;gap:8px}
+ .playable .brand h1{font-size:14px}
+ .playable .mark{width:22px;height:22px;font-size:14px}
+ .playable .play-hud{gap:6px;font-size:10px}
+ .playable .version{font-size:9px;max-width:96px;overflow-wrap:anywhere}
+ .playable .layout{height:auto;min-height:0;grid-template-columns:1fr;grid-template-areas:"stage" "tools" "panel";grid-template-rows:auto;gap:6px;padding:6px}
+ .playable .stage{height:clamp(280px,58dvh,560px)}
+ .playable .panel{display:grid;grid-template-columns:1fr 1fr;overflow:visible;gap:7px}
+ .playable .scene-panel,.playable .team-picker{grid-column:auto}
+ .playable .catalog,.playable .graphics-panel{grid-column:1/-1}
+ .playable .catalog-tile{min-height:64px;font-size:11px}
+ .playable button,.playable select{min-height:42px}
+ .playable .stage-top{height:44px}
+ .playable #viewport,.playable .loading{top:44px}
+ .playable .stage-top button{min-height:32px}
+ .playable .check{min-height:36px}
+}
+@media(max-width:365px){
+ .playable .brand h1{font-size:12px}
+ .playable .version{max-width:72px}
+ .playable .play-hud{gap:4px}
+ .playable .panel{grid-template-columns:1fr}
+}
+@media(orientation:landscape) and (max-height:500px) and (pointer:coarse){
+ .playable .layout{height:calc(100dvh - 48px);min-height:0;grid-template-columns:minmax(0,1fr) 204px;grid-template-areas:"stage panel" "tools panel";grid-template-rows:minmax(0,1fr) auto}
+ .playable .stage{height:auto;min-height:120px}
+ .playable .panel{display:flex;overflow:auto;max-height:none}
+ .playable .walk-toolbar button{min-height:36px}
+}
