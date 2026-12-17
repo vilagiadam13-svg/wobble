@@ -35,6 +35,9 @@ const camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,80);
 const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=false;controls.enablePan=false;controls.minZoom=.30;controls.maxZoom=3.0;controls.maxPolarAngle=Math.PI*.49;controls.target.set(0,1.30,0);controls.addEventListener('change',()=>renderer.render(scene,camera));
 const modelRoot=new THREE.Group();scene.add(modelRoot);
 const centers=new Map(RIG.map(([name,,at])=>[name,new THREE.Vector3(...at)]));
+const shieldFacing=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),-.08),nominalShieldWrist=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,-1,0),new THREE.Vector3(.84,-.15,.52).normalize());
+// Fixed grip bind rotation, independent of the current arm pose.
+const shieldBind=nominalShieldWrist.clone().invert().multiply(shieldFacing);
 const mounts=new Map(),objects=new Map(),hidden=new Set();let data,team='blue',bare=false,exploded=false,pose=false,weapons=true,demo=null,normalZoom=1,closeup=false;
 const explodeOffsets={'bucket-shell':[0,.33,-.15],'faceplate':[0,.13,.42],breastplate:[0,.04,.48],backplate:[0,.04,-.48],'left-pauldron':[-.34,.08,0],'right-pauldron':[.34,.08,0],'left-bracer':[-.32,-.06,0],'right-bracer':[.32,-.06,0],'left-tasset':[-.28,-.20,.42],'right-tasset':[.28,-.20,.42]};
 const pretty=id=>id==='bucket-shell'?'helmet shell':id==='faceplate'?'visor':id.replace(/-/g,' ');
@@ -48,7 +51,7 @@ function rebuild(){
  if(demo)demo.reset();
  modelRoot.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});modelRoot.clear();mounts.clear();objects.clear();data=createKnight(team);
  for(const [name,,at] of RIG){const group=new THREE.Group();group.name='mount:'+name;group.position.set(...at);mounts.set(name,group);modelRoot.add(group);}
- for(const p of data.pieces){const m=buildMesh(p);objects.set(p.id,m);mounts.get(p.part).add(m);if(p.id==='footman-sword')m.quaternion.setFromAxisAngle(new THREE.Vector3(0,0,1),-1.35).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),.62)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),1.0));if(p.id==='heraldic-shield')m.quaternion.identity();}
+ for(const p of data.pieces){const m=buildMesh(p);objects.set(p.id,m);mounts.get(p.part).add(m);if(p.id==='footman-sword')m.quaternion.setFromAxisAngle(new THREE.Vector3(0,0,1),-1.35).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),.62)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),1.0));if(p.id==='heraldic-shield')m.quaternion.copy(shieldBind);}
  const container=document.querySelector('#chunks');container.replaceChildren();const target=document.querySelector('#hit-target'),selected=target.value;target.replaceChildren();
  for(const p of data.pieces.filter(p=>p.kind==='armor')){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.id='piece-'+p.id;check.checked=!hidden.has(p.id);check.onchange=()=>{if(demo)demo.reset();check.checked?hidden.delete(p.id):hidden.add(p.id);update();};label.append(check,document.createTextNode(pretty(p.id)));container.append(label);const opt=document.createElement('option');opt.value=p.id;opt.textContent=pretty(p.id);target.append(opt);}
  const headOption=document.createElement('option');headOption.value='exposed-head';headOption.textContent='Exposed head (front)';headOption.disabled=true;target.append(headOption);
@@ -70,10 +73,10 @@ function update(){
    for(const name of [side+' forearm',side+' hand']){const g=mounts.get(name);g.position.copy(centers.get(name)).sub(elbow).applyQuaternion(lower).add(movedElbow);g.quaternion.copy(lower);}
   }
  }
- // Fixed palm-local shield attachment: world-facing defensive plane in both
- // the standard and raised-arm poses, while the forearm points across it.
- const shield=objects.get('heraldic-shield'),shieldHand=mounts.get('left hand');
- shield.quaternion.copy(shieldHand.quaternion).invert().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),-.08));
+ // The shield keeps the same palm-local bind in both poses. The wrist
+ // adjusts to maintain the chosen guard angle; the held object is never
+ // independently forced to a world orientation.
+ if(!exploded&&!bare&&weapons)mounts.get('left hand').quaternion.copy(nominalShieldWrist);
  for(const p of data.pieces){const m=objects.get(p.id);m.position.set(...(exploded&&explodeOffsets[p.id]||[0,0,0]));
   m.visible=p.kind==='body'||(!bare&&(p.kind==='weapon'?weapons&&!exploded:p.kind==='armor'?!hidden.has(p.id)&&!demo?.detached.has(p.id)&&(p.id!=='faceplate'||!hidden.has('bucket-shell')||exploded):true));
  }
@@ -127,7 +130,7 @@ window.__knight={
   const gripCentered=sword.parent===hand&&sword.localToWorld(new THREE.Vector3(...grip.center)).distanceTo(hand.getWorldPosition(new THREE.Vector3()))<1e-8;
   const shield=objects.get('heraldic-shield'),left=mounts.get('left hand'),forearm=mounts.get('left forearm'),shieldNormal=new THREE.Vector3(0,0,1).applyQuaternion(shield.getWorldQuaternion(new THREE.Quaternion())),armDirection=new THREE.Vector3(0,-1,0).applyQuaternion(forearm.getWorldQuaternion(new THREE.Quaternion()));
   const shieldGripCentered=shield.getWorldPosition(new THREE.Vector3()).distanceTo(left.getWorldPosition(new THREE.Vector3()))<1e-8,handForward=left.position.z,handAcross=left.position.x-centers.get('left hand').x;
-  return {rigMatches,armor:a,armorTriangles:a.reduce((n,p)=>n+p.triangles,0),eyeOpen,ventsOpen,chinCovered,crownCovered,gripCentered,guardMaxY,bracerMinY,shieldGripCentered,shieldNormal:shieldNormal.toArray(),shieldArmDirection:armDirection.toArray(),handForward,handAcross};
+  return {rigMatches,armor:a,armorTriangles:a.reduce((n,p)=>n+p.triangles,0),eyeOpen,ventsOpen,chinCovered,crownCovered,gripCentered,guardMaxY,bracerMinY,shieldGripCentered,shieldBindError:shield.quaternion.angleTo(shieldBind),shieldWristAngle:forearm.quaternion.angleTo(left.quaternion),shieldNormal:shieldNormal.toArray(),shieldArmDirection:armDirection.toArray(),handForward,handAcross};
  },
  frameBounds(){camera.updateMatrixWorld(true);modelRoot.updateMatrixWorld(true);let max=0;for(const m of objects.values()){if(!m.visible)continue;m.geometry.computeBoundingBox();const b=m.geometry.boundingBox;for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z]){const p=m.localToWorld(new THREE.Vector3(x,y,z)).project(camera);max=Math.max(max,Math.abs(p.x),Math.abs(p.y));}}return {max,zoom:camera.zoom};},
  visualWear(id){const m=objects.get(id),scuff=m?.getObjectByName('impact-scuffs'),p=m?.geometry.getAttribute('position'),c=m?.geometry.getAttribute('color');let hash=2166136261;for(const attr of [p,c])if(attr)for(const x of attr.array){hash=Math.imul(hash^Math.round(x*1e7),16777619)>>>0;}return {hash,scuffTriangles:scuff?scuff.geometry.getAttribute('position').count/3:0,visible:m?.visible};},
