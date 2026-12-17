@@ -85,7 +85,8 @@ export class BoxingMatch{
  pickupDiagnostic?: (reason:string)=>void;
  private tryPickup(i:number,w:LooseWeapon,strength:number){
   const torso=this.lab.get('torso',i),hand=this.lab.get('right hand',i),q=w.body.translation();
-  this.pullHand(hand,torso,w instanceof SpringFist?add(q,v(0,.14,0)):q,330*strength,560,26);
+  const lift=w instanceof SpringFist?.14:w instanceof ThunderBat&&this.lab.arena==='timber'&&this.opponent(i)===null?.22:0;
+  this.pullHand(hand,torso,add(q,v(0,lift,0)),330*strength,560,26);
   if(len(sub(q,hand.body.translation()))>PICKUP_GRIP_RADIUS)return false;
   // Align the actual grip using a bounded angular impulse before attaching.
   const goal=w instanceof ThunderBat?mulQ(hand.body.rotation(),GRIP_ROTATION):hand.body.rotation();
