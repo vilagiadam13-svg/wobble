@@ -19,9 +19,10 @@ test('Timber Fort has batched geometry, actual walls and safe ground placement',
  l.reset('standing',42,true,'timber');
  assert.equal(l.staticColliders.length,TIMBER.blocks.length);assert.ok(l.staticColliders.every(c=>c.parent().isFixed()));
  assert.equal(l.props.filter(p=>p.def.name==='Log').length,5);assert.equal(l.props.filter(p=>p.def.name==='Crate').length,TIMBER_PROP_LAYOUT.filter(p=>p.kind==='crate').length);
- assert.equal(placementStatus(l,'plain',v(0,0,2)),null);
- assert.equal(placementStatus(l,'plain',v(8.15,0,-8.5)),null);
- assert.equal(placementStatus(l,'plain',v(11,0,0)),null);
+ assert.equal(placementStatus(l,'plain',v(0,0,2)),'Blocked at cursor','rock must block the selected ground anchor, not shift it');
+ const clear=v(0,l.groundHeight(0,-5),-5);assert.equal(placementStatus(l,'plain',clear),null);
+ const wall=TIMBER.blocks.find(b=>!b.walkable&&b.size.y>2&&b.size.x>.2&&b.size.z>.2);assert.ok(wall);
+ assert.equal(placementStatus(l,'plain',v(wall.p.x,wall.p.y-wall.size.y/2,wall.p.z)),'Blocked at cursor');
  assert.ok(arenaObstacles(l).length>l.props.length);
  const fort=makeTimberFort();assert.equal(fort.group.children.length,3);assert.ok(fort.group.children[0].geometry.getAttribute('position').count>1000);
  assert.ok(makeArenaProp('log').geometry.getAttribute('position').count>100);
