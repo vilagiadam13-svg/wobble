@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - c0048d3b0a0809c09a4acf0e03dbe74310d84028
+          - c09b179422b6c4d7513f02053136c0df83aea80d
     runs-on: ubuntu-latest
     timeout-minutes: 55
     env:
@@ -50,7 +50,7 @@ jobs:
         run: |
           set -o pipefail
           npm run build 2>&1 | tee audit-results/build.log
-          grep -F "v0.9.25 · Build ${AUDIT_SHA:0:8}" dist/ragdoll.html >/dev/null
+          grep -F "v0.9.26 · Build ${AUDIT_SHA:0:8}" dist/ragdoll.html >/dev/null
       - name: Actual autonomous punch reaction profile
         shell: bash
         run: |
@@ -76,6 +76,7 @@ jobs:
           timeout 9m env AUDIT_TRAP_REPEAT=1 AUDIT_TRAP_CARTOON=1 node scripts/browser-log-trap-impact-audit.mjs 2>&1 | tee audit-results/cartoon.log
           timeout 8m node scripts/browser-shadow-cache-audit.mjs 2>&1 | tee audit-results/shadow.log
           timeout 8m node scripts/browser-dormant-pools-audit.mjs 2>&1 | tee audit-results/dormant.log
+          timeout 8m node scripts/browser-instance-upload-audit.mjs 2>&1 | tee audit-results/instance-upload.log
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
