@@ -150,7 +150,25 @@ try{
    report('CARTOON_REAL_LOG_LAUNCH',{source,near});
   }
   await phases('actual-log',first.blast.point);
-  const after=await page.evaluate(()=>{const {lab,step}=window.__audit,fx=window.__fxAudit;for(let i=0;i<600;i++){step();fx.advance(1/60);}return {events:fx.events,logs:fx.logs.map(f=>{const p=f.p.body.translation();return {same:lab.props.includes(f.p)&&f.p.body.handle===f.handle,moved:Math.hypot(p.x-f.start.x,p.y-f.start.y,p.z-f.start.z)};})};});
+  let naturalSteps=0;
+  if(process.env.AUDIT_TRAP_CARTOON==='1'){
+   // Actual animated aftermath: unlike the phase screenshots above, the
+   // physical solver progresses along with the particles. Capture the
+   // original logs in flight, not a frozen impact pose.
+   for(const at of [12,30,60]){
+    const flight=await page.evaluate(n=>{
+     const {lab,step,view}=window.__audit,fx=window.__fxAudit;
+     for(let i=0;i<n;i++){step();fx.advance(1/60);}
+     lab.collapse();view.sync(lab,1,null);
+     return {tick:lab.simulationTick,logs:fx.logs.map(f=>({same:lab.props.includes(f.p)&&f.p.body.handle===f.handle,position:f.p.body.translation(),velocity:f.p.body.linvel(),spin:f.p.body.angvel()}))};
+    },at-naturalSteps);
+    naturalSteps=at;
+    assert.ok(flight.logs.every(x=>x.same&&Object.values(x.position).every(Number.isFinite)));
+    report('CARTOON_ACTUAL_FLIGHT',{afterImpactTicks:at,...flight});
+    await capture('actual-flight-'+at);
+   }
+  }
+  const after=await page.evaluate(n=>{const {lab,step}=window.__audit,fx=window.__fxAudit;for(let i=0;i<n;i++){step();fx.advance(1/60);}return {events:fx.events,logs:fx.logs.map(f=>{const p=f.p.body.translation();return {same:lab.props.includes(f.p)&&f.p.body.handle===f.handle,moved:Math.hypot(p.x-f.start.x,p.y-f.start.y,p.z-f.start.z)};})};},600-naturalSteps);
   const types=Object.fromEntries(['blast','slam','roll'].map(k=>[k,after.events.filter(e=>e.kind===k).length]));report('TRAP_INTEGRATED_RESULT',{types,logs:after.logs});
   assert.ok(types.slam>0&&types.roll>0);assert.ok(after.logs.every(p=>p.same&&p.moved>.1));
   const natural=after.events.filter(e=>e.kind==='blast');
