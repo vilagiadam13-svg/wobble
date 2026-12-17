@@ -6,7 +6,7 @@ import {ActiveRagdollController} from '../src/active-ragdoll.ts';
 import {TIMBER} from '../src/arena-layout.ts';
 import {terrainHeight,terrainMeshData,CROSSINGS,BANK_START,BANK_END,WATER_Y} from '../src/timber-terrain.ts';
 import {arenaObstacles,routeAround,clearSegment} from '../src/arena-navigation.ts';
-import {resolvePlacement} from '../src/sandbox-catalog.ts';
+import {resolvePlacement,cursorSurface} from '../src/sandbox-catalog.ts';
 await RAPIER.init();
 test('stream has a real recessed bed, matching height sampling and collision geometry',()=>{
  const l=new RagdollLab();try{
@@ -17,7 +17,7 @@ test('stream has a real recessed bed, matching height sampling and collision geo
  const x=6,z=15.2,p=l.spawnProp('block',v(x,3,z));
  for(let i=0;i<240;i++)l.step();
  const y=p.body.translation().y;console.log('STREAM_BED',JSON.stringify({y,height:terrainHeight(x,z)}));assert.ok(y<-.2&&y> -1);
- assert.ok(resolvePlacement(l,'plain',v(8,0,15)).y<-.5);
+ const hit=cursorSurface(l,v(8,10,15),v(0,-1,0),30);assert.ok(hit&&hit.y<-.5);const spawn=resolvePlacement(l,'plain',hit);assert.ok(spawn&&spawn.y<-.5);
  l.reset('standing',42,true,'grid');assert.equal(l.terrain,null);
  }finally{l.dispose();}
 });
