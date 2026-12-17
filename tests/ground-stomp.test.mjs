@@ -51,7 +51,7 @@ test('actual stomp moves the foot and produces only real descending solver conta
   let peak=0,hits=0,commands=0,aborted=false,min=Infinity,maxGap=0,trace=[];
   for(let k=0;k<Math.ceil(STOMP_DURATION/FIXED_DT);k++){
    const age=k*FIXED_DT;c.step({idle:false,combatFoot:p.foot});
-   if(c.drivenCombatFoot!==p.foot){aborted=true;break;}
+   if(c.drivenCombatFoot!==p.foot){aborted=true;trace.push({age,rejected:true,state:c.state,tilt:c.tiltDegrees,support:stompSupport(lab,p.support),supportCount:c.supportCount,pelvis:p.pelvis.body.translation(),plant:p.support.body.translation()});break;}
    const command=driveStomp(lab,p,age,1,alive);
    if(!command){aborted=true;break;}
    commands++;
