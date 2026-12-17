@@ -60,11 +60,23 @@ export function stompCommand(plan:StompPlan,age:number):StompCommand{
 }
 export function driveStomp(lab:RagdollLab,plan:StompPlan,age:number,strength:number,alive:(id:number)=>boolean):StompCommand|null{
  if(!alive(plan.attacker)||!alive(plan.victim)||lab.limpUnits.has(plan.victim)||lab.limpUnits.has(plan.attacker)||!stompSupport(lab,plan.support)||!Number.isFinite(age)||age<0||age>=STOMP_DURATION||!Number.isFinite(strength)||strength<=0)return null;
- const command=stompCommand(plan,age),body=plan.foot.body,p=body.translation(),pelvis=plan.pelvis.body;
- const relative=sub(body.linvel(),pelvis.linvel());
- const force=bound(sub(mul(sub(command.point,p),command.active?780:540),mul(relative,command.active?14:22)),(command.active?420:270)*clamp(strength,0,1));
- const impulse=mul(force,FIXED_DT);
- body.applyImpulse(impulse,true);pelvis.applyImpulseAtPoint(mul(impulse,-1),p,true);
+ const command=stompCommand(plan,age),pelvis=plan.pelvis.body,p=pelvis.translation(),q=pelvis.rotation();
+ const side=plan.foot.def.name.startsWith('left')?-1:1,hip=add(p,rotate(v(side*.16,-.02,0),q));
+ const ankle=add(command.point,rotate(v(0,.10,-.075),q)),delta=sub(ankle,hip);
+ const axis=mul(delta,1/Math.max(.001,len(delta))),distance=clamp(len(delta),.34,.995),a=.55,b=.45;
+ const along=(a*a-b*b+distance*distance)/(2*distance),forward=rotate(v(0,0,1),q);
+ const perp=sub(forward,mul(axis,dot(forward,axis))),bend=mul(perp,1/Math.max(.01,len(perp)));
+ const knee=add(hip,add(mul(axis,along),mul(bend,Math.sqrt(Math.max(0,a*a-along*along)))));
+ const thigh=lab.get(plan.foot.def.name.replace('foot','thigh'),plan.attacker),shin=lab.get(plan.foot.def.name.replace('foot','shin'),plan.attacker);
+ const drives:[Part,V,number][]=[[thigh,mix(hip,knee,.5),210],[shin,mix(knee,ankle,.5),180],[plan.foot,command.point,command.active?350:280]];
+ const originVelocity=pelvis.linvel(),omega=pelvis.angvel(),scale=clamp(strength,0,1);
+ for(const [part,goal,cap] of drives){
+  const pos=part.body.translation(),r=sub(pos,p),spin=v(omega.y*r.z-omega.z*r.y,omega.z*r.x-omega.x*r.z,omega.x*r.y-omega.y*r.x);
+  const relative=sub(part.body.linvel(),add(originVelocity,spin));
+  const force=bound(sub(mul(sub(goal,pos),command.active?780:650),mul(relative,command.active?16:24)),cap*scale);
+  const impulse=mul(force,FIXED_DT);
+  part.body.applyImpulse(impulse,true);pelvis.applyImpulseAtPoint(mul(impulse,-1),pos,true);
+ }
  return command;
 }
 // Capture before stepping the solver; only a descending foot qualifies.
