@@ -3,8 +3,10 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {TIMBER,LOG_TRAP,localLogCentres,logTrapPoint} from './arena-layout.ts';
 import {coplanarBoxGeometry} from './coplanar-boxes.ts';
 import {unitRockGeometry,unitConeGeometry} from './reference-rock.ts';
+import {isTimberStone,timberStoneColors} from './stone-palette.ts';
 export function makeTimberFort(){
  const group=new THREE.Group(),pieces:THREE.BufferGeometry[]=[coplanarBoxGeometry(TIMBER.decor)];
+ let stoneIndex=0;
  for(const d of TIMBER.decor){
   let g:THREE.BufferGeometry;
   if(d.shape==='box')continue;
@@ -13,7 +15,9 @@ export function makeTimberFort(){
   if(g.index){const n=g.toNonIndexed();g.dispose();g=n;}
   g.scale(d.size.x,d.size.y,d.size.z);g.applyQuaternion(new THREE.Quaternion(d.q.x,d.q.y,d.q.z,d.q.w));g.translate(d.p.x,d.p.y,d.p.z);
   g.deleteAttribute('uv');const c=new THREE.Color(d.color),count=g.getAttribute('position').count,a=new Float32Array(count*3);
-  for(let i=0;i<count;i++){a[i*3]=c.r;a[i*3+1]=c.g;a[i*3+2]=c.b;}g.setAttribute('color',new THREE.BufferAttribute(a,3));pieces.push(g);
+  if(isTimberStone(d))a.set(timberStoneColors(g,stoneIndex++));
+  else for(let i=0;i<count;i++){a[i*3]=c.r;a[i*3+1]=c.g;a[i*3+2]=c.b;}
+  g.setAttribute('color',new THREE.BufferAttribute(a,3));pieces.push(g);
  }
  const geometry=mergeGeometries(pieces);for(const g of pieces)g.dispose();if(!geometry)throw Error('Timber geometry merge failed');
  geometry.computeBoundingSphere();const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.92}));mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
