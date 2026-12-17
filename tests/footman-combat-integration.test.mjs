@@ -35,14 +35,19 @@ test('real plate contacts and breaking do not score HP through intact armor, exp
   assert.ok(exposed.flesh>0&&exposed.health<100);assert.equal(exposed.plate.length,0);
  }finally{l.dispose();}
 });
-for(const [seedA,seedB] of [[42,167],[167,42]])test('equipped and armored Footmen use actual combat solver without self-wear during carry: '+seedA+'/'+seedB,()=>{
+for(const [seedA,seedB,offset] of [[42,167,0],[167,42,0],[42,167,12],[167,42,12]])test('equipped and armored Footmen use actual combat solver without self-wear during carry: '+seedA+'/'+seedB+' slots '+offset+'/'+(offset+1),()=>{
  const l=new RagdollLab();try{
-  l.reset('standing',42,true,'grid');const a=l.addDummyAt(v(0,0,-2.5),0,seedA,'red'),b=l.addDummyAt(v(0,0,2.5),Math.PI,seedB,'blue'),armor=footmanArmor(l),m=new BoxingMatch(l,true);
+  l.reset('standing',42,true,'grid');
+  for(let k=0;k<offset;k++)assert.equal(l.addDummyAt(v(-9+3*(k%6),0,-9+3*Math.floor(k/6))),k);
+  const a=l.addDummyAt(v(0,0,-2.5),0,seedA,'red'),b=l.addDummyAt(v(0,0,2.5),Math.PI,seedB,'blue');
+  assert.equal(a,offset);assert.equal(b,offset+1);
+  for(let k=0;k<offset;k++)assert.ok(l.removeDummy(k));
+  const armor=footmanArmor(l),m=new BoxingMatch(l,true);
   const ws=[m.equipFootmanWeapons(a),m.equipFootmanWeapons(b)];for(const i of [a,b])assert.ok(armor.equip(i));
-  const cs=[new ActiveRagdollController(l,a),new ActiveRagdollController(l,b)];let ownerImpulses=0,wear=0,strikes=0,peakGap=0,peakGrip=0,firstContact=null;const trace=[],pairs=new Map(),gripLoads=[];
+  const cs=[new ActiveRagdollController(l,a),new ActiveRagdollController(l,b)],indexed=[];indexed[a]=cs[0];indexed[b]=cs[1];let ownerImpulses=0,wear=0,strikes=0,peakGap=0,peakGrip=0,firstContact=null;const trace=[],pairs=new Map(),gripLoads=[];
   for(let i=0;i<1200;i++){
    for(const c of cs)c.step({enabled:m.alive(c.unit),strength:m.power(c.unit),goal:m.goal(c.unit),combatTarget:m.target(c.unit),brawlPose:m.stance(c.unit),defensiveLean:m.lean(c.unit)});
-   m.beforeStep(cs);strikes+=m.fighters.filter(f=>f.action==='strike').length;m.capturePhysics();l.step();
+   m.beforeStep(indexed);strikes+=m.fighters.filter(f=>f.action==='strike').length;m.capturePhysics();l.step();
    for(const w of ws)for(const item of [w.sword,w.shield]){
     if(item.joint){
      const gap=norm(sub(item.body.translation(),item.hand.body.translation()));
@@ -50,7 +55,7 @@ for(const [seedA,seedB] of [[42,167],[167,42]])test('equipped and armored Footme
       const loads=[];for(const col of item.colliders)l.world.contactPairsWith(col,other=>{
        let impulse=0;l.world.contactPair(col,other,man=>{for(let k=0;k<man.numContacts();k++)impulse+=Math.max(0,man.contactImpulse(k));});
        if(impulse>.01){
-        const enemy=ws[1-item.owner],eq=[enemy.sword,enemy.shield].find(x=>x.colliders.some(c=>c.handle===other.handle)),plate=armor.attached(1-item.owner).find(p=>p.colliders.some(c=>c.handle===other.handle)),skin=[...l.units[1-item.owner].values()].find(p=>p.collider.handle===other.handle);
+        const enemy=ws.find(w=>w.unit!==item.owner),eq=[enemy.sword,enemy.shield].find(x=>x.colliders.some(c=>c.handle===other.handle)),plate=armor.attached(item.owner===a?b:a).find(p=>p.colliders.some(c=>c.handle===other.handle)),skin=[...l.units[item.owner===a?b:a].values()].find(p=>p.collider.handle===other.handle);
         loads.push({other:eq?.kind??plate?.id??skin?.def.name??other.handle,impulse});
        }
       });
@@ -61,18 +66,18 @@ for(const [seedA,seedB] of [[42,167],[167,42]])test('equipped and armored Footme
     for(const c of item.colliders)for(const p of armor.attached(item.owner))for(const other of p.colliders)l.world.contactPair(c,other,man=>{for(let j=0;j<man.numContacts();j++)ownerImpulses+=Math.max(0,man.contactImpulse(j));});
    }
    for(const w of ws)for(const item of [w.sword,w.shield])for(const col of item.colliders)l.world.contactPairsWith(col,other=>{
-    const enemy=ws[1-item.owner],eq=[enemy.sword,enemy.shield].find(x=>x.colliders.some(c=>c.handle===other.handle)),plate=armor.attached(1-item.owner).find(p=>p.colliders.some(c=>c.handle===other.handle)),skin=[...l.units[1-item.owner].values()].find(p=>p.collider.handle===other.handle);
+    const enemy=ws.find(w=>w.unit!==item.owner),eq=[enemy.sword,enemy.shield].find(x=>x.colliders.some(c=>c.handle===other.handle)),plate=armor.attached(item.owner===a?b:a).find(p=>p.colliders.some(c=>c.handle===other.handle)),skin=[...l.units[item.owner===a?b:a].values()].find(p=>p.collider.handle===other.handle);
     if(!eq&&!plate&&!skin)return;
     const key=item.kind+'/'+(eq?.kind??plate?.id??skin?.def.name),old=pairs.get(key)??{n:0,peak:0};
     l.world.contactPair(col,other,man=>{for(let k=0;k<man.numContacts();k++){const j=man.contactImpulse(k);if(j>.01){old.n++;old.peak=Math.max(old.peak,j);}}});pairs.set(key,old);
    });
    if(i%30===0&&i<600)trace.push({tick:i+1,units:ws.map(w=>({pelvis:l.get('pelvis',w.unit).body.translation(),torso:l.get('torso',w.unit).body.translation(),sword:w.sword.body.translation(),tip:w.sword.tip,shield:w.shield.body.translation(),action:m.fighters[w.unit].action,phase:m.fighters[w.unit].phase,goal:m.goal(w.unit)}))});
    if(armor.contacts.some(h=>h.sourceUnit!==null&&h.sourceUnit!==h.unit&&h.speed>1&&h.impulse>.8))firstContact??=l.simulationTick;
-   m.afterStep(cs);l.resolveDestruction();peakGap=Math.max(peakGap,l.currentGap);
+   m.afterStep(indexed);l.resolveDestruction();peakGap=Math.max(peakGap,l.currentGap);
    wear=armor.pieces(a).concat(armor.pieces(b)).reduce((n,p)=>n+p.damage,0);
    if(m.finished||firstContact!==null&&strikes>0&&wear>0&&m.hits>0)break;
   }
-  console.log('FOOTMAN_COMBINED',JSON.stringify({seedA,seedB,strikes,firstContact,wear,ownerImpulses,peakGap,peakGrip,repairs:l.integrityRepairs,health:m.health,hits:m.hits,pairs:[...pairs],gripLoads,trace}));
+  console.log('FOOTMAN_COMBINED',JSON.stringify({seedA,seedB,offset,strikes,firstContact,wear,ownerImpulses,peakGap,peakGrip,repairs:l.integrityRepairs,health:m.health,hits:m.hits,pairs:[...pairs],gripLoads,trace}));
   assert.ok(strikes>0&&firstContact!==null&&wear>0);assert.equal(ownerImpulses,0);assert.ok(peakGrip<.12);assert.equal(l.integrityRepairs,0);
   l.removeDummy(a);assert.equal(armor.has(a),false);assert.equal(l.footmanWeapons.has(a),false);
   l.reset('standing',42,true,'grid');assert.equal(l.footmanWeapons.size,0);assert.equal(armor.pieces(b).length,0);assert.equal(armor.debris.length,0);
