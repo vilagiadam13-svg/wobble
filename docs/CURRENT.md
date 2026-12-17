@@ -87,6 +87,9 @@ Timber Fort is a reference-driven 40 x 40 m blockout, not finished art. Natural 
 - Seven new tests and **207/207** full suite, TypeScript/Vite and sequential performance benchmark passed. Chromium actual heavy collision, fragment mesh generation and reset cleanup passed; inspected actual intact/broken renders. Browser audit script `scripts/barrel-browser-audit.mjs` uses same local Playwright setup as gameplay audit. Synthetic test applies a stone's initial velocity; it does not claim manual player interaction or hardware FPS validation.
 - TF-23 added to track repeatable integrated gameplay validation; TF-08 still needs approval and remaining foundation tasks remain open. No guarantee of bug-free/glitch-free behavior until observed on real devices, and even then no absolute guarantee.
 
+- Follow-up browser input audit used production raycaster, pointer grab and actual simulation steps on a rendered barrel fragment; moved .389m during the drag. Reset cleared fragments. Re-ran desktop/mobile combat and barrel browser audits on exact committed source f95d572 successfully. 10-fighter simulation sample 7.208 ms/tick vs earlier 7.117; p95 10.319 vs 10.818. These are isolated samples, not hardware FPS guarantees.
+- Preview dpl_FxktiEcp7B8U2co62CHFQ8opcyju READY, exact gameplay source f95d572; foundation alias verified pointing to it. Stable review unchanged.
+
 ## Next action
 1. Resume TF-09 landmark inventory and reference-anchor comparison; then TF-10 collision/grounding audit. TF-08 remains blocked until single-bridge composition is explicitly approved. Do not wait on it to execute independent safe tasks. Owner requested review only when foundation is complete.
 2. If a physics defect persists, reproduce and isolate it in a new `fix/` branch from `develop`; no further map changes yet.

@@ -32,6 +32,26 @@ try{
  const broken=await page.evaluate(()=>{const {lab,view}=window.__audit;const pieces=lab.props.filter(p=>p.def.name==='Barrel fragment');return {count:lab.destruction.barrelsBroken,pieces:pieces.length,visible:pieces.filter(p=>view.propMeshes.get(p)?.visible).length,triangles:pieces.reduce((s,p)=>s+(view.propMeshes.get(p)?.geometry.getAttribute('position').count||0)/3,0)};});
  console.log('BARREL_BROWSER',JSON.stringify(broken));assert.equal(broken.count,1);assert.ok(broken.pieces>=5&&broken.pieces<=6);assert.equal(broken.visible,broken.pieces);
  await canvas.screenshot({path:'/tmp/barrel-broken.png'});
+ // Pick a real rendered fragment through the production raycaster.
+ const hit=await page.evaluate(()=>{
+  const {view}=window.__audit,r=view.renderer.domElement.getBoundingClientRect();
+  for(const [part,mesh] of view.propMeshes){
+   if(part.def.name!=='Barrel fragment')continue;
+   for(const panel of part.shell){
+    const v=view.camera.position.clone().set(panel.p.x,panel.p.y,panel.p.z);mesh.localToWorld(v);v.project(view.camera);
+    const x=Math.round(r.left+(v.x+1)*r.width/2),y=Math.round(r.top+(1-v.y)*r.height/2);
+    if(x<r.left+10||x>r.right-70||y<r.top+10||y>r.bottom-10)continue;
+    if(view.pick(x,y)?.part===part){window.__dragFragment=part;return {x,y};}
+   }
+  }return null;
+ });
+ assert.ok(hit,'must find a visible fragment for mouse grabbing');
+ await page.mouse.move(hit.x,hit.y);await page.mouse.down();
+ assert.equal(await page.evaluate(()=>window.__audit.view.selected===window.__dragFragment),true);
+ await page.mouse.move(hit.x+60,hit.y,{steps:5});
+ const moved=await page.evaluate(()=>{const a=window.__audit,p=window.__dragFragment.body,start=p.translation();for(let i=0;i<35;i++)a.step();const end=p.translation();return Math.hypot(end.x-start.x,end.y-start.y,end.z-start.z);});
+ await page.mouse.up();assert.ok(moved>.1);
+ console.log('BARREL_FRAGMENT_GRAB_OK',moved);
  await page.locator('#reset').click();await page.waitForFunction(()=>[...window.__audit.view.propMeshes.keys()].every(p=>p.def.name!=='Barrel fragment'),null,{timeout:15000});
  assert.equal(await page.evaluate(()=>window.__audit.lab.destruction.barrelsBroken),0);
  assert.equal(await page.evaluate(()=>[...window.__audit.view.propMeshes.keys()].filter(p=>p.def.name==='Barrel fragment').length),0);
