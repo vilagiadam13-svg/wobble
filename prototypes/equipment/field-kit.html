@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wobble | Field equipment workshop</title><style>
+*{box-sizing:border-box}body{margin:0;background:#e8e5dd;color:#263332;font:15px system-ui,sans-serif}
+header{padding:18px 24px;border-bottom:1px solid #c7cbc0;display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}
+h1{font-size:21px;margin:0}small{color:#596861}.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 24px}
+button{border:1px solid #aeb8ac;background:#faf9f2;color:#263332;padding:7px 12px;border-radius:4px;cursor:pointer}
+button[aria-pressed=true]{background:#354a45;color:white}#viewport{height:min(68vh,660px);min-height:320px;background:#dce1d7}
+canvas{display:block;width:100%;height:100%}.caption{padding:12px 24px;display:flex;justify-content:center;gap:44px;flex-wrap:wrap}
+.caption b{display:block}.note{font-size:12px;color:#596861;padding:0 24px 16px}
+</style></head>
+<body><header><h1>Wobble / Field equipment</h1><small>02 — geometry prototype, not playable equipment</small></header>
+<div class="controls"><button id="front" aria-pressed="false">Front</button><button id="side" aria-pressed="false">Side</button><button id="rear" aria-pressed="false">Rear</button><button id="three-quarter" aria-pressed="true">Three-quarter</button><button id="team" aria-pressed="false">Blue accent</button></div>
+<div id="viewport"></div><div class="caption"><div><b>Ash spear</b><span id="spear-stats"></span></div><div><b>Wooden heater shield</b><span id="shield-stats"></span></div><div><b>Scale references</b><span>0.18m hand · 0.57m torso</span></div></div>
+<p class="note">Proposed visual dimensions only. Rear grip and spear balance point shown for later attachment review. No live physics or hit scoring.</p>
+<script type="module">
+import * as THREE from 'three';
+import {makeSpear,makeShield,modelStats} from './field-kit.mjs';
+const host=document.querySelector('#viewport'),scene=new THREE.Scene();scene.background=new THREE.Color(0xdce1d7);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;host.append(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xfff8eb,0x75837d,2.1));const sun=new THREE.DirectionalLight(0xfff3d9,2.2);sun.position.set(3,5,4);scene.add(sun);
+const fill=new THREE.DirectionalLight(0xc5ddf6,1.2);fill.position.set(-4,2,-3);scene.add(fill);
+const camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,30);
+const stages=new THREE.Group();scene.add(stages);
+const reference=new THREE.MeshStandardMaterial({color:0xe8b577,roughness:.88,flatShading:true});
+const hand=new THREE.Mesh(new THREE.IcosahedronGeometry(.09,1),reference);hand.position.set(-.86,.89,.24);stages.add(hand);
+const torso=new THREE.Mesh(new THREE.BoxGeometry(.57,.57,.30),reference);torso.position.set(1.05,1.0,0);stages.add(torso);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0xc2cec0,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.05;scene.add(floor);
+let spear,shield,blue=false,view='three-quarter';
+function dispose(root){if(!root)return;stages.remove(root);root.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});}
+function refresh(){
+ dispose(spear);dispose(shield);
+ const color=blue?0x456f9c:0xa84339;spear=makeSpear(color);shield=makeShield(color);
+ spear.position.set(-1.06,.87,0);shield.position.set(.03,1.0,0);stages.add(spear,shield);
+ for(const [id,m] of [['spear-stats',spear],['shield-stats',shield]]){const s=modelStats(m);document.getElementById(id).textContent=s.triangles+' triangles · '+s.size.map(x=>x.toFixed(2)).join(' × ')+' m';}
+ render();
+}
+function render(){
+ const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1),a=w/h,scale=Math.max(1.17,1.55/a);
+ renderer.setSize(w,h,false);camera.left=-scale*a;camera.right=scale*a;camera.top=scale;camera.bottom=-scale;camera.updateProjectionMatrix();
+ const angle={front:0,side:-Math.PI/2,rear:Math.PI,'three-quarter':-.45}[view];
+ for(const m of [spear,shield,torso])if(m)m.rotation.y=angle;
+ camera.position.set(0,view==='three-quarter'?1.9:1.04,5);camera.lookAt(0,1.04,0);renderer.render(scene,camera);
+}
+function setView(v){view=v;for(const k of ['front','side','rear','three-quarter'])document.getElementById(k).setAttribute('aria-pressed',String(k===v));render();}
+for(const k of ['front','side','rear','three-quarter'])document.getElementById(k).onclick=()=>setView(k);
+document.getElementById('team').onclick=e=>{blue=!blue;e.currentTarget.setAttribute('aria-pressed',String(blue));e.currentTarget.textContent=blue?'Red accent':'Blue accent';refresh();};
+window.addEventListener('resize',render);
+window.__fieldKit={stats:()=>{
+ const s=makeSpear(),h=makeShield(),stats={spear:modelStats(s),shield:modelStats(h)};
+ const shaft=new THREE.Box3().setFromObject(s.getObjectByName('ash shaft')),tip=new THREE.Box3().setFromObject(s.getObjectByName('forged spearhead'));
+ stats.shaftHeadOverlap=shaft.max.y-tip.min.y;
+ const grip=new THREE.Box3().setFromObject(h.getObjectByName('rear hand grip')),board=new THREE.Box3().setFromObject(h.getObjectByName('board panel and rolled rim'));
+ stats.boardThickness=board.max.z-board.min.z;stats.gripRearExtension=board.min.z-grip.min.z;
+ const ray=new THREE.Raycaster(new THREE.Vector3(0,0,1),new THREE.Vector3(0,0,-1),0,2);
+ stats.frontHit=ray.intersectObject(h,true).length>0;ray.set(new THREE.Vector3(0,0,-1),new THREE.Vector3(0,0,1));
+ stats.rearFirst=ray.intersectObject(h,true)[0]?.object.name??null;
+ for(const m of [s,h])m.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});
+ return stats;},setView,render};
+refresh();
+</script></body></html>
