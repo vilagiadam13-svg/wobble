@@ -73,7 +73,36 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
  }
  for(const e of CATALOG)on(e.button,()=>selectKind(e.kind));
  for(const team of ['red','blue'] as const)on('team-'+team,()=>{inp('spawn-team').value=team;teamControls();save();if(selectedKind)view.focusArena();});
- on('place-confirm',()=>view.confirmPlacement());on('place-left',()=>view.rotatePlacement(-1));on('place-right',()=>view.rotatePlacement(1));on('place-cancel',()=>setMode('grab'));
+ // A real touch can deliver pointerdown/up on Place but no compatibility
+ // click after orbit/scroll (see #30). Complete a stationary primary tap
+ // directly, and ignore only its follow-up click. Mouse/keyboard keep native
+ // activation. No pointer capture or preventDefault: scrolling stays native.
+ const confirmButton=btn('place-confirm');
+ let confirmTouch:{id:number;x:number;y:number}|null=null,confirmTouchSequence=false;
+ const cancelConfirm=()=>{confirmTouch=null;};
+ const confirm=()=>{if(confirmButton.disabled)return;try{view.confirmPlacement();}catch(e){fail(e);}};
+ document.addEventListener('pointerdown',e=>{
+  const onButton=e.target instanceof Node&&confirmButton.contains(e.target);
+  if(e.pointerType==='touch'){
+   if(confirmTouch)cancelConfirm();
+   if(onButton){confirmTouchSequence=true;if(e.isPrimary&&!confirmButton.disabled)confirmTouch={id:e.pointerId,x:e.clientX,y:e.clientY};}
+  }else if(onButton){confirmTouchSequence=false;cancelConfirm();}
+ },true);
+ document.addEventListener('pointermove',e=>{if(confirmTouch?.id===e.pointerId&&Math.hypot(e.clientX-confirmTouch.x,e.clientY-confirmTouch.y)>10)cancelConfirm();},true);
+ document.addEventListener('pointerup',e=>{
+  const tap=confirmTouch;if(!tap||tap.id!==e.pointerId)return;cancelConfirm();
+  if(e.pointerType!=='touch'||!e.isPrimary||Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>10||confirmButton.disabled)return;
+  const hit=document.elementFromPoint(e.clientX,e.clientY);
+  if(hit&&confirmButton.contains(hit))confirm();
+ },true);
+ document.addEventListener('pointercancel',e=>{if(confirmTouch?.id===e.pointerId)cancelConfirm();},true);
+ confirmButton.addEventListener('lostpointercapture',e=>{if(confirmTouch?.id===e.pointerId)cancelConfirm();});
+ window.addEventListener('blur',cancelConfirm);document.addEventListener('visibilitychange',cancelConfirm);
+ confirmButton.addEventListener('click',e=>{
+  if(confirmTouchSequence&&(e.detail>0||e instanceof PointerEvent&&e.pointerType==='touch'))return;
+  confirm();
+ });
+ on('place-left',()=>view.rotatePlacement(-1));on('place-right',()=>view.rotatePlacement(1));on('place-cancel',()=>setMode('grab'));
  on('camera',()=>view.resetCamera());on('mode-grab',()=>setMode('grab'));on('mode-camera',()=>setMode('camera'));on('mode-goal',()=>setMode('goal'));on('clear-goal',()=>{goal=null;view.setGoal(null);setMode('grab');});on('head',()=>{if(lab.units[0]?.size)lab.nudge('head');});on('chest',()=>{if(lab.units[0]?.size)lab.nudge('torso');});preset.addEventListener('change',()=>reset(false));inp('ffa').addEventListener('change',()=>{match?.clearAI();goal=null;view.setGoal(null);setMode('grab');controls();metrics();dirty=true;});inp('randomize').addEventListener('change',seedMode);for(const b of speeds)b.addEventListener('click',()=>{clock.setSpeed(Number(b.dataset.speed));controls();save();});
  inp('active-balance').addEventListener('change',()=>{for(const c of controllers)if(c)c.reset();dirty=true;});inp('auto-recovery').addEventListener('change',()=>{dirty=true;});inp('muscle-strength').addEventListener('input',()=>{set('muscle-strength-out',Number(inp('muscle-strength').value).toFixed(2)+'×');});
  inp('gravity').addEventListener('input',()=>{const n=Number(inp('gravity').value);lab.setGravity(n);set('gravity-out',n.toFixed(2)+' m/s²');});inp('solver').addEventListener('input',()=>{const n=Number(inp('solver').value);lab.setIterations(n);set('solver-out',String(n));});inp('colliders').addEventListener('change',()=>{view.setDebug(inp('colliders').checked);dirty=true;});inp('anchors').addEventListener('change',()=>{view.setAnchors(inp('anchors').checked);dirty=true;});inp('shadows').addEventListener('change',()=>view.setShadows(inp('shadows').checked));inp('render-quality').addEventListener('change',applyRenderQuality);document.addEventListener('visibilitychange',()=>{view.release();last=null;clock.discardRemainder();lab.collapse();frames.length=0;dirty=true;});
