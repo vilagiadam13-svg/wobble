@@ -75,7 +75,7 @@ test('same impact log bursts on distinct heavy terrain, prop and terrain contact
   landing(lab,source);const third=impact(lab,source,[lab.ground,lab.terrain]);
   const details=[first,second,third].map(x=>({tick:x.hit.tick,impulse:x.hit.impulse,events:blasts(x.events).length,atImpact:x.hit.atImpact.length,sourceDelta:x.hit.sourceDelta}));
   console.log('REUSABLE_LOG_IMPACTS',JSON.stringify({seed:42,details,quiet:[blasts(gap1).length,blasts(gap2).length],initial,final:count(lab)}));
-  for(const [i,x] of [first,second,third].entries()){assert.equal(x.hit.atImpact.length,1,'impact '+(i+1)+' must trigger exactly one real burst');assert.equal(blasts(x.events).length,1,'continuous contacts must not repeatedly trigger');assert.ok(x.hit.sourceDelta.y>=3&&norm(x.hit.sourceDelta)<=Math.hypot(7,8)+.002,'marked log gets a bounded cartoon recoil on real contact');}
+  for(const [i,x] of [first,second,third].entries()){assert.equal(x.hit.atImpact.length,1,'impact '+(i+1)+' must trigger exactly one real burst');assert.equal(blasts(x.events).length,1,'continuous contacts must not repeatedly trigger');assert.ok(x.hit.sourceDelta.y>=3&&norm(x.hit.sourceDelta)<=Math.hypot(2.8,6.4)+.002,'marked log gets a bounded cartoon recoil on real contact');}
   assert.equal(blasts(gap1).length+blasts(gap2).length,0,'airborne cooldown never triggers an event');
   assert.equal(source.body.handle,handle);assert.equal(source.body.mass(),mass);assert.ok(logs.every(p=>lab.props.includes(p)));
   // Do not forbid legitimate later physical destruction of scenery.
