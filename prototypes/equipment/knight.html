@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wobble | Footman armor workshop</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e6ebe5;color:#2c3d37;font:14px system-ui,sans-serif}
+header{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;padding:16px 22px;border-bottom:1px solid #bec9c0}h1{font-size:23px;margin:0}small,.note{color:#596b62}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:0;min-height:75vh}
+#viewport{height:calc(100vh - 120px);min-height:470px;position:relative;background:#d3dcd4}canvas{display:block;width:100%;height:100%;touch-action:none}
+aside{padding:16px;border-left:1px solid #b9c5bb;background:#f1f3ed;overflow:auto}h2{font-size:15px;margin:0 0 8px}fieldset{border:0;margin:0 0 16px;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+button{border:1px solid #aeb8ac;background:#fbfaf3;color:#263332;padding:8px 11px;border-radius:4px;cursor:pointer}
+button[aria-pressed=true]{background:#354a45;color:white}label{display:flex;gap:6px;align-items:center;margin:6px 0}
+#stats{font-size:12px;color:#51645b;line-height:1.55}.note{font-size:12px;padding:10px 22px;margin:0}
+@media(max-width:780px){.layout{grid-template-columns:1fr}#viewport{height:62vh;min-height:360px}aside{border-left:0;border-top:1px solid #b9c5bb}}
+</style></head>
+<body><header><h1>Wobble / Footman V5</h1><small>Actual modular 3D geometry · isolated impact demo</small></header>
+<div class="layout"><div id="viewport" aria-label="Interactive knight model viewer"></div><aside>
+<h2>View</h2><fieldset><button id="front" aria-pressed="false">Front</button><button id="side" aria-pressed="false">Side</button><button id="rear" aria-pressed="false">Rear</button><button id="quarter" aria-pressed="true">Three-quarter</button><button id="helmet-close" aria-pressed="false">Inspect helmet</button></fieldset>
+<h2>Fit & armor</h2><fieldset><button id="bare" aria-pressed="false">Bare rig</button><button id="explode" aria-pressed="false">Exploded</button><button id="pose" aria-pressed="false">Bend arms</button><button id="team" aria-pressed="false">Red team</button><button id="weapons" aria-pressed="true">Sword + shield</button></fieldset>
+<h2>Impact workshop</h2><label for="hit-target">Strike plate</label><select id="hit-target" style="max-width:100%;padding:7px;margin-bottom:8px"></select><fieldset><button id="hit-light" disabled>Light hit</button><button id="hit-heavy" disabled>Heavy hit</button><button id="repair" disabled>Repair all</button></fieldset><p id="impact-status" role="status">Loading physics…</p><p class="note">Real solver contact, dents, darkened steel, scratches and released rigid bodies. The visor can detach alone; the shell carries any attached visor. Select exposed head after losing the visor. Hits widen the camera so the debris stays visible; use a view button to inspect closely again. Fixed test stand; convex proxies and provisional threshold, not final combat.</p><h2>Separate armor pieces</h2><div id="chunks"></div><p id="stats"></p><p class="note">Select pieces to remove them or explode the assembly. This is a fitting prototype, not live combat.</p></aside></div>
+<p class="note">Drag to orbit · scroll/pinch to zoom. Base rig uses the game’s nominal part sizes and centers; body surface tessellation is a preview approximation. No production changes.</p>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {parts as gameParts} from '../../src/ragdoll.ts';
+import {createKnight,RIG} from './knight-geometry.mjs';
+import {KnightBreakDemo} from './knight-break-demo.mjs';
+const host=document.querySelector('#viewport'),scene=new THREE.Scene();scene.background=new THREE.Color(0xdce5de);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;host.append(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xfff8eb,0x82968e,2.1));
+for(const [color,intensity,position] of [[0xffefd7,3.0,[-3,5,4]],[0xd0e6ff,1.6,[4,3,-3]]]){
+ const light=new THREE.DirectionalLight(color,intensity);light.position.set(...position);scene.add(light);
+}
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0xc9d5cb,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.018;scene.add(floor);
+const camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,80);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=false;controls.enablePan=false;controls.minZoom=.30;controls.maxZoom=3.0;controls.maxPolarAngle=Math.PI*.49;controls.target.set(0,1.30,0);controls.addEventListener('change',()=>renderer.render(scene,camera));
+const modelRoot=new THREE.Group();scene.add(modelRoot);
+const centers=new Map(RIG.map(([name,,at])=>[name,new THREE.Vector3(...at)]));
+const shieldFacing=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),-.08),nominalShieldWrist=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,-1,0),new THREE.Vector3(.84,-.15,.52).normalize());
+// Fixed grip bind rotation, independent of the current arm pose.
+const shieldBind=nominalShieldWrist.clone().invert().multiply(shieldFacing);
+const mounts=new Map(),objects=new Map(),hidden=new Set();let data,team='blue',bare=false,exploded=false,pose=false,weapons=true,demo=null,normalZoom=1,closeup=false;
+const explodeOffsets={'bucket-shell':[0,.33,-.15],'faceplate':[0,.13,.42],breastplate:[0,.04,.48],backplate:[0,.04,-.48],'left-pauldron':[-.34,.08,0],'right-pauldron':[.34,.08,0],'left-bracer':[-.32,-.06,0],'right-bracer':[.32,-.06,0],'left-tasset':[-.28,-.20,.42],'right-tasset':[.28,-.20,.42]};
+const pretty=id=>id==='bucket-shell'?'helmet shell':id==='faceplate'?'visor':id.replace(/-/g,' ');
+function buildMesh(p){
+ const positions=[],colors=[];p.faces.forEach((face,i)=>{const c=new THREE.Color(p.colors[i]);for(const idx of face){positions.push(...p.vertices[idx]);colors.push(c.r,c.g,c.b);}});
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();
+ const metal=p.kind==='armor'||p.kind==='weapon';
+ const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:metal?.67:.86,metalness:metal?.13:0,flatShading:true}));m.name=p.id;return m;
+}
+function rebuild(){
+ if(demo)demo.reset();
+ modelRoot.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});modelRoot.clear();mounts.clear();objects.clear();data=createKnight(team);
+ for(const [name,,at] of RIG){const group=new THREE.Group();group.name='mount:'+name;group.position.set(...at);mounts.set(name,group);modelRoot.add(group);}
+ for(const p of data.pieces){const m=buildMesh(p);objects.set(p.id,m);mounts.get(p.part).add(m);if(p.id==='footman-sword')m.quaternion.setFromAxisAngle(new THREE.Vector3(0,0,1),-1.35).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),.62)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),1.0));if(p.id==='heraldic-shield')m.quaternion.copy(shieldBind);}
+ const container=document.querySelector('#chunks');container.replaceChildren();const target=document.querySelector('#hit-target'),selected=target.value;target.replaceChildren();
+ for(const p of data.pieces.filter(p=>p.kind==='armor')){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.id='piece-'+p.id;check.checked=!hidden.has(p.id);check.onchange=()=>{if(demo)demo.reset();check.checked?hidden.delete(p.id):hidden.add(p.id);update();};label.append(check,document.createTextNode(pretty(p.id)));container.append(label);const opt=document.createElement('option');opt.value=p.id;opt.textContent=pretty(p.id);target.append(opt);}
+ const headOption=document.createElement('option');headOption.value='exposed-head';headOption.textContent='Exposed head (front)';headOption.disabled=true;target.append(headOption);
+ target.value=[...target.options].some(o=>o.value===selected)?selected:'breastplate';
+ update();
+}
+function update(){
+ for(const [name,g] of mounts){g.position.copy(centers.get(name));g.quaternion.identity();}
+ if(!exploded&&!bare&&(pose||weapons)){
+  for(const s of [-1,1]){
+   const side=s<0?'left':'right',shoulder=new THREE.Vector3(s*.39,1.8,0),elbow=new THREE.Vector3(s*.39,1.35,0);
+   const upper=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),pose?s*.32:(s<0?-.22:.20)),lower=upper.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),pose?-.76:(s<0?-.72:-.48)));
+   // Shield arm guards across the front of the chest, not along the arm.
+   // The forearm rotates toward the opposite side; the shield's grip frame
+   // has its own wrist orientation instead of inheriting the forearm pitch.
+   if(s<0&&weapons){upper.setFromUnitVectors(new THREE.Vector3(0,-1,0),new THREE.Vector3(-.10,-.85,.52).normalize());lower.setFromUnitVectors(new THREE.Vector3(0,-1,0),new THREE.Vector3(.84,pose?.08:-.15,.52).normalize());}
+   const movedElbow=elbow.clone().sub(shoulder).applyQuaternion(upper).add(shoulder);
+   const a=mounts.get(side+' upper arm');a.position.copy(centers.get(side+' upper arm')).sub(shoulder).applyQuaternion(upper).add(shoulder);a.quaternion.copy(upper);
+   for(const name of [side+' forearm',side+' hand']){const g=mounts.get(name);g.position.copy(centers.get(name)).sub(elbow).applyQuaternion(lower).add(movedElbow);g.quaternion.copy(lower);}
+  }
+ }
+ // The shield keeps the same palm-local bind in both poses. The wrist
+ // adjusts to maintain the chosen guard angle; the held object is never
+ // independently forced to a world orientation.
+ if(!exploded&&!bare&&weapons)mounts.get('left hand').quaternion.copy(nominalShieldWrist);
+ for(const p of data.pieces){const m=objects.get(p.id);m.position.set(...(exploded&&explodeOffsets[p.id]||[0,0,0]));
+  m.visible=p.kind==='body'||(!bare&&(p.kind==='weapon'?weapons&&!exploded:p.kind==='armor'?!hidden.has(p.id)&&!demo?.detached.has(p.id)&&(p.id!=='faceplate'||!hidden.has('bucket-shell')||exploded):true));
+ }
+ const tris=data.pieces.filter(p=>p.kind==='armor').reduce((n,p)=>n+p.faces.length,0);
+ document.querySelector('#stats').textContent='10 separate armor meshes · '+tris.toLocaleString()+' armor triangles · nominal 0.50 m head / 0.18 m hands';
+ modelRoot.updateMatrixWorld(true);if(exploded)fitExploded();updateImpactUI();renderer.render(scene,camera);
+}
+function updateImpactUI(){const state=demo?.state(),last=state?.last,select=document.querySelector('#hit-target'),target=select.value,head=target==='exposed-head',exposed=!!state?.detached.includes('faceplate');select.querySelector('[value="exposed-head"]').disabled=!exposed;const can=!!demo&&!bare&&!exploded&&!state.shot&&(head?exposed:!state.detached.includes(target)&&!!objects.get(target)?.visible);for(const id of ['hit-light','hit-heavy'])document.getElementById(id).disabled=!can;document.getElementById('repair').disabled=!demo;document.getElementById('impact-status').textContent=!demo?'Loading physics…':!last?'Choose a plate, then strike.':last.id+' · '+last.status+(last.impulse>0?' · '+last.impulse.toFixed(2)+' N·s':'')+(last.damage>0?(last.id==='exposed-head'?' · total head impulse '+last.damage.toFixed(2)+' N·s':' · wear '+Math.min(100,Math.round(last.damage/7*100))+'%'):'');}
+function fitExploded(){
+ const previous=camera.zoom;camera.zoom=1;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+ let span=0;for(const m of objects.values()){if(!m.visible)continue;m.geometry.computeBoundingBox();const b=m.geometry.boundingBox;
+  for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z]){const p=m.localToWorld(new THREE.Vector3(x,y,z)).project(camera);span=Math.max(span,Math.abs(p.x),Math.abs(p.y));}
+ }camera.zoom=Math.max(.30,Math.min(previous,.91/Math.max(.1,span)));camera.updateProjectionMatrix();
+}
+function setView(v){
+ closeup=false;document.getElementById('helmet-close').setAttribute('aria-pressed','false');
+ const angles={front:0,side:Math.PI/2,rear:Math.PI,quarter:.43},a=angles[v];
+ camera.position.set(Math.sin(a)*5,1.30+(v==='quarter'?.45:.06),Math.cos(a)*5);controls.target.set(0,1.30,0);camera.zoom=1;camera.updateProjectionMatrix();controls.update();if(exploded)fitExploded();
+ for(const k of Object.keys(angles))document.getElementById(k).setAttribute('aria-pressed',String(k===v));
+ renderer.render(scene,camera);
+}
+function size(){const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1),a=w/h,s=Math.max(1.48,1.12/a);renderer.setSize(w,h,false);camera.left=-s*a;camera.right=s*a;camera.top=s;camera.bottom=-s;camera.updateProjectionMatrix();if(exploded)fitExploded();renderer.render(scene,camera);}
+function toggle(id,fn){document.getElementById(id).onclick=e=>{const b=e.currentTarget,on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',String(on));if(demo)demo.reset();fn(on);update();};}
+for(const v of ['front','side','rear','quarter'])document.getElementById(v).onclick=()=>setView(v);
+document.getElementById('helmet-close').onclick=()=>{if(exploded)return;setView('front');closeup=true;controls.target.set(0,2.23,.04);camera.position.set(.9,2.30,5);camera.zoom=2.8;camera.updateProjectionMatrix();controls.update();document.getElementById('front').setAttribute('aria-pressed','false');document.getElementById('helmet-close').setAttribute('aria-pressed','true');renderer.render(scene,camera);};
+toggle('bare',on=>{bare=on;});toggle('explode',on=>{if(on&&closeup)setView('quarter');if(on)normalZoom=camera.zoom;else{camera.zoom=normalZoom;camera.updateProjectionMatrix();}exploded=on;});toggle('pose',on=>{pose=on;});toggle('weapons',on=>{weapons=on;});
+toggle('team',on=>{team=on?'red':'blue';document.querySelector('#team').textContent=on?'Blue team':'Red team';rebuild();});
+window.addEventListener('resize',size);
+document.getElementById('hit-target').onchange=updateImpactUI;
+function widenForImpact(){camera.zoom=Math.max(.30,Math.min(camera.zoom,(camera.right-camera.left)/6.6));camera.updateProjectionMatrix();renderer.render(scene,camera);}
+for(const [id,speed] of [['hit-light',3.5],['hit-heavy',15]])document.getElementById(id).onclick=()=>{if(demo?.shoot(document.getElementById('hit-target').value,speed)&&speed>=10){if(closeup)setView('quarter');widenForImpact();}};
+document.getElementById('repair').onclick=()=>{demo?.reset();if(document.getElementById('hit-target').value==='exposed-head')document.getElementById('hit-target').value='faceplate';if(closeup)setView('quarter');camera.zoom=1;camera.updateProjectionMatrix();update();};
+window.__knight={
+ stats(){
+  const rigMatches=RIG.length===gameParts.length&&RIG.every(([name,form,at,size])=>{const p=gameParts.find(x=>x.name===name);return p&&p.form===form&&at.every((v,i)=>Math.abs(v-[p.at.x,p.at.y,p.at.z][i])<1e-10)&&size.every((v,i)=>Math.abs(v-[p.size.x,p.size.y,p.size.z][i])<1e-10);});
+  const a=data.pieces.filter(p=>p.kind==='armor').map(p=>{const edges=new Map(),tris=new Set();let degenerate=0,duplicate=0;const key=v=>v.map(n=>Math.round(n*1e7)).join(',');
+   for(const [i,j,k] of p.faces){const x=new THREE.Vector3(...p.vertices[i]),y=new THREE.Vector3(...p.vertices[j]),z=new THREE.Vector3(...p.vertices[k]);if(y.sub(x).cross(z.sub(x)).lengthSq()<1e-20)degenerate++;
+    const t=[i,j,k].map(i=>key(p.vertices[i])).sort().join('|');if(tris.has(t))duplicate++;tris.add(t);
+    for(const [a,b] of [[i,j],[j,k],[k,i]]){const e=a<b?a+'/'+b:b+'/'+a;edges.set(e,(edges.get(e)||0)+1);}
+   }const adj=Array.from({length:p.vertices.length},()=>[]);p.faces.forEach((f,i)=>f.forEach(v=>adj[v].push(i)));const visited=new Set(),volumes=[];for(let i=0;i<p.faces.length;i++){if(visited.has(i))continue;const stack=[i];visited.add(i);let vol=0;while(stack.length){const j=stack.pop(),face=p.faces[j],[x,y,z]=face.map(k=>new THREE.Vector3(...p.vertices[k]));vol+=x.dot(y.cross(z))/6;for(const k of face)for(const l of adj[k])if(!visited.has(l)){visited.add(l);stack.push(l);}}volumes.push(vol);}
+   return {id:p.id,part:p.part,triangles:p.faces.length,finite:p.vertices.every(v=>v.every(Number.isFinite)),degenerate,duplicate,nonManifold:[...edges.values()].filter(n=>n!==2).length,positiveComponents:volumes.every(v=>v>1e-10),components:volumes.length,mounted:objects.get(p.id).parent===mounts.get(p.part)};
+  });
+  const shell=objects.get('bucket-shell'),face=objects.get('faceplate'),headY=2.23;modelRoot.updateMatrixWorld(true);
+  const hits=(o,d,meshes,far=2)=>new THREE.Raycaster(new THREE.Vector3(...o),new THREE.Vector3(...d),0,far).intersectObjects(meshes,false);
+  const eyeOpen=[-.098,.098].every(x=>hits([x,headY+.045,1],[0,0,-1],[shell,face],.74).length===0&&hits([x,headY+.045,1],[0,0,-1],[objects.get('wobbler-eyes')],.8).length>0);
+  const ventsOpen=[-.139,-.044,.044,.139].every(x=>hits([x,headY-.14,1],[0,0,-1],[shell,face],.74).length===0);
+  const chinCovered=hits([0,headY-.12,1],[0,0,-1],[face],.85).length>0,crownCovered=hits([0,headY+1,0],[0,-1,0],[shell],.85).length>0;
+  const sword=objects.get('footman-sword'),hand=mounts.get('right hand'),spec=data.pieces.find(p=>p.id==='footman-sword'),grip=spec.grip;
+  const guardMaxY=Math.max(...spec.vertices.slice(...grip.guardRange).map(p=>new THREE.Vector3(...p).applyQuaternion(sword.quaternion).y));
+  const bracer=data.pieces.find(p=>p.id==='right-bracer'),bracerMinY=Math.min(...bracer.vertices.map(p=>p[1]))+centers.get('right forearm').y-centers.get('right hand').y;
+  const gripCentered=sword.parent===hand&&sword.localToWorld(new THREE.Vector3(...grip.center)).distanceTo(hand.getWorldPosition(new THREE.Vector3()))<1e-8;
+  const shield=objects.get('heraldic-shield'),left=mounts.get('left hand'),forearm=mounts.get('left forearm'),shieldNormal=new THREE.Vector3(0,0,1).applyQuaternion(shield.getWorldQuaternion(new THREE.Quaternion())),armDirection=new THREE.Vector3(0,-1,0).applyQuaternion(forearm.getWorldQuaternion(new THREE.Quaternion()));
+  const shieldGripCentered=shield.getWorldPosition(new THREE.Vector3()).distanceTo(left.getWorldPosition(new THREE.Vector3()))<1e-8,handForward=left.position.z,handAcross=left.position.x-centers.get('left hand').x;
+  return {rigMatches,armor:a,armorTriangles:a.reduce((n,p)=>n+p.triangles,0),eyeOpen,ventsOpen,chinCovered,crownCovered,gripCentered,guardMaxY,bracerMinY,shieldGripCentered,shieldBindError:shield.quaternion.angleTo(shieldBind),shieldWristAngle:forearm.quaternion.angleTo(left.quaternion),shieldNormal:shieldNormal.toArray(),shieldArmDirection:armDirection.toArray(),handForward,handAcross};
+ },
+ frameBounds(){camera.updateMatrixWorld(true);modelRoot.updateMatrixWorld(true);let max=0;for(const m of objects.values()){if(!m.visible)continue;m.geometry.computeBoundingBox();const b=m.geometry.boundingBox;for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z]){const p=m.localToWorld(new THREE.Vector3(x,y,z)).project(camera);max=Math.max(max,Math.abs(p.x),Math.abs(p.y));}}return {max,zoom:camera.zoom};},
+ visualWear(id){const m=objects.get(id),scuff=m?.getObjectByName('impact-scuffs'),p=m?.geometry.getAttribute('position'),c=m?.geometry.getAttribute('color');let hash=2166136261;for(const attr of [p,c])if(attr)for(const x of attr.array){hash=Math.imul(hash^Math.round(x*1e7),16777619)>>>0;}return {hash,scuffTriangles:scuff?scuff.geometry.getAttribute('position').count/3:0,visible:m?.visible};},
+ state(){return {visibleArmor:data.pieces.filter(p=>p.kind==='armor'&&objects.get(p.id).visible).length,armorOffsets:data.pieces.filter(p=>p.kind==='armor').map(p=>objects.get(p.id).position.length()),pose,exploded,bare,team};},setView,impact:{ready:()=>!!demo,manual(on){if(demo)demo.manual=on;},shoot:(id,speed)=>demo?.shoot(id,speed),step(n){demo?.step(n);renderer.render(scene,camera);},state:()=>demo?.state(),frame:()=>{camera.updateMatrixWorld(true);return demo?.state().debris.map(d=>new THREE.Vector3(...d.position).project(camera).toArray())??[];},reset(){demo?.reset();update();}}};
+rebuild();size();setView('quarter');
+KnightBreakDemo.create(scene,id=>objects.get(id),()=>{update();}).then(d=>{demo=d;updateImpactUI();}).catch(e=>{document.getElementById('impact-status').textContent='Physics init failed: '+e.message;console.error(e);});
+function animation(now){if(demo?.advance(now))renderer.render(scene,camera);requestAnimationFrame(animation);}requestAnimationFrame(animation);
+</script></body></html>
