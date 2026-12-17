@@ -108,3 +108,16 @@ test('a fast massive timber colliding with the torso can defeat a Wobbler',()=>{
  console.log('HEAVY_LOG_IMPACT',JSON.stringify({health:m.health[0],hits:m.physicalHits}));assert.equal(m.health[0],0);
  }finally{l.dispose();}
 });
+test('welded terrain aliases do not count a heavy ground slam twice',()=>{
+ const simulate=alias=>{
+  const l=new RagdollLab();try{
+   l.reset('standing',42,true,'timber');assert.equal(l.ground,l.terrain);
+   if(!alias)l.terrain=null;
+   const p=l.spawnProp('block',v(0,3,-4));p.body.setLinvel(v(0,-5,0),true);
+   const slams=[];
+   for(let i=0;i<100;i++){l.step();l.resolveDestruction();slams.push(...l.destruction.drainEffects().filter(e=>e.kind==='slam'));}
+   assert.ok(slams.length>0);return slams;
+  }finally{l.dispose();}
+ };
+ assert.deepEqual(simulate(true),simulate(false));
+});

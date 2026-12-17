@@ -46,10 +46,13 @@ export class ArenaDestruction{
    lab.world.contactPair(col,b,(m,flip)=>{
     const normal=flip?mul(m.normal(),-1):m.normal();
     for(let i=0;i<m.numContacts();i++){
+     // impactWork returns zero below 2 N·s. Avoid computing two
+     // world-space points and relative velocity for resting contacts.
+     const impulse=Math.max(0,m.contactImpulse(i));if(impulse<2)continue;
      const pa=flip?m.localContactPoint2(i):m.localContactPoint1(i),pb=flip?m.localContactPoint1(i):m.localContactPoint2(i);
      const point=pa?add(a.p,rotate(pa,a.q)):a.p,otherPoint=m2&&pb?add(m2.p,rotate(pb,m2.q)):point;
      const closing=Math.max(0,dot(sub(this.velocity(p.body,point),this.velocity(other,otherPoint)),normal));
-     total+=impactWork(Math.max(0,m.contactImpulse(i)),closing);
+     total+=impactWork(impulse,closing);
     }
    });
   });return total;
@@ -60,7 +63,7 @@ export class ArenaDestruction{
   for(const p of heavy){
    const motion=this.motion.get(p.body.handle);if(!motion)continue;
    let impulse=0,closing=0,point:V|null=null,contact=false;
-   for(const surface of [lab.ground,lab.terrain]){if(!surface)continue;lab.world.contactPair(p.collider,surface,(m,flip)=>{
+   for(const surface of new Set([lab.ground,lab.terrain])){if(!surface)continue;lab.world.contactPair(p.collider,surface,(m,flip)=>{
     for(let i=0;i<m.numContacts();i++){
      const j=Math.max(0,m.contactImpulse(i));if(j<=0)continue;contact=true;impulse+=j;
      const local=flip?m.localContactPoint1(i):m.localContactPoint2(i);
