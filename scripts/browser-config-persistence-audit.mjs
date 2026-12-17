@@ -20,6 +20,8 @@ try{
  });
  const loaded=async()=>{await page.locator('#loading').waitFor({state:'hidden',timeout:45000});await page.waitForFunction(()=>!!window.__audit);};
  await page.goto(new URL('/ragdoll.html',base).href,{waitUntil:'networkidle'});await loaded();
+ const qualityAvailable=await page.locator('#render-quality').count()===1;
+ if(qualityAvailable){assert.equal(await page.locator('#render-quality').inputValue(),'100','fresh profile remains native');ids.push('render-quality');expected['render-quality']='75';}
  // Use real controls for selectors, toggles, team and speed. Set range values
  // via the DOM input event (not private simulation setters).
  const check=async(id,value)=>page.locator('#'+id).setChecked(value);
@@ -29,20 +31,20 @@ try{
  await range('gravity',7.25);await range('solver',7);await range('muscle-strength',1.35);
  for(const id of ['active-balance','auto-recovery','idle-motion','ffa','physical-damage','remove-corpses','shadows'])await check(id,false);
  for(const id of ['colliders','anchors'])await check(id,true);
- await page.locator('[data-speed=".5"]').click();await page.locator('#reset').click();
+ await page.locator('[data-speed=".5"]').click();if(qualityAvailable)await page.selectOption('#render-quality','75');await page.locator('#reset').click();
  async function snapshot(){
   return page.evaluate(({key,ids})=>{
    const {lab,clock,view}=window.__audit,w=lab.world,ui={};let bodies=0,colliders=0,joints=0;
    for(const id of ids){const e=document.getElementById(id);ui[id]=e.type==='checkbox'?e.checked:e.value;}
    ui.advanced=document.getElementById('advanced').open;ui.speed=Number(document.querySelector('[data-speed][aria-pressed=true]').dataset.speed);
    w.forEachRigidBody(()=>bodies++);w.forEachCollider(()=>colliders++);w.impulseJoints.forEach(()=>joints++);
-   return {ui,stored:JSON.parse(localStorage.getItem(key)),runtime:{arena:lab.arena,seed:lab.sceneSeed,gravity:lab.gravity,worldGravity:w.gravity.y,solver:lab.iterations,worldSolver:w.numSolverIterations,speed:clock.speed,paused:clock.paused,debug:view.debug.visible,anchors:view.dots.visible,shadows:view.renderer.shadowMap.enabled,units:lab.dummyCount,bodies,colliders,joints,props:lab.props.length},teamBlue:document.getElementById('team-blue').getAttribute('aria-pressed'),goalDisabled:document.getElementById('mode-goal').disabled,status:document.getElementById('config-status').textContent};
+   return {ui,stored:JSON.parse(localStorage.getItem(key)),runtime:{arena:lab.arena,seed:lab.sceneSeed,gravity:lab.gravity,worldGravity:w.gravity.y,solver:lab.iterations,worldSolver:w.numSolverIterations,speed:clock.speed,paused:clock.paused,debug:view.debug.visible,anchors:view.dots.visible,shadows:view.renderer.shadowMap.enabled,pixelRatio:view.renderer.getPixelRatio(),dpr:devicePixelRatio,coarse:matchMedia('(pointer:coarse)').matches,units:lab.dummyCount,bodies,colliders,joints,props:lab.props.length},teamBlue:document.getElementById('team-blue').getAttribute('aria-pressed'),goalDisabled:document.getElementById('mode-goal').disabled,status:document.getElementById('config-status').textContent};
   },{key,ids});
  }
  const verify=(label,s)=>{
   report('CONFIG_SNAPSHOT',{label,...s});
   assert.deepEqual(s.ui,expected,label+' UI');assert.deepEqual(s.stored,expected,label+' storage');
-  const r=s.runtime;assert.equal(r.arena,'timber');assert.equal(r.seed,314159);assert.equal(r.gravity,7.25);assert.equal(r.worldGravity,-7.25);assert.equal(r.solver,7);assert.equal(r.worldSolver,7);assert.equal(r.speed,.5);assert.equal(r.paused,true);assert.equal(r.debug,true);assert.equal(r.anchors,true);assert.equal(r.shadows,false);assert.equal(r.units,0);assert.equal(s.teamBlue,'true');assert.equal(s.goalDisabled,false);
+  const r=s.runtime;assert.equal(r.arena,'timber');assert.equal(r.seed,314159);assert.equal(r.gravity,7.25);assert.equal(r.worldGravity,-7.25);assert.equal(r.solver,7);assert.equal(r.worldSolver,7);assert.equal(r.speed,.5);assert.equal(r.paused,true);assert.equal(r.debug,true);assert.equal(r.anchors,true);assert.equal(r.shadows,false);assert.equal(r.pixelRatio,Math.min(r.dpr,r.coarse?1:1.5)*(qualityAvailable?.75:1));assert.equal(r.units,0);assert.equal(s.teamBlue,'true');assert.equal(s.goalDisabled,false);
  };
  // Wait for details toggle and preferences write, not a guessed sleep.
  await page.waitForFunction(({key,expected})=>{const s=JSON.parse(localStorage.getItem(key));return Object.entries(expected).every(([k,v])=>s?.[k]===v);},{key,expected});
@@ -52,8 +54,8 @@ try{
  assert.equal(download.suggestedFilename(),'wobble-config.json');const file=await download.path();assert.ok(file);
  const exported=JSON.parse(await readFile(file,'utf8'));report('CONFIG_EXPORT',exported);assert.equal(exported.format,'wobble-config');assert.equal(exported.version,1);assert.deepEqual(exported.settings,expected);
  await mkdir('audit-results',{recursive:true});await writeFile('audit-results/config-export.json',JSON.stringify(exported,null,2));
- await page.selectOption('#arena','grid');await page.locator('#team-red').click();await range('gravity',2);await range('solver',3);await check('colliders',false);await page.locator('[data-speed="1"]').click();
- const changed=await snapshot();report('CONFIG_CHANGED',changed);assert.equal(changed.runtime.arena,'grid');assert.equal(changed.runtime.gravity,2);assert.equal(changed.runtime.solver,3);assert.equal(changed.runtime.speed,1);assert.equal(changed.runtime.debug,false);
+ await page.selectOption('#arena','grid');await page.locator('#team-red').click();await range('gravity',2);await range('solver',3);await check('colliders',false);await page.locator('[data-speed="1"]').click();if(qualityAvailable)await page.selectOption('#render-quality','100');
+ const changed=await snapshot();report('CONFIG_CHANGED',changed);assert.equal(changed.runtime.arena,'grid');assert.equal(changed.runtime.gravity,2);assert.equal(changed.runtime.solver,3);assert.equal(changed.runtime.speed,1);assert.equal(changed.runtime.debug,false);if(qualityAvailable){assert.equal(changed.ui['render-quality'],'100');assert.equal(changed.runtime.pixelRatio,Math.min(changed.runtime.dpr,changed.runtime.coarse?1:1.5));}
  await page.locator('#config-file').setInputFiles(file);
  await page.waitForFunction(()=>document.getElementById('config-status').textContent.includes('Imported and saved'));
  const imported=await snapshot();verify('import',imported);assert.deepEqual(imported.runtime,initial.runtime);
