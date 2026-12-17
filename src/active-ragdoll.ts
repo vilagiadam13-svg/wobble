@@ -355,13 +355,16 @@ export class ActiveRagdollController{
    this.gait+=(terrain&&!feet.length?0:FIXED_DT)*(terrain?(rush?1.04:.88):(rush?1.32+.25*Math.min(1,this.walkSpeed/1.90):.90+.24*Math.min(1,this.walkSpeed/1.15)));
    const phase=this.gait%1,local=(phase*2)%1,planPhase=Math.floor(this.gait*2);
    this.swingIndex=local>.08&&local<.91?(phase<.5?0:1):-1;
-   // Do not repeatedly pick a new landing position when the actual
-   // stance contact briefly flickers. Restrict this to direct, stable
-   // ground-level combat travel; gallery transitions, recovery, pickup
-   // and corpse stepping retain the original behavior.
-   const retainPlan=terrain&&rush&&!detouring&&!options.pickup&&!this.catchingStep&&lowAhead===0&&upright>.82&&
+   // Retain a committed world-space landing through brief stance contact
+   // flicker on ordinary natural slopes as well as direct combat travel.
+   // Keep the original three-tick timeout and never apply swing forces
+   // without actual opposite-foot support. Exclude elevated structure
+   // transitions, recovery, pickup, catching steps and corpse traversal.
+   const directGround=terrain&&!detouring&&!options.pickup&&!this.catchingStep&&lowAhead===0&&upright>.82&&
     Math.abs(floor-this.lab.groundHeight(pelvis.x,pelvis.z))<.10&&
     Math.abs((rawGoal?.y??0)-this.lab.groundHeight(rawGoal?.x??pelvis.x,rawGoal?.z??pelvis.z))<.18;
+   const slopeFrame=directGround&&!rush?surfaceFrame(this.lab,pelvis.x,pelvis.z,pelvis.y-.45):null;
+   const retainPlan=directGround&&(rush||!!slopeFrame&&slopeFrame.walkable&&slopeFrame.slope>.075);
    const planned=this.swingIndex;
    // Only lift a new swing leg if the other foot has a real floor contact.
    // If support is lost, discard the stale landing target immediately.
