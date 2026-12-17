@@ -1,0 +1,82 @@
+import {FIXED_DT} from './clock.ts';
+import {add,sub,mul,v,rotate,type V,type Part,type RagdollLab} from './ragdoll.ts';
+
+const len=(a:V)=>Math.hypot(a.x,a.y,a.z);
+const flatLen=(a:V)=>Math.hypot(a.x,a.z);
+const dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z;
+const bound=(a:V,max:number)=>{const n=len(a);return n>max?mul(a,max/n):a;};
+const clamp=(a:number,l:number,h:number)=>Math.max(l,Math.min(h,a));
+const mix=(a:V,b:V,t:number)=>add(a,mul(sub(b,a),t));
+const ease=(t:number)=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+export const STOMP_LIFT=.22,STOMP_STRIKE=.19,STOMP_RECOVER=.35;
+export const STOMP_DURATION=STOMP_LIFT+STOMP_STRIKE+STOMP_RECOVER;
+export type StompPlan={attacker:number;victim:number;foot:Part;support:Part;pelvis:Part;target:Part;start:V;endpoint:V;lift:V};
+export type StompCommand={phase:'lift'|'strike'|'recover';point:V;active:boolean};
+export type StompContact={part:Part;impulse:number;speed:number;direction:V};
+
+// Real fixed floor support only. No standing on a living opponent,
+// sideways wall contact, or reliance on an estimated terrain height.
+export function stompSupport(lab:RagdollLab,foot:Part){
+ let supported=false;
+ lab.world.contactPairsWith(foot.collider,other=>{
+  if(supported||!other.parent()?.isFixed())return;
+  lab.world.contactPair(foot.collider,other,(m,flip)=>{
+   if(m.normal().y*(flip?-1:1)>-.48)return;
+   for(let i=0;i<m.numSolverContacts();i++)if(m.solverContactDist(i)<.035)supported=true;
+  });
+ });
+ return supported;
+}
+
+export function planStomp(lab:RagdollLab,attacker:number,victim:number,alive:(id:number)=>boolean):StompPlan|null{
+ if(attacker===victim||!alive(attacker)||!alive(victim)||!lab.enemies(attacker,victim)||lab.limpUnits.has(attacker)||lab.limpUnits.has(victim)||lab.gravity<.1)return null;
+ if(!lab.units[attacker]?.size||!lab.units[victim]?.size)return null;
+ const pelvis=lab.get('pelvis',attacker),p=pelvis.body.translation(),torso=lab.get('torso',attacker),q=torso.body.translation(),target=lab.get('torso',victim),t=target.body.translation();
+ const floor=lab.supportHeight(t.x,t.z,t.y+.12);
+ const upright=rotate(v(0,1,0),torso.body.rotation()),enemyUp=rotate(v(0,1,0),target.body.rotation()),delta=sub(t,p);
+ if(upright.y<.85||enemyUp.y>.55||t.y-floor>.68||t.y-floor<-.04||flatLen(delta)<.28||flatLen(delta)>.91||p.y-q.y>-.12)return null;
+ const endpoint=target.collider.projectPoint(add(t,v(0,2,0)),true)?.point;
+ if(!endpoint)return null;
+ const feet=[lab.get('left foot',attacker),lab.get('right foot',attacker)];
+ let best:StompPlan|null=null,bestCost=Infinity;
+ for(let k=0;k<2;k++){
+  const foot=feet[k],support=feet[1-k],start=foot.body.translation(),plant=support.body.translation();
+  if(!stompSupport(lab,support)||flatLen(sub(plant,p))>.48||len(sub(endpoint,p))>1.10||flatLen(sub(endpoint,start))>.88)continue;
+  const goal=add(endpoint,v(0,foot.def.size.y*.32,0)),lift=v(goal.x,Math.min(p.y-.20,Math.max(start.y,goal.y)+.38),goal.z);
+  if(lift.y<goal.y+.13)continue;
+  const cost=flatLen(sub(goal,start));
+  if(cost<bestCost){bestCost=cost;best={attacker,victim,foot,support,pelvis,target,start,endpoint:goal,lift};}
+ }
+ return best;
+}
+export function stompCommand(plan:StompPlan,age:number):StompCommand{
+ if(age<STOMP_LIFT)return {phase:'lift',point:mix(plan.start,plan.lift,ease(age/STOMP_LIFT)),active:false};
+ if(age<STOMP_LIFT+STOMP_STRIKE){
+  const u=clamp((age-STOMP_LIFT)/STOMP_STRIKE,0,1);
+  // A committed downward foot path, never a body pose setter.
+  return {phase:'strike',point:mix(plan.lift,plan.endpoint,u),active:true};
+ }
+ return {phase:'recover',point:mix(plan.endpoint,plan.start,ease((age-STOMP_LIFT-STOMP_STRIKE)/STOMP_RECOVER)),active:false};
+}
+export function driveStomp(lab:RagdollLab,plan:StompPlan,age:number,strength:number,alive:(id:number)=>boolean):StompCommand|null{
+ if(!alive(plan.attacker)||!alive(plan.victim)||lab.limpUnits.has(plan.victim)||lab.limpUnits.has(plan.attacker)||!stompSupport(lab,plan.support)||!Number.isFinite(age)||age<0||age>=STOMP_DURATION||!Number.isFinite(strength)||strength<=0)return null;
+ const command=stompCommand(plan,age),body=plan.foot.body,p=body.translation(),pelvis=plan.pelvis.body;
+ const relative=sub(body.linvel(),pelvis.linvel());
+ const force=bound(sub(mul(sub(command.point,p),command.active?780:540),mul(relative,command.active?14:22)),(command.active?420:270)*clamp(strength,0,1));
+ const impulse=mul(force,FIXED_DT);
+ body.applyImpulse(impulse,true);pelvis.applyImpulseAtPoint(mul(impulse,-1),p,true);
+ return command;
+}
+// Capture before stepping the solver; only a descending foot qualifies.
+export function stompClosingSpeed(plan:StompPlan,part:Part){
+ const relative=sub(plan.foot.body.linvel(),part.body.linvel()),delta=sub(part.body.translation(),plan.foot.body.translation()),n=len(delta);
+ return relative.y<-.65&&n>1e-6?Math.max(0,dot(relative,mul(delta,1/n))):0;
+}
+// Read actual post-solver contacts, not an overlap or distance hit.
+// The existing match owns HP, per-move arbitration and recoil.
+export function readStompContact(lab:RagdollLab,plan:StompPlan,part:Part,closingSpeed:number):StompContact|null{
+ if(part.unit!==plan.victim||lab.limpUnits.has(plan.victim)||!Number.isFinite(closingSpeed)||closingSpeed<.65)return null;
+ let impulse=0;
+ lab.world.contactPair(plan.foot.collider,part.collider,m=>{for(let k=0;k<m.numContacts();k++)impulse+=Math.max(0,m.contactImpulse(k));});
+ return impulse>=.35?{part,impulse,speed:closingSpeed,direction:v(0,-1,0)}:null;
+}
