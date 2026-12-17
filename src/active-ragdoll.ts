@@ -487,16 +487,7 @@ export class ActiveRagdollController{
    // tip the torso. Share part of the load with a bounded grounded body
    // actuator. The original joints and all dynamic colliders stay intact.
    const share=supportedAssist&&steep?.38:0;
-   // Natural-slope walking already has a contact-gated tangent traction
-   // actuator. Reduce redundant reciprocal horizontal loading of the
-   // stance shoe, which otherwise pushes it downhill against the ground.
-   // Preserve the vertical load, the original combat path, and all
-   // elevated/obstacle/recovery cases.
-   const naturalSlopeWalk=!!surface&&supportedAssist&&this.walking&&moving&&!rush&&!detouring&&!this.catchingStep&&lowAhead===0&&upright>.82&&surface.slope>.075&&
-    Math.abs(floor-this.lab.groundHeight(pelvis.x,pelvis.z))<.10&&
-    Math.abs((rawGoal?.y??0)-this.lab.groundHeight(rawGoal?.x??pelvis.x,rawGoal?.z??pelvis.z))<.18;
-   const shear=naturalSlopeWalk?.55:1;
-   this.support(this.pelvis,feet,mul(v(lateral.x*(1-share)*shear,lift*(1-share),lateral.z*(1-share)*shear),legHeld?.64:1),com.mass*gravity*(terrain?2.15:1.8)*strength);
+   this.support(this.pelvis,feet,mul(v(lateral.x*(1-share),lift*(1-share),lateral.z*(1-share)),legHeld?.64:1),com.mass*gravity*(terrain?2.15:1.8)*strength);
    if(supportedAssist&&surface&&(steep||this.walking&&moving&&this.walkSpeed>.08)){
     const traction=terrainDrive(surface.normal,direction,com.velocity,this.walking&&moving?this.walkSpeed:0,gravity,strength);
     const impulse=mul(v(traction.x,traction.y,traction.z),com.mass*FIXED_DT*(steep?1:.75));
