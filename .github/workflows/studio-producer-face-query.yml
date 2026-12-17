@@ -1,0 +1,28 @@
+name: Producer face query locality
+on:
+  push:
+    branches: [studio/qa/12-browser-ci]
+    paths: [.github/workflows/studio-producer-face-query.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 877d52310828bf476ebacdf6f76de7a9812d1fe7
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          test "$(git rev-parse HEAD)" = "877d52310828bf476ebacdf6f76de7a9812d1fe7"
+          npm install --no-package-lock --no-audit --no-fund
+      - name: Exact face regression and TypeScript
+        run: |
+          node --experimental-strip-types --test tests/face-query-locality.test.mjs tests/personality.test.mjs tests/expressive-eyes.test.mjs
+          npx tsc --noEmit
+      - name: Full core regression
+        run: npm run build

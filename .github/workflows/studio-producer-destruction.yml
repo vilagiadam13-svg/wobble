@@ -1,0 +1,48 @@
+name: Producer destruction capture locality
+on:
+  push:
+    branches: [studio/qa/12-browser-ci]
+    paths: [.github/workflows/studio-producer-destruction.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    env:
+      AUDIT_URL: http://127.0.0.1:4173
+      AUDIT_SHA: d83bb4ca0e295cd744cf351939babd201ed6dd6d
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d83bb4ca0e295cd744cf351939babd201ed6dd6d
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          test "$(git rev-parse HEAD)" = "$AUDIT_SHA"
+          npm install --no-package-lock --no-audit --no-fund
+      - name: Exact locality and paired solver regression
+        run: |
+          node --experimental-strip-types --test tests/destruction-capture-locality.test.mjs tests/log-trap-blast.test.mjs tests/reusable-impact-log.test.mjs
+          npx tsc --noEmit
+      - name: Full core regression
+        run: npm run build
+      - name: Actual repeated-log browser audit
+        run: |
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.66.0
+          npx playwright install --with-deps chromium
+          npm run dev -- --port 4173 --strictPort >/tmp/destruction-vite.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..60}; do if curl --silent --fail "$AUDIT_URL/ragdoll.html" >/dev/null; then break; fi; sleep 1; done
+          mkdir -p audit-results
+          AUDIT_TRAP_REPEAT=1 AUDIT_TRAP_CARTOON=1 timeout 9m node scripts/browser-log-trap-impact-audit.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: destruction-capture-evidence
+          path: audit-results/
+          if-no-files-found: warn
+          retention-days: 7

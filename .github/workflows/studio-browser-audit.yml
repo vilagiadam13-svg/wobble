@@ -1,0 +1,68 @@
+name: Studio browser audit (isolated candidates)
+
+on:
+  push:
+    branches:
+      - studio/qa/12-browser-ci
+    paths:
+      - .github/workflows/studio-browser-audit.yml
+
+permissions:
+  contents: read
+
+jobs:
+  exact-head-browser:
+    # Add only Producer-approved full commit SHAs here; jobs are isolated.
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        candidate:
+          - 8e0fe1ecea1eb75291c8708314030fa5e0ed6f23
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      AUDIT_SHA: ${{ matrix.candidate }}
+      AUDIT_URL: http://127.0.0.1:4173
+      CI: 'true'
+    steps:
+      - name: Checkout exact foundation candidate
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.candidate }}
+          persist-credentials: false
+      - name: Verify checkout
+        run: |
+          [[ "$AUDIT_SHA" =~ ^[0-9a-f]{40}$ ]]
+          mkdir -p audit-results
+          git rev-parse HEAD | tee audit-results/candidate.txt
+          test "$(git rev-parse HEAD)" = "$AUDIT_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install project
+        id: install
+        run: |
+          node --version
+          npm --version
+          npm install --no-package-lock --no-audit --no-fund
+      - name: Knight shield contact focused regression
+        shell: bash
+        run: |
+          set -o pipefail
+          node --experimental-strip-types --test tests/knight-shield-contact.test.mjs 2>&1 | tee audit-results/knight-shield-contact.log
+      - name: Exact candidate regression suite and build
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee audit-results/build.log
+          version=$(node -p "require('./package.json').version")
+          grep -F "v$version · Build ${AUDIT_SHA:0:8}" dist/ragdoll.html
+      - name: Preserve audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-browser-audit-${{ matrix.candidate }}
+          path: audit-results/
+          if-no-files-found: warn
+          retention-days: 7

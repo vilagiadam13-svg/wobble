@@ -1,0 +1,65 @@
+name: Producer targeted regressions
+on:
+  push:
+    branches: [studio/qa/12-browser-ci]
+    paths: [.github/workflows/studio-producer-targeted.yml]
+permissions:
+  contents: read
+jobs:
+  targeted:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - candidate: 91cdc702598156f0218d367065ecf8d89b3df4b9
+            scope: cursor
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      AUDIT_SHA: ${{ matrix.candidate }}
+      AUDIT_URL: http://127.0.0.1:4173
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.candidate }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          test "$(git rev-parse HEAD)" = "$AUDIT_SHA"
+          npm install --no-package-lock --no-audit --no-fund
+      - name: Exact targeted regression
+        run: |
+          if [ "${{ matrix.scope }}" = cursor ]; then
+            node --experimental-strip-types --test tests/sandbox-editor.test.mjs tests/natural-terrain.test.mjs tests/timber-terrain.test.mjs tests/timber-foundation.test.mjs tests/timber-fort.test.mjs
+            npx tsc --noEmit
+          else
+            npm run build
+          fi
+      - name: Real cursor browser
+        if: ${{ matrix.scope == 'cursor' && !cancelled() }}
+        run: |
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.66.0
+          npx playwright install --with-deps chromium
+          npm run dev -- --port 4173 --strictPort >/tmp/cursor-vite.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..60}; do if curl --silent --fail "$AUDIT_URL/ragdoll.html" >/dev/null; then break; fi; sleep 1; done
+          mkdir -p audit-results
+          set +e
+          timeout 5m node scripts/browser-exact-cursor-placement-audit.mjs
+          cursor=$?
+          timeout 10m node scripts/browser-playable-ui-audit.mjs
+          mobile=$?
+          echo "cursor=$cursor mobile=$mobile"
+          test "$cursor" = 0 && test "$mobile" = 0
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.scope == 'cursor'
+        with:
+          name: cursor-targeted-evidence
+          path: |
+            /tmp/exact-cursor-roof.png
+            audit-results/*.png
+          if-no-files-found: warn
+          retention-days: 7
