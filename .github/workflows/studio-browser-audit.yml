@@ -18,9 +18,9 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 248d17b8a70728458723f5e263850feea026e82a
+          - 47770a5fcd081565932130299f4c7d61e1c4a235
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
       AUDIT_SHA: ${{ matrix.candidate }}
       AUDIT_URL: http://127.0.0.1:4173
@@ -98,13 +98,31 @@ jobs:
             AUDIT_TRAP_INTEGRATED=1 timeout 8m node scripts/browser-log-trap-impact-audit.mjs 2>&1 | tee audit-results/trap-integrated.log
             trap_status=${PIPESTATUS[0]}
           fi
+          playable_status=0
+          cleanup_status=0
+          config_status=0
+          grab_status=0
+          knight_status=0
+          gait_status=0
+          timeout 8m node scripts/browser-playable-ui-audit.mjs 2>&1 | tee audit-results/playable.log
+          playable_status=${PIPESTATUS[0]}
+          AUDIT_ESCAPED_CLEANUP=1 AUDIT_ESCAPED_UI=1 timeout 5m node scripts/browser-escaped-debris-audit.mjs 2>&1 | tee audit-results/cleanup.log
+          cleanup_status=${PIPESTATUS[0]}
+          timeout 5m node scripts/browser-config-persistence-audit.mjs 2>&1 | tee audit-results/config.log
+          config_status=${PIPESTATUS[0]}
+          timeout 5m node scripts/browser-free-grab-audit.mjs 2>&1 | tee audit-results/free-grab.log
+          grab_status=${PIPESTATUS[0]}
+          timeout 5m node scripts/knight-model-preview.mjs 2>&1 | tee audit-results/knight.log
+          knight_status=${PIPESTATUS[0]}
+          timeout 5m node scripts/walking-quality-profile.mjs 2>&1 | tee audit-results/gait.log
+          gait_status=${PIPESTATUS[0]}
           set -e
           for image in /tmp/barrel-intact.png /tmp/barrel-broken.png; do
             if test -f "$image"; then cp "$image" audit-results/; fi
           done
           printf 'Candidate: %s\nGameplay exit: %s\nBarrel exit: %s\n' "$AUDIT_SHA" "$gameplay_status" "$barrel_status" | tee audit-results/status.txt
           printf 'Equipment exit: %s\nField kit exit: %s\n' "$equipment_status" "$field_status" | tee -a audit-results/status.txt
-          test "$gameplay_status" = 0 && test "$barrel_status" = 0 && test "$equipment_status" = 0 && test "$field_status" = 0 && test "$quality_status" = 0 && test "$trap_status" = 0
+          test "$gameplay_status" = 0 && test "$barrel_status" = 0 && test "$equipment_status" = 0 && test "$field_status" = 0 && test "$quality_status" = 0 && test "$trap_status" = 0 && test "$playable_status" = 0 && test "$cleanup_status" = 0 && test "$config_status" = 0 && test "$grab_status" = 0 && test "$knight_status" = 0 && test "$gait_status" = 0
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
