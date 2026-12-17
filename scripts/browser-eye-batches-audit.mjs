@@ -5,7 +5,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:4173');
 assert.ok(base.protocol==='http:'&&['127.0.0.1','localhost'].includes(base.hostname)&&!base.username&&!base.password);
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
-const report={scenes:[],notes:['Identical seeded paused poses. Only globe/lid batching switches; pupils remain native.','CPU submission and GL finish measured, not actual device FPS.','No LOD, shadow, resolution, simulation or material change.']};
+const report={scenes:[],strictFailures:[],notes:['Identical seeded paused poses. Only globe/lid batching switches; pupils remain native.','CPU submission and GL finish measured, not actual device FPS.','No LOD, shadow, resolution, simulation or material change.']};
 await mkdir('audit-results',{recursive:true});const save=()=>writeFile('audit-results/eye-batches.json',JSON.stringify(report,null,2)+'\n');
 try{
  const page=await browser.newPage({viewport:{width:1100,height:780},deviceScaleFactor:1}),errors=[];
@@ -26,9 +26,11 @@ try{
   };
   a.parity=()=>{
    a.set(false);const native=a.capture();a.set(true);const batched=a.capture();
-   let changed=0,large=0,max=0,sum=0,nonuniform=0;
-   for(let i=0;i<native.pixels.length;i++){const d=Math.abs(native.pixels[i]-batched.pixels[i]);if(d)changed++;if(d>2)large++;max=Math.max(max,d);sum+=d;if(native.pixels[i]!==native.pixels[i%4])nonuniform++;}
-   return {changed,large,max,meanAbs:sum/native.pixels.length,nonuniform,bytes:native.pixels.length,native:{draws:native.draws,triangles:native.triangles},batched:{draws:batched.draws,triangles:batched.triangles},activeBatches:view.eyeBatches.root.children.filter(x=>x.visible).map(x=>x.count)};
+   let changed=0,large=0,max=0,sum=0,nonuniform=0;const changedPixels=new Set();
+   for(let i=0;i<native.pixels.length;i++){const d=Math.abs(native.pixels[i]-batched.pixels[i]);if(d){changed++;changedPixels.add(Math.floor(i/4));}if(d>2)large++;max=Math.max(max,d);sum+=d;if(native.pixels[i]!==native.pixels[i%4])nonuniform++;}
+   const pixelBounds=[Infinity,Infinity,-Infinity,-Infinity],width=gl.drawingBufferWidth;
+   for(const idx of changedPixels){const x=idx%width,y=Math.floor(idx/width);pixelBounds[0]=Math.min(pixelBounds[0],x);pixelBounds[1]=Math.min(pixelBounds[1],y);pixelBounds[2]=Math.max(pixelBounds[2],x);pixelBounds[3]=Math.max(pixelBounds[3],y);}
+   return {changed,changedPixels:changedPixels.size,pixelBounds:changedPixels.size?pixelBounds:null,large,max,meanAbs:sum/native.pixels.length,nonuniform,bytes:native.pixels.length,native:{draws:native.draws,triangles:native.triangles},batched:{draws:batched.draws,triangles:batched.triangles},activeBatches:view.eyeBatches.root.children.filter(x=>x.visible).map(x=>x.count)};
   };
   a.measure=enabled=>{
    a.set(enabled);a.draw();gl.finish();const sync=[],submit=[],frame=[];
@@ -37,7 +39,12 @@ try{
   };
  });
  const reset=async arena=>{await page.selectOption('#arena',arena);await page.locator('#reset').click();await page.waitForFunction(a=>window.__eyeAudit.lab.arena===a&&window.__eyeAudit.view.arena===a&&window.__eyeAudit.clock.paused,arena);await page.locator('#shadows').check();};
- const check=(p,label)=>{assert.ok(p.nonuniform>100,label+' nonblank');assert.equal(p.native.triangles,p.batched.triangles,label+' exact geometry workload');assert.equal(p.changed,0,label+' exact pixel parity');};
+ const check=(p,label)=>{
+  assert.ok(p.nonuniform>100,label+' nonblank');
+  // Continue collecting all cases even when the ORIGINAL strict gate fails.
+  // This is a diagnostic run, not acceptance of raster or culling differences.
+  if(p.native.triangles!==p.batched.triangles||p.changed!==0)report.strictFailures.push({label,parity:p});
+ };
  for(const arena of ['grid','timber'])for(const [living,dead] of [[1,0],[7,0],[7,8]]){
   await reset(arena);
   const result=await page.evaluate(({arena,living,dead})=>{
@@ -56,16 +63,17 @@ try{
    const state={units:lab.dummyCount,living:m.living,dead:lab.limpUnits.size,props:lab.props.length,tick:lab.simulationTick,render:[view.renderer.domElement.width,view.renderer.domElement.height]};
    const parity=a.parity(),windows=[false,true,true,false].map(enabled=>a.measure(enabled));a.set(true);
    const p=lab.get('head',ids[0]);view.selected=p;const head=p.body.translation();view.camera.position.set(head.x+.3,head.y+.12,head.z+1.35);view.controls.target.set(head.x,head.y,head.z);view.controls.update();a.sync();const close=a.parity();
-   return {arena,living,dead,state,parity,windows,close};
+   const face=lab.faces.get(ids[0]);face.age=face.style.blinkPeriod-face.style.blinkOffset+1;a.sync();const closeOpen=a.parity();
+   return {arena,living,dead,state,parity,windows,close,closeOpen};
   },{arena,living,dead});
   assert.equal(result.state.units,living+dead);assert.equal(result.state.living,living);assert.equal(result.state.dead,dead);
   report.scenes.push(result);await save();console.log('EYE_BATCH_WINDOW',JSON.stringify(result));
   // Capture before asserting, so a failed pixel comparison has evidence.
   if(living===1||living+dead===15){for(const enabled of [false,true]){await page.evaluate(enabled=>{const a=window.__eyeAudit;a.set(enabled);a.draw();},enabled);await page.locator('#viewport canvas').screenshot({path:'audit-results/eye-'+arena+'-'+living+'-'+dead+'-'+(enabled?'batch':'native')+'.png'});}}
-  check(result.parity,'scene');check(result.close,'close selected/blink/gaze');
+  check(result.parity,arena+' '+living+'+'+dead+' scene');check(result.close,arena+' '+living+'+'+dead+' close selected/blink/gaze');check(result.closeOpen,arena+' '+living+'+'+dead+' close open/gaze');
   if(living>1)assert.ok(result.parity.batched.draws<result.parity.native.draws,'actual draw reduction');
  }
  await reset('grid');const after=await page.evaluate(()=>{const a=window.__eyeAudit;a.sync();return {parity:a.parity(),units:a.lab.dummyCount};});
  check(after.parity,'reset');assert.equal(after.units,0);assert.equal(after.parity.activeBatches.length,0);
- assert.deepEqual(errors,[]);console.log('EYE_BATCH_AUDIT_OK',JSON.stringify(after));
+ assert.deepEqual(errors,[]);console.log('EYE_BATCH_DIAGNOSTIC',JSON.stringify({strictFailures:report.strictFailures.length,scenes:report.scenes.length}));assert.deepEqual(report.strictFailures,[],'original strict gate must pass; diagnostic differences are not accepted');console.log('EYE_BATCH_AUDIT_OK',JSON.stringify(after));
 }finally{await save();await browser.close();}
