@@ -17,14 +17,15 @@ try{
  assert.ok(s.armorTriangles<=2400&&s.armorTriangles>=1600,'bounded detailed armor budget');
  for(const p of s.armor){assert.ok(p.finite&&p.mounted,p.id+' finite and body-local mount');assert.equal(p.degenerate,0,p.id+' no zero-area faces');assert.equal(p.duplicate,0,p.id+' no exact duplicate faces');assert.equal(p.nonManifold,0,p.id+' closed indexed shell edges');assert.ok(p.positiveComponents,p.id+' all closed components face outward');}
  assert.ok(s.eyeOpen&&s.ventsOpen&&s.chinCovered&&s.crownCovered,'actual eye slot, lower face and crown coverage');
+ assert.ok(s.gripCentered,'sword grip origin coincides with actual hand mount');assert.ok(s.guardMaxY<s.bracerMinY-.005,'crossguard clears forearm bracer in shared hand-local frame');
  const frame=()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
  const capture=async name=>{await frame();await page.screenshot({path:'audit-results/knight-'+name+'.png'});};
  for(const view of ['front','quarter','side','rear']){await page.locator('#'+view).click();await capture(view);}
  await page.locator('#quarter').click();await page.locator('#bare').click();
  assert.equal(await page.evaluate(()=>window.__knight.state().visibleArmor),0);await capture('bare');
  await page.locator('#bare').click();await page.locator('#explode').click();
- assert.ok(await page.evaluate(()=>window.__knight.state().armorOffsets.every(x=>x>0)));await capture('exploded');
- await page.locator('#explode').click();await page.locator('#piece-faceplate').uncheck();
+ assert.ok(await page.evaluate(()=>window.__knight.state().armorOffsets.every(x=>x>0)));const expanded=await page.evaluate(()=>window.__knight.frameBounds());console.log('KNIGHT_EXPLODED_FRAME',JSON.stringify(expanded));assert.ok(expanded.max<.95,'all visible mesh bounds in exploded view fit viewport');await capture('exploded');
+ await page.locator('#explode').click();assert.equal(await page.evaluate(()=>window.__knight.frameBounds().zoom),1,'normal zoom restored after exploded view');await page.locator('#piece-faceplate').uncheck();
  assert.equal(await page.evaluate(()=>window.__knight.state().visibleArmor),9);await capture('faceplate-off');await page.locator('#piece-faceplate').check();
  await page.locator('#pose').click();assert.ok(await page.evaluate(()=>window.__knight.state().pose));await capture('bent-arms');await page.locator('#pose').click();
  await page.locator('#team').click();assert.equal(await page.evaluate(()=>window.__knight.state().team),'red');await capture('red');
