@@ -36,8 +36,8 @@ test('empty arena supports exact placements, rotation and explicit overlap rejec
  l.reset('standing',42,true);assert.equal(l.props.length,0);assert.equal(l.weapons.size,0);assert.equal(l.dummyCount,0);
  }finally{l.dispose();}
 });
-test('all eight catalog previews can be built and hidden without physics bodies',()=>{
- const preview=new SandboxPreview();assert.equal(CATALOG.length,8);
+test('all nine catalog previews can be built and hidden without physics bodies',()=>{
+ const preview=new SandboxPreview();assert.equal(CATALOG.length,9);assert.equal(CATALOG.filter(e=>e.kind==='footman').length,1);
  for(const e of CATALOG){preview.show(e.kind,v(2,0,3),Math.PI/2,true);assert.equal(preview.root.visible,true);assert.equal(preview.root.position.x,2);assert.equal(preview.root.rotation.y,Math.PI/2);}
  preview.show(null,null,0,false);assert.equal(preview.root.visible,false);
 });
