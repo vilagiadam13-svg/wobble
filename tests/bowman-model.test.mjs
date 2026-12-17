@@ -72,3 +72,37 @@ test('Bowman V2 grip refinement aligns hands with forearms and keeps bow upright
   }finally{model.dispose();}
  }
 });
+
+test('wrist-only comparison exactly preserves pre-refinement V2 arm, head and bow geometry',()=>{
+ const model=createBowman('blue','original');try{
+  const vec=a=>new THREE.Vector3(...a),down=vec([0,-1,0]);
+  for(const pose of ['ready','draw','ready']){
+   const draw=pose==='draw';model.setPose(pose);
+   const targets={left:draw?[-1,1.64,.27]:[-.55,1.12,.28],right:draw?[-.075,1.64,.27]:[.40,1.09,.22]};
+   for(const side of ['left','right']){
+    // Frozen V2 arm fitting formula and inputs, before the wrist revision.
+    const sign=side==='left'?-1:1,shoulder=vec([sign*.39,1.8,0]),hand=vec(targets[side]),dir=hand.clone().sub(shoulder),d=dir.length(),a=.45,b=.47;dir.normalize();
+    const bend=vec(draw?(side==='left'?[0,-1,-.15]:[1,.65,-.55]):[sign,0,0]);bend.addScaledVector(dir,-bend.dot(dir)).normalize();
+    const along=(a*a-b*b+d*d)/(2*d),height=Math.sqrt(a*a-along*along),elbow=shoulder.clone().addScaledVector(dir,along).addScaledVector(bend,height);
+    const upper=elbow.clone().sub(shoulder).normalize(),lower=hand.clone().sub(elbow).normalize();
+    const u=model.mounts.get(side+' upper arm'),f=model.mounts.get(side+' forearm'),h=model.mounts.get(side+' hand');
+    assert.ok(near(u.position,shoulder.clone().addScaledVector(upper,.225)));
+    assert.ok(near(f.position,elbow.clone().addScaledVector(lower,.1875)));
+    assert.ok(near(h.position,hand));assert.ok(down.clone().applyQuaternion(u.quaternion).dot(upper)>.999999);
+    assert.ok(down.clone().applyQuaternion(f.quaternion).dot(lower)>.999999);
+    assert.ok(down.clone().applyQuaternion(h.quaternion).dot(lower)>.999999,'only wrist orientation corrected');
+   }
+   assert.equal(model.mounts.get('head').rotation.y,draw?-.72:0);
+   const oldAim=draw?vec(targets.left).sub(vec(targets.right)).normalize():vec([-.25,0,1]).normalize();
+   const oldBowQ=new THREE.Quaternion().setFromUnitVectors(vec([0,0,1]),oldAim);
+   assert.ok(Math.abs(oldBowQ.dot(model.weapon.getWorldQuaternion(new THREE.Quaternion())))>.999999);
+   for(let i=0;i<2;i++){
+    const string=model.root.getObjectByName('bow-string-'+i),half=string.geometry.parameters.height/2;
+    const a=string.localToWorld(vec([0,-half,0])),b=string.localToWorld(vec([0,half,0]));
+    assert.ok(near(a,vec(BOW_TIPS[i]).applyQuaternion(oldBowQ).add(vec(targets.left))));
+    assert.ok(near(b,draw?vec(targets.right):vec([0,0,-.19]).applyQuaternion(oldBowQ).add(vec(targets.left))));
+   }
+   console.log('BOWMAN_WRIST_ONLY',JSON.stringify({pose,targets,alignment:model.stats().wristAlignment,bowUp:model.stats().bowUp}));
+  }
+ }finally{model.dispose();}
+});
