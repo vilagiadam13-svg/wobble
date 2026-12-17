@@ -20,37 +20,94 @@ function baseMesh(piece,team){
  const positions=[],colors=[],col=new THREE.Color();
  for(let i=0;i<piece.faces.length;i++){
   const skin=piece.part==='head'||piece.part.endsWith('hand');
-  const c=piece.id==='wobbler-eyes'||skin?piece.colors[i]:piece.part.endsWith('foot')?palette.boot:piece.part.endsWith('thigh')||piece.part.endsWith('shin')?0x63554a:team==='blue'?0x586e80:0x815b50;
+  const c=piece.id==='wobbler-eyes'||skin?piece.colors[i]:piece.part.endsWith('foot')?palette.boot:piece.part.endsWith('thigh')||piece.part.endsWith('shin')?0x403d36:piece.part.endsWith('upper arm')?team==='blue'?0x3c6485:0x984d40:0x594e41;
   col.setHex(c);for(const j of piece.faces[i]){positions.push(...piece.vertices[j]);colors.push(col.r,col.g,col.b);}
  }
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();
  const m=new THREE.Mesh(g,material(0xffffff,{vertexColors:true,side:THREE.DoubleSide}));m.name=piece.id;return m;
 }
+// Sculpted polygon surfaces with intentionally varied facet colors. Each
+// ring is an authored cross-section; no sphere stretched over the head.
+function loft(parent,id,rings,colors,{closed=true,caps=false}={}){
+ const positions=[],tints=[],c=new THREE.Color(),n=rings[0].length;
+ const tri=(a,b,d,color)=>{c.setHex(color);for(const p of [a,b,d]){positions.push(...p);tints.push(c.r,c.g,c.b);}};
+ for(let k=0;k<rings.length-1;k++)for(let i=0;i<(closed?n:n-1);i++){
+  const j=(i+1)%n,a=rings[k][i],b=rings[k][j],d=rings[k+1][i],e=rings[k+1][j],color=colors[(i+2*k)%colors.length];
+  tri(a,b,d,color);tri(b,e,d,colors[(i+2*k+(i%3===0?1:0))%colors.length]);
+ }
+ if(caps)for(const k of [0,rings.length-1]){const r=rings[k],mid=r.reduce((a,p)=>a.map((x,i)=>x+p[i]/n),[0,0,0]);for(let i=0;i<n;i++)tri(mid,r[i],r[(i+1)%n],colors[i%colors.length]);}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(tints,3));geo.computeVertexNormals();
+ const m=solid(parent,id,geo,0xffffff);m.material.vertexColors=true;m.material.side=THREE.DoubleSide;return m;
+}
+function cord(parent,id,points,r,color,closed=false){
+ const positions=[],indices=[],n=5;
+ for(let i=0;i<points.length;i++){
+  const p=vec(points[i]),before=vec(points[closed?(i+points.length-1)%points.length:Math.max(i-1,0)]),after=vec(points[closed?(i+1)%points.length:Math.min(i+1,points.length-1)]),t=after.sub(before).normalize(),u=new THREE.Vector3(0,0,1);
+  if(Math.abs(t.dot(u))>.92)u.set(1,0,0);u.addScaledVector(t,-u.dot(t)).normalize();const w=new THREE.Vector3().crossVectors(t,u);
+  for(let j=0;j<n;j++){const a=j*Math.PI*2/n;positions.push(...p.clone().addScaledVector(u,r*Math.cos(a)).addScaledVector(w,r*Math.sin(a)).toArray());}
+ }
+ for(let i=0;i<(closed?points.length:points.length-1);i++)for(let j=0;j<n;j++){const a=i*n+j,b=i*n+(j+1)%n,d=((i+1)%points.length)*n+j,e=((i+1)%points.length)*n+(j+1)%n;indices.push(a,b,d,b,e,d);}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setIndex(indices);geo.computeVertexNormals();return solid(parent,id,geo,color);
+}
+const clothTones=[0xb17a48,0xb98551,0xa36c40,0xc08d58,0x96633c,0xa87446];
+const seamTone=0x6a462f;
 function hood(head,accent){
- // Top cap plus side/back skirt; leave actual eyes and entire lower face open.
- const cap=solid(head,'hood-crown',new THREE.SphereGeometry(.278,12,5,0,Math.PI*2,0,1.10),palette.leather,[0,.015,-.015],[1,1.08,1.02]);
- cap.material.side=THREE.DoubleSide;
- const skirt=solid(head,'hood-back-and-cheeks',new THREE.SphereGeometry(.277,12,5,Math.PI*.78,Math.PI*1.44,1.10,1.18),palette.dark,[0,.015,-.015],[1,1.08,1.02]);skirt.material.side=THREE.DoubleSide;
- // A narrow seam follows the crown, not a helmet visor.
- const brim=solid(head,'hood-brow-seam',new THREE.TorusGeometry(.244,.018,5,16,Math.PI*.86),palette.edge,[0,.147,.027],[1,1,.7],[Math.PI/2,0,Math.PI*.07]);
- const band=cylinder(head,'hood-team-band',[0,.171,-.009],.036,.225,.245,[1,1,1.04],accent,12);
- return [cap,skirt,brim,band];
+ // Aperture remains in front of the eyes, with a projecting brow, broad
+ // cheek walls, pointed crown and genuine depth from lip to back.
+ const aperture=[
+  [0,.205,.365],[.141,.186,.367],[.231,.112,.341],[.251,-.032,.322],[.217,-.169,.345],[.113,-.224,.361],
+  [0,-.238,.372],[-.113,-.224,.361],[-.217,-.169,.345],[-.251,-.032,.322],[-.231,.112,.341],[-.141,.186,.367]];
+ const lip=[
+  [0,.257,.388],[.168,.238,.387],[.282,.151,.350],[.300,-.042,.334],[.257,-.202,.364],[.126,-.265,.393],
+  [0,-.278,.405],[-.126,-.265,.393],[-.257,-.202,.364],[-.300,-.042,.334],[-.282,.151,.350],[-.168,.238,.387]];
+ const crown=[
+  [0,.408,-.065],[.193,.322,.032],[.300,.208,.071],[.326,-.025,.032],[.291,-.210,.002],[.142,-.271,.112],
+  [0,-.285,.143],[-.142,-.271,.112],[-.291,-.210,.002],[-.326,-.025,.032],[-.300,.208,.071],[-.193,.322,.032]];
+ const back=[
+  [0,.345,-.211],[.174,.275,-.222],[.275,.153,-.204],[.283,-.039,-.220],[.216,-.191,-.211],[.112,-.247,-.178],
+  [0,-.259,-.169],[-.112,-.247,-.178],[-.216,-.191,-.211],[-.283,-.039,-.220],[-.275,.153,-.204],[-.174,.275,-.222]];
+ const closure=back.map(([x,y,z])=>[x*.37,y*.52+.035,-.310]);
+ loft(head,'hood-crown',[lip,crown,back,closure],clothTones,{caps:false});
+ // Closing rear fan is tucked behind head; front remains a true open hole.
+ loft(head,'hood-back-and-cheeks',[closure,closure.map(([x,y,z])=>[x*.02,.035+y*.02,z-.008])],[0x98633e,0x825232],{caps:true});
+ loft(head,'hood-thick-lip',[lip,aperture,aperture.map(([x,y,z])=>[x*.98,y*.96,z-.042])],[0x966239,0x70472e,0x835634,0xb8844f]);
+ cord(head,'hood-opening-binding',lip,.012,0xc39661,true);
+ cord(head,'hood-crown-seam',[lip[0],crown[0],back[0],closure[0]],.009,seamTone);
+ for(const sign of [-1,1]){
+  const i=sign===1?2:10,j=sign===1?4:8;
+  cord(head,'hood-side-fold-'+sign,[crown[i],[(crown[i][0]+lip[j][0])*.5,-.05,.17],lip[j]],.009,0x875a37);
+ }
+ // Short colored cloth tabs are integrated into the mantle, not a helmet band.
 }
 function torsoArmor(t,accent){
- const shell=cylinder(t,'leather-jerkin',[0,-.007,0],.49,.31,.272,[1,1,.65],palette.leather,8);
- // Flat overlapping chest panels mounted on the front, distinct from steel.
- for(let i=0;i<3;i++){
-  const y=.142-i*.145,w=.48-i*.025;
-  box(t,'jerkin-panel-'+i,[0,y,.181],[w,.143,.055],i===0?palette.light:palette.leather,[0,0,0]);
-  box(t,'jerkin-seam-'+i,[0,y-.059,.214],[w-.035,.013,.012],palette.dark);
-  for(const s of [-1,1])box(t,'stitch-'+i+'-'+s,[s*(w*.42),y,.215],[.012,.055,.012],palette.edge);
+ const shellRings=[
+  [[-.245,-.279,.147],[0,-.287,.181],[.245,-.279,.147],[.286,-.275,0],[.225,-.267,-.166],[0,-.275,-.190],[-.225,-.267,-.166],[-.286,-.275,0]],
+  [[-.282,-.095,.177],[0,-.122,.205],[.282,-.095,.177],[.322,-.087,0],[.262,-.082,-.182],[0,-.095,-.214],[-.262,-.082,-.182],[-.322,-.087,0]],
+  [[-.284,.104,.170],[0,.077,.197],[.284,.104,.170],[.315,.096,0],[.264,.098,-.174],[0,.109,-.202],[-.264,.098,-.174],[-.315,.096,0]],
+  [[-.229,.244,.156],[0,.212,.171],[.229,.244,.156],[.258,.248,0],[.217,.249,-.145],[0,.242,-.173],[-.217,.249,-.145],[-.258,.248,0]]];
+ loft(t,'leather-jerkin',shellRings,[0x4c382a,0x604535,0x73513a,0x543d2e,0x684936],{caps:true});
+ // Broad angular shoulder cowl: high neckline, shoulder crests, then
+ // low irregular front bib and short rear cape. Separate layers have real volume.
+ const neck=[[0,.312,.149],[.132,.307,.124],[.190,.301,.064],[.190,.307,-.049],[.130,.311,-.132],[0,.309,-.167],[-.130,.311,-.132],[-.190,.307,-.049],[-.190,.301,.064],[-.132,.307,.124]];
+ const shoulder=[[0,.183,.249],[.195,.214,.231],[.392,.214,.151],[.416,.212,-.069],[.253,.219,-.217],[0,.197,-.253],[-.253,.219,-.217],[-.416,.212,-.069],[-.392,.214,.151],[-.195,.214,.231]];
+ const hem=[[0,-.061,.274],[.202,.035,.256],[.422,.105,.170],[.438,.087,-.084],[.270,.029,-.245],[0,-.034,-.278],[-.270,.029,-.245],[-.438,.087,-.084],[-.422,.105,.170],[-.202,.035,.256]];
+ const underside=hem.map(([x,y,z])=>[x*.96,y+.028,z*.94]);
+ loft(t,'shoulder-mantle',[neck,shoulder,hem,underside],[0x9a663d,0xb27d4b,0x865635,0xa47143,0x785034,0xa06b40]);
+ cord(t,'mantle-bound-hem',hem,.016,0xb78c55,true);
+ cord(t,'mantle-neck-seam',neck,.012,0x765034,true);
+ // Raised cloth folds continue from the collar into the cape rather than
+ // covering the chest with stacked rectangular plates.
+ for(const i of [1,3,7,9])cord(t,'mantle-fold-'+i,[neck[i],shoulder[i],hem[i]],.009,0x7d5234);
+ const bib=[[[-.18,.13,.256],[0,.115,.28],[.18,.13,.256]], [[-.145,.005,.268],[0,-.047,.298],[.145,.005,.268]], [[-.09,-.092,.231],[0,-.13,.263],[.09,-.092,.231]]];
+ loft(t,'hoodie-front-bib',bib,[0xb88550,0x9b683e,0xc08c56,0xaa7546],{closed:false});
+ cord(t,'bib-fold',[bib[0][0],bib[1][1],bib[2][1],bib[1][2]],.009,0x8e5c38);
+ // Small tie, metal clasp, team-colored fabric tucked into the cowl.
+ for(const sign of [-1,1]){
+  cord(t,'hood-tie-'+sign,[[sign*.075,.21,.272],[sign*.047,.10,.305],[sign*.090,.045,.300]],.012,0x5b3e2d);
+  solid(t,'mantle-clasp-'+sign,new THREE.DodecahedronGeometry(.028,0),0xc0a172,[sign*.071,.206,.28],[1,1,.48]);
  }
- for(const s of [-1,1]){
-  box(t,'shoulder-strap-'+s,[s*.207,.219,.147],[.077,.15,.080],palette.dark,[.48,0,s*.14]);
-  box(t,'shoulder-fastener-'+s,[s*.205,.18,.208],[.040,.038,.020],palette.metal);
- }
- box(t,'team-tab',[0,.166,.218],[.102,.074,.013],accent);
- return shell;
+ const tabRings=[[[-.06,.02,.28],[.06,.02,.28]], [[-.045,-.066,.28],[.045,-.066,.28]],[[0,-.095,.262],[.001,-.095,.262]]];
+ loft(t,'team-tab',tabRings,[accent],{closed:false});
 }
 function beltAndLegs(m,accent){
  const p=m.get('pelvis');cylinder(p,'waist-belt',[0,.083,0],.090,.294,.294,[1,1,.62],palette.dark,8);
