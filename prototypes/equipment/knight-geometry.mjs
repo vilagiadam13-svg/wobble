@@ -94,6 +94,20 @@ function cuirassV3(front){const m=mesh(front?'breastplate':'backplate','torso','
  for(const [poly,center,col] of [[[20,11,12,13,14,15,22,21],23,0xaab8c0],[[22,16,17,18,19,10,20,21],24,0x93a4ae]])for(let i=0;i<poly.length;i++)t(center,poly[i],poly[(i+1)%poly.length],col);
  t(20,10,11,steel);t(22,15,16,steel);
  patch(m,pts,f,cs,p=>[p[0],p[1],p[2]-s*.016]);
+ // Seat each fastening tab directly on the sculpted outer surface rather
+ // than at a guessed Z value (the earlier tabs were mostly buried).
+ const baseFaces=m.faces.slice(),surfaceZ=(x,y)=>{
+  let z=-Infinity;
+  for(const [a,b,c] of baseFaces){const A=m.vertices[a],B=m.vertices[b],C=m.vertices[c],den=(B[1]-C[1])*(A[0]-C[0])+(C[0]-B[0])*(A[1]-C[1]);if(Math.abs(den)<1e-10)continue;
+   const u=((B[1]-C[1])*(x-C[0])+(C[0]-B[0])*(y-C[1]))/den,v=((C[1]-A[1])*(x-C[0])+(A[0]-C[0])*(y-C[1]))/den;
+   if(u>=-1e-8&&v>=-1e-8&&u+v<=1+1e-8)z=Math.max(z,s*(u*A[2]+v*B[2]+(1-u-v)*C[2]));}
+  return Number.isFinite(z)?s*z:s*.23;
+ };
+ for(const k of [-1,1]){
+  const xy=[[k*.23,.205],[k*.173,.205],[k*.144,.12],[k*.19,.112]],ps=xy.map(([x,y])=>[x,y,surfaceZ(x,y)+s*.009]);
+  patch(m,ps,[[0,1,2],[0,2,3]],leather,q=>[q[0],q[1],q[2]-s*.012]);
+  const x=k*.174,y=.139;stud(m,x,y,surfaceZ(x,y)+s*.017,.014);
+ }
  // Small leather side fastening tabs and iron rivet heads stay on plate.
  for(const x of [-.265,.265])for(const y of [-.113,.128]){
   const X=x>0?1:-1,ps=[[x-X*.038,y-.022,s*.192],[x+X*.043,y-.022,s*.099],[x+X*.043,y+.022,s*.099],[x-X*.038,y+.022,s*.192]];
