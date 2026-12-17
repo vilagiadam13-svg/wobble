@@ -351,10 +351,6 @@ export class ActiveRagdollController{
   this.walkWeight+=( (this.walking?1:0)-this.walkWeight)*.08;
   if(this.walking){
    const old=this.swingIndex;
-   // On terrain, make slightly longer support phases; do not advance a new swing when both shoes are airborne.
-   this.gait+=(terrain&&!feet.length?0:FIXED_DT)*(terrain?(rush?1.04:.88):(rush?1.32+.25*Math.min(1,this.walkSpeed/1.90):.90+.24*Math.min(1,this.walkSpeed/1.15)));
-   const phase=this.gait%1,local=(phase*2)%1,planPhase=Math.floor(this.gait*2);
-   this.swingIndex=local>.08&&local<.91?(phase<.5?0:1):-1;
    // Retain a committed world-space landing through brief stance contact
    // flicker on ordinary natural slopes as well as direct combat travel.
    // Keep the original three-tick timeout and never apply swing forces
@@ -366,6 +362,14 @@ export class ActiveRagdollController{
    const slopeFrame=directGround&&!rush?surfaceFrame(this.lab,pelvis.x,pelvis.z,pelvis.y-.45):null;
    const naturalSlope=!!slopeFrame&&slopeFrame.walkable&&slopeFrame.slope>.075;
    const retainPlan=directGround&&(rush||naturalSlope);
+   // If a committed swing temporarily loses its real stance contact,
+   // pause the swing clock as well as the actuator. Resuming at a later
+   // target otherwise asks the foot to jump ahead in its trajectory.
+   const priorPhase=Math.floor(this.gait*2),priorLeg=priorPhase%2;
+   const hold=naturalSlope&&this.swingPlanPhase===priorPhase&&!!this.swingStart&&!!this.swingEnd&&!feet.includes(this.feet[1-priorLeg])&&this.swingSupportLost<3;
+   this.gait+=(hold||terrain&&!feet.length?0:FIXED_DT)*(terrain?(rush?1.04:.88):(rush?1.32+.25*Math.min(1,this.walkSpeed/1.90):.90+.24*Math.min(1,this.walkSpeed/1.15)));
+   const phase=this.gait%1,local=(phase*2)%1,planPhase=Math.floor(this.gait*2);
+   this.swingIndex=local>.08&&local<.91?(phase<.5?0:1):-1;
    const planned=this.swingIndex;
    // Only lift a new swing leg if the other foot has a real floor contact.
    // If support is lost, discard the stale landing target immediately.
@@ -394,14 +398,14 @@ export class ActiveRagdollController{
      }
     }
     this.stepPhase=clamp((local-.08)/.83,0,1);
-    const u=this.stepPhase,ease=u*u*(3-2*u),arc=Math.sin(Math.PI*u),slopeArc=naturalSlope?arc*arc:arc;
+    const u=this.stepPhase,ease=u*u*(3-2*u);
     this.stepFoot=add(mul(this.swingStart,1-ease),mul(this.swingEnd,ease));
     const startFloor=this.lab.arena==='timber'?this.lab.supportHeight(this.swingStart.x,this.swingStart.z,this.swingStart.y+.12):0;
-    this.stepFoot.y=(terrain?this.swingStart.y:startFloor+.105)*(1-ease)+this.swingEnd.y*ease+Math.max(naturalSlope?.23:terrain?.32:rush?.27:.24,Math.min(.48,this.swingClearance+.10))*slopeArc;
+    this.stepFoot.y=(terrain?this.swingStart.y:startFloor+.105)*(1-ease)+this.swingEnd.y*ease+Math.max(terrain?.32:rush?.27:.24,Math.min(.48,this.swingClearance+.10))*Math.sin(Math.PI*u);
     if(this.lab.arena==='timber'){
      const clearance=terrainLanding(this.lab,foot.def.size,this.stepFoot.x,this.stepFoot.z,this.heading,floor+.40).y;
      // A rising bump between endpoints must not intersect the swing arc.
-     this.stepFoot.y=Math.max(this.stepFoot.y,clearance+(naturalSlope?.045:.065)*slopeArc);
+     this.stepFoot.y=Math.max(this.stepFoot.y,clearance+.065*Math.sin(Math.PI*u));
     }
     if(feet.includes(stance))feet=feet.filter(f=>f!==foot);
    }else{
