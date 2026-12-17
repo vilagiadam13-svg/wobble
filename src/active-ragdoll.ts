@@ -284,6 +284,7 @@ export class ActiveRagdollController{
   const pelvis=this.pelvis.body.translation(),torso=this.torso.body.translation();
   const floor=this.lab.arena==='timber'?(feet.length?feet.reduce((sum,f)=>{const p=f.body.translation();return sum+this.lab.supportHeight(p.x,p.z,p.y+.10);},0)/feet.length:this.lab.supportHeight(pelvis.x,pelvis.z,pelvis.y+.15)):0;
   const terrain=this.lab.arena==='timber';
+  const knight=this.lab.footmanWeapons.get(this.unit),loaded=!!(knight?.sword.joint||knight?.shield.joint),loadedTerrain=loaded&&terrain;
   const localGround=terrain?this.lab.supportHeight(pelvis.x,pelvis.z,pelvis.y-.40):floor;
   const hipHeight=pelvis.y-(terrain?Math.min(floor,localGround+.20):floor),torsoHeight=torso.y-(terrain?Math.min(floor,localGround+.20):floor);
   const upright=Math.min(up(this.pelvis).y,up(this.torso).y);
@@ -354,6 +355,8 @@ export class ActiveRagdollController{
   const moving=this.walking&&(this.catchingStep||Math.abs(yawError)<(rush?1.12:.75));
   const travelHeading=this.walking&&(options.combatTarget||this.catchingStep)?Math.atan2(delta.x,delta.z):this.heading;
   this.walkSpeed=moving?(detouring?Math.min(1.05,Math.max(.35,distance*.9)):rush?Math.min(1.90,Math.max(.55,(distance-.35)*1.48)):Math.min(1.15,Math.max(.12,(distance-.5)*.95))):0;
+  // A loaded knight takes deliberately shorter, steadier steps on uneven ground.
+  if(loadedTerrain)this.walkSpeed*=.78;
   this.walkWeight+=( (this.walking?1:0)-this.walkWeight)*.08;
   if(this.walking){
    const old=this.swingIndex;
@@ -379,11 +382,11 @@ export class ActiveRagdollController{
     if((old!==this.swingIndex&&!resume)||!this.swingStart||!this.swingEnd||this.swingPlanPhase!==planPhase){
      this.swingPlanPhase=planPhase;
      const dir=v(Math.sin(travelHeading),0,Math.cos(travelHeading));
-     const side=this.swingIndex===0?-.18:.18;
+     const side=(this.swingIndex===0?-1:1)*(loadedTerrain?.21:.18);
      this.swingStart=foot.body.translation();
      this.swingClearance=lowObstacleHeightAhead(this.lab,this.unit,pelvis,dir);
      // World-space landing target: do not drag the target along with the torso.
-     this.swingEnd=add(v(pelvis.x,.105,pelvis.z),add(v(Math.cos(this.heading)*side,0,-Math.sin(this.heading)*side),mul(dir,rush?Math.min(.50,.10+this.walkSpeed*.28):.075+this.walkSpeed*.43)));
+     this.swingEnd=add(v(pelvis.x,.105,pelvis.z),add(v(Math.cos(this.heading)*side,0,-Math.sin(this.heading)*side),mul(dir,(rush?Math.min(.50,.10+this.walkSpeed*.28):.075+this.walkSpeed*.43)*(loadedTerrain?.90:1))));
      if(terrain){
       // Keep every proposed step within leg reach, shortening on sharp rises.
       const maxY=floor+TERRAIN_GAIT.stepUp;
@@ -441,7 +444,6 @@ export class ActiveRagdollController{
   // virtual towing force. Keep a small velocity-dependent forward lean.
   const surface=terrain?surfaceFrame(this.lab,pelvis.x,pelvis.z,pelvis.y-.45):null;
   const incline=surface?-(surface.normal.x*direction.x+surface.normal.z*direction.z)/surface.normal.y:0;
-  const knight=this.lab.footmanWeapons.get(this.unit),loaded=!!(knight?.sword.joint||knight?.shield.joint);
   const baseTarget=this.walking?normalized(v(direction.x*(this.walkSpeed*.035+clamp(incline*.18,-.09,.16)),1,direction.z*(this.walkSpeed*.035+clamp(incline*.18,-.09,.16)))):normalized(v(clamp(-offset.x*.7-com.velocity.x*.18,-.22,.22),1,clamp(-offset.z*.7-com.velocity.z*.18,-.22,.22)));
   const lean=this.boxing&&!this.walking&&!grabbed&&!recovering?options.defensiveLean:null;
   const target=lean?normalized(add(baseTarget,lean)):loaded&&!this.walking&&!recovering&&!grabbed?normalized(v(baseTarget.x*.45,1,baseTarget.z*.45)):baseTarget;
@@ -451,7 +453,7 @@ export class ActiveRagdollController{
    for(const p of [this.pelvis,this.torso])p.body.applyTorqueImpulse(v(0,clamp(yawError*(rush?100:65)-p.body.angvel().y*(rush?17:13),rush?-85:-55,rush?85:55)*strength*FIXED_DT,0),true);
    if(this.swingIndex>=0&&this.stepFoot&&feet.includes(this.feet[1-this.swingIndex])){
     const foot=this.feet[this.swingIndex],err=sub(this.stepFoot,foot.body.translation()),vel=foot.body.linvel();
-    const cap=(terrain?490:rush?430:300)*strength;
+    const cap=(terrain?490:rush?430:300)*strength*(loadedTerrain?1.12:1);
     const force=bound(v(err.x*(terrain?560:rush?475:350)-vel.x*(terrain?33:rush?27:24),err.y*(terrain?1300:rush?1050:850)-vel.y*(terrain?38:30),err.z*(terrain?560:rush?475:350)-vel.z*(terrain?33:rush?27:24)),cap);
     this.support(foot,[this.pelvis],force,cap);
    }
@@ -493,7 +495,7 @@ export class ActiveRagdollController{
    // On steep ground the reciprocal leg force alone can jam the shoes or
    // tip the torso. Share part of the load with a bounded grounded body
    // actuator. The original joints and all dynamic colliders stay intact.
-   const share=supportedAssist&&steep?.38:0;
+   const share=supportedAssist&&steep?(loadedTerrain?.48:.38):0;
    this.support(this.pelvis,feet,mul(v(lateral.x*(1-share),lift*(1-share),lateral.z*(1-share)),legHeld?.64:1),com.mass*gravity*(terrain?2.15:1.8)*strength);
    if(supportedAssist&&surface&&(steep||this.walking&&moving&&this.walkSpeed>.08)){
     const traction=terrainDrive(surface.normal,direction,com.velocity,this.walking&&moving?this.walkSpeed:0,gravity,strength);
