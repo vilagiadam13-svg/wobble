@@ -1,0 +1,110 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import {FIXED_DT} from './clock.ts';
+import {add,sub,mul,v,rotate,mulQ,inv,snapshot,rigCollisionBit,type V,type Pose,type Part,type RagdollLab} from './ragdoll.ts';
+
+type Q={x:number;y:number;z:number;w:number};
+const axisQ=(axis:V,a:number):Q=>({x:axis.x*Math.sin(a/2),y:axis.y*Math.sin(a/2),z:axis.z*Math.sin(a/2),w:Math.cos(a/2)});
+const identity:Q={x:0,y:0,z:0,w:1};
+const norm=(a:V)=>Math.hypot(a.x,a.y,a.z);
+const bound=(a:V,n:number)=>norm(a)>n?mul(a,n/norm(a)):a;
+const dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z;
+const unit=(a:V)=>norm(a)>1e-6?mul(a,1/norm(a)):v(0,0,1);
+const cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
+function fromTo(a:V,b:V):Q{
+ const q=cross(a,b),w=1+dot(a,b),n=Math.hypot(q.x,q.y,q.z,w);
+ return n>1e-6?{x:q.x/n,y:q.y/n,z:q.z/n,w:w/n}:{x:1,y:0,z:0,w:0};
+}
+// Exact approved knight-motion viewer binds; body origin is palm/grip.
+export const FOOTMAN_SWORD_BIND=mulQ(mulQ(axisQ(v(0,0,1),-1.35),axisQ(v(1,0,0),.62)),axisQ(v(0,1,0),1));
+export const FOOTMAN_SHIELD_BIND=mulQ(inv(fromTo(v(0,-1,0),unit(v(.84,-.15,.52)))),axisQ(v(0,1,0),-.08));
+export type FootmanItemKind='sword'|'shield';
+export class FootmanItem{
+ readonly body:RAPIER.RigidBody;readonly collider:RAPIER.Collider;readonly colliders:RAPIER.Collider[];
+ readonly hand:Part;readonly kind:FootmanItemKind;readonly owner:number;
+ joint:RAPIER.ImpulseJoint|null;previous:Pose;current:Pose;
+ private disposed=false;
+ constructor(readonly lab:RagdollLab,owner:number,kind:FootmanItemKind){
+  this.owner=owner;this.kind=kind;this.hand=lab.get(kind==='sword'?'right hand':'left hand',owner);
+  const bind=kind==='sword'?FOOTMAN_SWORD_BIND:FOOTMAN_SHIELD_BIND,p=this.hand.body.translation(),q=mulQ(this.hand.body.rotation(),bind);
+  this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setGravityScale(1).setLinearDamping(.18).setAngularDamping(.8).setCcdEnabled(true).setAdditionalSolverIterations(4));
+  const bit=rigCollisionBit(owner),groups=(bit<<16)|(0xffff^bit);
+  const create=(desc:RAPIER.ColliderDesc,mass:number)=>lab.world.createCollider(desc.setMass(mass).setFriction(.55).setRestitution(.08).setCollisionGroups(groups),this.body);
+  if(kind==='sword'){
+   // Convex blade follows the approved diamond section and tapered tip.
+   const vertices:number[]=[];
+   for(const [y,w,d] of [[.134,.075,.026],[.727,.052,.019]])vertices.push(-w,y,0,0,y,d,w,y,0,0,y,-d);
+   vertices.push(0,.955,0);
+   const blade=RAPIER.ColliderDesc.convexHull(new Float32Array(vertices));if(!blade)throw Error('invalid sword blade hull');
+   this.collider=create(blade,.58);
+   this.colliders=[this.collider,create(RAPIER.ColliderDesc.cuboid(.155,.024,.0385).setTranslation(0,.111,0),.13),create(RAPIER.ColliderDesc.capsule(.077,.043).setTranslation(0,-.025,0),.19)];
+  }else{
+   // Convex physical shield follows the outer approved shield profile,
+   // including thickness; there is no invisible blocking volume.
+   const outline=[[0,-.46],[.25,-.28],[.35,-.06],[.39,.31],[.34,.46],[-.34,.46],[-.39,.31],[-.35,-.06],[-.25,-.28]],vertices:number[]=[];
+   for(const [x,y] of outline)vertices.push(x,y,.116,x,y,.166,x*.88,y*.89,.191);
+   const plate=RAPIER.ColliderDesc.convexHull(new Float32Array(vertices));if(!plate)throw Error('invalid shield hull');
+   this.collider=create(plate,1.05);this.colliders=[this.collider,create(RAPIER.ColliderDesc.cuboid(.033,.125,.028),.15)];
+  }
+  for(const c of this.colliders)lab.registerWeaponCollider(c,owner);
+  this.joint=lab.world.createImpulseJoint(RAPIER.JointData.fixed(v(0,0,0),bind,v(0,0,0),identity),this.hand.body,this.body,true);
+  this.joint.setContactsEnabled(false);this.previous=this.current=snapshot(this.body);
+ }
+ capture(){this.previous=this.current;}
+ sync(){this.current=snapshot(this.body);}
+ get axis(){return rotate(v(0,1,0),this.body.rotation());}
+ get tip(){return add(this.body.translation(),mul(this.axis,.955));}
+ // Inertia-aware bounded angular assist. The torso receives the opposite
+ // angular impulse. No teleportation or kinematic strike trajectory.
+ steer(want:V,strength:number,attack=false){
+  if(!this.joint)return;
+  const axis=rotate(this.kind==='sword'?v(0,1,0):v(0,0,1),this.body.rotation()),desired=unit(want);
+  const angle=Math.acos(Math.max(-1,Math.min(1,dot(axis,desired))));
+  let e=cross(axis,desired);if(norm(e)<.001&&angle>2)e=cross(axis,Math.abs(axis.y)<.8?v(0,1,0):v(1,0,0));
+  const target=bound(mul(unit(e),angle*(attack?12:7)),attack?14:7);
+  const dw=bound(mul(sub(target,this.body.angvel()),.55),(attack?5:3)*strength);
+  const frame=mulQ(this.body.rotation(),this.body.principalInertiaLocalFrame()),local=rotate(dw,inv(frame)),I=this.body.principalInertia();
+  const impulse=bound(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),(attack?.85:.38)*strength);
+  this.body.applyTorqueImpulse(impulse,true);this.lab.get('torso',this.owner).body.applyTorqueImpulse(mul(impulse,-1),true);
+ }
+ drop(){
+  if(!this.joint||this.disposed)return;
+  this.lab.world.removeImpulseJoint(this.joint,true);this.joint=null;
+  // Retain original owner exclusion while the grip overlaps the hand.
+  // Other units and ground stay solid, with original release velocity.
+  for(const c of this.colliders)c.setCollisionGroups((0x4000<<16)|(0xffff^rigCollisionBit(this.owner)));
+  this.body.wakeUp();
+ }
+ dispose(){
+  if(this.disposed)return;this.drop();this.disposed=true;
+  for(const c of this.colliders)this.lab.unregisterWeaponCollider(c);
+  this.lab.world.removeRigidBody(this.body);
+ }
+}
+export class FootmanWeapons{
+ readonly sword:FootmanItem;readonly shield:FootmanItem;
+ private disposed=false;
+ constructor(readonly lab:RagdollLab,readonly unit:number){
+  lab.enableFirmWrist(unit);
+  this.sword=new FootmanItem(lab,unit,'sword');this.shield=new FootmanItem(lab,unit,'shield');
+ }
+ capture(){this.sword.capture();this.shield.capture();}
+ sync(){this.sword.sync();this.shield.sync();}
+ drop(){this.sword.drop();this.shield.drop();}
+ dispose(){if(this.disposed)return;this.disposed=true;this.sword.dispose();this.shield.dispose();}
+ // One physical arm target per hand, with bounded equal/opposite impulse.
+ // phase 0..1 is the attack sweep; undefined is the default carry pose.
+ drive(target:V,strength:number,phase?:number){
+  if(this.disposed)return;
+  const torso=this.lab.get('torso',this.unit),p=torso.body.translation(),dir=unit(v(target.x-p.x,0,target.z-p.z)),right=v(dir.z,0,-dir.x);
+  const attack=phase!==undefined,u=Math.max(0,Math.min(1,phase??0)),sweep=attack?Math.cos(Math.PI*u):.45;
+  const swordDir=unit(add(mul(dir,.85),add(mul(right,sweep*(attack?1.05:.30)),v(0,attack?.12:.65,0))));
+  const pull=(item:FootmanItem,goal:V,cap:number)=>{
+   if(!item.joint)return;const hand=item.hand,relative=sub(hand.body.linvel(),torso.body.linvel());
+   const impulse=mul(bound(sub(mul(sub(goal,hand.body.translation()),attack?500:300),mul(relative,24)),cap*strength),FIXED_DT);
+   hand.body.applyImpulse(impulse,true);torso.body.applyImpulse(mul(impulse,-1),true);
+  };
+  pull(this.sword,add(p,add(mul(dir,attack?.60:.30),add(mul(right,.36+sweep*.14),v(0,attack?.04:-.32,0)))),attack?340:170);
+  pull(this.shield,add(p,add(mul(dir,.42),add(mul(right,-.36),v(0,-.10,0)))),190);
+  this.sword.steer(swordDir,strength,attack);this.shield.steer(dir,strength);
+ }
+}
