@@ -11,12 +11,13 @@ try{
  for(const merged of [false,true]){
   const page=await browser.newPage({viewport:{width:950,height:720},deviceScaleFactor:1}),errors=[];
   page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
-  await page.route('**/prototypes/equipment/trickster-bruiser.html',async route=>{
+  await page.route(/\/prototypes\/equipment\/trickster-bruiser\.html(?:\?.*)?$/,async route=>{
    const response=await route.fetch();let html=await response.text();
    // This is a dev-server audit of the actual workshop; do not modify shipped HTML.
-   const a="import {createCostume,compareBats,modelStats} from './trickster-bruiser-geometry.mjs';",b="if(!cache.has(k))cache.set(k,createCostume(kind,team));",c="window.__street={stats:report";
-   for(const anchor of [a,b,c])assert.ok(html.includes(anchor),'served anchor '+anchor);
-   if(merged){html=html.replace(a,a+"\nimport {batchCostume} from './costume-batches.mjs';").replace(b,"if(!cache.has(k)){const model=createCostume(kind,team);batchCostume(model);cache.set(k,model);}");}
+   const b="if(!cache.has(k))cache.set(k,createCostume(kind,team));",c="window.__street={stats:report";
+   if(!html.includes(c)){await route.fulfill({response});return;}
+   assert.ok(html.includes(b),'served cache anchor');
+   if(merged){html=html.replace(b,"if(!cache.has(k)){const model=createCostume(kind,team);batchCostume(model);cache.set(k,model);}");const start=html.indexOf('import * as THREE');assert.ok(start>=0);html=html.slice(0,start)+"import {batchCostume} from '/prototypes/equipment/costume-batches.mjs';\n"+html.slice(start);}
    html=html.replace(c,"window.__streetPixels=()=>{renderer.render(scene,camera);const gl=renderer.getContext(),w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,data=new Uint8Array(w*h*4);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,data);let out='';for(let i=0;i<data.length;i+=16384)out+=String.fromCharCode(...data.subarray(i,i+16384));return {w,h,data:btoa(out),draws:renderer.info.render.calls,triangles:renderer.info.render.triangles};}; "+c);
    await route.fulfill({response,body:html});
   });
