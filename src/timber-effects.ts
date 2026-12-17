@@ -24,7 +24,7 @@ export class TimberEffects{
    if(!this.blast.emit({kind:'blast',point:event.point,strength:event.strength,velocity:event.velocity}))return;
    if(this.blast.group.parent!==this.group)this.group.add(this.blast.group);
    const p=event.point,distance=Math.hypot(camera.x-p.x,camera.y-p.y,camera.z-p.z);
-   if(Number.isFinite(distance))this.shake=Math.min(.12,Math.max(this.shake,.27*Math.min(1,event.strength)/(1+distance*.105)));
+   if(Number.isFinite(distance))this.shake=Math.min(.085,Math.max(this.shake,.18*Math.min(1,event.strength)/(1+distance*.105)));
    return;
   }
   const k=event.strength,slam=event.kind==='slam',p=event.point;
