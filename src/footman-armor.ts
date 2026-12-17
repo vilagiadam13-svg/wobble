@@ -100,13 +100,15 @@ export class FootmanArmor{
    const scale=scaleFor(part),p:ArmorPiece={id,unit,part,scale,colliders:[],damage:0,strength:spec.strength,marks:[],attached:true,lastWearTick:-Infinity};
    equipped.push(p);
    for(const proxy of spec.proxies){const c=this.world.createCollider(desc(proxy,scale).setMass(spec.mass/spec.proxies.length).setFriction(.48).setRestitution(.08).setCollisionGroups(this.mountedGroups(unit)),part.body);p.colliders.push(c);this.register(c,unit);}
-  }}catch(e){for(const p of equipped)for(const c of p.colliders){this.unregister(c);this.world.removeCollider(c,true);}throw e;}
+  }}catch(e){for(const p of equipped)for(const c of p.colliders){this.unregister(c);this.world.removeCollider(c,true);}for(const part of new Set(equipped.map(p=>p.part)))part.body.recomputeMassPropertiesFromColliders();throw e;}
+  for(const part of new Set(equipped.map(p=>p.part)))part.body.recomputeMassPropertiesFromColliders();
   this.rigs.set(unit,rig);this.units.set(unit,equipped);return true;
  }
  // Must be called before the game's removeDummy() destroys the parent
  // bodies; slot identity is checked to prevent transferring old equipment.
  removeUnit(unit:number){
-  this.syncWorld();for(const p of this.units.get(unit)??[])if(p.attached)for(const c of p.colliders){this.unregister(c);this.world.removeCollider(c,true);}
+  this.syncWorld();const mounted=this.units.get(unit)?.filter(p=>p.attached)??[];for(const p of mounted)for(const c of p.colliders){this.unregister(c);this.world.removeCollider(c,true);}
+  for(const part of new Set(mounted.map(p=>p.part)))part.body.recomputeMassPropertiesFromColliders();
   this.units.delete(unit);this.rigs.delete(unit);
   for(const d of this.debris)if(d.unit===unit&&d.graceUntil>0)this.endGrace(d);
  }
@@ -155,10 +157,12 @@ export class FootmanArmor{
   // Remove exactly the mounted colliders that become a new dynamic assembly.
   // The head/torso/arm rig body and all joints are left intact.
   for(const m of members){for(const c of m.colliders){this.unregister(c);this.world.removeCollider(c,true);}m.colliders=[];m.attached=false;}
+  parent.recomputeMassPropertiesFromColliders();
   while(this.debris.length>=MAX_DEBRIS)this.removeDebris(this.debris[0]);
   const b=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(origin.p.x,origin.p.y,origin.p.z).setRotation(origin.q).setLinearDamping(.12).setAngularDamping(.28).setCcdEnabled(true).setAdditionalSolverIterations(2));
   const colliders:RAPIER.Collider[]=[];
   for(const m of members){const spec=ARMOR_SPECS[m.id];for(const proxy of spec.proxies){const c=this.world.createCollider(desc(proxy,m.scale).setMass(spec.mass/spec.proxies.length).setFriction(.66).setRestitution(.24).setCollisionGroups(this.mountedGroups(m.unit)),b);colliders.push(c);this.register(c,m.unit);}}
+  b.recomputeMassPropertiesFromColliders();
   const inherited=cap(velocity(old,b.worldCom()),20);b.setLinvel(inherited,true);b.setAngvel(cap(old.omega,15),true);
   // A bounded separation impulse uses the measured impact normal, not a
   // random direction. Equal and opposite reaction preserves momentum;
