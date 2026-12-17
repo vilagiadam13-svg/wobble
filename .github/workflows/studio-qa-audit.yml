@@ -19,6 +19,7 @@ jobs:
       matrix:
         candidate:
           - ca62d3e51e9cec45d09d13b508d3eaacec57afca
+          - c08bcb542edf3d7c79181e4f30214e54cef1d83d
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
@@ -41,12 +42,33 @@ jobs:
         with:
           node-version: '22'
       - name: Install project
-        run: npm install --no-package-lock --no-audit --no-fund
-      - name: Exact blast scale core and build
+        run: |
+          npm install --no-package-lock --no-audit --no-fund
+          if [[ "$AUDIT_SHA" == "ca62d3e51e9cec45d09d13b508d3eaacec57afca" ]]; then
+            npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.66.0
+            npx playwright install --with-deps chromium
+          fi
+      - name: Strict staircase compatibility core
+        if: ${{ matrix.candidate == 'c08bcb542edf3d7c79181e4f30214e54cef1d83d' }}
         shell: bash
         run: |
           set -o pipefail
           npm run build 2>&1 | tee audit-results/build.log
+      - name: Actual smaller blast Chromium audit
+        if: ${{ matrix.candidate == 'ca62d3e51e9cec45d09d13b508d3eaacec57afca' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run dev -- --port 4173 --strictPort >audit-results/vite.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for i in {1..60}; do
+            if curl --silent --fail "$AUDIT_URL/ragdoll.html" >/dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          test "$ready" = 1
+          timeout 9m env AUDIT_TRAP_REPEAT=1 AUDIT_TRAP_CARTOON=1 node scripts/browser-log-trap-impact-audit.mjs 2>&1 | tee audit-results/cartoon.log
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
