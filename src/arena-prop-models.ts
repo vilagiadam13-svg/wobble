@@ -4,6 +4,7 @@ import {barrelPanels,isBarrelLid,staveVertices} from './barrel-shell.ts';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import type {PropKind} from './ragdoll.ts';
 import {cratePanels,type CratePanel} from './crate-shell.ts';
+import {HEAVY_STONE_FACETS,HEAVY_STONE_UNDERSIDE} from './stone-palette.ts';
 
 // Original, texture-free low-poly models. Each is a single draw call with
 // baked vertex colours, fitting the same unit envelope as its rigid body.
@@ -83,10 +84,10 @@ function stone(){
  const ring=[[-.34,-.5],[.32,-.5],[.5,-.31],[.5,.30],[.34,.5],[-.31,.5],[-.5,.29],[-.5,-.34]];
  const rows=[[-.5,.79],[-.33,1],[.27,1],[.5,.76]];
  const pts=rows.map(([y,s],j)=>ring.map(([x,z],i)=>[x*s,y,z*s+(j===2&&i===1?.018:0)]));
- const colors=[0x87908a,0x929b95,0x737e79,0xa3a9a0,0x818b87,0x6c7774];
+ const colors=HEAVY_STONE_FACETS;
  const tri=(a:number[],c:number[],d:number[],color:number)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([...a,...c,...d],3));g.computeVertexNormals();b.add(g,color);};
  for(let j=0;j<3;j++)for(let i=0;i<8;i++){const k=(i+1)%8;tri(pts[j][i],pts[j+1][i],pts[j][k],colors[(i+j*2)%6]);tri(pts[j][k],pts[j+1][i],pts[j+1][k],colors[(i+j*2+1)%6]);}
- for(let i=0;i<8;i++){const k=(i+1)%8;tri([0,-.5,0],pts[0][i],pts[0][k],0x687470);tri([0,.5,0],pts[3][k],pts[3][i],colors[(i+3)%6]);}
+ for(let i=0;i<8;i++){const k=(i+1)%8;tri([0,-.5,0],pts[0][i],pts[0][k],HEAVY_STONE_UNDERSIDE);tri([0,.5,0],pts[3][k],pts[3][i],colors[(i+3)%6]);}
  return b.finish();
 }
 // A single closed, faceted trunk. Growth rings are coplanar vertex colours,
