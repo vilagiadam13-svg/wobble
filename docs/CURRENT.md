@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.31
-State: Director playtest candidate — cumulative live UI, mobile placement, persistent graphics, mobility, free grab, reusable marked impact log with moderated cartoon recoil and compact VFX, exact shadow caching, dormant visual pool matrix traversal optimization, exact static support query acceleration, exact cursor placement, local corpse probe optimization, bounded real-contact punch recoil, adaptive obstacle segment index, face query locality and active-prefix GPU uploads, occupied weapon visual slots, route-grid reuse and destruction capture locality, synchronous navigation pose locality and shared fist bandage geometry, shared static bat palette and corrected body instance color invalidation; playable armored Footman with physical sword/shield and breakable armor; Bowman visual-only model workshop accessible from the sandbox (not playable), debris cleanup; staircase log clearance corrected; live armor pending
+Version: 0.9.32
+State: Director playtest candidate — cumulative live UI, mobile placement, persistent graphics, mobility, free grab, reusable marked impact log with moderated cartoon recoil and compact VFX, exact shadow caching, dormant visual pool matrix traversal optimization, exact static support query acceleration, exact cursor placement, local corpse probe optimization, bounded real-contact punch recoil, adaptive obstacle segment index, face query locality and active-prefix GPU uploads, occupied weapon visual slots, route-grid reuse and destruction capture locality, synchronous navigation pose locality and shared fist bandage geometry, shared static bat palette and corrected body instance color invalidation; playable armored Footman with physical sword/shield and breakable armor; Bowman visual-only model workshop accessible from the sandbox (not playable), debris cleanup; staircase log clearance corrected; Knight stance/guard, held CCD, overhead attack and stronger breakable armor candidate; HP/Royal Riposte pending
 Updated: 2026-12-17
+
+## Knight overhaul checkpoint (candidate)
+- Source: B 5087dbd and A e1a64169; actual full-body load, physical upright shield, held soft CCD and hard CCD on drop, overhead attack, plate durability thresholds approximately 1.8×. No HP increase or Riposte yet.
+- Combined core, browser and seeded matchup gate pending; only publish after exact candidate passes required checks. Previous live v0.9.31 rollback retained.
 
 ## Branch and deployment
 - Integration base: `develop` (created from the last verified review commit). New tasks branch from its latest head. Consult Git for the actual head.
