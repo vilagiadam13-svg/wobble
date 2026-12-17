@@ -6,6 +6,7 @@ import {SpringFist,AIM_TIME,fistKnockback,SPLASH_RADIUS,splashStrength} from './
 import {ThunderBat,GRIP_ROTATION,electricKnockback,BAT_RETREAT_DISTANCE,BAT_APPROACH_DISTANCE} from './thunder-bat.ts';
 import type {ActiveRagdollController} from './active-ragdoll.ts';
 import {PhysicalContacts,type PhysicalImpact} from './physical-contacts.ts';
+import {applyPunchReaction} from './punch-reaction.ts';
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
 const len=(p:V)=>Math.hypot(p.x,p.y,p.z);
 const bound=(p:V,max:number)=>{const n=len(p);return n>max?mul(p,max/n):p;};
@@ -462,13 +463,21 @@ export class BoxingMatch{
   if(this.continuous){for(let i=0;i<this.fighters.length;i++){const f=this.fighters[i];if(!f||!this.lab.units[i]?.size)continue;if(f.hp>0&&this.lab.get('pelvis',i).body.translation().y< -3){f.hp=0;f.action='down';this.eliminations++;this.lab.makeLimp(i);controllers?.[i]?.goLimp();this.lab.weapons.get(i)?.drop();this.lab.fists.get(i)?.drop();}if(f.hp<=0)f.deadAge+=FIXED_DT;}}
   if(this.finished)return;
   const parried=this.resolveParries();
-  const best=new Map<number,{victim:number;damage:number;impulse:number;speed:number;zone:string;part:Part;direction:V;weapon?:ThunderBat;fist?:SpringFist}>();
+  const best=new Map<number,{victim:number;damage:number;impulse:number;speed:number;zone:string;part:Part;direction:V;contact:V|null;weapon?:ThunderBat;fist?:SpringFist}>();
   for(const a of this.pending){
    if(a.fist&&parried.has(a.attacker))continue;
-   let impulse=0;
-   this.lab.world.contactPair(a.fist?.collider??a.weapon?.collider??a.hand.collider,a.part.collider,m=>{for(let k=0;k<m.numContacts();k++)impulse+=Math.max(0,m.contactImpulse(k));});
+   let impulse=0,strongest=0,contact:V|null=null;
+   this.lab.world.contactPair(a.fist?.collider??a.weapon?.collider??a.hand.collider,a.part.collider,(m,flipped)=>{
+    for(let k=0;k<m.numContacts();k++){
+     const j=Math.max(0,m.contactImpulse(k));impulse+=j;
+     if(!a.weapon&&!a.fist&&j>strongest){
+      const local=flipped?m.localContactPoint1(k):m.localContactPoint2(k);
+      if(local){strongest=j;contact=add(a.part.collider.translation(),rotate(local,a.part.collider.rotation()));}
+     }
+    }
+   });
    const damage=impactDamage(impulse,a.speed,a.part.def.name);
-   if(damage>(best.get(a.attacker)?.damage??0))best.set(a.attacker,{victim:a.victim,damage,impulse,speed:a.speed,zone:a.part.def.name,part:a.part,direction:a.direction,weapon:a.weapon,fist:a.fist});
+   if(damage>(best.get(a.attacker)?.damage??0))best.set(a.attacker,{victim:a.victim,damage,impulse,speed:a.speed,zone:a.part.def.name,part:a.part,direction:a.direction,contact,weapon:a.weapon,fist:a.fist});
   }
   for(const [i,h] of best){
    if(!this.alive(h.victim))continue;
@@ -487,8 +496,12 @@ export class BoxingMatch{
      const impulse=mul(n,total),parts=[...this.lab.units[h.victim].values()],mass=parts.reduce((m,p)=>m+p.body.mass(),0);
      // Share the recoil across the rig so the entire fighter travels, with a
      // local component retaining the twist of the contact. Arcade amplification.
-     for(const p of parts)p.body.applyImpulse(mul(impulse,.80*p.body.mass()/mass),true);
-     h.part.body.applyImpulse(mul(impulse,.20),true);
+     if(!h.weapon&&!h.fist){
+      applyPunchReaction(parts,h.part,h.contact??h.part.body.worldCom(),h.direction,h.impulse,h.damage,victim.hp===0);
+     }else{
+      for(const p of parts)p.body.applyImpulse(mul(impulse,.80*p.body.mass()/mass),true);
+      h.part.body.applyImpulse(mul(impulse,.20),true);
+     }
      this.lab.get('torso',i).body.applyImpulse(mul(impulse,h.fist?-.055:-.22),true);
      victim.stun=Math.max(victim.stun,electric?1:clamp(.12+h.damage*.008,.16,.44));this.staggerEvents++;if(h.damage>=18)this.heavyHits++;
     }
