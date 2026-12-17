@@ -27,9 +27,9 @@ try{
   ];
   for(const [a,b] of pairs){
    // Vite serves esbuild-formatted JS, not the original compact TS.
-   const tokens=a.match(/[A-Za-z_$][\\w$]*|[^\\s]/g);
-   const escaped=tokens.map(t=>t.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\for(const [a,b] of pairs){assert.equal(source.split(a).length,2,a);source=source.replace(a,b);}'));
-   const pattern=new RegExp(escaped.join('\\\\s*'),'g');
+   const tokens=a.match(/[A-Za-z_$][\w$]*|[^\s]/g);
+   const escaped=tokens.map(t=>/^[A-Za-z_][A-Za-z_0-9]*$/.test(t)?t:'\\'+t);
+   const pattern=new RegExp(escaped.join('\\s*'),'g');
    const matches=[...source.matchAll(pattern)];assert.equal(matches.length,1,a+' (served JS)');
    source=source.replace(pattern,()=>b);
   }
