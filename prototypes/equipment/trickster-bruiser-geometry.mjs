@@ -98,30 +98,65 @@ function trickster(m,accent,secondary){
  // A tiny original smirk below the approved eyes; no face paint or licensed likeness.
  box(h,'crooked-smile',[.035,-.086,.236],[.095,.019,.016],palette.ink,[0,0,-.14]);
 }
+// Neo-suit: lightweight angular conductive armor over a charcoal flexible suit.
+// Each shell belongs to one rigid body; elbow, knee and hip gaps stay visible.
+function neoPlate(g,name,outline,backDepth,tone,edgeTone=0x485763){
+ const N=outline.length,positions=[],colors=[],tint=new THREE.Color();
+ const center=outline.reduce((s,p)=>s.add(vec(p)),new THREE.Vector3()).multiplyScalar(1/N);
+ const front=outline.map(p=>{const v=vec(p).lerp(center,.14);v.z+=backDepth*.32;return v.toArray();});
+ const rear=outline.map(([x,y,z])=>[x,y,z-backDepth]);
+ const tri=(a,b,c,color)=>{tint.setHex(color);for(const q of [a,b,c]){positions.push(...q);colors.push(tint.r,tint.g,tint.b);}};
+ for(let i=1;i<N-1;i++){tri(front[0],front[i],front[i+1],tone);tri(rear[0],rear[i+1],rear[i],edgeTone);}
+ for(let i=0;i<N;i++){const j=(i+1)%N;tri(outline[i],outline[j],front[j],edgeTone);tri(outline[i],front[j],front[i],edgeTone);tri(outline[i],rear[i],rear[j],edgeTone);tri(outline[i],rear[j],outline[j],edgeTone);}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
+ return mesh(g,name,geo,0xffffff,[0,0,0],[1,1,1],[0,0,0],{vertexColors:true,side:THREE.DoubleSide});
+}
 function bruiser(m,accent){
  const h=m.get('head'),t=m.get('torso'),p=m.get('pelvis');
- cuff(h,'fighter-headband',.151,.054,.215,.198,accent,1.04);
- box(h,'headband-knot',[.02,.155,-.221],[.082,.071,.061],palette.ink,[0,0,.2]);
- cloth(h,'headband-tail',[[.02,.15,-.25],[.10,.15,-.25],[.115,-.02,-.29],[.054,.01,-.28]],accent);
- // Tapered sleeveless cloth shell over the original torso. Team shirt visible
- // between asymmetric front edges; broad faceted lapels and raised seam detail.
- garment(t,'vest-shell',[[-.269,.283,.168],[-.18,.316,.187],[.06,.306,.179],[.235,.322,.181],[.283,.292,.164]],[palette.ink,palette.ink]);
- fold(t,'team-shirt-opening',[[-.093,.285,.188],[.093,.285,.188],[.045,.104,.203],[.037,-.254,.202],[-.037,-.254,.202],[-.045,.104,.203]],accent);
+ const under=0x29343d,plate=0x657783,edge=0x435762,light=0x85969d,cyan=0x4ab8d2;
+ // Sleek full-body base, matching the original Wobbler geometry.
+ garment(t,'neo-undersuit',[[-.287,.282,.164],[-.18,.304,.171],[.07,.299,.173],[.234,.306,.17],[.287,.282,.159]],[under,under]);
+ garment(p,'neo-hip-suit',[[-.14,.278,.165],[.02,.285,.17],[.14,.275,.16]],[under,under]);
+ // Broad shallow breastplate with faceted bevels and small abdominal segments.
+ neoPlate(t,'neo-chest',[[-.255,.217,.177],[-.165,.282,.164],[.165,.282,.164],[.255,.217,.177],[.227,.065,.185],[.127,-.024,.207],[-.127,-.024,.207],[-.227,.065,.185]],.045,plate,edge);
+ neoPlate(t,'neo-abdominal',[[-.184,-.055,.186],[.184,-.055,.186],[.161,-.19,.188],[.104,-.252,.18],[-.104,-.252,.18],[-.161,-.19,.188]],.029,edge,under);
+ neoPlate(t,'neo-keel',[[-.067,.181,.206],[.067,.181,.206],[.080,.074,.211],[0,.032,.221],[-.080,.074,.211]],.016,light,edge);
+ // Two restrained conductive seams, rather than a full neon body.
  for(const s of [-1,1]){
-  fold(t,'vest-front-'+s,[[s*.046,.254,.199],[s*.225,.244,.191],[s*.276,-.06,.188],[s*.22,-.244,.21],[s*.042,-.244,.215]],0x42464b);
-  fold(t,'vest-lapel-'+s,[[s*.058,.274,.211],[s*.216,.265,.203],[s*.173,.151,.221],[s*.071,.055,.23]],accent);
-  fold(t,'vest-pocket-'+s,[[s*.115,-.06,.219],[s*.23,-.045,.211],[s*.215,-.16,.22],[s*.118,-.17,.23]],palette.ink);
-  box(t,'pocket-seam-'+s,[s*.17,-.058,.229],[.116,.016,.012],palette.leather);
-  const f=m.get((s<0?'left':'right')+' forearm'),shin=m.get((s<0?'left':'right')+' shin');
-  cuff(f,'wrap-base-'+s,-.055,.23,.087,.096,palette.wrap);
-  for(const y of [-.135,-.065,.005])cuff(f,'wrap-strip-'+s+'-'+y,y,.018,.099,.100,palette.cream);
-  mesh(shin,'knee-pad-'+s,new THREE.IcosahedronGeometry(1,1),palette.ink,[0,.145,.087],[.105,.115,.045]);
-  cuff(shin,'knee-strap-'+s,.14,.045,.099,.100,accent,1.08);
+  const line=box(t,'neo-chest-conductor-'+s,[s*.144,.145,.207],[.115,.014,.014],cyan,[0,0,s*.27]);
+  line.material.emissive.setHex(cyan);line.material.emissiveIntensity=.20;
  }
- box(t,'vest-back-seam',[0,-.025,-.193],[.014,.43,.015],palette.leather);
- fold(t,'back-team-yoke',[[-.25,.25,-.196],[.25,.25,-.196],[.18,.13,-.215],[-.18,.13,-.215]],accent);
- box(p,'fighter-belt',[0,.085,0],[.554,.075,.342],palette.leather);box(p,'fighter-buckle',[0,.085,.184],[.089,.066,.023],palette.iron);
- shoes(m,accent,'bruiser');
+ const back=new THREE.Group();back.name='neo-back';back.rotation.y=Math.PI;t.add(back);
+ neoPlate(back,'neo-back-plate',[[-.247,.222,.177],[-.153,.277,.162],[.153,.277,.162],[.247,.222,.177],[.21,-.105,.19],[.12,-.23,.177],[-.12,-.23,.177],[-.21,-.105,.19]],.035,plate,edge);
+ neoPlate(back,'neo-back-spine',[[-.052,.176,.207],[.052,.176,.207],[.044,-.166,.207],[-.044,-.166,.207]],.022,edge,under);
+ box(back,'neo-team-back',[0,.18,.213],[.16,.045,.013],accent);
+ // Open headband/ear shells, deliberately no face mask or glowing visor.
+ cuff(h,'neo-headband',.155,.052,.222,.208,under,1.05);
+ for(const s of [-1,1]){
+  mesh(h,'neo-temple-'+s,new THREE.IcosahedronGeometry(1,1),edge,[s*.222,.092,-.008],[.061,.108,.094]);
+  box(h,'neo-temple-accent-'+s,[s*.277,.10,.018],[.012,.052,.038],accent,[0,0,s*.08]);
+ }
+ neoPlate(h,'neo-brow',[[-.16,.19,.158],[.16,.19,.158],[.183,.148,.184],[-.183,.148,.184]],.019,plate,edge);
+ for(const s of [-1,1]){
+  const side=s<0?'left':'right',upper=m.get(side+' upper arm'),f=m.get(side+' forearm'),thigh=m.get(side+' thigh'),shin=m.get(side+' shin');
+  // Fitted textile sleeves and trousers, visible articulated joints between shells.
+  cuff(upper,'neo-upper-sleeve-'+s,.012,.31,.095,.102,under,1.03);
+  cuff(f,'neo-lower-sleeve-'+s,0,.255,.084,.093,under,1.04);
+  cuff(thigh,'neo-thigh-suit-'+s,.003,.42,.118,.121,under,1.03);
+  cuff(shin,'neo-shin-suit-'+s,-.015,.32,.096,.101,under,1.05);
+  mesh(upper,'neo-shoulder-'+s,new THREE.IcosahedronGeometry(1,1),plate,[s*.064,.135,.015],[.134,.124,.130]);
+  box(upper,'neo-team-shoulder-'+s,[s*.066,.151,.135],[.111,.044,.023],accent,[0,0,s*.15]);
+  neoPlate(f,'neo-forearm-'+s,[[-.079,.115,.084],[.079,.115,.084],[.091,-.08,.099],[.051,-.156,.084],[-.051,-.156,.084],[-.091,-.08,.099]],.035,plate,edge);
+  const marker=box(f,'neo-forearm-conductor-'+s,[0,-.013,.126],[.018,.14,.012],cyan);marker.material.emissive.setHex(cyan);marker.material.emissiveIntensity=.18;
+  neoPlate(thigh,'neo-thigh-'+s,[[-.10,.178,.11],[.10,.178,.11],[.091,-.063,.122],[-.091,-.063,.122]],.024,edge,under);
+  neoPlate(shin,'neo-knee-'+s,[[-.079,.19,.081],[.079,.19,.081],[.105,.101,.108],[0,.057,.137],[-.105,.101,.108]],.029,plate,edge);
+  neoPlate(shin,'neo-shin-'+s,[[-.084,.025,.096],[.084,.025,.096],[.069,-.177,.099],[0,-.206,.102],[-.069,-.177,.099]],.025,edge,under);
+  const foot=m.get(side+' foot');
+  garment(foot,'neo-boot-'+s,[[-.097,.119,.205],[-.057,.128,.215],[.065,.124,.206],[.105,.108,.175]],[under,under]);
+  neoPlate(foot,'neo-toe-'+s,[[-.095,.025,.209],[.095,.025,.209],[.105,-.051,.207],[-.105,-.051,.207]],.017,plate,edge);
+ }
+ box(p,'neo-belt',[0,.087,0],[.553,.052,.338],edge);
+ neoPlate(p,'neo-belt-center',[[-.077,.111,.179],[.077,.111,.179],[.087,.058,.191],[0,.023,.20],[-.087,.058,.191]],.023,light,edge);
 }
 function lathe(g,n,rings,c,glowing=false){
  const points=rings.map(([y,r])=>new THREE.Vector2(r*BAT_SCALE,(y-.205)*BAT_SCALE));
