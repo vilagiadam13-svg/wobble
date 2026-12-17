@@ -14,6 +14,6 @@ test('waterfall, wheel, foreground fence and forest framing occupy reference zon
  const d=TIMBER.decor;
  assert.ok(d.some(p=>p.shape==='box'&&p.p.x<-18&&p.color===0x70adb7&&p.size.y>2.5));
  assert.ok(d.some(p=>p.shape==='cylinder'&&p.p.x<-18&&p.size.x===2.35&&p.p.y>1));
- assert.ok(TIMBER.blocks.filter(p=>p.p.z>16&&p.size.y===1.16).length>=9);
+ assert.ok(TIMBER.blocks.filter(p=>p.p.z>16&&p.size.y===1.24).length>=9);
  assert.ok(d.filter(p=>p.shape==='cone'&&p.p.z>18&&p.size.y>2.8).length>=18);
 });

@@ -19,7 +19,7 @@ test('natural yard has real gentle hills, exact height sampling and no seam at c
   if(j<28)maxSlope=Math.max(maxSlope,Math.abs(ys[(j+1)*41+i]-h));
  }
  console.log('NATURAL_YARD',JSON.stringify({range,maxSlope,nonflat,vertices:ys.length}));
- assert.ok(range>.55&&range<1.6);assert.ok(maxSlope<.40);assert.ok(nonflat>350);
+ assert.ok(range>.40&&range<.71);assert.ok(maxSlope<.30);assert.ok(nonflat>350);
  const yard=makeReferenceGround().children[0];yard.updateMatrixWorld(true);
  for(let i=0;i<160;i++){
   const x=-19.8+(i*7.138)%39.6,z=-19.9+(i*3.721)%27.8;
@@ -55,11 +55,23 @@ test('active ragdoll traverses an uneven section of the yard',()=>{
   if(p.z> -1.3)break;
  }
  console.log('NATURAL_WALK',JSON.stringify({best,variation:hi-lo,supported,tilt:c.tiltDegrees,state:c.state}));
- assert.ok(best>-1.8);assert.ok(hi-lo>.12);assert.ok(supported>100);
+ assert.ok(best>-1.8);assert.ok(hi-lo>.10);assert.ok(supported>100);
  }finally{l.dispose();}
 });
 test('structural support posts reach the local ground and stay upright',()=>{
  const posts=TIMBER.blocks.filter(b=>b.size.x===.24&&b.size.z===.24&&b.size.y>1);
  assert.ok(posts.length>15);
  for(const b of posts)assert.ok(b.p.y-b.size.y/2<=terrainHeight(b.p.x,b.p.z)+.005);
+});
+
+test('worn routes use shared path distances and remain gently graded',async()=>{
+ const {pathDistance}=await import('../src/reference-paths.ts');
+ assert.equal(pathDistance(0,-10),0);
+ let count=0,maxSlope=0;
+ for(let x=-15;x<=15;x++)for(let z=-12;z<=7;z++){
+  if(pathDistance(x,z)>.65)continue;
+  count++;
+  for(const [dx,dz] of [[1,0],[0,1]])if(pathDistance(x+dx,z+dz)<=.65)maxSlope=Math.max(maxSlope,Math.abs(terrainHeight(x+dx,z+dz)-terrainHeight(x,z)));
+ }
+ assert.ok(count>60);assert.ok(maxSlope<.20);
 });

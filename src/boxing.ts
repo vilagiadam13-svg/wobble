@@ -108,18 +108,27 @@ export class BoxingMatch{
  lean(i:number):V|null{const f=this.fighters[i],t=this.target(i);if(!f||!t||f.action!=='dodge'||f.defense<=0)return null;const dir=flat(sub(t,this.lab.get('torso',i).body.translation()));return v(dir.z*f.dodgeSign*.30,0,-dir.x*f.dodgeSign*.30);}
  get health(){return Array.from({length:this.lab.units.length},(_,i)=>this.lab.units[i]?.size?(this.fighters[i]?.hp??100):-1);}
  alive(i:number){return !!this.lab.units[i]?.size&&(this.fighters[i]?.hp??0)>0;}
- opponent(i:number){if((this.finished&&!this.continuous)||!this.alive(i))return null;let best=Infinity,other:number|null=null;const p=this.lab.get('pelvis',i).body.translation();for(let j=0;j<this.fighters.length;j++){if(!this.lab.enemies(i,j)||!this.alive(j))continue;const q=this.lab.get('pelvis',j).body.translation(),d=Math.hypot(q.x-p.x,q.z-p.z);if(d<best){best=d;other=j;}}return other;}
+ opponent(i:number){if((this.finished&&!this.continuous)||!this.alive(i))return null;let best=Infinity,other:number|null=null;const p=this.lab.get('pelvis',i).body.translation();for(let j=0;j<this.fighters.length;j++){if(!this.lab.enemies(i,j)||!this.alive(j))continue;const q=this.lab.get('pelvis',j).body.translation(),d=Math.hypot(q.x-p.x,q.z-p.z,(q.y-p.y)*1.5);if(d<best){best=d;other=j;}}return other;}
  target(i:number){const j=this.opponent(i);return j===null?null:this.lab.get('torso',j).body.translation();}
+ private navigationFloor(p:V,clearance:number){
+  const y=this.lab.groundHeight(p.x,p.z);
+  return this.lab.arena==='timber'&&this.lab.staticColliders.length&&p.y-y>clearance+1.05?this.lab.supportHeight(p.x,p.z,p.y-clearance):y;
+ }
  goal(i:number):V|null{const pickup=this.pickupTarget(i);if(pickup){const p=this.lab.get('pelvis',i).body.translation();return Math.hypot(p.x-pickup.x,p.z-pickup.z)<.48?null:v(pickup.x,0,pickup.z);}const t=this.target(i);if(!t)return this.roamGoal(i);const p=this.lab.get('pelvis',i).body.translation(),d=Math.hypot(t.x-p.x,t.z-p.z);
-  if(!this.continuous)return d>1.0?v(t.x,0,t.z):null;
+  const ownFloor=this.navigationFloor(p,.45),targetFloor=this.navigationFloor(t,.80);
+  const elevated=ownFloor-this.lab.groundHeight(p.x,p.z)>.45||targetFloor-this.lab.groundHeight(t.x,t.z)>.45;
+  const targetGoal=v(t.x,elevated?targetFloor:0,t.z);
+  if(this.continuous&&this.fighters[i].stun>0)return null;
+  if(elevated&&Math.abs(ownFloor-targetFloor)>.65)return targetGoal;
+  if(!this.continuous)return d>1.0?targetGoal:null;
   const f=this.fighters[i];if(f.stun>0)return null;
-  const fist=this.lab.fists.get(i);if(fist?.joint){if(fist.outgoing)return null;if(d<1.38){const away=flat(sub(p,t)),dest=add(p,mul(away,1.35));return v(clamp(dest.x,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),0,clamp(dest.z,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}return d>2.08?v(t.x,0,t.z):null;}
-  if(this.lab.weapons.get(i)?.joint){if(f.action==='block'&&f.defense>0)return null;if(d<BAT_RETREAT_DISTANCE){const dir=flat(sub(t,p));const dest=add(p,mul(dir,-1.15));return v(clamp(dest.x,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),0,clamp(dest.z,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}return d>BAT_APPROACH_DISTANCE?v(t.x,0,t.z):null;}
+  const fist=this.lab.fists.get(i);if(fist?.joint){if(fist.outgoing)return null;if(d<1.38){if(elevated)return null;const away=flat(sub(p,t)),dest=add(p,mul(away,1.35));return v(clamp(dest.x,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),0,clamp(dest.z,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}return d>2.08?targetGoal:null;}
+  if(this.lab.weapons.get(i)?.joint){if(f.action==='block'&&f.defense>0)return null;if(d<BAT_RETREAT_DISTANCE){if(elevated)return null;const dir=flat(sub(t,p));const dest=add(p,mul(dir,-1.15));return v(clamp(dest.x,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),0,clamp(dest.z,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}return d>BAT_APPROACH_DISTANCE?targetGoal:null;}
   if(f.defense>0&&d<1.38)return null;
-  if(f.action==='recover'&&f.serial%3===2&&d> .83&&d<1.55){const dir=flat(sub(t,p)),side=f.side?1:-1;return v(clamp(p.x+dir.z*side*.98-dir.x*.20,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),0,clamp(p.z-dir.x*side*.98-dir.z*.20,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}
+  if(!elevated&&f.action==='recover'&&f.serial%3===2&&d> .83&&d<1.55){const dir=flat(sub(t,p)),side=f.side?1:-1;return v(clamp(p.x+dir.z*side*.98-dir.x*.20,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),0,clamp(p.z-dir.x*side*.98-dir.z*.20,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}
   // Actual backward steps at clinch range; body keeps facing the opponent.
-  if(d<.76){const dir=flat(sub(t,p));const dest=add(p,mul(dir,-1.15));return v(clamp(dest.x,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),0,clamp(dest.z,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}
-  return d>1.19?v(t.x,0,t.z):null;
+  if(d<.76){if(elevated)return null;const dir=flat(sub(t,p));const dest=add(p,mul(dir,-1.15));return v(clamp(dest.x,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),0,clamp(dest.z,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}
+  return d>1.19?targetGoal:null;
  }
  private beginMove(f:Fighter,i:number){f.serial++;f.side=1-f.side;f.move=punches[(f.serial+i*2)%punches.length];f.aim=null;f.launchDir=null;f.hit=false;f.lunge=false;f.countering=false;}
  private hop(i:number,dir:V,strength:number){
@@ -160,7 +169,7 @@ export class BoxingMatch{
    if(bat?.joint&&f.launchDir&&f.phase>=.16&&f.phase<.48){this.swingBat(i,j,f,bat,torso,dir,d,strength);continue;}
    if(bat?.joint&&this.guardSpring(i,f,bat,torso,strength))continue;
    if(bat?.joint&&d<1.10&&!f.launchDir){f.phase=0;f.hit=false;f.aim=null;f.action='approach';this.carryBat(bat,strength);continue;}
-   if(d>(bat?.joint?2.16:fist?.joint?2.70:this.continuous?1.72:1.38)||dot(dir,facing)<((bat?.joint||fist?.joint)?.15:.45)){f.phase=bat?.joint?0:i%2?-.23:0;f.aim=null;f.launchDir=null;f.hit=false;f.lunge=false;f.defense=0;f.countering=false;f.action='approach';if(bat?.joint)this.carryBat(bat,strength);if(fist?.joint){fist.aimTime=0;this.carryFist(fist,strength);}continue;}
+   if(Math.abs(q.y-p.y)>1.05||d>(bat?.joint?2.16:fist?.joint?2.70:this.continuous?1.72:1.38)||dot(dir,facing)<((bat?.joint||fist?.joint)?.15:.45)){f.phase=bat?.joint?0:i%2?-.23:0;f.aim=null;f.launchDir=null;f.hit=false;f.lunge=false;f.defense=0;f.countering=false;f.action='approach';if(bat?.joint)this.carryBat(bat,strength);if(fist?.joint){fist.aimTime=0;this.carryFist(fist,strength);}continue;}
    if(f.targetId!==j){f.targetId=j;f.seenThreat=-1;}
    if(fist?.joint){this.fireFist(i,j,f,fist,torso,dir,d,strength);continue;}
    if(bat?.joint){this.swingBat(i,j,f,bat,torso,dir,d,strength);continue;}

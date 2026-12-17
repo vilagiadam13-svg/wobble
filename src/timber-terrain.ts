@@ -1,12 +1,13 @@
 // Reference-driven creek: bends in from the left cliff, flows across the
 // foreground and disappears behind the eastern rock boundary. Both the
 // yard and creek use shared triangulated render/physics height samples.
-import {WORKSHOP,CAMP,CRANE,RIGHT_STAIR_FOOT} from './reference-anchors.ts';
+import {WORKSHOP,CAMP,CRANE,RIGHT_STAIR_FOOT,LEFT_FRONT_STAIR_FOOT} from './reference-anchors.ts';
+import {pathDistance} from './reference-paths.ts';
 export const BANK_START=8, BANK_END=18.5, WATER_Y=-.34;
 export const CROSSINGS=[-10,2.5] as const;
 export const BRIDGE_WIDTH=3.4;
 const xs=Array.from({length:41},(_,i)=>i-20);
-const controls=[[-20,10.95],[-18,11.6],[-16,12.7],[-13,14.1],[-10,15],[-7,15.65],[-4,15.7],[-1,15.25],[2.5,15],[6,15.1],[10,15.95],[15,16.65],[20,15.8]];
+const controls=[[-20,10.95],[-18,11.6],[-16,12.7],[-13,14.1],[-10,15],[-7,15.65],[-4,15.7],[-1,15.25],[2.5,15],[6,15.1],[8,15.5],[10,16.6],[15,18.05],[20,18.45]];
 export function creekCenter(x:number){
  for(let i=1;i<controls.length;i++){const [a,y]=controls[i-1],[b,z]=controls[i];if(x<=b){const u=Math.max(0,(x-a)/(b-a));return y+(z-y)*u;}}
  return controls.at(-1)![1];
@@ -15,7 +16,8 @@ export function creekWidthScale(x:number){
  // Keep both approved bridge cross-sections at their original width.
  const distance=Math.min(...CROSSINGS.map(c=>Math.abs(x-c)));
  const blend=Math.min(1,distance/3.5);
- return 1+blend*(.13*Math.sin(x*.48)-.07*Math.cos(x*.91));
+ const taper=1-.56*smooth(Math.max(0,(x-8)/12));
+ return (1+blend*(.13*Math.sin(x*.48)-.07*Math.cos(x*.91)))*taper;
 }
 function rowZ(x:number,j:number){
  const c=creekCenter(x),w=creekWidthScale(x);
@@ -38,8 +40,8 @@ const segmentDistance=(x:number,z:number,ax:number,az:number,bx:number,bz:number
 const foundationRects=[
  [-7.3,-12.1,2.1,2.1],[7.3,-12.1,2.1,2.1],[-17,2.1,1.8,1.8],[16.1,-3.9,1.8,1.8],
  [0,-13.55,3.3,.75],[-6.7,-5.1,1.6,1.05],[CRANE.x,CRANE.z,.65,.65],
- [17.5,.3,2.8,2.8],[WORKSHOP.x,WORKSHOP.z,2.7,2.3],[CAMP.x,CAMP.z,2.7,2.0],
- [-8.1,-3.4,1.6,1.35],[-10.6,5.5,1.6,1.4],[RIGHT_STAIR_FOOT.x,RIGHT_STAIR_FOOT.z,1.5,1.4]
+ [18.7,-.2,2.8,2.8],[WORKSHOP.x,WORKSHOP.z,2.7,2.3],[CAMP.x,CAMP.z,2.7,2.0],
+ [-8.1,-3.4,1.6,1.35],[LEFT_FRONT_STAIR_FOOT.x,LEFT_FRONT_STAIR_FOOT.z,1.6,1.4],[RIGHT_STAIR_FOOT.x,RIGHT_STAIR_FOOT.z,1.5,1.4]
 ];
 const walls=[[-17.5,-.4],[-17.8,-4.8],[-14.5,-11.2],[-8,-14],[-2.65,-14],[2.65,-14],[8,-14],[14.5,-11.2],[17.8,-4.8],[17.6,-3.0]];
 export function yardVertexHeight(x:number,z:number){
@@ -56,7 +58,9 @@ export function yardVertexHeight(x:number,z:number){
  const edge=smooth((Math.max(Math.abs(x),Math.abs(z))-10)/9);
  const broad=.24*Math.sin(x*.31+z*.13)+.18*Math.sin(z*.39-x*.21)+.085*Math.sin(x*.73-z*.52);
  const outer=edge*(.34+.16*Math.sin(x*.36+z*.33));
- return .76*mask*(broad+outer);
+ // Compacted paths retain only gentle broad undulations, with feathered shoulders.
+ const wear=.90+.10*smooth((pathDistance(x,z)-.65)/2.0);
+ return .62*mask*wear*(broad+outer*.88);
 }
 const yardRows=BANK_START+20+1;
 const yardHeights=Array.from({length:yardRows},(_,j)=>xs.map(x=>yardVertexHeight(x,j-20)));
@@ -120,4 +124,35 @@ export function collisionTerrainMeshData(){
  indices.set(yard.indices);const offset=yard.vertices.length/3-n;
  for(let i=0;i<creek.indices.length;i++)indices[yard.indices.length+i]=creek.indices[i]+offset;
  return {vertices,indices};
+}
+
+// A continuous, strictly visual surround. Boundary samples include the creek's
+// irregular rows, so there is no visible rectangular seam at the physical slab.
+const sceneryXs=Array.from({length:97},(_,i)=>i-48);
+const sceneryZs=[...new Set([...sceneryXs,...Array.from({length:9},(_,i)=>rowZ(-20,i)),...Array.from({length:9},(_,i)=>rowZ(20,i))])].sort((a,b)=>a-b);
+function sceneryVertexHeight(x:number,z:number){
+ const d=Math.max(Math.abs(x),Math.abs(z))-20;
+ const edge=terrainHeight(Math.max(-20,Math.min(20,x)),Math.max(-20,Math.min(20,z)));
+ const base=edge+(-1.25-edge)*smooth(d/4);
+ const back=smooth((-z-27)/12)*(5.5+2.3*Math.sin(x*.13+.5)+1.2*Math.cos(x*.24+z*.10));
+ const side=smooth((Math.abs(x)-27)/13)*smooth((8-z)/22)*(2.1+1.8*Math.sin(z*.11+x*.17)**2);
+ const near=smooth((z-22)/7)*(.7+.9*Math.sin(x*.23+z*.18)**2);
+ return base+back+side+near;
+}
+export function sceneryHeight(x:number,z:number){
+ if(Math.abs(x)<=20&&Math.abs(z)<=20)return terrainHeight(x,z);
+ const X=Math.max(-48,Math.min(47.99999,x)),Z=Math.max(-48,Math.min(47.99999,z)),ix=Math.floor(X),u=X-ix;
+ let j=0;while(j<sceneryZs.length-2&&Z>sceneryZs[j+1])j++;
+ const az=sceneryZs[j],bz=sceneryZs[j+1],w=(Z-az)/(bz-az);
+ const a=sceneryVertexHeight(ix,az),b=sceneryVertexHeight(ix+1,az),c=sceneryVertexHeight(ix,bz),d=sceneryVertexHeight(ix+1,bz);
+ return u+w<=1?a+(b-a)*u+(c-a)*w:d+(c-d)*(1-u)+(b-d)*(1-w);
+}
+export function sceneryTerrainMeshData(){
+ const vertices:number[]=[],indices:number[]=[],n=sceneryXs.length;
+ for(const z of sceneryZs)for(const x of sceneryXs)vertices.push(x,sceneryVertexHeight(x,z),z);
+ for(let j=0;j<sceneryZs.length-1;j++)for(let i=0;i<n-1;i++){
+  const x=sceneryXs[i],z=sceneryZs[j];if(x>=-20&&sceneryXs[i+1]<=20&&z>=-20&&sceneryZs[j+1]<=20)continue;
+  const a=j*n+i,b=a+1,c=a+n,d=c+1;indices.push(a,c,b,b,c,d);
+ }
+ return {vertices:new Float32Array(vertices),indices:new Uint32Array(indices)};
 }
