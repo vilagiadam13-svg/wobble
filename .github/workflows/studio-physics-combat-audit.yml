@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - ba18c619779167c90dc71016fa4a6c25e575af02
+          - 65cb96502b208a8531530ee8ebcfb61ea60d13fc
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -44,11 +44,16 @@ jobs:
         id: install
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Natural solo pickup and controls
-        if: matrix.candidate == 'ba18c619779167c90dc71016fa4a6c25e575af02'
+        if: matrix.candidate == '65cb96502b208a8531530ee8ebcfb61ea60d13fc'
         shell: bash
         run: |
           set -o pipefail
           node --experimental-strip-types --test tests/weapon-pickup.test.mjs tests/assisted-weapon-pickup.test.mjs 2>&1 | tee audit-results/assisted-pickup.log
+      - name: Type check pickup diagnostic
+        if: always() && steps.install.conclusion == 'success'
+        shell: bash
+        run: |
+          set -o pipefail
           npx tsc --noEmit 2>&1 | tee audit-results/assisted-pickup-types.log
       - name: Preserve audit evidence
         if: always()
