@@ -91,7 +91,7 @@ export class RagdollView{
   let best:{pick:Pick;distance:number}|null=null;
   for(const [part,mesh] of this.propMeshes){
    const hit=this.rays.intersectObject(mesh,false)[0];
-   if(hit&&(!best||hit.distance<best.distance))best={pick:{part,point:hit.point.clone(),label:part.def.name},distance:hit.distance};
+   if(hit&&(!best||hit.distance<best.distance))best={pick:{part,point:hit.point.clone(),label:this.lab?.destruction.isImpactLog(part)?'Impact Log':part.def.name},distance:hit.distance};
   }
   return best;
  }
@@ -148,7 +148,7 @@ export class RagdollView{
  const colorDirty=this.lastParts!==lab.parts[0]||this.lastCount!==lab.parts.length+lab.props.length||this.lastSelected!==this.selected;for(const arr of Object.values(this.lookup))arr.length=0;for(const e of this.eyes)e.root.visible=false;
  for(const [part,mesh] of this.propMeshes)if(!lab.props.includes(part)){this.scene.remove(mesh);if(part.def.name==='Wood fragment'||part.def.name==='Barrel fragment')mesh.geometry.dispose();this.propMeshes.delete(part);}
  for(const part of lab.props){
-  let mesh=this.propMeshes.get(part);if(!mesh){mesh=part.def.name==='Barrel fragment'&&part.shell?makeBarrelFragment(part.shell):part.def.name==='Wood fragment'&&part.shell?makeCrateFragment(part.shell):makeArenaProp(part.def.name==='Barrel'?'barrel':part.def.name==='Crate'?'crate':part.def.name==='Log'?'log':part.def.name==='Swing ram'?'ram':part.def.name.endsWith('lever')?'lever':'block');this.propMeshes.set(part,mesh);this.scene.add(mesh);}
+  let mesh=this.propMeshes.get(part);if(!mesh){mesh=part.def.name==='Barrel fragment'&&part.shell?makeBarrelFragment(part.shell):part.def.name==='Wood fragment'&&part.shell?makeCrateFragment(part.shell):makeArenaProp(part.def.name==='Barrel'?'barrel':part.def.name==='Crate'?'crate':part.def.name==='Log'?(lab.destruction.isImpactLog(part)?'impact-log':'log'):part.def.name==='Swing ram'?'ram':part.def.name.endsWith('lever')?'lever':'block');this.propMeshes.set(part,mesh);this.scene.add(mesh);}
   const a=part.previous,b=part.current;mesh.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);mesh.quaternion.copy(a.q).slerp(this.q.copy(b.q),alpha);if((part.def.name==='Wood fragment'||part.def.name==='Barrel fragment')&&part.shell)mesh.scale.setScalar(1);else mesh.scale.copy(part.def.size);mesh.updateMatrixWorld(true);
  }
  for(const p of lab.parts){const a=p.previous,b=p.current,d=p.def;this.tmp.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);this.tmp.quaternion.copy(a.q).slerp(this.q.copy(b.q),alpha);if(d.name==='head'){const e=this.eyes[p.unit];e.root.visible=true;e.root.position.copy(this.tmp.position);e.root.quaternion.copy(this.tmp.quaternion);e.root.scale.setScalar(d.size.x/.5);const face=lab.faces.get(p.unit);if(face)e.update(face,this.partColor(lab,p,p===this.selected));this.bars[p.unit].group.position.copy(this.tmp.position).add(new THREE.Vector3(0,d.size.y*.5+.20,0));const team=lab.team(p.unit);(this.bars[p.unit].fill.material as THREE.MeshBasicMaterial).color.setHex(team?TEAM_COLORS[team]:p.unit%2?0xd55444:0x367dd5);}if(d.form==='capsule')this.tmp.scale.set(d.size.x,d.size.y/2.5,d.size.z);else this.tmp.scale.copy(d.size);this.tmp.updateMatrix();const shape=d.name.endsWith('foot')?'shoe':d.form,list=this.lookup[shape],m=this.batches[shape],i=list.length;list.push(p);m.setMatrixAt(i,this.tmp.matrix);if(colorDirty)m.setColorAt(i,this.partColor(lab,p,p===this.selected));}
