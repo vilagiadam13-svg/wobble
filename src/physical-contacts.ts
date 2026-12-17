@@ -2,6 +2,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import {add,sub,mul,v,rotate,inv,mulQ,type V,type RagdollLab,type Part} from './ragdoll.ts';
 import type {ThunderBat} from './thunder-bat.ts';
 import type {SpringFist} from './spring-fist.ts';
+import type {FootmanItem} from './footman-weapons.ts';
 const dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z;
 const cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
 // Normal effective mass includes the leverage of the contact relative to COM.
@@ -10,7 +11,7 @@ function inverseMassAt(body:RAPIER.RigidBody|null,offset:V,normal:V){
  const frame=mulQ(body.rotation(),body.principalInertiaLocalFrame()),r=rotate(cross(offset,normal),inv(frame)),I=body.principalInertia();
  return 1/body.mass()+(I.x>1e-8?r.x*r.x/I.x:0)+(I.y>1e-8?r.y*r.y/I.y:0)+(I.z>1e-8?r.z*r.z/I.z:0);
 }
-type ObjectInfo={collider:RAPIER.Collider;body:RAPIER.RigidBody|null;part?:Part;bat?:ThunderBat;fist?:SpringFist;barrel?:boolean;glove?:boolean;pos:V;com:V;vel:V;omega:V;rot:{x:number;y:number;z:number;w:number}};
+type ObjectInfo={collider:RAPIER.Collider;body:RAPIER.RigidBody|null;part?:Part;bat?:ThunderBat;fist?:SpringFist;barrel?:boolean;glove?:boolean;footmanItem?:FootmanItem;blade?:boolean;pos:V;com:V;vel:V;omega:V;rot:{x:number;y:number;z:number;w:number}};
 export type PhysicalImpact={part:Part;impulse:number;speed:number;direction:V;damage:number;bat?:ThunderBat;fist?:SpringFist;key:string};
 // E = 1/2 mu v_n²; also cap by actual solver work J*v_n/2.
 // Limb contacts tolerate considerably more energy than head/torso contacts.
@@ -56,6 +57,7 @@ export class PhysicalContacts{
   for(const p of lab.props)for(const c of p.colliders??[p.collider])addEntry(c,p.body);
   for(const w of lab.weapons.values()){addEntry(w.collider,w.body,{bat:w,barrel:true});addEntry(w.handleCollider,w.body);}
   for(const w of lab.fists.values()){addEntry(w.housingCollider,w.body);addEntry(w.collider,w.glove,{fist:w,glove:true});}
+  for(const w of lab.footmanWeapons.values())for(const item of [w.sword,w.shield])for(const c of item.colliders)addEntry(c,item.body,{footmanItem:item,blade:item.kind==='sword'&&c===item.collider});
  }
  read(lab:RagdollLab):PhysicalImpact[]{
   const results:PhysicalImpact[]=[];
@@ -74,7 +76,8 @@ export class PhysicalContacts{
      if(!fall&&Math.max(Math.hypot(motion.velocity.x,motion.velocity.y,motion.velocity.z),Math.hypot(motion.torsoVelocity.x,motion.torsoVelocity.y,motion.torsoVelocity.z))<4.5)return;
     }
     if(b.bat?.joint&&b.bat.owner===a.part!.unit||b.fist?.joint&&b.fist.owner===a.part!.unit)return;
-    const source=b.part?'unit:'+b.part.unit:b.bat?'bat:'+b.bat.owner:b.fist?'fist:'+b.fist.owner:'object:'+b.collider.handle;
+    if(b.footmanItem?.joint&&b.footmanItem.owner===a.part!.unit)return;
+    const source=b.footmanItem?'footman:'+b.footmanItem.owner+':'+b.footmanItem.kind:b.part?'unit:'+b.part.unit:b.bat?'bat:'+b.bat.owner:b.fist?'fist:'+b.fist.owner:'object:'+b.collider.handle;
     const key=a.part!.unit+'/'+source;if(this.cooling.has(key))return;
     let impulse=0,speed=0,effectiveMass=0,sourceApproach=0,direction=v(0,1,0);
     lab.world.contactPair(a.collider,b.collider,(m,flipped)=>{
@@ -125,6 +128,10 @@ export class PhysicalContacts{
     }
     const coupled=Math.max(effectiveMass, .25*(a.body?.mass()??0));
     let damage=collisionDamage(impulse,speed,a.part!.def.name,coupled);
+    // Blade geometry alone receives the modest sword edge calibration;
+    // actual solver work and closing speed are still necessary. Shield,
+    // pommel and grip remain ordinary blunt collisions.
+    if(b.blade&&impulse>=.8&&speed>=2.2){const work=Math.min(.5*coupled*speed*speed,.5*impulse*speed);damage=Math.max(damage,Math.min(42,Math.max(0,work-3)*1.25));}
     if(b.body?.isDynamic()&&!b.part&&!b.bat&&!b.fist&&b.body.mass()>100){
      const rigMass=[...lab.units[a.part!.unit].values()].reduce((sum,p)=>sum+p.body.mass(),0);
      damage=Math.max(damage,heavyImpactDamage(impulse,speed,a.part!.def.name,b.body.mass(),rigMass));
