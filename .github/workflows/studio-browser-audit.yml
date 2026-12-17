@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 6f029911d598ee15d8b4af59da74a2fadbc1016a
+          - f0a475b2c3b9acd5b9364ec1d3669a664dfc0b16
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -74,6 +74,12 @@ jobs:
           done
           test "$ready" = 1
           set +e
+          cursor_status=0
+          if test -f scripts/browser-exact-cursor-placement-audit.mjs; then
+            timeout 5m node scripts/browser-exact-cursor-placement-audit.mjs 2>&1 | tee audit-results/exact-cursor.log
+            cursor_status=${PIPESTATUS[0]}
+            if test -f /tmp/exact-cursor-roof.png; then cp /tmp/exact-cursor-roof.png audit-results/; fi
+          fi
           timeout 8m node scripts/browser-gameplay-audit.mjs 2>&1 | tee audit-results/gameplay.log
           gameplay_status=${PIPESTATUS[0]}
           timeout 6m node scripts/barrel-browser-audit.mjs 2>&1 | tee audit-results/barrel.log
@@ -122,7 +128,7 @@ jobs:
           done
           printf 'Candidate: %s\nGameplay exit: %s\nBarrel exit: %s\n' "$AUDIT_SHA" "$gameplay_status" "$barrel_status" | tee audit-results/status.txt
           printf 'Equipment exit: %s\nField kit exit: %s\n' "$equipment_status" "$field_status" | tee -a audit-results/status.txt
-          test "$gameplay_status" = 0 && test "$barrel_status" = 0 && test "$equipment_status" = 0 && test "$field_status" = 0 && test "$quality_status" = 0 && test "$trap_status" = 0 && test "$playable_status" = 0 && test "$cleanup_status" = 0 && test "$config_status" = 0 && test "$grab_status" = 0 && test "$knight_status" = 0 && test "$gait_status" = 0
+          test "$gameplay_status" = 0 && test "$barrel_status" = 0 && test "$equipment_status" = 0 && test "$field_status" = 0 && test "$quality_status" = 0 && test "$trap_status" = 0 && test "$playable_status" = 0 && test "$cleanup_status" = 0 && test "$config_status" = 0 && test "$grab_status" = 0 && test "$knight_status" = 0 && test "$gait_status" = 0 && test "$cursor_status" = 0
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
