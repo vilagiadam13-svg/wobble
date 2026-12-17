@@ -98,7 +98,7 @@ export class FootmanWeapons{
  private disposed=false;
  private guardTarget:RAPIER.Collider|null=null;
  constructor(lab:RagdollLab,unit:number){
-  this.lab=lab;this.unit=unit;lab.enableFirmWrist(unit);
+  this.lab=lab;this.unit=unit;lab.enableWeaponWrist(unit);
   this.sword=new FootmanItem(lab,unit,'sword');this.shield=new FootmanItem(lab,unit,'shield');
  }
  capture(){this.sword.capture();this.shield.capture();}
