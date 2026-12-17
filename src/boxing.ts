@@ -5,6 +5,7 @@ import {add,sub,mul,v,rotate,inv,mulQ,MAX_DUMMIES,MAX_WEAPON_SLOTS,type V,type P
 import {SpringFist,AIM_TIME,fistKnockback,SPLASH_RADIUS,splashStrength} from './spring-fist.ts';
 import {ThunderBat,GRIP_ROTATION,electricKnockback,BAT_RETREAT_DISTANCE,BAT_APPROACH_DISTANCE} from './thunder-bat.ts';
 import type {ActiveRagdollController} from './active-ragdoll.ts';
+import {assistPickup,pickupSupport,PICKUP_GRIP_RADIUS} from './assisted-pickup.ts';
 import {PhysicalContacts,type PhysicalImpact} from './physical-contacts.ts';
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
 const len=(p:V)=>Math.hypot(p.x,p.y,p.z);
@@ -41,14 +42,14 @@ export class BoxingMatch{
  // Claims are recomputed from actual body positions and resolve contention.
  preparePickups(held?:Part|null){
   this.pickupClaims.clear();if(!this.continuous||this.finished)return;
-  const items:LooseWeapon[]=[...this.lab.weapons.values(),...this.lab.fists.values()].filter(w=>!w.joint&&w.body!==held?.body&&len(w.body.linvel())<1.6&&w.body.translation().y<1.2&&(!(w instanceof SpringFist)||w.age<=0&&w.extension<.12));
+  const items:LooseWeapon[]=[...this.lab.weapons.values(),...this.lab.fists.values()].filter(w=>!w.joint&&w.body!==held?.body&&len(w.body.linvel())<1.6&&w.body.translation().y-pickupSupport(this.lab,w.body.translation())<1.2&&(!(w instanceof SpringFist)||w.age<=0&&w.extension<.12));
   const options:{i:number;w:LooseWeapon;cost:number}[]=[];
   for(let i=0;i<this.fighters.length;i++){
    const f=this.fighters[i];if(!this.alive(i)||f.stun>0||held?.unit===i)continue;
    const own=this.lab.weapons.get(i)??this.lab.fists.get(i);if(own?.joint)continue;
-   const p=this.lab.get('pelvis',i).body.translation(),t=this.target(i);if(!t||Math.hypot(t.x-p.x,t.z-p.z)<3.0)continue;
+   const p=this.lab.get('pelvis',i).body.translation(),t=this.target(i);if(t&&Math.hypot(t.x-p.x,t.z-p.z)<3.0)continue;
    for(const w of items){if(own&&own!==w)continue;const q=w.body.translation(),d=Math.hypot(q.x-p.x,q.z-p.z);
-    if(d>4||Math.hypot(t.x-q.x,t.z-q.z)<2.5||d>Math.hypot(t.x-p.x,t.z-p.z)*.85)continue;
+    if(d>4||Math.abs(pickupSupport(this.lab,p)-pickupSupport(this.lab,q))>.65||t&&(Math.hypot(t.x-q.x,t.z-q.z)<2.5||d>Math.hypot(t.x-p.x,t.z-p.z)*.85))continue;
     options.push({i,w,cost:d});
    }
   }
@@ -76,7 +77,7 @@ export class BoxingMatch{
  private tryPickup(i:number,w:LooseWeapon,strength:number){
   const torso=this.lab.get('torso',i),hand=this.lab.get('right hand',i),q=w.body.translation();
   this.pullHand(hand,torso,q,330*strength,560,26);
-  if(len(sub(q,hand.body.translation()))>.22)return false;
+  if(len(sub(q,hand.body.translation()))>PICKUP_GRIP_RADIUS)return false;
   // Align the actual grip using a bounded angular impulse before attaching.
   const goal=w instanceof ThunderBat?mulQ(hand.body.rotation(),GRIP_ROTATION):hand.body.rotation();
   const error=mulQ(goal,inv(w.body.rotation())),sign=error.w<0?-1:1;
@@ -84,7 +85,11 @@ export class BoxingMatch{
   const delta=bound(sub(target,omega),5),frame=mulQ(w.body.rotation(),w.body.principalInertiaLocalFrame()),local=rotate(delta,inv(frame)),I=w.body.principalInertia();
   const impulse=bound(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),.25*strength);
   w.body.applyTorqueImpulse(impulse,true);torso.body.applyTorqueImpulse(mul(impulse,-1),true);
-  if(Math.abs(error.w)<.94||len(sub(w.body.linvel(),hand.body.linvel()))>2.5)return false;
+  // Exact already-aligned grips keep the proven original path. Otherwise
+  // assist only a genuinely close, safe, low-speed alignment of the same item.
+  const rel=len(sub(w.body.linvel(),hand.body.linvel()));
+  if(rel>2.5)return false;
+  if(len(sub(q,hand.body.translation()))>.22||Math.abs(error.w)<.94){if(!assistPickup(this.lab,w,hand))return false;}
   const old=w.owner;if(!w.attach(i))return false;
   if(w instanceof ThunderBat){this.lab.weapons.delete(old);this.lab.weapons.set(i,w);}else{this.lab.fists.delete(old);this.lab.fists.set(i,w);}
   this.pickupClaims.delete(i);this.pickups++;const f=this.fighters[i];f.phase=0;f.hit=false;f.launchDir=null;f.aim=null;f.action='guard';return true;
@@ -160,8 +165,9 @@ export class BoxingMatch{
    f.defenseCooldown=Math.max(0,f.defenseCooldown-FIXED_DT);f.counterWindow=Math.max(0,f.counterWindow-FIXED_DT);
    const j=this.opponent(i),c=controllers[i];
    if(this.continuous&&f.stun>0){const w=this.lab.fists.get(i);if(w)w.aimTime=0;f.action='down';f.defense=0;f.phase=0;f.aim=null;f.countering=false;continue;}
-   if(j===null||!c||c.state!=='balancing'||held===i||c.tiltDegrees>55){f.action=j===null?'guard':'down';f.defense=0;f.phase=0;f.launchDir=null;f.countering=false;continue;}
+   if(!c||c.state!=='balancing'||held===i||c.tiltDegrees>55){f.action=j===null?'guard':'down';f.defense=0;f.phase=0;f.launchDir=null;f.countering=false;continue;}
    const claim=this.pickupClaims.get(i);if(claim&&!claim.joint){f.phase=0;f.launchDir=null;f.action='approach';if(this.pickupReach(i))this.tryPickup(i,claim,strength);continue;}
+   if(j===null){f.action='guard';f.defense=0;f.phase=0;f.launchDir=null;f.countering=false;continue;}
    const torso=this.lab.get('torso',i),p=torso.body.translation(),enemy=this.lab.get('torso',j),q=enemy.body.translation(),d=Math.hypot(q.x-p.x,q.z-p.z),dir=flat(sub(q,p));
    const facing=flat(rotate(v(0,0,1),torso.body.rotation()));
    const bat=this.lab.weapons.get(i),fist=this.lab.fists.get(i);
