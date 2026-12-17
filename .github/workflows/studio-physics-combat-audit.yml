@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - d8970c79d1b083d86650fc7b57db2165226207a7
+          - 0685615b565b2735eefb227a39025b499ac86a6b
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -85,13 +85,13 @@ jobs:
       # For a task with its own browser script, add a separate bounded step here.
       # Start a local Vite server, await readiness, run the exact script with timeout,
       # save logs/screenshots in audit-results, and propagate the real exit status.
-      - name: Navigation index equivalence and cost
+      - name: Actual navigation trajectory parity
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p audit-results
-          timeout 4m node --experimental-strip-types scripts/navigation-segment-profile.mjs 2>&1 | tee audit-results/navigation-segment-profile.log
+          timeout 4m node --experimental-strip-types scripts/navigation-live-parity.mjs 2>&1 | tee audit-results/navigation-live-parity.log
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
