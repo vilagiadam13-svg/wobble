@@ -8,7 +8,7 @@ const bound=(a:V,max:number)=>{const n=len(a);return n>max?mul(a,max/n):a;};
 const clamp=(a:number,l:number,h:number)=>Math.max(l,Math.min(h,a));
 const mix=(a:V,b:V,t:number)=>add(a,mul(sub(b,a),t));
 const ease=(t:number)=>{t=clamp(t,0,1);return t*t*(3-2*t);};
-export const STOMP_LIFT=.22,STOMP_STRIKE=.19,STOMP_RECOVER=.35;
+export const STOMP_LIFT=.42,STOMP_STRIKE=.24,STOMP_RECOVER=.40;
 export const STOMP_DURATION=STOMP_LIFT+STOMP_STRIKE+STOMP_RECOVER;
 export type StompPlan={attacker:number;victim:number;foot:Part;support:Part;pelvis:Part;target:Part;start:V;endpoint:V;lift:V};
 export type StompCommand={phase:'lift'|'strike'|'recover';point:V;active:boolean};
@@ -42,7 +42,7 @@ export function planStomp(lab:RagdollLab,attacker:number,victim:number,alive:(id
  for(let k=0;k<2;k++){
   const foot=feet[k],support=feet[1-k],start=foot.body.translation(),plant=support.body.translation();
   if(!stompSupport(lab,support)||flatLen(sub(plant,p))>.48||len(sub(endpoint,p))>1.10||flatLen(sub(endpoint,start))>.88)continue;
-  const goal=add(endpoint,v(0,foot.def.size.y*.32,0)),lift=v(goal.x,Math.min(p.y-.20,Math.max(start.y,goal.y)+.38),goal.z);
+  const goal=add(endpoint,v(0,foot.def.size.y*.32,0)),lift=v(goal.x,Math.min(p.y-.14,Math.max(start.y,goal.y)+.25),goal.z);
   if(lift.y<goal.y+.13)continue;
   const cost=flatLen(sub(goal,start));
   if(cost<bestCost){bestCost=cost;best={attacker,victim,foot,support,pelvis,target,start,endpoint:goal,lift};}
@@ -68,7 +68,7 @@ export function driveStomp(lab:RagdollLab,plan:StompPlan,age:number,strength:num
  const perp=sub(forward,mul(axis,dot(forward,axis))),bend=mul(perp,1/Math.max(.01,len(perp)));
  const knee=add(hip,add(mul(axis,along),mul(bend,Math.sqrt(Math.max(0,a*a-along*along)))));
  const thigh=lab.get(plan.foot.def.name.replace('foot','thigh'),plan.attacker),shin=lab.get(plan.foot.def.name.replace('foot','shin'),plan.attacker);
- const drives:[Part,V,number][]=[[thigh,mix(hip,knee,.5),210],[shin,mix(knee,ankle,.5),180],[plan.foot,command.point,command.active?350:280]];
+ const drives:[Part,V,number][]=[[thigh,mix(hip,knee,.5),240],[shin,mix(knee,ankle,.5),210],[plan.foot,command.point,command.active?390:320]];
  const originVelocity=pelvis.linvel(),omega=pelvis.angvel(),scale=clamp(strength,0,1);
  for(const [part,goal,cap] of drives){
   const pos=part.body.translation(),r=sub(pos,p),spin=v(omega.y*r.z-omega.z*r.y,omega.z*r.x-omega.x*r.z,omega.x*r.y-omega.y*r.x);
