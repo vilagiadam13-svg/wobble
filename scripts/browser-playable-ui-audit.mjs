@@ -9,13 +9,13 @@ const legacy={arena:'grid','spawn-team':'blue',shadows:true,'render-quality':'75
 const state=page=>page.evaluate(key=>{
  const {view,lab,clock}=window.__playAudit;
  const val=id=>document.getElementById(id).value,check=id=>document.getElementById(id).checked;
- const rect=view.renderer.domElement.getBoundingClientRect();
+ const rect=view.renderer.domElement.getBoundingClientRect();let stored=null,storageDenied=false;try{stored=JSON.parse(localStorage.getItem(key));}catch{storageDenied=true;}
  return {playable:document.body.classList.contains('playable'),paused:clock.paused,ticks:clock.ticks,simTick:lab.simulationTick,arena:lab.arena,viewArena:view.arena,count:lab.dummyCount,props:lab.props.length,
   shadows:check('shadows'),runtimeShadows:view.renderer.shadowMap.enabled,sunShadows:view.sunlight.castShadow,quality:val('render-quality'),ratio:view.renderer.getPixelRatio(),dpr:devicePixelRatio,coarse:matchMedia('(pointer:coarse)').matches,
   speed:clock.speed,gravity:val('gravity'),runtimeGravity:lab.world.gravity.y,solver:val('solver'),seed:val('seed'),preset:val('preset'),strength:val('muscle-strength'),team:val('spawn-team'),
   checks:Object.fromEntries(['randomize','active-balance','auto-recovery','idle-motion','ffa','physical-damage','remove-corpses','colliders','anchors'].map(id=>[id,check(id)])),
   debugVisible:view.debug.visible,anchorsVisible:view.dots.visible,advanced:document.getElementById('advanced').open,
-  stored:JSON.parse(localStorage.getItem(key)),css:[rect.width,rect.height],viewport:[innerWidth,innerHeight],scrollWidth:document.documentElement.scrollWidth,
+  stored,storageDenied,css:[rect.width,rect.height],viewport:[innerWidth,innerHeight],scrollWidth:document.documentElement.scrollWidth,
   status:document.getElementById('status').textContent};
 },key);
 function assertGraphics(s,shadows,quality){
@@ -133,5 +133,39 @@ try{
  await mobile.locator('#reset').click();s=await live(mobile,'grid');assert.equal(s.count,0);assertGraphics(s,false,'50');
  await reload(mobile);s=await live(mobile,'grid');assertGraphics(s,false,'50');assert.deepEqual(mobileErrors,[]);
  console.log('PLAYABLE_MOBILE_OK',JSON.stringify({quality:s.quality,shadows:s.shadows,css:s.css,errors:mobileErrors}));
- await mobile.close();console.log('PLAYABLE_UI_AUDIT_OK');
+ await mobile.close();
+ // Corrupt local records must not lock all future writes. Each iteration
+ // starts with an actual invalid record and repairs it via the visible UI.
+ const recovery=await browser.newPage({viewport:{width:1000,height:700},deviceScaleFactor:1});
+ const recoveryErrors=await instrument(recovery);await boot(recovery);
+ for(const raw of ['{','[]','null']){
+  await recovery.evaluate(({key,raw})=>localStorage.setItem(key,raw),{key,raw});
+  await reload(recovery);s=await live(recovery,'timber');assertLiveDefaults(s);assertGraphics(s,false,'100');
+  assert.equal(await recovery.evaluate(key=>localStorage.getItem(key),key),raw,'startup must not silently overwrite invalid storage');
+  assert.equal(await recovery.locator('#play-storage-warning').isVisible(),true);
+  await recovery.selectOption('#arena','grid');await live(recovery,'grid');
+  await recovery.locator('#shadows').check();await recovery.selectOption('#render-quality','50');
+  s=await state(recovery);assertGraphics(s,true,'50');
+  assert.deepEqual(s.stored,{arena:'grid','spawn-team':'red',shadows:true,'render-quality':'50'});
+  assert.equal(await recovery.locator('#play-storage-warning').isVisible(),false);
+  await reload(recovery);s=await live(recovery,'grid');assertGraphics(s,true,'50');
+  console.log('PLAYABLE_CORRUPT_STORAGE_RECOVERED',JSON.stringify({raw,stored:s.stored}));
+ }
+ assert.deepEqual(recoveryErrors,[]);await recovery.close();
+ const denied=await browser.newPage({viewport:{width:1000,height:700},deviceScaleFactor:1});
+ const deniedErrors=await instrument(denied);
+ await denied.addInitScript(key=>{
+  const get=Storage.prototype.getItem,set=Storage.prototype.setItem;
+  Storage.prototype.getItem=function(k){if(k===key)throw new DOMException('Denied fixture','SecurityError');return get.call(this,k);};
+  Storage.prototype.setItem=function(k,v){if(k===key)throw new DOMException('Denied fixture','SecurityError');return set.call(this,k,v);};
+ },key);
+ await boot(denied);s=await live(denied,'timber');assertGraphics(s,false,'100');assert.equal(s.storageDenied,true);
+ assert.equal(await denied.locator('#play-storage-warning').isVisible(),true);
+ await denied.selectOption('#arena','grid');await live(denied,'grid');
+ await denied.locator('#shadows').check();await denied.selectOption('#render-quality','50');
+ s=await state(denied);assertGraphics(s,true,'50');assert.equal(s.storageDenied,true);
+ assert.equal(await denied.locator('#play-storage-warning').isVisible(),true);
+ assert.match(await denied.locator('#play-storage-warning').textContent(),/unavailable/);
+ assert.deepEqual(deniedErrors,[]);await denied.close();console.log('PLAYABLE_DENIED_STORAGE_OK');
+ console.log('PLAYABLE_UI_AUDIT_OK');
 }finally{await browser.close();}
