@@ -1,4 +1,5 @@
 import {FIXED_DT} from './clock.ts';
+import {REST as FIST_REST} from './spring-fist.ts';
 import {arenaHalf,type ArenaId} from './arena-layout.ts';
 import {v,rotate,inv,add,sub,mul,mulQ,type Q,type V,type Part,type RagdollLab} from './ragdoll.ts';
 const cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
@@ -16,32 +17,43 @@ export class MouseGrab{
  private arena:ArenaId='grid';
  private active:{part:Part;local:V;target:V;previous:V;filtered:V;normal:V|null;orientation:Q|null}|null=null;
  get part(){return this.active?.part??null;}
- private target(){const a=this.active!;const p=a.normal?add(a.target,mul(a.normal,clearance(a.part,a.local,a.normal,isBat(a.part)?a.orientation??undefined:undefined))):a.target;const minY=this.arena==='timber'?-1.25:0;return limitTarget(v(p.x,Math.max(p.y,minY+clearance(a.part,a.local,v(0,1,0),isBat(a.part)?a.orientation??undefined:undefined)),p.z),this.arena);}
+ private target(){const a=this.active!;const p=a.normal?add(a.target,mul(a.normal,clearance(a.part,a.local,a.normal,a.orientation??undefined))):a.target;const minY=this.arena==='timber'?-1.25:0;return limitTarget(v(p.x,Math.max(p.y,minY+clearance(a.part,a.local,v(0,1,0),a.orientation??undefined)),p.z),this.arena);}
  get points():[V,V]|null{const a=this.active;return a?[localToWorld(a.part,a.local),this.target()]:null;}
- begin(part:Part,point:V,arena:ArenaId='grid'){this.arena=arena;const target=limitTarget(point,arena);this.active={part,local:worldToLocal(part,point),target,previous:target,filtered:v(0,0,0),normal:null,orientation:isBat(part)?part.body.rotation():null};part.body.wakeUp();}
+ begin(part:Part,point:V,arena:ArenaId='grid'){this.arena=arena;const target=limitTarget(point,arena);this.active={part,local:worldToLocal(part,point),target,previous:target,filtered:v(0,0,0),normal:null,orientation:null};part.body.wakeUp();}
  move(target:V,normal:V|null=null){if(this.active){this.active.target=target;this.active.normal=normal;}}
  rotateHeld(axis:V,angle:number){const a=this.active;if(!a)return;const n=Math.hypot(axis.x,axis.y,axis.z);if(n<1e-6)return;const t=Math.sin(angle/2)/n;a.orientation=mulQ({x:axis.x*t,y:axis.y*t,z:axis.z*t,w:Math.cos(angle/2)},a.orientation??a.part.body.rotation());}
  release(){this.active=null;}
- step(){const a=this.active;if(!a)return;const b=a.part.body,point=localToWorld(a.part,a.local),target=this.target(),velocity=add(b.linvel(),cross(b.angvel(),sub(point,b.translation())));const raw=bound(mul(sub(target,a.previous),1/FIXED_DT),isBat(a.part)?10:16);a.filtered=add(mul(a.filtered,.45),mul(raw,.55));a.previous=target;
- // A long light item grabbed at its handle has a large lever arm. Control
- // translation at COM and orientation separately so the mouse spring cannot
- // pump angular energy into the shaft. Maintain the selected local anchor.
- if(isBat(a.part)&&a.orientation){
+ step(){const a=this.active;if(!a)return;const b=a.part.body,point=localToWorld(a.part,a.local),target=this.target(),velocity=add(b.linvel(),cross(b.angvel(),sub(point,b.worldCom())));const raw=bound(mul(sub(target,a.previous),1/FIXED_DT),isBat(a.part)?10:16);a.filtered=add(mul(a.filtered,.45),mul(raw,.55));a.previous=target;
+ // A rotation command explicitly locks the current target orientation.
+ // Before Q/E (or R/T), objects remain free to pivot about the mouse anchor.
+ // Locked mode controls COM and angle separately to preserve the anchor.
+ const isLimb=a.part.unit>=0&&!/^(Thunder Bat|Spring Fist)$/.test(a.part.def.name);
+ if(!isLimb&&a.orientation){
   const q=b.rotation(),com=b.worldCom(),localCom=rotate(sub(com,b.translation()),inv(q));
   const desiredCom=add(target,rotate(sub(localCom,a.local),a.orientation));
   const accel=bound(add(mul(sub(desiredCom,com),65),mul(sub(a.filtered,b.linvel()),15)),75);
-  b.applyImpulse(mul(add(accel,v(0,8,0)),b.mass()*FIXED_DT),true);
+  const fist=a.part.def.name==='Spring Fist';
+  // The loose fist is two equal-mass bodies linked by a prismatic rail.
+  // Its housing alone has roughly half the supported mass.
+  b.applyImpulse(mul(add(accel,v(0,8,0)),b.mass()*(fist?2:1)*FIXED_DT),true);
   const error=mulQ(a.orientation,inv(q)),sgn=error.w<0?-1:1;
   const desiredOmega=bound(v(error.x*sgn*24,error.y*sgn*24,error.z*sgn*24),9);
   const delta=bound(mul(sub(desiredOmega,b.angvel()),.70),12);
   const frame=mulQ(q,b.principalInertiaLocalFrame()),local=rotate(delta,inv(frame)),I=b.principalInertia();
-  b.applyTorqueImpulse(bound(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),2.0),true);
+  let torque=rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame);
+  if(fist){
+   // Approximate the retracted glove's additional inertia about the
+   // housing, using its actual rest offset and equal mass. Do not lock
+   // or modify the rail itself; physical recoil/extension remains free.
+   const dw=rotate(delta,inv(q)),m=b.mass(),sphere=.4*m*.17*.17,radial=m*FIST_REST*FIST_REST+sphere;
+   torque=add(torque,mul(rotate(v(dw.x*radial,dw.y*radial,dw.z*sphere),q),.6));
+  }
+  b.applyTorqueImpulse(bound(torque,Math.max(2,b.mass()*.25)),true);
   return;
  }
- const isLimb=a.part.unit>=0&&!/^(Thunder Bat|Spring Fist)$/.test(a.part.def.name);
  const acceleration=bound(add(mul(sub(target,point),isLimb?85:55),mul(sub(a.filtered,velocity),isLimb?16:10)),isLimb?140:90);
  // The grabbed limb carries a whole interconnected rig, not just its own mass.
- const gripMass=Math.max(b.mass(),isLimb?24:2);
+ const gripMass=isLimb?Math.max(b.mass(),24):b.mass();
  const impulse=mul(acceleration,gripMass*FIXED_DT);
  // Retain full lifting force, but spread excess impulse over the connected
  // rig instead of injecting it all through a tiny hand or foot.
@@ -50,6 +62,15 @@ export class MouseGrab{
   b.applyImpulseAtPoint(local,point,true);
   const mass=[...rig.values()].reduce((sum,p)=>sum+p.body.mass(),0);
   for(const p of rig.values())p.body.applyImpulse(mul(rest,p.body.mass()/mass),true);
- }else b.applyImpulseAtPoint(impulse,point,true);if(a.orientation){const q=mulQ(a.orientation,inv(b.rotation())),sign=q.w<0?-1:1,err=v(q.x*sign*2,q.y*sign*2,q.z*sign*2),delta=bound(sub(mul(err,14),b.angvel()),8),frame=mulQ(b.rotation(),b.principalInertiaLocalFrame()),local=rotate(delta,inv(frame)),I=b.principalInertia();b.applyTorqueImpulse(bound(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),Math.max(.5,b.mass()*.25)),true);}}
+ }else{
+  // Free pivot: the mouse applies force only at the selected material
+  // point. Limit the angular velocity change using the body's inertia,
+  // rather than freezing its orientation or injecting a separate motor.
+  const lever=sub(point,b.worldCom()),frame=mulQ(b.rotation(),b.principalInertiaLocalFrame()),I=b.principalInertia();
+  const tau=rotate(cross(lever,impulse),inv(frame));
+  const dw=v(I.x>1e-8?tau.x/I.x:0,I.y>1e-8?tau.y/I.y:0,I.z>1e-8?tau.z/I.z:0);
+  const n=Math.hypot(dw.x,dw.y,dw.z),scale=n>8?8/n:1;
+  b.applyImpulseAtPoint(mul(impulse,scale),point,true);
+ }if(a.orientation){const q=mulQ(a.orientation,inv(b.rotation())),sign=q.w<0?-1:1,err=v(q.x*sign*2,q.y*sign*2,q.z*sign*2),delta=bound(sub(mul(err,14),b.angvel()),8),frame=mulQ(b.rotation(),b.principalInertiaLocalFrame()),local=rotate(delta,inv(frame)),I=b.principalInertia();b.applyTorqueImpulse(bound(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),Math.max(.5,b.mass()*.25)),true);}}
 }
 export function applySeed(lab:RagdollLab,seed:number,unit=0){let s=seed>>>0;const rand=()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296*2-1;};for(const name of ['torso','left upper arm','right upper arm','left thigh','right thigh','head']){const p=lab.get(name,unit),m=p.body.mass(),l=name==='torso'?.19:.075,a=name==='torso'?.035:.018;p.body.applyImpulse(v(rand()*m*l,rand()*m*l*.35,rand()*m*l),true);p.body.applyTorqueImpulse(v(rand()*m*a,rand()*m*a,rand()*m*a),true);}}
