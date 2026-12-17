@@ -18,13 +18,13 @@ function fixture(){
   p.body.setRotation(mulQ(q,p.body.rotation()),true);p.body.setLinvel(v(0,0,0),true);p.body.setAngvel(v(0,0,0),true);
  }
  lab.world.propagateModifiedBodyPositionsToColliders();
- for(let i=0;i<12;i++){c.step({idle:false});lab.step();}
+ for(let i=0;i<45;i++){c.step({idle:false});lab.step();}
  return {lab,a,b,c,alive:id=>id===a||id===b};
 }
 test('stomp requires real support and a nearby downed living enemy, not an ally or corpse',()=>{
  const {lab,a,b,alive}=fixture();try{
   const p=planStomp(lab,a,b,alive);
-  console.log('STOMP_PLAN',JSON.stringify({eligible:!!p,torso:lab.get('torso',b).body.translation(),pelvis:lab.get('pelvis',a).body.translation(),feet:['left foot','right foot'].map(n=>({position:lab.get(n,a).body.translation(),support:stompSupport(lab,lab.get(n,a))}))}));
+  console.log('STOMP_PLAN',JSON.stringify({eligible:!!p,upright:rotate(v(0,1,0),lab.get('torso',a).body.rotation()),enemyUp:rotate(v(0,1,0),lab.get('torso',b).body.rotation()),surface:lab.get('torso',b).collider.projectPoint(add(lab.get('torso',b).body.translation(),v(0,2,0)),true)?.point,torso:lab.get('torso',b).body.translation(),pelvis:lab.get('pelvis',a).body.translation(),feet:['left foot','right foot'].map(n=>({position:lab.get(n,a).body.translation(),support:stompSupport(lab,lab.get(n,a))}))}));
   assert.ok(p);assert.ok(stompSupport(lab,p.support));assert.notEqual(p.foot,p.support);
   assert.equal(planStomp(lab,a,b,id=>id===a),null);
   assert.equal(planStomp(lab,b,a,alive),null);
