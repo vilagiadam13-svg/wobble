@@ -23,7 +23,8 @@ export class ShadowInvalidation{
   // Visible hierarchy matters: hidden weapon groups, detached debris and
   // the lashing-to-snapped-rope transition all change the caster set.
   scene.traverseVisible(o=>{
-   if(unsupported||!o.castShadow||!o.layers.test(camera.layers))return;
+   // Lights cast illumination/shadows, but are not rendered depth geometry.
+   if(unsupported||o instanceof THREE.Light||!o.castShadow||!o.layers.test(camera.layers))return;
    if(!(o instanceof THREE.Mesh)||o instanceof THREE.SkinnedMesh||o instanceof THREE.BatchedMesh||o.customDepthMaterial||o.customDistanceMaterial){unsupported=true;return;}
    const g=o.geometry,m=o.material;
    // Unknown deforming or alpha/clipping-dependent depth shaders fail open.
