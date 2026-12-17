@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import {FIXED_DT} from './clock.ts';
+import {footmanArmor} from './footman-armor.ts';
 import {add,sub,mul,v,rotate,mulQ,inv,snapshot,rigCollisionBit,type V,type Pose,type Part,type RagdollLab} from './ragdoll.ts';
 
 type Q={x:number;y:number;z:number;w:number};
@@ -84,6 +85,7 @@ export class FootmanItem{
 export class FootmanWeapons{
  readonly sword:FootmanItem;readonly shield:FootmanItem;readonly lab:RagdollLab;readonly unit:number;
  private disposed=false;
+ private guardTarget:RAPIER.Collider|null=null;
  constructor(lab:RagdollLab,unit:number){
   this.lab=lab;this.unit=unit;lab.enableFirmWrist(unit);
   this.sword=new FootmanItem(lab,unit,'sword');this.shield=new FootmanItem(lab,unit,'shield');
@@ -94,11 +96,37 @@ export class FootmanWeapons{
  dispose(){if(this.disposed)return;this.disposed=true;this.sword.dispose();this.shield.dispose();}
  // One physical arm target per hand, with bounded equal/opposite impulse.
  // phase 0..1 is the attack sweep; undefined is the default carry pose.
- drive(target:V,strength:number,phase?:number,guarded=false,variant=0){
+ private visibleGuardDirection(enemy:number):V|null{
+  const origin=this.sword.body.translation(),axis=this.sword.axis,shield=this.lab.footmanWeapons.get(enemy)?.shield;
+  const candidates=footmanArmor(this.lab).attached(enemy).flatMap(p=>p.colliders);
+  // Only actual nearby plate surfaces; retain a visible target while it
+  // remains reachable so competing arm impulses do not chase every frame.
+  const direction=(c:RAPIER.Collider):V|null=>{
+   const point=c.projectPoint(origin,true)?.point;if(!point)return null;
+   const delta=sub(point,origin),distance=norm(delta);
+   if(distance<.15||distance>1.02)return null;
+   const d=mul(delta,1/distance),ray=new RAPIER.Ray(origin,d);
+   if(shield?.joint&&shield.colliders.some(x=>{const t=x.castRay(ray,distance,true);return Number.isFinite(t)&&t>=0&&t<distance-.005;}))return null;
+   return d;
+  };
+  if(this.guardTarget&&candidates.includes(this.guardTarget)){
+   const d=direction(this.guardTarget);if(d)return d;
+  }
+  this.guardTarget=null;let best=-Infinity,want:V|null=null;
+  for(const c of candidates){const d=direction(c);if(!d)continue;const score=dot(axis,d);if(score>best){best=score;want=d;this.guardTarget=c;}}
+  return want;
+ }
+ drive(target:V,strength:number,phase?:number,guarded=false,variant=0,enemy?:number){
   if(this.disposed)return;
   const torso=this.lab.get('torso',this.unit),p=torso.body.translation(),dir=unit(v(target.x-p.x,0,target.z-p.z)),right=v(dir.z,0,-dir.x);
   const attack=phase!==undefined,u=Math.max(0,Math.min(1,phase??0)),sweep=attack?Math.cos(Math.PI*u):.45;
-  const swordDir=unit(add(mul(dir,.85),add(mul(right,sweep*(attack?1.05:.30)),v(0,attack&&guarded?(variant%2===0?.85:-.45):attack?.12:.65,0))));
+  const sweepDir=unit(add(mul(dir,.85),add(mul(right,sweep*(attack?1.05:.30)),v(0,attack&&guarded?(variant%2===0?.85:-.45):attack?.12:.65,0))));
+  if(!attack||!guarded)this.guardTarget=null;
+  const aim=attack&&guarded&&enemy!==undefined?this.visibleGuardDirection(enemy):null;
+  // Preserve the proven hand trajectory and torque ceiling; steer the
+  // blade towards a physically reachable endpoint instead of forcing
+  // the palm to follow a new, joint-straining thrust.
+  const swordDir=aim?unit(add(mul(aim,.92),mul(sweepDir,.08))):sweepDir;
   const pull=(item:FootmanItem,goal:V,cap:number)=>{
    if(!item.joint)return;const hand=item.hand,relative=sub(hand.body.linvel(),torso.body.linvel());
    const impulse=mul(bound(sub(mul(sub(goal,hand.body.translation()),attack?500:300),mul(relative,24)),cap*strength),FIXED_DT);
