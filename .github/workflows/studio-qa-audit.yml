@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 46708eedbbd2c2b0eb2e901eb54a98289f2a94c1
+          - 04639941d419682a4bd0e016804351aa875f111f
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -50,12 +50,27 @@ jobs:
         run: |
           set -o pipefail
           npm run build 2>&1 | tee audit-results/build.log
-          grep -F "v0.9.29 · Build ${AUDIT_SHA:0:8}" dist/ragdoll.html >/dev/null
+          grep -F "v0.9.30 · Build ${AUDIT_SHA:0:8}" dist/ragdoll.html >/dev/null
       - name: Actual autonomous punch reaction profile
         shell: bash
         run: |
           set -o pipefail
           node scripts/punch-reaction-profile.mjs 2>&1 | tee audit-results/punch-profile.log
+      - name: Built same-origin Bowman workshop entry
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f dist/prototypes/equipment/bowman.html
+          npm exec vite preview -- --host 127.0.0.1 --port 4174 --strictPort >audit-results/built-preview.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for i in {1..60}; do
+            if curl --silent --fail http://127.0.0.1:4174/ragdoll.html >/dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          test "$ready" = 1
+          BUILT_AUDIT_URL=http://127.0.0.1:4174 timeout 8m node scripts/browser-bowman-entry-audit.mjs 2>&1 | tee audit-results/bowman-entry.log
       - name: Actual cumulative Chromium audits
         shell: bash
         run: |
@@ -69,6 +84,7 @@ jobs:
             sleep 1
           done
           test "$ready" = 1
+          timeout 8m node scripts/bowman-model-preview.mjs 2>&1 | tee audit-results/bowman.log
           timeout 8m node scripts/browser-exact-cursor-placement-audit.mjs 2>&1 | tee audit-results/cursor.log
           timeout 8m node scripts/browser-playable-ui-audit.mjs 2>&1 | tee audit-results/playable.log
           timeout 8m node scripts/browser-gameplay-audit.mjs 2>&1 | tee audit-results/gameplay.log
