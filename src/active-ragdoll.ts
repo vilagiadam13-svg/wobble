@@ -178,8 +178,9 @@ export class ActiveRagdollController{
    if(firmWrist){angle=0;yaw=0;roll=0;}
    if(this.reaching&&m.role==='spine')angle=.36;
    const drivenArm=(!!this.lab.weapons.get(this.unit)?.joint&&(this.brawlPose==='engaged'||this.brawlPose==='ready')||!!this.lab.footmanWeapons.get(this.unit)?.sword.joint&&this.brawlPose==='engaged')&&phase==='stand'&&name.startsWith('right ')&&(m.role==='shoulder'||m.role==='elbow');
+   const knight=this.lab.footmanWeapons.get(this.unit),knightArm=phase==='stand'&&/^(shoulder|elbow|wrist)$/.test(m.role)&&!!(name.startsWith('left ')?knight?.shield.joint:knight?.sword.joint);
    const reachArm=this.reaching&&name.startsWith('right ')&&/^(shoulder|elbow|wrist)$/.test(m.role);
-   const g=gain*m.yieldGain*swingGain*(reachArm?.10:firmWrist?4.5:armed?.10:drivenArm?.13:armGain)*(m.role==='neck'&&(this.walking||this.boxing)?4:1);
+   const g=gain*m.yieldGain*swingGain*(reachArm?.10:firmWrist?4.5:armed?.10:knightArm?.13:drivenArm?.13:armGain)*(m.role==='neck'&&(this.walking||this.boxing)?4:1);
    const targets=[angle,yaw,roll];
    if(m.lastTargets.length&&targets.every((t,i)=>Math.abs(t-m.lastTargets[i])<.0015)&&Math.abs(g-m.lastGain)<.003)continue;
    for(const axis of m.axes)m.raw.jointConfigureMotorPosition(m.joint.joint.handle,axis,targets[axis-3],m.kp*g,m.kd*Math.sqrt(g));
@@ -192,7 +193,8 @@ export class ActiveRagdollController{
  private readyArms(strength:number){
   const q=this.torso.body.rotation(),p=this.torso.body.translation(),vel=this.torso.body.linvel(),omega=this.torso.body.angvel();
   for(let k=0;k<2;k++){
-   if(k===1&&(this.lab.weapons.get(this.unit)?.joint||this.lab.fists.get(this.unit)?.joint))continue;
+   const knight=this.lab.footmanWeapons.get(this.unit);
+   if(k===1&&(this.lab.weapons.get(this.unit)?.joint||this.lab.fists.get(this.unit)?.joint||knight?.sword.joint)||k===0&&knight?.shield.joint)continue;
    const side=k===0?-1:1,hand=this.hands[k],h=hand.body.translation();
    const phase=this.gait*Math.PI*2*-side;
    const pump=this.walking?.115*Math.sin(phase):0;
@@ -242,6 +244,10 @@ export class ActiveRagdollController{
  private com(){
   let mass=0,p=v(0,0,0),velocity=v(0,0,0);
   for(const part of this.members){const m=part.body.mass();mass+=m;p=add(p,mul(part.body.translation(),m));velocity=add(velocity,mul(part.body.linvel(),m));}
+  // Mounted armor is already in part mass. The two separate held rigid
+  // bodies also contribute actual load and centre of mass while attached.
+  const equipment=this.lab.footmanWeapons.get(this.unit);
+  if(equipment)for(const item of [equipment.sword,equipment.shield])if(item.joint){const body=item.body,m=body.mass();mass+=m;p=add(p,mul(body.worldCom(),m));velocity=add(velocity,mul(body.linvel(),m));}
   return {mass,p:mul(p,1/mass),velocity:mul(velocity,1/mass)};
  }
  private midpoint(contacts:Part[]){let p=v(0,0,0);for(const f of contacts)p=add(p,f.body.translation());return mul(p,1/contacts.length);}
@@ -435,9 +441,10 @@ export class ActiveRagdollController{
   // virtual towing force. Keep a small velocity-dependent forward lean.
   const surface=terrain?surfaceFrame(this.lab,pelvis.x,pelvis.z,pelvis.y-.45):null;
   const incline=surface?-(surface.normal.x*direction.x+surface.normal.z*direction.z)/surface.normal.y:0;
+  const knight=this.lab.footmanWeapons.get(this.unit),loaded=!!(knight?.sword.joint||knight?.shield.joint);
   const baseTarget=this.walking?normalized(v(direction.x*(this.walkSpeed*.035+clamp(incline*.18,-.09,.16)),1,direction.z*(this.walkSpeed*.035+clamp(incline*.18,-.09,.16)))):normalized(v(clamp(-offset.x*.7-com.velocity.x*.18,-.22,.22),1,clamp(-offset.z*.7-com.velocity.z*.18,-.22,.22)));
   const lean=this.boxing&&!this.walking&&!grabbed&&!recovering?options.defensiveLean:null;
-  const target=lean?normalized(add(baseTarget,lean)):baseTarget;
+  const target=lean?normalized(add(baseTarget,lean)):loaded&&!recovering&&!grabbed?normalized(v(baseTarget.x*.45,1,baseTarget.z*.45)):baseTarget;
   if((this.walking||this.boxing)&&face&&feet.length){
    this.steadyHead(face,strength);
    // Ground-gated turning assist, capped angular impulse; no transform writes.
@@ -462,10 +469,10 @@ export class ActiveRagdollController{
   }
   const steep=!!surface&&surface.normal.y<.94;
   const brace=(legHeld?.52:1)*(steep?1.32:1);
-  this.align(this.pelvis,target,(this.walking?300:210)*brace,15*brace,145*strength*brace);
+  this.align(this.pelvis,target,(this.walking?300:210)*brace*(loaded?1.18:1),15*brace*(loaded?1.20:1),145*strength*brace*(loaded?1.18:1));
   const reachDir=options.pickup?normalized(v(options.pickup.x-torso.x,0,options.pickup.z-torso.z)):v(0,0,1);
   const torsoTarget=this.reaching?normalized(v(reachDir.x*.65,1,reachDir.z*.65)):target;
-  this.align(this.torso,torsoTarget,(this.reaching?340:lean?380:this.walking?340:240)*brace,20*brace,160*strength*brace);
+  this.align(this.torso,torsoTarget,(this.reaching?340:lean?380:this.walking?340:240)*brace*(loaded?1.35:1),20*brace*(loaded?1.25:1),160*strength*brace*(loaded?1.25:1));
   if(feet.length){
    const p=this.pelvis.body.linvel(),dx=centre.x-pelvis.x,dz=centre.z-.05-pelvis.z;
    const targetHeight=this.reaching?.59:crouching?.72:recovering?(.86+.35*blend):this.walking?(terrain?(steep?.99:1.04):1.12):(steep?1.08:1.20);
