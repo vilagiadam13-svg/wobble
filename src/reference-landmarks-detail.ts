@@ -40,11 +40,15 @@ export function referenceSmallLandmarks():ArenaDecoration[]{
  for(const [x,y,z] of REFERENCE_LAMPS){
   box(x,y,z,.20,.34,.20,0xffbb4b);
   for(const dy of [-.20,.20])box(x,y+dy,z,.28,.075,.28,dark);
-  rod(v(x,y+.24,z),v(x,y+.40,z-.15),.065,dark);
+  // Brackets attach to their actual post face. Table and freestanding
+  // lamps sit on a support below and do not have a floating hook.
+  if(Math.abs(x)<3)rod(v(x,y+.24,z),v(x,y+.40,-13.18),.065,dark);
+  else if(x===WORKSHOP.x-1.9)rod(v(x,y+.24,z),v(x,y+.40,WORKSHOP.z+1.45),.065,dark);
+  else if(x< -15)rod(v(x,y+.24,z),v(x,y+.40,z+(z>2?-.15:.15)),.065,dark);
  }
  // The free-standing lamp beside the log ramp needs a real visual support.
- const lampBase=terrainHeight(12.35,-3.15);
- box(12.35,(lampBase+.71)/2,-3.15,.28,.71-lampBase,.28,dark);a[a.length-1].solid={tag:'lamp-post'};
+ const lampBase=terrainHeight(12.35,-3.15)-.04;
+ box(12.35,(lampBase+.75)/2,-3.15,.28,.75-lampBase,.28,dark);a[a.length-1].solid={tag:'lamp-post'};
  // Additional blue pennants between gate and towers, and crossed-tool
  // emblem markers on the existing tower banners.
  for(const x of [-4.6,4.6]){
@@ -121,7 +125,8 @@ export function referenceSmallLandmarks():ArenaDecoration[]{
  for(const [x,z] of [[1.8,18.55],[2.5,18.93],[3.1,19.28]]){
   const y=terrainHeight(x,z);add('rock',v(x,y+.045,z),v(.65,.12,.43),0xb9a082);
  }
- add('cylinder',v(-13.7,terrainHeight(-13.7,7.0)+.23,7.0),v(.46,1.55,.46),wood,{x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2});a[a.length-1].solid={tag:'cut-log',shape:'cylinder'};
+ let logBase=-Infinity;for(let i=0;i<=16;i++)logBase=Math.max(logBase,terrainHeight(-13.7+(i/16-.5)*1.55,7.0));
+ add('cylinder',v(-13.7,logBase+.23-.018,7.0),v(.46,1.55,.46),wood,{x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2});a[a.length-1].solid={tag:'cut-log',shape:'cylinder'};
  // Ivy is generated from actual rock geometry in arena-layout, not world-space guesses.
  return a;
 }

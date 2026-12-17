@@ -247,7 +247,10 @@ export function timberLayout(){
  // Side rock shoulders leave the water face visibly open.
  for(const [x,z,w,h,d,r] of [[-19.35,8.5,2.4,3.8,2.5,.1],[-19.4,13.8,2.3,2.8,2.0,-.18],[-18.7,9.4,1.3,2.4,1.4,.4]])rock(x,z,w,h,d,r);
  const waterColor=0x70adb7;
- solidBox(-19.57,falls.top-1.30,falls.z,1.05,2.60,2.4,0x858680,'waterfall-shelf');
+ let shelfBase=Infinity;
+ for(let i=0;i<=6;i++)for(let j=0;j<=12;j++)shelfBase=Math.min(shelfBase,terrainHeight(-19.57+(i/6-.5)*1.05,falls.z+(j/12-.5)*2.4));
+ shelfBase-=.06;
+ solidBox(-19.57,(falls.top+shelfBase)/2,falls.z,1.05,falls.top-shelfBase,2.4,0x858680,'waterfall-shelf');
  box(-19.45,falls.top-.08,falls.z,1.05,.16,2.4,waterColor);
  // Vertical sheet oriented across the creek, bottom reaches the pool.
  box(-18.95,(falls.top-.34)/2,falls.z,.075,falls.top+.34,2.25,waterColor);
@@ -262,7 +265,14 @@ export function timberLayout(){
   box(wheel.x-.56*Math.sin(t),wheel.y+.56*Math.cos(t),wheel.z+.30,.17,1.03,.095,wood[2],q);
   box(wheel.x-1.12*Math.sin(t),wheel.y+1.12*Math.cos(t),wheel.z,.40,.16,.68,wood[2],q);
  }
- for(const x of [wheel.x-1.34,wheel.x+1.34])supportPost(x,wheel.z,1.8,.28,.32,dark);
+ // The wheel rotates about Z; its axle must meet bearings on either
+ // side of that axis, rather than disconnected posts beside its rim.
+ visual('cylinder',wheel,v(.23,1.72,.23),dark,wheelQ);decor[decor.length-1].solid={tag:'wheel-axle',shape:'cylinder',navIgnore:true};
+ for(const side of [-1,1]){
+  const z=wheel.z+side*.72;
+  solidBox(wheel.x,(terrainHeight(wheel.x,z)-.06+wheel.y)/2,z,.28,wheel.y-terrainHeight(wheel.x,z)+.06,.28,dark,'wheel-support');
+  solidBox(wheel.x,wheel.y,z,.34,.32,.28,wood[2],'wheel-bearing',identity,true);
+ }
  // Shore boulders define bends without closing the existing crossings.
  for(const [x,z,w,h,d,r] of [[-16.5,15.2,1.3,.85,1.1,.3],[-13.8,16.9,1.0,.62,.9,-.2],[-7.0,17.5,1.1,.70,1.0,.2],[-4.7,13.2,1.05,.6,.95,-.2],[-.6,17.6,.9,.54,.8,.2],[10.8,14.4,1.1,.65,1.1,.4],[13.2,19.15,1.5,.85,1.0,-.3]])rock(x,z,w,h,d,r);
  // Physical bridge decks span the cut channel. Small smooth approaches
@@ -317,7 +327,14 @@ export function timberLayout(){
  }
  const camp=LANDMARKS.camp;
  for(const dx of [-1.85,1.85])for(const dz of [-1.35,1.35])supportPost(camp.x+dx,camp.z+dz,2.7,.18,.18,dark);
- for(const side of [-1,1])box(camp.x,2.96,camp.z+side*.72,4.15,.10,1.62,0xa54e3e,pitch(side*.32));
+ for(const side of [-1,1]){
+  solidBox(camp.x,2.68,camp.z+side*1.35,3.88,.18,.18,dark,'camp-eave',identity,true);
+  box(camp.x,2.96,camp.z+side*.72,4.15,.10,1.62,0xa54e3e,pitch(side*.32));
+ }
+ solidBox(camp.x,3.13,camp.z,3.88,.14,.14,dark,'camp-ridge',identity,true);
+ for(const side of [-1,1])for(const x of [camp.x-1.85,camp.x+1.85]){
+  solidBox(x,2.90,camp.z+side*.675,.14,.14,1.43,dark,'camp-rafter',pitch(side*.32),true);
+ }
  block(v(camp.x,.68,camp.z-.50),v(2.7,.16,.85),wood[2],true);
  for(const dx of [-1.1,1.1])for(const dz of [-.78,-.22])supportPost(camp.x+dx,camp.z+dz,.60,.13,.13,dark);
  // Reference mine: yaw the complete entrance, including its physical

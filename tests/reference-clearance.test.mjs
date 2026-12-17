@@ -34,3 +34,17 @@ test('camp dressing and shed lamp follow their shared structural anchors',()=>{
   assert.ok(Math.hypot(p.x-CAMP.x-dx,p.z-CAMP.z-dz)>.7,'camp props must not intersect post bases');
  }
 });
+test('waterfall shelf reaches the creek bed and wheel axle connects its bearings',()=>{
+ const shelf=TIMBER.blocks.find(b=>b.tag==='waterfall-shelf'),wheel=TIMBER.blocks.find(b=>b.tag==='waterwheel'),axle=TIMBER.blocks.find(b=>b.tag==='wheel-axle');
+ assert.ok(shelf&&wheel&&axle);assert.deepEqual(axle.p,wheel.p);assert.deepEqual(axle.q,wheel.q);
+ for(let i=0;i<=6;i++)for(let j=0;j<=12;j++){
+  const y=terrainHeight(shelf.p.x+(i/6-.5)*shelf.size.x,shelf.p.z+(j/12-.5)*shelf.size.z);
+  assert.ok(shelf.p.y-shelf.size.y/2<y);
+ }
+ const bearings=TIMBER.blocks.filter(b=>b.tag==='wheel-bearing');assert.equal(bearings.length,2);
+ for(const b of bearings){assert.equal(b.p.x,wheel.p.x);assert.equal(b.p.y,wheel.p.y);assert.ok(Math.abs(b.p.z-wheel.p.z)+b.size.z/2<=axle.size.y/2+.001);assert.ok(TIMBER.blocks.some(p=>p.p.x===b.p.x&&p.p.z===b.p.z&&Math.abs(p.p.y+p.size.y/2-b.p.y)<.001));}
+});
+test('camp canopy has connected eaves, ridge and rafters without making fabric solid',()=>{
+ for(const tag of ['camp-eave','camp-ridge','camp-rafter'])assert.equal(TIMBER.blocks.filter(b=>b.tag===tag).length,tag==='camp-rafter'?4:tag==='camp-eave'?2:1);
+ assert.ok(TIMBER.decor.filter(d=>d.color===0xa54e3e).every(d=>!d.solid));
+});
