@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wobble | Bowman workshop</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e6ebe5;color:#2c3d37;font:14px system-ui,sans-serif}
+header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:16px 22px;border-bottom:1px solid #bec9c0}h1{font-size:23px;margin:0}small,.note{color:#596b62}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;min-height:75vh}#viewport{height:calc(100vh - 106px);min-height:430px;position:relative;background:#d3dcd4}canvas{display:block;width:100%;height:100%;touch-action:none}
+aside{padding:16px;border-left:1px solid #b9c5bb;background:#f1f3ed}h2{font-size:15px;margin:0 0 8px}fieldset{border:0;margin:0 0 18px;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+button{border:1px solid #aeb8ac;background:#fbfaf3;color:#263332;padding:8px 11px;border-radius:4px;cursor:pointer}button[aria-pressed=true]{background:#354a45;color:white}
+#stats,.note{font-size:12px;line-height:1.55}.note{margin:10px 0}
+@media(max-width:780px){.layout{grid-template-columns:1fr}#viewport{height:58vh;min-height:320px}aside{border-left:0;border-top:1px solid #b9c5bb}}
+</style></head>
+<body><header><h1>Wobble / Bowman V2</h1><small>Actual modular 3D geometry · visual-first prototype</small></header>
+<div class="layout"><div id="viewport" aria-label="Interactive Bowman model viewer"></div><aside>
+<h2>View</h2><fieldset><button id="front">Front</button><button id="quarter">Three-quarter</button><button id="side">Side</button><button id="rear">Rear</button></fieldset>
+<h2>Pose</h2><fieldset><button id="ready">Ready</button><button id="draw">Draw bow</button></fieldset>
+<h2>Variants</h2><fieldset><button id="team">Red team</button><button id="compare">Compare Footman</button></fieldset>
+<p id="stats" role="status"></p><p class="note">Deep sculpted hood, layered leather shoulder cowl, bound seams, fitted boots, asymmetric forearm guard, belt pouch, back quiver, wooden bow and string. The draw pose is a body-local fitting study. No projectile, combat, armor damage or other gameplay behavior is implemented here.</p>
+<p class="note">Drag to orbit · scroll/pinch to zoom. Footman comparison uses the approved nominal body and armor silhouette without weapons.</p></aside></div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {parts as gameParts} from '../../src/ragdoll.ts';
+import {RIG,createKnight} from './knight-geometry.mjs';
+import {createBowman} from './bowman-geometry.mjs';
+const host=document.querySelector('#viewport'),scene=new THREE.Scene();scene.background=new THREE.Color(0xdce5de);
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;host.append(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xfff8eb,0x82968e,2.1));for(const [color,intensity,position] of [[0xffefd7,3,[-3,5,4]],[0xd0e6ff,1.6,[4,3,-3]]]){const light=new THREE.DirectionalLight(color,intensity);light.position.set(...position);scene.add(light);}
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0xc9d5cb,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.018;scene.add(floor);
+const camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,80),controls=new OrbitControls(camera,renderer.domElement);controls.enablePan=false;controls.minZoom=.35;controls.maxZoom=3;
+let team='blue',pose='ready',view='quarter',compare=false,model,knight;
+function reference(){
+ const root=new THREE.Group(),mounts=new Map();for(const [name,,at] of RIG){const g=new THREE.Group();g.position.set(...at);root.add(g);mounts.set(name,g);}
+ for(const p of createKnight(team).pieces.filter(p=>p.kind!=='weapon')){
+  const positions=[],colors=[],col=new THREE.Color();for(let i=0;i<p.faces.length;i++){col.setHex(p.colors[i]);for(const j of p.faces[i]){positions.push(...p.vertices[j]);colors.push(col.r,col.g,col.b);}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();
+  const mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.8,flatShading:true}));mounts.get(p.part).add(mesh);
+ }return root;
+}
+function dispose(root){scene.remove(root);root.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});}
+function rebuild(){if(model)dispose(model.root);if(knight)dispose(knight);model=createBowman(team);model.setPose(pose);scene.add(model.root);knight=reference();scene.add(knight);update();}
+function update(){
+ model.root.position.x=compare?-1.30:0;knight.position.x=1.30;knight.visible=compare;
+ for(const id of ['ready','draw'])document.getElementById(id).setAttribute('aria-pressed',String(id===pose));
+ document.getElementById('team').setAttribute('aria-pressed',String(team==='red'));
+ document.getElementById('compare').setAttribute('aria-pressed',String(compare));
+ const s=model.stats();document.querySelector('#stats').textContent=s.meshes+' meshes · '+s.triangles.toLocaleString()+' triangles · 15 body-local mounts';
+ resize(false);render();
+}
+function render(){renderer.render(scene,camera);}
+function setView(next){view=next;const angle={front:0,quarter:.43,side:Math.PI/2,rear:Math.PI}[view];
+ camera.position.set(Math.sin(angle)*5,1.35+(view==='quarter'?.45:.06),Math.cos(angle)*5);controls.target.set(0,1.35,0);camera.zoom=1;controls.update();
+ for(const id of ['front','quarter','side','rear'])document.getElementById(id).setAttribute('aria-pressed',String(id===view));resize(false);render();
+}
+function resize(redraw=true){const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1),a=w/h,s=Math.max(1.63,(compare?2.45:1.35)/a);renderer.setSize(w,h,false);camera.left=-s*a;camera.right=s*a;camera.top=s;camera.bottom=-s;camera.updateProjectionMatrix();if(redraw)render();}
+for(const id of ['front','quarter','side','rear'])document.getElementById(id).onclick=()=>setView(id);
+for(const id of ['ready','draw'])document.getElementById(id).onclick=()=>{pose=id;model.setPose(pose);update();};
+document.getElementById('team').onclick=()=>{team=team==='blue'?'red':'blue';rebuild();};
+document.getElementById('compare').onclick=()=>{compare=!compare;update();};
+controls.addEventListener('change',render);new ResizeObserver(()=>resize()).observe(host);rebuild();setView(view);
+const rigMatches=RIG.every(([name,form,at,size])=>{const p=gameParts.find(x=>x.name===name);return p&&p.form===form&&at.every((n,i)=>n===p.at[['x','y','z'][i]])&&size.every((n,i)=>n===p.size[['x','y','z'][i]]);});
+window.__bowman={stats:()=>({...model.stats(),rigMatches,compare,view}),frameBounds:()=>{scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);let max=0;for(const root of [model.root,...(compare?[knight]:[])])root.traverse(o=>{if(!o.isMesh)return;o.geometry.computeBoundingBox();const b=o.geometry.boundingBox;for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z]){const p=o.localToWorld(new THREE.Vector3(x,y,z)).project(camera);max=Math.max(max,Math.abs(p.x),Math.abs(p.y));}});return max;},renderStats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles})};
+</script></body></html>
