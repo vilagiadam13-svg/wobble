@@ -41,8 +41,8 @@ function shoulder(side){const s=side==='left'?-1:1,m=mesh(side+'-pauldron',side+
 function bracer(side){const m=mesh(side+'-bracer',side+' forearm','armor'),n=8,p=[...circle(n,.096,.102,-.135),...circle(n,.119,.122,.128)],f=[];
  for(let i=0;i<n;i++){const j=(i+1)%n;f.push([i,j,j+n],[i,j+n,i+n]);}patch(m,p,f,f.map((_,i)=>colors(light,steel,i)),q=>[q[0]*.82,q[1],q[2]*.82]);return m;}
 function sword(){const m=mesh('footman-sword','right hand','weapon');
- cylinder(m,-.125,.105,.039,.037,.039,.037,[0,0,0],leather,8);cylinder(m,-.165,-.128,.054,.047,.054,.047,[0,0,0],iron,8);
- box(m,[0,.111,0],[.31,.048,.077],iron);const ring=(y,w,d)=>[[-w,y,0],[0,y,d],[w,y,0],[0,y,-d]];
+ cylinder(m,-.105,.105,.039,.037,.039,.037,[0,0,0],leather,8);cylinder(m,-.145,-.103,.054,.047,.054,.047,[0,0,0],iron,8);
+ const guardStart=m.vertices.length;box(m,[0,.111,0],[.31,.048,.077],iron);m.grip={center:[0,0,0],halfLength:.105,guardRange:[guardStart,m.vertices.length]};const ring=(y,w,d)=>[[-w,y,0],[0,y,d],[w,y,0],[0,y,-d]];
  ringMesh(m,[ring(.134,.075,.026),ring(.727,.052,.019)],[steel,light,steel,light],false);const base=m.vertices.length-8,t=add(m,[0,.955,0]);for(let i=0;i<4;i++)tri(m,base+4+i,base+4+(i+1)%4,t,colors(light,steel,i));tri(m,base,base+2,base+1,iron);tri(m,base,base+3,base+2,iron);return m;}
 function shield(team){const m=mesh('heraldic-shield','left hand','weapon');
  const outline=[[0,-.46],[.25,-.28],[.35,-.06],[.39,.31],[.34,.46],[-.34,.46],[-.39,.31],[-.35,-.06],[-.25,-.28]],n=outline.length;
@@ -61,26 +61,31 @@ function cloth(team){const m=mesh('short-tabard','pelvis','trim');box(m,[0,.082,
 // V3: restrained plate detailing, real vent apertures, body-local tassets.
 // Keep all detail within its owning logical fragment; no extra debris bodies.
 function stud(m,x,y,z,r=.014){orb(m,[x,y,z],[r,r,.008],edge,6,3);}
-function helmetV3(){const m=mesh('bucket-shell','head','armor');
- const oct=[[-.235,.305],[.235,.305],[.321,.205],[.321,-.175],[.235,-.298],[-.235,-.298],[-.321,-.175],[-.321,.205]];
- const rings=[[.63,.337],[.89,.294],[.97,.252],[.985,.180],[1.045,.166],[1.055,.132],[1.00,.112],[.992,-.019],[.96,-.223],[.98,-.247],[.96,-.261]];
- const pts=rings.flatMap(([s,y])=>oct.map(([x,z])=>[x*s,y,z*s])),f=[],c=[];
- for(let k=0;k<rings.length-1;k++)for(let i=0;i<8;i++){if(k>=6&&i===0)continue;const j=(i+1)%8,a=k*8+i,b=k*8+j,d=(k+1)*8+i,e=(k+1)*8+j;f.push([a,d,e],[a,e,b]);
-  const shade=k===3||k===5||k===8?edge:k===4?iron:k===9?dark:i===0?0xa9b8bf:i===1||i===7?steel:0x8999a3;c.push(shade,shade);}
- const top=pts.length;pts.push([0,.355,0]);for(let i=0;i<8;i++){f.push([top,i,(i+1)%8]);c.push(i%2?steel:light);}
- patch(m,pts,f,c,p=>[p[0]*.936,p[1]>.26?p[1]-.018:p[1],p[2]*.936]);
- for(const x of [-.207,-.103,0,.103,.207])stud(m,x,.149,.322,.012);
- for(const x of [-.212,.212])stud(m,x,-.222,-.288,.013);
+// V4: bascinet-inspired helmet with an arched crown, tapering cheek plates,
+// slim true eye slit and a separately detachable pointed visor. +Z is forward.
+function helmetV4(){const m=mesh('bucket-shell','head','armor');
+ const profile=[[-.205,.265],[-.112,.294],[0,.307],[.112,.294],[.205,.265],[.285,.148],[.297,-.04],[.244,-.208],[.116,-.285],[0,-.304],[-.116,-.285],[-.244,-.208],[-.297,-.04],[-.285,.148]],n=profile.length;
+ const rings=[[.32,.361,-.045],[.69,.303,-.025],[.91,.222,-.012],[1.015,.145,0],[1.04,.105,0],[1.016,.083,0],[1.0,-.065,0],[.94,-.207,-.005],[.98,-.250,-.012]];
+ const pts=rings.flatMap(([s,y,zoff],k)=>profile.map(([x,z],i)=>[x*s,y+(k===5?.012*Math.abs(x)/.297:0),z*s+zoff])),f=[],c=[];
+ for(let k=0;k<rings.length-1;k++)for(let i=0;i<n;i++){
+  if(k>=5&&i<4)continue;const j=(i+1)%n,a=k*n+i,b=k*n+j,d=(k+1)*n+i,e=(k+1)*n+j;f.push([a,d,e],[a,e,b]);
+  const shade=k===4?edge:k===7?iron:i<2||i===n-1?0xa9b8c0:i<5?steel:0x899aa4;c.push(shade,shade);
+ }
+ const top=pts.length;pts.push([0,.398,-.048]);for(let i=0;i<n;i++){f.push([top,i,(i+1)%n]);c.push(i<4?light:steel);}
+ patch(m,pts,f,c,p=>[p[0]*.936,p[1]>.255?p[1]-.018:p[1],(p[2]+.025)*.936-.025]);
+ // Low profile pivot bolts and a discreet side rivet, not a row of brow studs.
+ for(const s of [-1,1]){orb(m,[s*.284,.024,.153],[.009,.025,.025],iron,8,4);orb(m,[s*.293,.024,.153],[.008,.014,.014],edge,6,3);}
  return m;
 }
-function faceplateV3(){const m=mesh('faceplate','head','armor');
- // Four true vent slots below the real eye opening. Continuous shell with
- // thickness on the aperture walls; no opaque plane or painted fake holes.
- const xs=[-.235,-.157,-.121,-.062,-.026,.026,.062,.121,.157,.235],ys=[-.024,-.064,-.103,-.183,-.224,-.263],n=xs.length,p=[],f=[],cs=[];
- for(let k=0;k<ys.length;k++)for(const x of xs){const a=Math.abs(x)/.235,y=ys[k]+(k===5?.026*a:0),z=.343-.043*a+(k===1?.008:k===4?.006:k===5?-.007:0);p.push([x*(k===5?.94:1),y,z]);}
- for(let k=0;k<ys.length-1;k++)for(let i=0;i<n-1;i++){if(k===2&&[1,3,5,7].includes(i))continue;const a=k*n+i,b=a+1,d=a+n,e=d+1;f.push([a,d,e],[a,e,b]);const col=k===0||k===4?edge:i===4?light:i<4?steel:0xabb9c0;cs.push(col,col);}
+function faceplateV4(){const m=mesh('faceplate','head','armor');
+ // Narrow eye slit sits between the upper visor lip and the shell's brow.
+ // Four small ventilation punches, all with actual thickness and open rims.
+ const xs=[-.205,-.149,-.131,-.053,-.035,0,.035,.053,.131,.149,.205],ys=[.013,-.024,-.091,-.128,-.153,-.204,-.249],n=xs.length,p=[],f=[],cs=[];
+ const rows=[{w:1.04,z:.327,depth:.065},{w:1.025,z:.364,depth:.095},{w:1.0,z:.359,depth:.094},{w:.985,z:.345,depth:.083},{w:.966,z:.333,depth:.075},{w:.91,z:.305,depth:.059},{w:.84,z:.263,depth:.042}];
+ for(let k=0;k<ys.length;k++)for(const x of xs){const a=Math.abs(x)/.205,row=rows[k];p.push([x*row.w,ys[k]+(k===0?.013*a:k===6?.026*a:0),row.z-row.depth*a]);}
+ for(let k=0;k<ys.length-1;k++)for(let i=0;i<n-1;i++){if(k===3&&[1,3,6,8].includes(i))continue;const a=k*n+i,b=a+1,d=a+n,e=d+1;f.push([a,d,e],[a,e,b]);const col=k===0?0xb5c4ca:k===5?steel:i<5?0x9caeb7:0xabbcc4;cs.push(col,col);}
  patch(m,p,f,cs,a=>[a[0],a[1],a[2]-.019]);
- for(const x of [-.204,.204])for(const y of [-.064,-.205])stud(m,x,y,.313,.014);
+ for(const s of [-1,1]){orb(m,[s*.201,-.047,.278],[.013,.014,.008],edge,6,3);orb(m,[s*.174,-.196,.253],[.012,.013,.008],edge,6,3);}
  return m;
 }
 function cuirassV3(front){const m=mesh(front?'breastplate':'backplate','torso','armor'),s=front?1:-1;
@@ -140,6 +145,6 @@ export function createKnight(team='blue'){
  const pieces=[];
  for(const [part,form,,size] of RIG){const m=mesh('body-'+part,part,'body'),color=part==='head'||part.endsWith('hand')?skin:part==='pelvis'?pelvis:body;if(form==='box')roundedBox(m,size,color);else if(form==='ball')orb(m,[0,0,0],size.map(x=>x/2),color,16,10);else capsule(m,size,color);pieces.push(m);}
  const eyes=mesh('wobbler-eyes','head','body');for(const x of [-.098,.098]){orb(eyes,[x,.045,.222],[.078,.093,.041],0xfff5dc,12,8);orb(eyes,[x,.045,.258],[.026,.032,.011],0x343b3c,10,6);}pieces.push(eyes);
- pieces.push(...[helmetV3(),faceplateV3(),cuirassV3(true),cuirassV3(false),shoulder('left'),shoulder('right'),bracer('left'),bracer('right'),tasset('left'),tasset('right'),cloth(accent)].map(orientClosed),sword(),shield(accent));
+ pieces.push(...[helmetV4(),faceplateV4(),cuirassV3(true),cuirassV3(false),shoulder('left'),shoulder('right'),bracer('left'),bracer('right'),tasset('left'),tasset('right'),cloth(accent)].map(orientClosed),sword(),shield(accent));
  return {rig:RIG,pieces};
 }
