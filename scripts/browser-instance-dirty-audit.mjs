@@ -25,7 +25,14 @@ try{
    ['writeChangedMatrix(this.dots.instanceMatrix,i,this.tmp.matrix.elements)','(globalThis.__prefixControl?this.dots.setMatrixAt(i,this.tmp.matrix):writeChangedMatrix(this.dots.instanceMatrix,i,this.tmp.matrix.elements))'],
    ['flushChangedMatrices(this.dots.instanceMatrix)','(globalThis.__prefixControl?markActiveInstances(this.dots.instanceMatrix,i):flushChangedMatrices(this.dots.instanceMatrix))']
   ];
-  for(const [a,b] of pairs){assert.equal(source.split(a).length,2,a);source=source.replace(a,b);}
+  for(const [a,b] of pairs){
+   // Vite serves esbuild-formatted JS, not the original compact TS.
+   const tokens=a.match(/[A-Za-z_$][\\w$]*|[^\\s]/g);
+   const escaped=tokens.map(t=>t.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\for(const [a,b] of pairs){assert.equal(source.split(a).length,2,a);source=source.replace(a,b);}'));
+   const pattern=new RegExp(escaped.join('\\\\s*'),'g');
+   const matches=[...source.matchAll(pattern)];assert.equal(matches.length,1,a+' (served JS)');
+   source=source.replace(pattern,()=>b);
+  }
   await route.fulfill({response,body:source});
  });
  await page.goto(new URL('/ragdoll.html?debug=1',base).href,{waitUntil:'networkidle'});await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
