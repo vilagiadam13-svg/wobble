@@ -12,9 +12,10 @@ test('two costumes retain nominal rig mounts, distinct light outfits and exact p
   assert.deepEqual([...model.mounts.keys()],RIG.map(([n])=>n));
   assert.ok(model.root.getObjectByName(kind==='trickster'?'left-floppy-cap':'vest-front-1'));
   assert.ok(model.root.getObjectByName(kind==='trickster'?'cloth-tail-1-1':'knee-pad-1'));
+  const garment=model.root.getObjectByName(kind==='trickster'?'sculpted-tunic':'vest-shell');assert.ok(garment);garment.geometry.computeBoundingBox();const b=garment.geometry.boundingBox;assert.ok(b.max.x>.30&&b.max.z>.17&&b.min.z<-.17);assert.ok(garment.geometry.attributes.position.count>=240);assert.ok(model.root.getObjectByName('left-shoe-cover')&&model.root.getObjectByName('right-shoe-cover'));
   for(const pose of ['ready','held']){
    model.setPose(pose);const s=model.stats();assert.ok(s.finite&&s.eyeVisible&&s.gripError<eps);
-   assert.ok(s.meshes>25&&s.triangles>2000);
+   assert.ok(s.meshes>25&&s.meshes<85&&s.triangles>2000&&s.triangles<8000);
    for(const a of Object.values(s.fit)){assert.ok(Math.abs(a[0]-.45)<eps);assert.ok(Math.abs(a[1]-.47)<eps);}
    assert.ok(Math.abs(s.bounds.min[1])<.001,'foot floor level');assert.ok(s.bounds.max[1]<3.8);
    const expected=kind==='trickster'?new THREE.Quaternion():new THREE.Quaternion(GRIP_ROTATION.x,GRIP_ROTATION.y,GRIP_ROTATION.z,GRIP_ROTATION.w);
