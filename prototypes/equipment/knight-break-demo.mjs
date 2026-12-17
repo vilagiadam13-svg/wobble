@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 
-const DT=1/120,MAX_DEBRIS=10,MAX_SHOTS=1;
+const DT=1/120,MAX_DEBRIS=10;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const V=p=>new THREE.Vector3(p.x,p.y,p.z);
 const finite=p=>[p.x,p.y,p.z].every(Number.isFinite);
@@ -36,7 +36,7 @@ export class KnightBreakDemo{
  }
  shoot(id,speed){
   const mesh=this.getMesh(id);
-  if(!mesh||!mesh.visible||this.detached.has(id)||this.shot||this.debris.length>=MAX_DEBRIS)return false;
+  if(!mesh||!mesh.visible||this.detached.has(id)||this.shot||this.debris.length>=MAX_DEBRIS||!Number.isFinite(speed)||speed<1||speed>18)return false;
   this.scene.updateMatrixWorld(true);
   const {hull,center,half,p,q}=this.geometryProxy(mesh),normal=this.direction(id),tangent=new THREE.Vector3(normal.z,0,-normal.x).normalize();
   // Oblique strike, so released plate has readable spin and lateral travel.
@@ -52,6 +52,7 @@ export class KnightBreakDemo{
   this.changed();return true;
  }
  hitPoint(s){
+  let contact=null;this.world.contactPair(s.plate,s.ball,m=>{if(!contact&&m.numSolverContacts()>0&&typeof m.solverContactPoint==='function'){const p=m.solverContactPoint(0);if(finite(p))contact=V(p);}});if(contact){s.pointSource='solver manifold';return contact;}s.pointSource='bounded proxy projection';
   const p=V(s.body.translation()),q=s.q.clone().invert();
   const local=p.clone().sub(s.p).applyQuaternion(q);
   local.set(clamp(local.x,-s.half.x,s.half.x),clamp(local.y,-s.half.y,s.half.y),clamp(local.z,-s.half.z,s.half.z));
@@ -100,7 +101,7 @@ export class KnightBreakDemo{
   this.applyDent(s,damage);this.emit(s.point,s.normal,s.impulse);
   const broken=damage>=7.0;
   if(broken)this.release(s,damage);
-  this.last={id:s.id,status:broken?'detached':'dented',speed:s.speed,impulse:s.impulse,damage,point:s.point.toArray(),tick:this.tick};
+  this.last={id:s.id,status:broken?'detached':'dented',speed:s.speed,impulse:s.impulse,damage,point:s.point.toArray(),pointSource:s.pointSource,tick:this.tick};
   this.changed();
  }
  step(n=1){
@@ -115,7 +116,7 @@ export class KnightBreakDemo{
     s.age++;s.visual.position.copy(V(s.body.translation()));if(s.contact)s.contactAge++;
     if(s.contactAge>=5||s.age>=180)this.finish(s);
    }else this.queue.drainContactForceEvents(()=>{});
-   for(const d of this.debris){const p=d.body.translation(),q=d.body.rotation();d.age++;d.mesh.position.set(p.x,p.y,p.z);d.mesh.quaternion.set(q.x,q.y,q.z,q.w);}
+   for(let j=this.debris.length-1;j>=0;j--){const d=this.debris[j],p=d.body.translation(),q=d.body.rotation();d.age++;if(!finite(p)||p.y< -3||Math.abs(p.x)>8||Math.abs(p.z)>8){this.world.removeRigidBody(d.body);this.scene.remove(d.mesh);d.mesh.geometry.dispose();d.mesh.material.dispose();this.debris.splice(j,1);continue;}d.mesh.position.set(p.x,p.y,p.z);d.mesh.quaternion.set(q.x,q.y,q.z,q.w);}
    for(let j=this.sparks.length-1;j>=0;j--){const s=this.sparks[j];s.age+=DT;
     if(s.age>.24){this.scene.remove(s.m);s.m.geometry.dispose();s.m.material.dispose();this.sparks.splice(j,1);continue;}
     const p=s.m.geometry.getAttribute('position');s.particles.forEach((v,k)=>{v.v.y-=4*DT;v.p.addScaledVector(v.v,DT);p.setXYZ(k,v.p.x,v.p.y,v.p.z);});p.needsUpdate=true;s.m.material.opacity=1-s.age/.24;
@@ -128,7 +129,7 @@ export class KnightBreakDemo{
   if(!this.shot&&!this.debris.length&&!this.sparks.length){this.acc=0;return false;}
   this.acc+=dt;let n=0;while(this.acc>=DT&&n<8){this.step();this.acc-=DT;n++;}return true;
  }
- state(){return {tick:this.tick,last:this.last,shot:!!this.shot,detached:[...this.detached],debris:this.debris.map(d=>({id:d.id,position:V(d.body.translation()).toArray(),velocity:V(d.body.linvel()).toArray(),rotation:[d.body.rotation().x,d.body.rotation().y,d.body.rotation().z,d.body.rotation().w],distance:V(d.body.translation()).distanceTo(d.initial),finite:finite(d.body.translation())&&finite(d.body.linvel())})),sparks:this.sparks.length};}
+ state(){let bodies=0,colliders=0;this.world.forEachRigidBody(()=>bodies++);this.world.forEachCollider(()=>colliders++);return {bodies,colliders,tick:this.tick,last:this.last,shot:!!this.shot,detached:[...this.detached],debris:this.debris.map(d=>({id:d.id,position:V(d.body.translation()).toArray(),velocity:V(d.body.linvel()).toArray(),rotation:[d.body.rotation().x,d.body.rotation().y,d.body.rotation().z,d.body.rotation().w],distance:V(d.body.translation()).distanceTo(d.initial),finite:finite(d.body.translation())&&finite(d.body.linvel())})),sparks:this.sparks.length};}
  reset(){
   if(this.shot){const s=this.shot;this.world.removeRigidBody(s.target);this.world.removeRigidBody(s.body);this.scene.remove(s.visual);s.visual.geometry.dispose();s.visual.material.dispose();this.shot=null;}
   for(const d of this.debris){this.world.removeRigidBody(d.body);this.scene.remove(d.mesh);d.mesh.geometry.dispose();d.mesh.material.dispose();}
