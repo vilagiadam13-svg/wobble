@@ -203,7 +203,9 @@ function solveArm(m,side,handTarget,bendHint){
  return {upper:shoulder.distanceTo(elbow),lower:elbow.distanceTo(hand)};
 }
 function disposeChildren(g){g.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});g.clear();}
-export function createBowman(team='blue'){
+export function createBowman(team='blue',stance='extended'){
+ if(!['original','extended'].includes(stance))throw Error('unknown Bowman fitting stance');
+ const original=stance==='original';
  const root=new THREE.Group();root.name='bowman';const mounts=new Map(),accent=team==='blue'?0x386f9e:0xa3443d;
  for(const [name,,at] of RIG){const g=new THREE.Group();g.name='mount:'+name;g.position.set(...at);root.add(g);mounts.set(name,g);}
  for(const p of createKnight(team).pieces.filter(p=>p.kind==='body'))mounts.get(p.part).add(baseMesh(p,team));
@@ -220,8 +222,8 @@ export function createBowman(team='blue'){
  let pose='ready',fit;
  function setPose(next='ready'){
   if(!['ready','draw'].includes(next))throw Error('unknown bowman pose');pose=next;
-  const draw=pose==='draw',left=draw?[-1.19,1.97,.30]:[-.65,1.13,.37],right=draw?[-.085,1.97,.30]:[.40,1.09,.22];
-  fit={left:solveArm(mounts,'left',left,draw?[0,-.55,-1]:[-1,0,0]),right:solveArm(mounts,'right',right,draw?[1,.20,-1]:[1,0,0])};
+  const draw=pose==='draw',left=original?(draw?[-1.00,1.64,.27]:[-.55,1.12,.28]):(draw?[-1.19,1.97,.30]:[-.65,1.13,.37]),right=original?(draw?[-.075,1.64,.27]:[.40,1.09,.22]):(draw?[-.085,1.97,.30]:[.40,1.09,.22]);
+  fit={left:solveArm(mounts,'left',left,draw?(original?[0,-1,-.15]:[0,-.55,-1]):[-1,0,0]),right:solveArm(mounts,'right',right,draw?(original?[1,.65,-.55]:[1,.20,-1]):[1,0,0])};
   // Keep the hand's longitudinal axis in line with its actual forearm.
   // Choose only its roll from the desired palm-side direction; never flip
   // the wrist to force the bow's world orientation. Bow grip remains at origin.
@@ -237,13 +239,13 @@ export function createBowman(team='blue'){
   palmFrame('right',draw?new THREE.Vector3(0,0,1):new THREE.Vector3(0,0,1));
   // Art-only weapon bind: upright bow in draw; a relaxed tilted carry in ready.
   // The relative socket rotation is independent of the forearm/wrist fit.
-  const aim=draw?vec(left).sub(vec(right)).normalize():new THREE.Vector3(-.35,0,1).normalize();
-  const bowUp=draw?up:new THREE.Vector3(-.37,.91,-.1295).normalize();
+  const aim=draw?vec(left).sub(vec(right)).normalize():new THREE.Vector3(original?-.25:-.35,0,1).normalize();
+  const bowUp=draw||original?up:new THREE.Vector3(-.37,.91,-.1295).normalize();
   bowUp.addScaledVector(aim,-bowUp.dot(aim)).normalize();
   const bowX=new THREE.Vector3().crossVectors(bowUp,aim).normalize();
   const bowQ=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(bowX,bowUp,aim));
   weapon.quaternion.copy(leftHand.quaternion).invert().multiply(bowQ);
-  mounts.get('head').rotation.y=draw?-.83:0;
+  mounts.get('head').rotation.y=draw?(original?-.72:-.83):0;
   root.updateMatrixWorld(true);disposeChildren(stringGroup);
   const notch=draw?weapon.worldToLocal(mounts.get('right hand').getWorldPosition(new THREE.Vector3())).toArray():[0,0,-.19];
   for(let i=0;i<2;i++)segment(stringGroup,'bow-string-'+i,BOW_TIPS[i],notch,.0055,.0055,palette.string,5);
@@ -260,7 +262,7 @@ export function createBowman(team='blue'){
   const down=new THREE.Vector3(0,-1,0),wristAlignment=Object.fromEntries(['left','right'].map(side=>[side,down.clone().applyQuaternion(mounts.get(side+' hand').quaternion).dot(down.clone().applyQuaternion(mounts.get(side+' forearm').quaternion))]));
   const bowUp=new THREE.Vector3(0,1,0).applyQuaternion(weapon.getWorldQuaternion(new THREE.Quaternion())).y;
   const cheek=mounts.get('head').localToWorld(new THREE.Vector3(.12,-.205,.18)),cheekDistance=right.distanceTo(cheek);
-  return {team,pose,meshes,triangles,finite,fit,gripError:weapon.getWorldPosition(new THREE.Vector3()).distanceTo(left),drawDistance:left.distanceTo(right),wristAlignment,bowUp,cheekDistance,hasArrow:!!root.getObjectByName('nocked-arrow-shaft'),eyeVisible:root.getObjectByName('wobbler-eyes').visible};
+  return {team,pose,stance,meshes,triangles,finite,fit,gripError:weapon.getWorldPosition(new THREE.Vector3()).distanceTo(left),drawDistance:left.distanceTo(right),wristAlignment,bowUp,cheekDistance,hasArrow:!!root.getObjectByName('nocked-arrow-shaft'),eyeVisible:root.getObjectByName('wobbler-eyes').visible};
  }
  setPose();
  return {root,mounts,weapon,setPose,stats,dispose:()=>disposeChildren(root)};
