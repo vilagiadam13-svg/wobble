@@ -16,6 +16,8 @@ try{
  await page.locator('#loading').waitFor({state:'hidden',timeout:30000});
  await page.selectOption('#arena','timber');
  await page.evaluate(()=>window.__audit.clock.setPaused(true));
+ // Reduce software-renderer load only in this test fixture, not user defaults.
+ await page.selectOption('#render-quality','50');await page.locator('#shadows').uncheck();
  await page.waitForFunction(()=>window.__audit.view.arena==='timber'&&window.__audit.view.lab===window.__audit.lab);
  await page.locator('#add-dummy').click();
  await page.locator('#viewport canvas').scrollIntoViewIfNeeded();
@@ -67,7 +69,7 @@ try{
  assert.ok(roofState.visible&&roofState.expected&&roofState.expected.y>2,JSON.stringify(roofState));
  assert.ok(Math.hypot(roofState.ghost.x-roofState.expected.x,roofState.ghost.z-roofState.expected.z)<.001);
  assert.ok(Math.abs(roofState.ghost.y-roofState.expected.y)<.08);
- await page.screenshot({path:'/tmp/exact-cursor-roof.png'});
+ await page.screenshot({path:'/tmp/exact-cursor-roof.png',timeout:90000});
  assert.deepEqual(errors,[]);
  console.log('EXACT_CURSOR_PLACEMENT_OK',JSON.stringify({yard:before,spawned,roof:roofState}));
-}catch(error){const page=browser.contexts()[0]?.pages()[0];if(page)await page.screenshot({path:'/tmp/exact-cursor-roof.png'}).catch(()=>{});throw error;}finally{await browser.close();}
+}catch(error){const page=browser.contexts()[0]?.pages()[0];if(page)await page.screenshot({path:'/tmp/exact-cursor-roof.png',timeout:10000}).catch(()=>{});throw error;}finally{await browser.close();}
