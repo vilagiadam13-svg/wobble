@@ -17,17 +17,19 @@ export function timberSlamStrength(impulse:number,closing:number){
 export const TRAP_BLAST_RADIUS=6.5;
 export const IMPACT_LOG_RECHARGE=36;
 export const IMPACT_LOG_QUIET=6;
+const BLAST_LANDING_SOLVER_TICKS=120,BLAST_LANDING_ITERATIONS=12;
 export function impactLogEligible(impulse:number,closing:number){
  return Number.isFinite(impulse)&&Number.isFinite(closing)&&impulse>=20&&closing>=2.2&&impactWork(impulse,closing)>=45;
 }
 export class ArenaDestruction{
  private motion=new Map<number,Motion>();private colliderPose=new Map<number,{p:V;q:Q}>();private stress=new Map<Part,number>();
  private logs:Part[]=[];private bindings:RAPIER.ImpulseJoint[]=[];private logStress=0;private impactEpisodes=new Map<number,number>();private lastBlast=-100;
+ private landingSolvers=new Map<number,{original:number;until:number}>();
  private effects:TimberEffect[]=[];private effectTick=0;private lastSlam=new Map<Part,number>();private lastRoll=new Map<Part,number>();
  drainEffects(){return this.effects.splice(0);}
  cratesBroken=0;barrelsBroken=0;logsReleased=false;blastTriggered=false;blastCount=0;
  isImpactLog(part:Part){return this.logs.length===5&&this.logs[1]===part;}
- reset(){this.effects=[];this.effectTick=0;this.lastSlam.clear();this.lastRoll.clear();this.motion.clear();this.colliderPose.clear();this.stress.clear();this.logs=[];this.bindings=[];this.logStress=0;this.cratesBroken=0;this.barrelsBroken=0;this.logsReleased=false;this.blastTriggered=false;this.blastCount=0;this.impactEpisodes.clear();this.lastBlast=-100;}
+ reset(){this.effects=[];this.effectTick=0;this.lastSlam.clear();this.lastRoll.clear();this.motion.clear();this.colliderPose.clear();this.stress.clear();this.logs=[];this.bindings=[];this.logStress=0;this.cratesBroken=0;this.barrelsBroken=0;this.logsReleased=false;this.blastTriggered=false;this.blastCount=0;this.impactEpisodes.clear();this.lastBlast=-100;this.landingSolvers.clear();}
  releaseLogs(lab:RagdollLab){
   if(this.logsReleased||this.logs.length!==5)return false;
   for(const j of this.bindings)lab.world.removeImpulseJoint(j,true);
@@ -66,6 +68,23 @@ export class ArenaDestruction{
    });
   });return total;
  }
+ private boostLandingSolver(body:RAPIER.RigidBody){
+  // The actual armed landing trace separated a shin/foot joint by .483m
+  // after launch. Increase solver accuracy for that connected rig's
+  // landing window, not the impulse or global solver settings.
+  const key=body.handle,old=this.landingSolvers.get(key);
+  if(old){old.until=this.effectTick+BLAST_LANDING_SOLVER_TICKS;return;}
+  const original=body.additionalSolverIterations();
+  body.setAdditionalSolverIterations(Math.max(original,BLAST_LANDING_ITERATIONS));
+  this.landingSolvers.set(key,{original,until:this.effectTick+BLAST_LANDING_SOLVER_TICKS});
+ }
+ private restoreLandingSolvers(lab:RagdollLab){
+  for(const [handle,entry] of this.landingSolvers){
+   const body=lab.world.getRigidBody(handle);
+   if(!body){this.landingSolvers.delete(handle);continue;}
+   if(this.effectTick>=entry.until){body.setAdditionalSolverIterations(entry.original);this.landingSolvers.delete(handle);}
+  }
+ }
  private triggerBlast(lab:RagdollLab,point:V,velocity:V,held?:Part|null){
   this.blastTriggered=true;this.blastCount++;this.lastBlast=this.effectTick;
   const delta=(p:V,horizontal:number,vertical:number):V|null=>{
@@ -82,6 +101,7 @@ export class ArenaDestruction{
   for(let i=0;i<lab.units.length;i++){
    const rig=lab.units[i],pelvis=rig?.get('pelvis');if(!pelvis||lab.sinkingUnits.has(i)||held?.unit===i)continue;
    const dv=delta(pelvis.body.translation(),12,6);if(!dv)continue;
+   if(Math.hypot(dv.x,dv.y,dv.z)>3)this.boostLandingSolver(pelvis.body);
    for(const p of rig.values())if(p.body.isDynamic())p.body.applyImpulse(mul(dv,p.body.mass()),true);
    // Attached equipment shares the rig's velocity increment, avoiding a
    // needless shock at the wrist or the fist's internal rail.
@@ -139,7 +159,7 @@ export class ArenaDestruction{
   if(hit&&held?.body!==p.body&&this.effectTick-this.lastBlast>=IMPACT_LOG_RECHARGE)this.triggerBlast(lab,hit.point,motion.vel,held);
  }
  private groundEffects(lab:RagdollLab,held?:Part|null){
-  this.effectTick++;if(!lab.ground)return;
+  this.effectTick++;this.restoreLandingSolvers(lab);if(!lab.ground)return;
   const heavy=lab.props.filter(p=>p.def.name==='Heavy block'||this.logsReleased&&p.def.name==='Log');
   for(const p of heavy){
    const motion=this.motion.get(p.body.handle);if(!motion)continue;
