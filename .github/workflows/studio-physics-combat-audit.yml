@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - c3e9ec8a78953bb8e5243d390064a117cde8e3cf
+          - 92b9f020bfe0ef1e74a400c29fce80effe34e80a
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -44,7 +44,7 @@ jobs:
         id: install
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Actual rigid-body punch reaction checks
-        if: matrix.candidate == 'c3e9ec8a78953bb8e5243d390064a117cde8e3cf'
+        if: matrix.candidate == '92b9f020bfe0ef1e74a400c29fce80effe34e80a'
         shell: bash
         run: |
           set -o pipefail
