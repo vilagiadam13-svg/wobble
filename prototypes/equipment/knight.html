@@ -16,7 +16,7 @@ button[aria-pressed=true]{background:#354a45;color:white}label{display:flex;gap:
 <div class="layout"><div id="viewport" aria-label="Interactive knight model viewer"></div><aside>
 <h2>View</h2><fieldset><button id="front" aria-pressed="false">Front</button><button id="side" aria-pressed="false">Side</button><button id="rear" aria-pressed="false">Rear</button><button id="quarter" aria-pressed="true">Three-quarter</button></fieldset>
 <h2>Fit & armor</h2><fieldset><button id="bare" aria-pressed="false">Bare rig</button><button id="explode" aria-pressed="false">Exploded</button><button id="pose" aria-pressed="false">Bend arms</button><button id="team" aria-pressed="false">Red team</button><button id="weapons" aria-pressed="true">Sword + shield</button></fieldset>
-<h2>Impact workshop</h2><label for="hit-target">Strike plate</label><select id="hit-target" style="max-width:100%;padding:7px;margin-bottom:8px"></select><fieldset><button id="hit-light" disabled>Light hit</button><button id="hit-heavy" disabled>Heavy hit</button><button id="repair" disabled>Repair all</button></fieldset><p id="impact-status" role="status">Loading physics…</p><p class="note">Real solver contact, dents, sparks and released rigid bodies. Fixed test stand; conservative convex proxies, provisional break threshold. Not final gameplay damage.</p><h2>Separate armor pieces</h2><div id="chunks"></div><p id="stats"></p><p class="note">Select pieces to remove them or explode the assembly. This is a fitting prototype, not live combat.</p></aside></div>
+<h2>Impact workshop</h2><label for="hit-target">Strike plate</label><select id="hit-target" style="max-width:100%;padding:7px;margin-bottom:8px"></select><fieldset><button id="hit-light" disabled>Light hit</button><button id="hit-heavy" disabled>Heavy hit</button><button id="repair" disabled>Repair all</button></fieldset><p id="impact-status" role="status">Loading physics…</p><p class="note">Real solver contact, dents, sparks and released rigid bodies. Hits widen the camera so the debris stays visible; use a view button to inspect closely again. Fixed test stand; convex proxies and provisional threshold, not final combat.</p><h2>Separate armor pieces</h2><div id="chunks"></div><p id="stats"></p><p class="note">Select pieces to remove them or explode the assembly. This is a fitting prototype, not live combat.</p></aside></div>
 <p class="note">Drag to orbit · scroll/pinch to zoom. Base rig uses the game’s nominal part sizes and centers; body surface tessellation is a preview approximation. No production changes.</p>
 <script type="module">
 import * as THREE from 'three';
@@ -32,7 +32,7 @@ for(const [color,intensity,position] of [[0xffefd7,3.0,[-3,5,4]],[0xd0e6ff,1.6,[
 }
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0xc9d5cb,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.018;scene.add(floor);
 const camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,80);
-const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=false;controls.enablePan=false;controls.minZoom=.65;controls.maxZoom=3.0;controls.maxPolarAngle=Math.PI*.49;controls.target.set(0,1.30,0);controls.addEventListener('change',()=>renderer.render(scene,camera));
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=false;controls.enablePan=false;controls.minZoom=.30;controls.maxZoom=3.0;controls.maxPolarAngle=Math.PI*.49;controls.target.set(0,1.30,0);controls.addEventListener('change',()=>renderer.render(scene,camera));
 const modelRoot=new THREE.Group();scene.add(modelRoot);
 const centers=new Map(RIG.map(([name,,at])=>[name,new THREE.Vector3(...at)]));
 const mounts=new Map(),objects=new Map(),hidden=new Set();let data,team='blue',bare=false,exploded=false,pose=false,weapons=true,demo=null;
@@ -86,8 +86,9 @@ toggle('bare',on=>{bare=on;});toggle('explode',on=>{exploded=on;});toggle('pose'
 toggle('team',on=>{team=on?'red':'blue';document.querySelector('#team').textContent=on?'Blue team':'Red team';rebuild();});
 window.addEventListener('resize',size);
 document.getElementById('hit-target').onchange=updateImpactUI;
-for(const [id,speed] of [['hit-light',3.5],['hit-heavy',15]])document.getElementById(id).onclick=()=>demo?.shoot(document.getElementById('hit-target').value,speed);
-document.getElementById('repair').onclick=()=>{demo?.reset();update();};
+function widenForImpact(){camera.zoom=Math.max(.30,Math.min(camera.zoom,(camera.right-camera.left)/6.6));camera.updateProjectionMatrix();renderer.render(scene,camera);}
+for(const [id,speed] of [['hit-light',3.5],['hit-heavy',15]])document.getElementById(id).onclick=()=>{if(demo?.shoot(document.getElementById('hit-target').value,speed))widenForImpact();};
+document.getElementById('repair').onclick=()=>{demo?.reset();camera.zoom=1;camera.updateProjectionMatrix();update();};
 window.__knight={
  stats(){
   const rigMatches=RIG.length===gameParts.length&&RIG.every(([name,form,at,size])=>{const p=gameParts.find(x=>x.name===name);return p&&p.form===form&&at.every((v,i)=>Math.abs(v-[p.at.x,p.at.y,p.at.z][i])<1e-10)&&size.every((v,i)=>Math.abs(v-[p.size.x,p.size.y,p.size.z][i])<1e-10);});
@@ -105,7 +106,7 @@ window.__knight={
   const chinCovered=hits([0,headY-.12,1],[0,0,-1],[face],.85).length>0,crownCovered=hits([0,headY+1,0],[0,-1,0],[shell],.85).length>0;
   return {rigMatches,armor:a,armorTriangles:a.reduce((n,p)=>n+p.triangles,0),eyeOpen,ventsOpen,chinCovered,crownCovered};
  },
- state(){return {visibleArmor:data.pieces.filter(p=>p.kind==='armor'&&objects.get(p.id).visible).length,armorOffsets:data.pieces.filter(p=>p.kind==='armor').map(p=>objects.get(p.id).position.length()),pose,exploded,bare,team};},setView,impact:{ready:()=>!!demo,manual(on){if(demo)demo.manual=on;},shoot:(id,speed)=>demo?.shoot(id,speed),step(n){demo?.step(n);renderer.render(scene,camera);},state:()=>demo?.state(),reset(){demo?.reset();update();}}};
+ state(){return {visibleArmor:data.pieces.filter(p=>p.kind==='armor'&&objects.get(p.id).visible).length,armorOffsets:data.pieces.filter(p=>p.kind==='armor').map(p=>objects.get(p.id).position.length()),pose,exploded,bare,team};},setView,impact:{ready:()=>!!demo,manual(on){if(demo)demo.manual=on;},shoot:(id,speed)=>demo?.shoot(id,speed),step(n){demo?.step(n);renderer.render(scene,camera);},state:()=>demo?.state(),frame:()=>{camera.updateMatrixWorld(true);return demo?.state().debris.map(d=>new THREE.Vector3(...d.position).project(camera).toArray())??[];},reset(){demo?.reset();update();}}};
 rebuild();size();setView('quarter');
 KnightBreakDemo.create(scene,id=>objects.get(id),()=>{update();}).then(d=>{demo=d;updateImpactUI();}).catch(e=>{document.getElementById('impact-status').textContent='Physics init failed: '+e.message;console.error(e);});
 function animation(now){if(demo?.advance(now))renderer.render(scene,camera);requestAnimationFrame(animation);}requestAnimationFrame(animation);
