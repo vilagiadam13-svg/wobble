@@ -230,7 +230,7 @@ export function createBowman(team='blue',stance='extended'){
  let pose='ready',fit;
  function setPose(next='ready'){
   if(!['ready','draw'].includes(next))throw Error('unknown bowman pose');pose=next;
-  const draw=pose==='draw',left=natural?(draw?[-1.22,1.93,.36]:[-.65,1.13,.37]):original?(draw?[-1.00,1.64,.27]:[-.55,1.12,.28]):(draw?[-1.19,1.97,.30]:[-.65,1.13,.37]),right=natural?(draw?[-.01,1.93,.36]:[.40,1.09,.22]):original?(draw?[-.075,1.64,.27]:[.40,1.09,.22]):(draw?[-.085,1.97,.30]:[.40,1.09,.22]);
+  const draw=pose==='draw',left=natural?(draw?[-1.17,2.10,.36]:[-.65,1.13,.37]):original?(draw?[-1.00,1.64,.27]:[-.55,1.12,.28]):(draw?[-1.19,1.97,.30]:[-.65,1.13,.37]),right=natural?(draw?[.08,2.10,.36]:[.40,1.09,.22]):original?(draw?[-.075,1.64,.27]:[.40,1.09,.22]):(draw?[-.085,1.97,.30]:[.40,1.09,.22]);
   fit={left:solveArm(mounts,'left',left,draw?(natural?[0,-1,0]:original?[0,-1,-.15]:[0,-.55,-1]):[-1,0,0],natural),right:solveArm(mounts,'right',right,draw?(natural?[1,0,-.18]:original?[1,.65,-.55]:[1,.20,-1]):[1,0,0],natural)};
   // Keep the hand's longitudinal axis in line with its actual forearm.
   // Choose only its roll from the desired palm-side direction; never flip
