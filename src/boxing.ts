@@ -170,14 +170,15 @@ export class BoxingMatch{
    const facing=flat(rotate(v(0,0,1),torso.body.rotation()));
    const bat=this.lab.weapons.get(i),fist=this.lab.fists.get(i),footman=this.lab.footmanWeapons.get(i);
    if(footman?.sword.joint){
+    const guarded=!!this.lab.footmanWeapons.get(j)?.shield.joint;
     // Distinct melee cycle: approach/carry, deliberate windup, physical
     // sweep and recovery. Blade damage comes from real solver contacts.
-    if(Math.abs(q.y-p.y)>1.05||d>1.95||dot(dir,facing)<.30){f.phase=-.16*(i%2);f.action='approach';footman.drive(q,strength);continue;}
+    if(Math.abs(q.y-p.y)>1.05||d>1.95||dot(dir,facing)<.30){f.phase=guarded?-.16*(i%2):0;f.action='approach';footman.drive(q,strength);continue;}
     f.phase+=FIXED_DT;
     if(f.phase>=1.05){f.phase=0;f.serial++;}
     if(f.phase<0){f.action='guard';footman.drive(q,strength);}
-    else if(f.phase<.27){f.action='windup';footman.drive(q,strength,0);}
-    else if(f.phase<.62){f.action='strike';f.striking=true;footman.drive(q,strength,(f.phase-.27)/.35);}
+    else if(f.phase<.27){f.action='windup';footman.drive(q,strength,0,guarded);}
+    else if(f.phase<.62){f.action='strike';f.striking=true;footman.drive(q,strength,(f.phase-.27)/.35,guarded);}
     else{f.action='recover';footman.drive(q,strength);}
     continue;
    }
