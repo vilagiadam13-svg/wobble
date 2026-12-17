@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {markActiveInstances} from './active-instance-upload.ts';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {lookTarget,cameraMove} from './editor-camera.ts';
@@ -161,7 +162,7 @@ export class RagdollView{
   const a=part.previous,b=part.current;mesh.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);interpolateRotation(mesh.quaternion,a.q,b.q,alpha,this.q);if((part.def.name==='Wood fragment'||part.def.name==='Barrel fragment')&&part.shell)mesh.scale.setScalar(1);else mesh.scale.copy(part.def.size);mesh.updateMatrixWorld(true);
  }
  for(const p of lab.parts){const a=p.previous,b=p.current,d=p.def;this.tmp.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);interpolateRotation(this.tmp.quaternion,a.q,b.q,alpha,this.q);if(d.name==='head'){const e=this.eyes[p.unit];e.root.visible=true;e.root.position.copy(this.tmp.position);e.root.quaternion.copy(this.tmp.quaternion);e.root.scale.setScalar(d.size.x/.5);const face=lab.faces.get(p.unit);if(face)e.update(face,this.partColor(lab,p,p===this.selected));this.bars[p.unit].group.position.copy(this.tmp.position).add(new THREE.Vector3(0,d.size.y*.5+.20,0));const team=lab.team(p.unit);(this.bars[p.unit].fill.material as THREE.MeshBasicMaterial).color.setHex(team?TEAM_COLORS[team]:p.unit%2?0xd55444:0x367dd5);}if(d.form==='capsule')this.tmp.scale.set(d.size.x,d.size.y/2.5,d.size.z);else this.tmp.scale.copy(d.size);this.tmp.updateMatrix();const shape=d.name.endsWith('foot')?'shoe':d.form,list=this.lookup[shape],m=this.batches[shape],i=list.length;list.push(p);m.setMatrixAt(i,this.tmp.matrix);if(colorDirty)m.setColorAt(i,this.partColor(lab,p,p===this.selected));}
- for(const k of Object.keys(this.batches) as (Form|'shoe')[]){const m=this.batches[k];m.count=this.lookup[k].length;m.instanceMatrix.needsUpdate=true;if(colorDirty&&m.instanceColor)m.instanceColor.needsUpdate=true;m.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,3,0),100);}
+ for(const k of Object.keys(this.batches) as (Form|'shoe')[]){const m=this.batches[k];m.count=this.lookup[k].length;markActiveInstances(m.instanceMatrix,m.count);if(colorDirty&&m.instanceColor)markActiveInstances(m.instanceColor,m.count);m.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,3,0),100);}
  // Render small joint sockets at interpolated physical anchors. Purely visual.
  let jointCount=0;
  for(const j of lab.joints){
@@ -183,9 +184,9 @@ export class RagdollView{
   this.tmp.scale.setScalar(radius);this.tmp.quaternion.identity();this.tmp.updateMatrix();this.armJoints.setMatrixAt(jointCount,this.tmp.matrix);
   this.armJoints.setColorAt(jointCount++,this.partColor(lab,j.b,j.b===this.selected||j.a===this.selected));
  }
- this.armJoints.count=jointCount;this.armJoints.instanceMatrix.needsUpdate=true;if(this.armJoints.instanceColor)this.armJoints.instanceColor.needsUpdate=true;
+ this.armJoints.count=jointCount;markActiveInstances(this.armJoints.instanceMatrix,jointCount);if(this.armJoints.instanceColor)markActiveInstances(this.armJoints.instanceColor,jointCount);
  this.lastParts=lab.parts[0]??null;this.lastCount=lab.parts.length+lab.props.length;this.lastSelected=this.selected;
- if(this.dots.visible){let i=0;this.tmp.scale.setScalar(1);this.tmp.quaternion.identity();for(const j of lab.joints)if(!lab.sinkingUnits.has(j.a.unit))for(const p of lab.endpoints(j)){this.tmp.position.copy(p);this.tmp.updateMatrix();this.dots.setMatrixAt(i,this.tmp.matrix);const old=this.jointPicks[i]??{part:j.b,point:new THREE.Vector3(),label:''};old.part=j.b;old.point.set(p.x,p.y,p.z);old.label='Dummy '+(j.b.unit+1)+' '+j.def.name+' joint';this.jointPicks[i++]=old;}this.jointPicks.length=i;this.dots.count=i;this.dots.instanceMatrix.needsUpdate=true;this.dots.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,3,0),100);}
+ if(this.dots.visible){let i=0;this.tmp.scale.setScalar(1);this.tmp.quaternion.identity();for(const j of lab.joints)if(!lab.sinkingUnits.has(j.a.unit))for(const p of lab.endpoints(j)){this.tmp.position.copy(p);this.tmp.updateMatrix();this.dots.setMatrixAt(i,this.tmp.matrix);const old=this.jointPicks[i]??{part:j.b,point:new THREE.Vector3(),label:''};old.part=j.b;old.point.set(p.x,p.y,p.z);old.label='Dummy '+(j.b.unit+1)+' '+j.def.name+' joint';this.jointPicks[i++]=old;}this.jointPicks.length=i;this.dots.count=i;markActiveInstances(this.dots.instanceMatrix,i);this.dots.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,3,0),100);}
  this.tether.visible=points!==null;if(points){const a=this.tether.geometry.getAttribute('position');a.setXYZ(0,points[0].x,points[0].y,points[0].z);a.setXYZ(1,points[1].x,points[1].y,points[1].z);a.needsUpdate=true;}
  if(this.debug.visible){const {vertices,colors}=lab.world.debugRender(),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(vertices,3));const rgb=new Float32Array(colors.length/4*3);for(let i=0,j=0;i<colors.length;i+=4,j+=3){rgb[j]=colors[i];rgb[j+1]=colors[i+1];rgb[j+2]=colors[i+2];}g.setAttribute('color',new THREE.BufferAttribute(rgb,3));this.debug.geometry.dispose();this.debug.geometry=g;}
  }
