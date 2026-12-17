@@ -13,24 +13,23 @@ export function timberSlamStrength(impulse:number,closing:number){
  if(closing<1.6||impulse<30)return 0;
  return Math.min(1,Math.max(0,(.5*impulse*closing-45)/420));
 }
-// Fictional one-shot game effect at the foot of the timber ramp. All
-// distances and velocity changes here are gameplay parameters, not a
-// real-world explosive model. The actual solver supplies the contact.
-export const TRAP_BLAST_RADIUS=4.2;
-export const TRAP_BLAST_TOE=LOG_TRAP.length/2*Math.cos(LOG_TRAP.angle)+.12*Math.sin(LOG_TRAP.angle);
-export function trapBlastEligible(point:V,velocity:V,impulse:number){
- const a=LOG_TRAP.yaw,c=Math.cos(a),s=Math.sin(a),x=point.x-LOG_TRAP.p.x,z=point.z-LOG_TRAP.p.z;
- const along=x*s+z*c,side=x*c-z*s,forward=velocity.x*s+velocity.z*c;
- return [point.x,point.y,point.z,velocity.x,velocity.y,velocity.z,impulse].every(Number.isFinite)&&
-  along>=TRAP_BLAST_TOE-.12&&along<=TRAP_BLAST_TOE+3&&Math.abs(side)<=LOG_TRAP.width/2+.4&&forward>=1.5&&impulse>=20;
+// Game-only impact effect; the physics solver supplies actual contact work.
+export const TRAP_BLAST_RADIUS=6.5;
+export const IMPACT_LOG_RECHARGE=36;
+export const IMPACT_LOG_QUIET=6;
+const BLAST_LANDING_SOLVER_TICKS=120,BLAST_LANDING_ITERATIONS=12;
+export function impactLogEligible(impulse:number,closing:number){
+ return Number.isFinite(impulse)&&Number.isFinite(closing)&&impulse>=20&&closing>=2.2&&impactWork(impulse,closing)>=45;
 }
 export class ArenaDestruction{
  private motion=new Map<number,Motion>();private colliderPose=new Map<number,{p:V;q:Q}>();private stress=new Map<Part,number>();
- private logs:Part[]=[];private bindings:RAPIER.ImpulseJoint[]=[];private logStress=0;
+ private logs:Part[]=[];private bindings:RAPIER.ImpulseJoint[]=[];private logStress=0;private impactEpisodes=new Map<number,number>();private lastBlast=-100;
+ private landingSolvers=new Map<number,{original:number;until:number}>();
  private effects:TimberEffect[]=[];private effectTick=0;private lastSlam=new Map<Part,number>();private lastRoll=new Map<Part,number>();
  drainEffects(){return this.effects.splice(0);}
- cratesBroken=0;barrelsBroken=0;logsReleased=false;blastTriggered=false;
- reset(){this.effects=[];this.effectTick=0;this.lastSlam.clear();this.lastRoll.clear();this.motion.clear();this.colliderPose.clear();this.stress.clear();this.logs=[];this.bindings=[];this.logStress=0;this.cratesBroken=0;this.barrelsBroken=0;this.logsReleased=false;this.blastTriggered=false;}
+ cratesBroken=0;barrelsBroken=0;logsReleased=false;blastTriggered=false;blastCount=0;
+ isImpactLog(part:Part){return this.logs.length===5&&this.logs[1]===part;}
+ reset(){this.effects=[];this.effectTick=0;this.lastSlam.clear();this.lastRoll.clear();this.motion.clear();this.colliderPose.clear();this.stress.clear();this.logs=[];this.bindings=[];this.logStress=0;this.cratesBroken=0;this.barrelsBroken=0;this.logsReleased=false;this.blastTriggered=false;this.blastCount=0;this.impactEpisodes.clear();this.lastBlast=-100;this.landingSolvers.clear();}
  releaseLogs(lab:RagdollLab){
   if(this.logsReleased||this.logs.length!==5)return false;
   for(const j of this.bindings)lab.world.removeImpulseJoint(j,true);
@@ -69,9 +68,25 @@ export class ArenaDestruction{
    });
   });return total;
  }
+ private boostLandingSolver(body:RAPIER.RigidBody){
+  // The actual armed landing trace separated a shin/foot joint by .483m
+  // after launch. Increase solver accuracy for that connected rig's
+  // landing window, not the impulse or global solver settings.
+  const key=body.handle,old=this.landingSolvers.get(key);
+  if(old){old.until=this.effectTick+BLAST_LANDING_SOLVER_TICKS;return;}
+  const original=body.additionalSolverIterations();
+  body.setAdditionalSolverIterations(Math.max(original,BLAST_LANDING_ITERATIONS));
+  this.landingSolvers.set(key,{original,until:this.effectTick+BLAST_LANDING_SOLVER_TICKS});
+ }
+ private restoreLandingSolvers(lab:RagdollLab){
+  for(const [handle,entry] of this.landingSolvers){
+   const body=lab.world.getRigidBody(handle);
+   if(!body){this.landingSolvers.delete(handle);continue;}
+   if(this.effectTick>=entry.until){body.setAdditionalSolverIterations(entry.original);this.landingSolvers.delete(handle);}
+  }
+ }
  private triggerBlast(lab:RagdollLab,point:V,velocity:V,held?:Part|null){
-  if(this.blastTriggered)return;
-  this.blastTriggered=true;
+  this.blastTriggered=true;this.blastCount++;this.lastBlast=this.effectTick;
   const delta=(p:V,horizontal:number,vertical:number):V|null=>{
    const dx=p.x-point.x,dy=p.y-point.y,dz=p.z-point.z,distance=Math.hypot(dx,dy,dz);
    if(!Number.isFinite(distance)||distance>=TRAP_BLAST_RADIUS)return null;
@@ -85,21 +100,66 @@ export class ArenaDestruction{
   // by a different per-limb radial force. No scripted HP or KO.
   for(let i=0;i<lab.units.length;i++){
    const rig=lab.units[i],pelvis=rig?.get('pelvis');if(!pelvis||lab.sinkingUnits.has(i)||held?.unit===i)continue;
-   const dv=delta(pelvis.body.translation(),5.8,3.2);if(!dv)continue;
+   const dv=delta(pelvis.body.translation(),12,6);if(!dv)continue;
+   if(Math.hypot(dv.x,dv.y,dv.z)>3)this.boostLandingSolver(pelvis.body);
    for(const p of rig.values())if(p.body.isDynamic())p.body.applyImpulse(mul(dv,p.body.mass()),true);
+   // Attached equipment shares the rig's velocity increment, avoiding a
+   // needless shock at the wrist or the fist's internal rail.
+   const bat=lab.weapons.get(i),fist=lab.fists.get(i);
+   if(bat?.joint&&bat.body!==held?.body)bat.body.applyImpulse(mul(dv,bat.body.mass()),true);
+   if(fist?.joint&&fist.body!==held?.body)for(const b of [fist.body,fist.glove])b.applyImpulse(mul(dv,b.mass()),true);
   }
   for(const p of lab.props){
-   if(p===held||this.logs.includes(p)||!p.body.isDynamic())continue;
-   const dv=delta(p.body.worldCom(),3.4,2.1);if(!dv)continue;
+   if(p.body===held?.body||this.logs.includes(p)||!p.body.isDynamic())continue;
+   const dv=delta(p.body.worldCom(),6,3);if(!dv)continue;
    // Small loose objects move readily; heavy stone retains its weight.
    // Cap total impulse as well as velocity change for props.
    p.body.applyImpulse(mul(dv,Math.min(p.body.mass(),45)),true);
   }
+  // Loose weapons respond like other movable objects, without creating
+  // a body or changing their charge/extension state.
+  for(const w of lab.weapons.values())if(!w.joint&&w.body!==held?.body){
+   const dv=delta(w.body.worldCom(),6,3);if(dv)w.body.applyImpulse(mul(dv,w.body.mass()),true);
+  }
+  for(const w of lab.fists.values())if(!w.joint&&w.body!==held?.body&&w.glove!==held?.body){
+   const dv=delta(w.body.worldCom(),6,3);if(dv)for(const b of [w.body,w.glove])b.applyImpulse(mul(dv,b.mass()),true);
+  }
   this.effects.push({kind:'blast',point,strength:1,velocity});
  }
+ private impactEffect(lab:RagdollLab,held?:Part|null){
+  // A qualifying contact episode is consumed even during recharge. There
+  // is never a deferred timer burst on an old contact.
+  for(const [key,t] of this.impactEpisodes)if(this.effectTick-t>IMPACT_LOG_QUIET)this.impactEpisodes.delete(key);
+  const p=this.logs[1];if(!this.logsReleased||!p||!lab.props.includes(p)||!p.body.isDynamic())return;
+  const motion=this.motion.get(p.body.handle),a=this.colliderPose.get(p.collider.handle);if(!motion||!a)return;
+  let best:{point:V;work:number}|null=null;
+  lab.world.contactPairsWith(p.collider,other=>{
+   const body=other.parent();if(body===p.body)return;
+   const b=this.colliderPose.get(other.handle),key=body?.handle??other.handle;
+   let strongest:{point:V;work:number}|null=null;
+   lab.world.contactPair(p.collider,other,(m,flip)=>{
+    const normal=flip?mul(m.normal(),-1):m.normal();
+    for(let i=0;i<m.numContacts();i++){
+     const impulse=Math.max(0,m.contactImpulse(i));if(impulse<20)continue;
+     const pa=flip?m.localContactPoint2(i):m.localContactPoint1(i),pb=flip?m.localContactPoint1(i):m.localContactPoint2(i);
+     if(!pa||!pb)continue;
+     const at=add(a.p,rotate(pa,a.q)),bt=b?add(b.p,rotate(pb,b.q)):add(other.translation(),rotate(pb,other.rotation()));
+     const closing=Math.max(0,dot(sub(this.velocity(p.body,at),this.velocity(body,bt)),normal));
+     if(!impactLogEligible(impulse,closing))continue;
+     const work=impactWork(impulse,closing),point=add(other.translation(),rotate(pb,other.rotation()));
+     if(!strongest||work>strongest.work)strongest={point,work};
+    }
+   });
+   const hit=strongest as {point:V;work:number}|null;if(!hit)return;
+   const fresh=!this.impactEpisodes.has(key);
+   this.impactEpisodes.set(key,this.effectTick);
+   if(fresh&&(!best||hit.work>best.work))best=hit;
+  });
+  const hit=best as {point:V;work:number}|null;
+  if(hit&&held?.body!==p.body&&this.effectTick-this.lastBlast>=IMPACT_LOG_RECHARGE)this.triggerBlast(lab,hit.point,motion.vel,held);
+ }
  private groundEffects(lab:RagdollLab,held?:Part|null){
-  this.effectTick++;if(!lab.ground)return;
-  let blast:{point:V;velocity:V;impulse:number}|null=null;
+  this.effectTick++;this.restoreLandingSolvers(lab);if(!lab.ground)return;
   const heavy=lab.props.filter(p=>p.def.name==='Heavy block'||this.logsReleased&&p.def.name==='Log');
   for(const p of heavy){
    const motion=this.motion.get(p.body.handle);if(!motion)continue;
@@ -109,10 +169,6 @@ export class ArenaDestruction{
      const j=Math.max(0,m.contactImpulse(i));if(j<=0)continue;contact=true;impulse+=j;
      const local=flip?m.localContactPoint1(i):m.localContactPoint2(i);
      const groundPoint=local?add(surface.translation(),rotate(local,surface.rotation())):v(motion.p.x,0,motion.p.z);
-     // Only the five actual released trap logs may activate the one-shot
-     // effect, and only on a real downstream terrain solver contact.
-     if(!this.blastTriggered&&this.logsReleased&&p!==held&&this.logs.includes(p)&&local&&trapBlastEligible(groundPoint,motion.vel,j)&&(!blast||j>blast.impulse))
-      blast={point:groundPoint,velocity:motion.vel,impulse:j};
      const speed=Math.max(0,-this.velocity(p.body,groundPoint).y);
      if(!point||speed>closing){closing=speed;point=groundPoint;}
     }
@@ -125,9 +181,7 @@ export class ArenaDestruction{
     this.lastRoll.set(p,this.effectTick);this.effects.push({kind:'roll',point,strength:Math.min(.5,speed*.08),velocity:motion.vel});
    }
   }
-  // TypeScript does not track assignments made inside contact callbacks.
-  const trigger=blast as {point:V;velocity:V;impulse:number}|null;
-  if(trigger)this.triggerBlast(lab,trigger.point,trigger.velocity,held);
+  this.impactEffect(lab,held);
   if(this.effects.length>20)this.effects.splice(0,this.effects.length-20);
  }
  private retireEscapedFragments(lab:RagdollLab,held?:Part|null){
