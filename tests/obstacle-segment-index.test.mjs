@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,v} from '../src/ragdoll.ts';
-import {arenaObstacles,corpseObstacles,clearSegment} from '../src/arena-navigation.ts';
+import {arenaObstacles,corpseObstacles,clearSegment,ArenaNavigation,setNavigationProfiling,readNavigationProfiling} from '../src/arena-navigation.ts';
 import {ObstacleSegmentIndex,clearSnapshotSegment} from '../src/obstacle-segment-index.ts';
 await RAPIER.init();
 
@@ -68,4 +68,31 @@ for(const arena of ['grid','timber'])test(arena+' real obstacle snapshots preser
   console.log('OBSTACLE_SEGMENT_INDEX',JSON.stringify({arena,queries,fullCandidates,indexedCandidates,clear,blocked,reports}));
   assert.ok(clear>0);if(arena==='timber'){assert.ok(blocked>0);assert.ok(indexedCandidates<fullCandidates*.25,'at least 75% fewer candidate checks in actual Timber fixture');}
  }finally{l.dispose();}
+});
+
+test('production navigation retains direct scan on sparse snapshots and uses index on dense Timber',()=>{
+ for(const arena of ['grid','timber']){
+  const l=new RagdollLab();try{
+   l.reset('standing',42,true,arena);
+   // Use actual static/prop obstacles plus a real settled corpse, to ensure
+   // the sparse Grid case is nonempty and the direct check is measurable.
+   const id=l.addDummyAt(v(-5,l.groundHeight(-5,-5),-5),0,42);assert.notEqual(id,null);l.makeLimp(id);
+   for(let i=0;i<240;i++)l.step();
+   const obstacles=[...arenaObstacles(l),...corpseObstacles(l,-1,true)];
+   assert.ok(obstacles.length>0);
+   let pair=null;
+   for(let x=-8;x<=8&&!pair;x+=.5)for(let z=-8;z<=8&&!pair;z+=.5){
+    const a=v(x,l.groundHeight(x,z)+1.2,z),b=v(x,l.groundHeight(x,z+.25),z+.25);
+    if(clearSegment(a,b,obstacles))pair=[a,b];
+   }
+   assert.ok(pair,'actual unobstructed direct segment');
+   const [a,b]=pair,nav=new ArenaNavigation();
+   setNavigationProfiling(true);const result=nav.steer(l,a,b,1/60);
+   const p=readNavigationProfiling();setNavigationProfiling(false);
+   assert.deepEqual(result,b);assert.equal(p.pathSearches,0);
+   if(arena==='grid'){assert.ok(obstacles.length<96);assert.equal(p.obstacleTests,obstacles.length,'sparse direct scan remains original');}
+   else{assert.ok(obstacles.length>=96);assert.ok(p.obstacleTests<obstacles.length*.25,'dense direct check uses index');}
+   console.log('NAVIGATION_ADAPTIVE_SEGMENT',JSON.stringify({arena,obstacles:obstacles.length,tests:p.obstacleTests}));
+  }finally{setNavigationProfiling(false);l.dispose();}
+ }
 });
