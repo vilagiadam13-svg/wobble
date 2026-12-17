@@ -26,6 +26,15 @@ import {SandboxPreview} from './sandbox-preview.ts';
 import {cursorSurface,evaluatePlacement,type CatalogKind} from './sandbox-catalog.ts';
 import {renderPixelRatio,type RenderQuality} from './sandbox-config.ts';
 import {MAX_DUMMIES,MAX_PROPS,MAX_WEAPON_SLOTS,TEAM_COLORS,v,snapshot,type RagdollLab,type Part,type Form,type V} from './ragdoll.ts';
+// Display only: health is authoritative in BoxingMatch, and bars use each
+// fighter's actual capacity rather than assuming a universal 100 HP.
+export function updateHealthBar(bar:{group:THREE.Group;fill:THREE.Mesh},hp:number|undefined,maxHp:number|undefined){
+ const valid=typeof hp==='number'&&Number.isFinite(hp)&&hp>0;
+ bar.group.visible=valid;
+ const capacity=typeof maxHp==='number'&&Number.isFinite(maxHp)&&maxHp>0?maxHp:100;
+ const fraction=valid?Math.min(1,hp!/capacity):0;
+ bar.fill.scale.x=fraction;bar.fill.position.x=-.36*(1-fraction);
+}
 type Pick={part:Part;point:THREE.Vector3;label:string};
 type Events={begin:(h:Pick)=>boolean;move:(p:V,n:V|null)=>void;end:()=>void;goal:(p:V)=>void;rotate:(axis:V,angle:number)=>void;activate:()=>void;detach:()=>void;releaseTrap:()=>boolean;place:(point:V,yaw:number)=>void;cancelPlacement:()=>void;placementHint:(reason:string|null)=>void};
 export class RagdollView{
@@ -49,7 +58,7 @@ export class RagdollView{
  private activeFists=new ActiveVisualSlots();private activeBats=new ActiveVisualSlots();
  private fists=Array.from({length:MAX_WEAPON_SLOTS},()=>makeSpringFist());
  private bats=Array.from({length:MAX_WEAPON_SLOTS},()=>makeThunderBat());
- private health:number[]|null=null;private bars:{group:THREE.Group;fill:THREE.Mesh}[]=[];
+ private bars:{group:THREE.Group;fill:THREE.Mesh}[]=[];
  private propMeshes=new Map<Part,THREE.Mesh>();private footmen=new FootmanVisuals();
  private lastParts:Part[]|null=null;private lastCount=-1;private lastSelected:Part|null=null;
  private tether=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3)),new THREE.LineBasicMaterial({color:0xffe6a3,depthTest:false,transparent:true,opacity:.9}));
@@ -134,7 +143,7 @@ export class RagdollView{
  spawnEffect(point:V,radius:number,color:number){this.spawnFX.emit(point,radius,color);}
  clearImpacts(){this.spawnFX.clear();this.timberFX.clear();for(const b of this.bursts){b.age=1;b.mesh.visible=false;}for(const c of this.comics){c.age=1;c.sprite.visible=false;}}
  impact(p:V,d:V,power:number,electric=false,comic=false,parry=false){if(comic||parry){const c=this.comics.find(c=>!c.sprite.visible)??this.comics.reduce((a,b)=>a.age>b.age?a:b);c.age=0;c.sprite.visible=true;c.sprite.position.set(p.x,p.y+.32,p.z);c.sprite.scale.set(.5,.25,1);c.sprite.material.map=parry?this.clangTexture:this.bangTexture;c.sprite.material.opacity=1;}const b=this.bursts.find(b=>!b.mesh.visible)??this.bursts.reduce((a,b)=>a.age>b.age?a:b);b.age=0;b.power=electric?Math.max(power,35):power;b.mesh.visible=true;b.mesh.position.set(p.x+d.x*.08,p.y+d.y*.08,p.z+d.z*.08);b.mesh.scale.setScalar(.3);b.mesh.material.color.setHex(parry?0xb8eaff:electric?0x45dcff:power>=18?0xffad43:0xffebbd);b.mesh.material.opacity=.95;}
- setHealth(h:number[]|null){this.health=h;for(let i=0;i<this.bars.length;i++){const b=this.bars[i];b.group.visible=!!h&&i<h.length&&h[i]>0;if(h&&i<h.length){const n=Math.max(0,Math.min(1,h[i]/100));b.fill.scale.x=n;b.fill.position.x=-.36*(1-n);}}}
+ setHealth(h:readonly number[]|null,maxHealth:readonly number[]|null=null){for(let i=0;i<this.bars.length;i++)updateHealthBar(this.bars[i],h?.[i],maxHealth?.[i]);}
  setGoal(p:V|null){this.goalMarker.visible=!!p;if(p)this.goalMarker.position.set(p.x,p.y+.025,p.z);}
  resetCamera(){this.endLook();this.release();this.keys.clear();if(this.arena==='timber'){this.camera.position.set(-1.05,28.33,57.96);this.controls.target.set(.02,-.40,3.72);}else{this.camera.position.set(4.5,3.3,5.7);this.controls.target.set(0,1.2,0);}this.updateReferenceFov();this.controls.update();}
  private updateReferenceFov(){this.camera.fov=this.arena==='timber'?2*Math.atan(Math.tan(24*Math.PI/360)*Math.max(1,(16/9)/this.camera.aspect))*180/Math.PI:42;this.camera.updateProjectionMatrix();}
