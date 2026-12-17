@@ -182,9 +182,9 @@ export class RagdollView{
   }
   const radius=shoulder?Math.max(.102,j.b.def.size.x*.55):elbow?Math.min(j.a.def.size.x,j.b.def.size.x)*.50:Math.min(j.a.def.size.x,j.b.def.size.x)*.43;
   this.tmp.scale.setScalar(radius);this.tmp.quaternion.identity();this.tmp.updateMatrix();writeChangedMatrix(this.armJoints.instanceMatrix,jointCount,this.tmp.matrix.elements);
-  if(colorDirty)this.armJoints.setColorAt(jointCount,this.partColor(lab,j.b,j.b===this.selected||j.a===this.selected));jointCount++;
+  this.armJoints.setColorAt(jointCount++,this.partColor(lab,j.b,j.b===this.selected||j.a===this.selected));
  }
- this.armJoints.count=jointCount;flushChangedMatrices(this.armJoints.instanceMatrix);if(colorDirty&&this.armJoints.instanceColor)markActiveInstances(this.armJoints.instanceColor,jointCount);
+ this.armJoints.count=jointCount;flushChangedMatrices(this.armJoints.instanceMatrix);if(this.armJoints.instanceColor)markActiveInstances(this.armJoints.instanceColor,jointCount);
  this.lastParts=lab.parts[0]??null;this.lastCount=lab.parts.length+lab.props.length;this.lastSelected=this.selected;
  if(this.dots.visible){let i=0;this.tmp.scale.setScalar(1);this.tmp.quaternion.identity();for(const j of lab.joints)if(!lab.sinkingUnits.has(j.a.unit))for(const p of lab.endpoints(j)){this.tmp.position.copy(p);this.tmp.updateMatrix();writeChangedMatrix(this.dots.instanceMatrix,i,this.tmp.matrix.elements);const old=this.jointPicks[i]??{part:j.b,point:new THREE.Vector3(),label:''};old.part=j.b;old.point.set(p.x,p.y,p.z);old.label='Dummy '+(j.b.unit+1)+' '+j.def.name+' joint';this.jointPicks[i++]=old;}this.jointPicks.length=i;this.dots.count=i;flushChangedMatrices(this.dots.instanceMatrix);this.dots.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,3,0),100);}
  this.tether.visible=points!==null;if(points){const a=this.tether.geometry.getAttribute('position');a.setXYZ(0,points[0].x,points[0].y,points[0].z);a.setXYZ(1,points[1].x,points[1].y,points[1].z);a.needsUpdate=true;}
