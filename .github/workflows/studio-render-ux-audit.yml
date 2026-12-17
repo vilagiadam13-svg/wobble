@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 2eccae6b0606929a8ac8856d1012ac1caf3c6a78
+          - 81895c06129d8d0899a29451770ebcbe16449614
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -78,13 +78,16 @@ jobs:
           barrel_status=${PIPESTATUS[0]}
           timeout 8m node scripts/browser-render-quality-audit.mjs 2>&1 | tee audit-results/render-quality.log
           quality_status=${PIPESTATUS[0]}
+          AUDIT_SOFTWARE=1 timeout 9m node scripts/browser-quality-performance.mjs 2>&1 | tee audit-results/quality-performance.log
+          perf_status=${PIPESTATUS[0]}
           set -e
+          printf 'Quality benchmark exit: %s\n' "$perf_status" | tee audit-results/quality-performance-status.txt
           printf 'Render quality exit: %s\n' "$quality_status" | tee audit-results/render-quality-status.txt
           for image in /tmp/barrel-intact.png /tmp/barrel-broken.png; do
             if test -f "$image"; then cp "$image" audit-results/; fi
           done
           printf 'Candidate: %s\nGameplay exit: %s\nBarrel exit: %s\n' "$AUDIT_SHA" "$gameplay_status" "$barrel_status" | tee audit-results/status.txt
-          test "$gameplay_status" = 0 && test "$barrel_status" = 0 && test "$quality_status" = 0
+          test "$gameplay_status" = 0 && test "$barrel_status" = 0 && test "$quality_status" = 0 && test "$perf_status" = 0
       # For a task with its own browser script, add a separate bounded step here.
       # Start a local Vite server, await readiness, run the exact script with timeout,
       # save logs/screenshots in audit-results, and propagate the real exit status.
