@@ -3,7 +3,7 @@ import {add,sub,mul,rotate,v,type Part,type RagdollLab,type V,type Q} from './ra
 import {LOG_TRAP,logCentres,logTrapRotation} from './arena-layout.ts';
 import {barrelPanels,barrelFractureGroups} from './barrel-shell.ts';
 import {fractureGroups,panelVolume} from './crate-shell.ts';
-type Motion={p:V;q:Q;com:V;vel:V;omega:V};
+type Motion={p?:V;com:V;vel:V;omega:V};
 const dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z;
 const cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
 const identity={x:0,y:0,z:0,w:1};
@@ -44,7 +44,11 @@ export class ArenaDestruction{
  capture(lab:RagdollLab){
   this.motion.clear();this.colliderPose.clear();
   if(!lab.props.some(p=>p.def.name==='Crate'||p.def.name==='Barrel'||p.def.name==='Heavy block')&&!this.logs.length)return;
-  lab.world.forEachRigidBody(b=>{if(!b.isDynamic())return;this.motion.set(b.handle,{p:b.translation(),q:b.rotation(),com:b.worldCom(),vel:b.linvel(),omega:b.angvel()});
+  // Body orientation is never consumed; body position is used only by the
+  // ground-effect fallback when a manifold lacks its local contact point.
+  // Keep the original iteration and every dynamic collider pose/velocity.
+  const groundSources=new Set(lab.props.filter(p=>p.def.name==='Heavy block'||p.def.name==='Log').map(p=>p.body.handle));
+  lab.world.forEachRigidBody(b=>{if(!b.isDynamic())return;this.motion.set(b.handle,{p:groundSources.has(b.handle)?b.translation():undefined,com:b.worldCom(),vel:b.linvel(),omega:b.angvel()});
    for(let i=0;i<b.numColliders();i++){const c=b.collider(i);this.colliderPose.set(c.handle,{p:c.translation(),q:c.rotation()});}
   });
  }
@@ -207,7 +211,7 @@ export class ArenaDestruction{
     for(let i=0;i<m.numContacts();i++){
      const j=Math.max(0,m.contactImpulse(i));if(j<=0)continue;contact=true;impulse+=j;
      const local=flip?m.localContactPoint1(i):m.localContactPoint2(i);
-     const groundPoint=local?add(surface.translation(),rotate(local,surface.rotation())):v(motion.p.x,0,motion.p.z);
+     const groundPoint=local?add(surface.translation(),rotate(local,surface.rotation())):v(motion.p!.x,0,motion.p!.z);
      const speed=Math.max(0,-this.velocity(p.body,groundPoint).y);
      if(!point||speed>closing){closing=speed;point=groundPoint;}
     }
