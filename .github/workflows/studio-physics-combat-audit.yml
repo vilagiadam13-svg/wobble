@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 92b9f020bfe0ef1e74a400c29fce80effe34e80a
+          - 9c676dcaca1d8319017e63b81c9f4c9ac21f6678
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -43,24 +43,18 @@ jobs:
       - name: Install project
         id: install
         run: npm install --no-package-lock --no-audit --no-fund
-      - name: Actual rigid-body punch reaction checks
-        if: matrix.candidate == '92b9f020bfe0ef1e74a400c29fce80effe34e80a'
+      - name: Actual Footman guarded duel and physical equipment checks
+        if: matrix.candidate == '9c676dcaca1d8319017e63b81c9f4c9ac21f6678'
         shell: bash
         run: |
           set -o pipefail
-          npm run build 2>&1 | tee audit-results/build.log
-      - name: Type check punch reaction
+          node --experimental-strip-types --test tests/footman-armor.test.mjs tests/footman-armor-high-slots.test.mjs tests/footman-weapons.test.mjs tests/footman-combat-integration.test.mjs 2>&1 | tee audit-results/footman.log
+      - name: Type check Footman
         if: always() && steps.install.conclusion == 'success'
         shell: bash
         run: |
           set -o pipefail
-          npx tsc --noEmit 2>&1 | tee audit-results/punch-reaction-types.log
-      - name: Actual autonomous punch reaction profile
-        if: always() && steps.install.conclusion == 'success'
-        shell: bash
-        run: |
-          set -o pipefail
-          node --experimental-strip-types scripts/punch-reaction-profile.mjs 2>&1 | tee audit-results/punch-reaction-profile.log
+          npx tsc --noEmit 2>&1 | tee audit-results/footman-types.log
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
