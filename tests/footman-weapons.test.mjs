@@ -82,3 +82,32 @@ test('actual Footman AI approaches and physically sweeps sword against another r
   console.log('FOOTMAN_AI',JSON.stringify({strikes,contact,peak,closest,repairs,health:m.health,hits:m.hits}));assert.ok(strikes>0&&contact>0&&peak>0);assert.equal(repairs,0);
  }finally{l.dispose();}
 });
+
+test('high-slot held equipment uses speculative CCD and restores hard CCD on physical drop',()=>{
+ const l=new RagdollLab();try{
+  l.reset('standing',42,true,'grid');
+  for(let k=0;k<12;k++)assert.equal(l.addDummyAt(v(-9+3*(k%6),0,-9+3*Math.floor(k/6))),k);
+  const a=l.addDummyAt(v(0,0,0),0,42,'red'),b=l.addDummyAt(v(0,0,3),Math.PI,167,'blue');
+  for(let k=0;k<12;k++)l.removeDummy(k);
+  assert.equal(a,12);assert.equal(b,13);
+  const m=new BoxingMatch(l,true),w=m.equipFootmanWeapons(a);assert.ok(w);
+  for(const item of [w.sword,w.shield]){
+   assert.equal(item.body.isCcdEnabled(),false);assert.ok(Math.abs(item.body.softCcdPrediction()-.18)<1e-6);
+  }
+  const velocities=[w.sword.body.linvel(),w.shield.body.linvel()];w.drop();
+  for(const item of [w.sword,w.shield]){
+   assert.equal(item.joint,null);assert.equal(item.body.isCcdEnabled(),true);assert.equal(item.body.softCcdPrediction(),0);
+  }
+  assert.deepEqual([w.sword.body.linvel(),w.shield.body.linvel()],velocities);
+  // A dropped blade from high slot must still strike a different high-slot rig.
+  const body=w.sword.body,p=l.get('torso',b).body.translation();
+  body.setTranslation(v(p.x-2,p.y,p.z),true);body.setRotation({x:0,y:0,z:-Math.SQRT1_2,w:Math.SQRT1_2},true);
+  body.setLinvel(v(12,0,0),true);body.setAngvel(v(0,0,0),true);l.world.propagateModifiedBodyPositionsToColliders();
+  let hit=0;for(let i=0;i<35;i++){
+   m.manualStep();m.capturePhysics();l.step();
+   for(const part of l.units[b].values())l.world.contactPair(w.sword.collider,part.collider,man=>{for(let k=0;k<man.numContacts();k++)hit+=Math.max(0,man.contactImpulse(k));});
+   m.afterStep();if(hit>0)break;
+  }
+  assert.ok(hit>0,'dropped high-slot blade retains actual enemy collision');
+ }finally{l.dispose();}
+});
