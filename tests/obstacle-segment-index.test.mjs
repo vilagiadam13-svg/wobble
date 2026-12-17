@@ -77,12 +77,15 @@ test('production navigation retains direct scan on sparse snapshots and uses ind
    // Use actual static/prop obstacles plus a real settled corpse, to ensure
    // the sparse Grid case is nonempty and the direct check is measurable.
    const id=l.addDummyAt(v(-5,l.groundHeight(-5,-5),-5),0,42);assert.notEqual(id,null);l.makeLimp(id);
+   // A settled prone corpse may correctly produce zero blocking circles;
+   // add a real heavy block to guarantee a nonempty sparse Grid fixture.
+   if(arena==='grid')assert.ok(l.spawnProp('block',v(2,.39,2)));
    for(let i=0;i<240;i++)l.step();
    const obstacles=[...arenaObstacles(l),...corpseObstacles(l,-1,true)];
    assert.ok(obstacles.length>0);
    let pair=null;
    for(let x=-8;x<=8&&!pair;x+=.5)for(let z=-8;z<=8&&!pair;z+=.5){
-    const a=v(x,l.groundHeight(x,z)+1.2,z),b=v(x,l.groundHeight(x,z+.25),z+.25);
+    const a=v(x,l.groundHeight(x,z)+1.2,z),b=v(x,0,z+.25);
     if(clearSegment(a,b,obstacles))pair=[a,b];
    }
    assert.ok(pair,'actual unobstructed direct segment');
