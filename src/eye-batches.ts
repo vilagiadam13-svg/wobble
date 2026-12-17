@@ -11,7 +11,8 @@ export class EyeBatches{
  private batches=new Map<THREE.BufferGeometry,Map<string,Batch>>();
  private hidden=new Map<THREE.Mesh,number>();
  enabled=true;
- constructor(private capacity:number){this.root.name='eye-batches';}
+ private capacity:number;
+ constructor(capacity:number){this.capacity=capacity;this.root.name='eye-batches';}
  private restore(){
   for(const [mesh,mask] of this.hidden)mesh.layers.mask=mask;
   this.hidden.clear();
