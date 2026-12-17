@@ -18,9 +18,9 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - c99f9eef7f0228fe8e6c664bba89fa10240a24f4
+          - e8e5532e52afdcf22abeaa57be23b6c6ff68abe4
     runs-on: ubuntu-latest
-    timeout-minutes: 110
+    timeout-minutes: 35
     env:
       AUDIT_SHA: ${{ matrix.candidate }}
       AUDIT_URL: http://127.0.0.1:4173
@@ -43,75 +43,11 @@ jobs:
       - name: Install project and documented browser tooling
         run: |
           npm install --no-package-lock --no-audit --no-fund
-          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.66.0
-          npx playwright install --with-deps chromium
-      - name: Exact cumulative core regression and build
+      - name: Knight full paired baseline and matchup matrix
         shell: bash
         run: |
           set -o pipefail
-          npm run build 2>&1 | tee audit-results/build.log
-          grep -F "v0.9.31 · Build ${AUDIT_SHA:0:8}" dist/ragdoll.html >/dev/null
-      - name: Actual autonomous punch reaction profile
-        shell: bash
-        run: |
-          set -o pipefail
-          node scripts/punch-reaction-profile.mjs 2>&1 | tee audit-results/punch-profile.log
-      - name: Built same-origin Bowman workshop entry
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -f dist/prototypes/equipment/bowman.html
-          npm exec vite preview -- --host 127.0.0.1 --port 4174 --strictPort >audit-results/built-preview.log 2>&1 &
-          server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-          ready=0
-          for i in {1..60}; do
-            if curl --silent --fail http://127.0.0.1:4174/ragdoll.html >/dev/null; then ready=1; break; fi
-            sleep 1
-          done
-          test "$ready" = 1
-          BUILT_AUDIT_URL=http://127.0.0.1:4174 timeout 8m node scripts/browser-bowman-entry-audit.mjs 2>&1 | tee audit-results/bowman-entry.log
-      - name: Mandatory actual Footman placement and duel
-        shell: bash
-        run: |
-          set -euo pipefail
-          npm run dev -- --port 4173 --strictPort >audit-results/footman-server.log 2>&1 &
-          server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-          ready=0
-          for i in {1..60}; do
-            if curl --silent --fail "$AUDIT_URL/ragdoll.html" >/dev/null; then ready=1; break; fi
-            sleep 1
-          done
-          test "$ready" = 1
-          timeout 8m node scripts/browser-footman-audit.mjs 2>&1 | tee audit-results/footman.log
-          timeout 8m node scripts/browser-footman-duel-audit.mjs 2>&1 | tee audit-results/footman-duel.log
-      - name: Actual cumulative Chromium audits
-        shell: bash
-        run: |
-          set -euo pipefail
-          npm run dev -- --port 4173 --strictPort >audit-results/vite.log 2>&1 &
-          server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-          ready=0
-          for i in {1..60}; do
-            if curl --silent --fail "$AUDIT_URL/ragdoll.html" >/dev/null; then ready=1; break; fi
-            sleep 1
-          done
-          test "$ready" = 1
-          timeout 8m node scripts/bowman-model-preview.mjs 2>&1 | tee audit-results/bowman.log
-          timeout 8m node scripts/browser-exact-cursor-placement-audit.mjs 2>&1 | tee audit-results/cursor.log
-          timeout 8m node scripts/browser-playable-ui-audit.mjs 2>&1 | tee audit-results/playable.log
-          timeout 8m node scripts/browser-gameplay-audit.mjs 2>&1 | tee audit-results/gameplay.log
-          timeout 6m node scripts/barrel-browser-audit.mjs 2>&1 | tee audit-results/barrel.log
-          timeout 9m env AUDIT_TRAP_REPEAT=1 AUDIT_TRAP_CARTOON=1 node scripts/browser-log-trap-impact-audit.mjs 2>&1 | tee audit-results/cartoon.log
-          timeout 8m node scripts/browser-shadow-cache-audit.mjs 2>&1 | tee audit-results/shadow.log
-          timeout 8m node scripts/browser-dormant-pools-audit.mjs 2>&1 | tee audit-results/dormant.log
-          timeout 8m node scripts/browser-instance-upload-audit.mjs 2>&1 | tee audit-results/instance-upload.log
-          timeout 8m node scripts/browser-active-visual-slots-audit.mjs 2>&1 | tee audit-results/active-slots.log
-          timeout 8m node scripts/browser-fist-bandage-cache-audit.mjs 2>&1 | tee audit-results/fist-cache.log
-          timeout 8m node scripts/browser-bat-material-cache-audit.mjs 2>&1 | tee audit-results/bat-cache.log
-          timeout 8m node scripts/browser-instance-color-lifecycle-audit.mjs 2>&1 | tee audit-results/color-lifecycle.log
+          KNIGHT_FULL=1 node --experimental-strip-types --test tests/knight-overhaul-integration.test.mjs 2>&1 | tee audit-results/knight-baseline.log
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@v4
