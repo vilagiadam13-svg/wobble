@@ -29,19 +29,34 @@ try{
    if(kind==='bat'||kind==='fist'){
     const w=match().spawnLoose(kind==='bat'?'thunder':'fist',{x:0,y:3,z:0});
     if(!w)throw Error('weapon fixture spawn failed');
-    window.__object=w.body;w.body.setTranslation({x:0,y:3,z:0},true);w.body.setRotation({x:0,y:0,z:0,w:1},true);
+    window.__object=w.body;window.__objectModel=kind==='bat'?view.bats[w.owner].group:view.fists[w.owner].housing;
    }else{
-    const p=lab.spawnProp(kind,{x:0,y:3,z:0});if(!p)throw Error('prop fixture spawn failed');window.__object=p.body;
+    const p=lab.spawnProp(kind,{x:0,y:3,z:0});if(!p)throw Error('prop fixture spawn failed');window.__object=p.body;window.__objectModel=null;
    }
-   view.camera.position.set(2,3.8,5.7);view.controls.target.set(0,3,0);view.controls.update();view.camera.updateMatrixWorld(true);
    lab.collapse();view.sync(lab,1,null);
+   view.camera.position.set(2,3.8,5.7);view.controls.target.set(0,3,0);view.controls.update();view.camera.updateMatrixWorld(true);view.scene.updateMatrixWorld(true);
   },kind);
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
   const hit=await page.evaluate(()=>{
    const {view}=window.__audit,body=window.__object,r=view.renderer.domElement.getBoundingClientRect(),p=body.translation(),com=body.worldCom();
-   const center=view.camera.position.clone().set(p.x,p.y,p.z).project(view.camera),cx=Math.round(r.left+(center.x+1)*r.width/2),cy=Math.round(r.top+(1-center.y)*r.height/2);
-   let best=null;
-   for(let dy=-100;dy<=100;dy+=8)for(let dx=-100;dx<=100;dx+=8){
-    const x=cx+dx,y=cy+dy;if(x<r.left+12||x>r.right-12||y<r.top+12||y>r.bottom-12)continue;
+   const model=window.__objectModel??[...view.propMeshes].find(([part])=>part.body.handle===body.handle)?.[1];
+   if(!model||!model.visible)throw Error('fixture mesh not visible');
+   model.updateMatrixWorld(true);view.camera.updateMatrixWorld(true);
+   const candidates=[],point=view.camera.position.clone();
+   // Sample actual mesh vertices, not only the body origin: a loose bat is
+   // initially horizontal and its thin handle may be <8 screen pixels.
+   model.traverse(o=>{
+    if(!o.isMesh||!o.visible)return;const attr=o.geometry?.getAttribute('position');if(!attr)return;
+    const stride=Math.max(1,Math.floor(attr.count/150));
+    for(let i=0;i<attr.count;i+=stride){
+     point.set(attr.getX(i),attr.getY(i),attr.getZ(i));o.localToWorld(point);point.project(view.camera);
+     candidates.push([Math.round(r.left+(point.x+1)*r.width/2),Math.round(r.top+(1-point.y)*r.height/2)]);
+    }
+   });
+   let best=null;const seen=new Set();
+   for(const [cx,cy] of candidates)for(const dy of [0,-2,2])for(const dx of [0,-2,2]){
+    const x=cx+dx,y=cy+dy,key=x+':'+y;if(seen.has(key))continue;seen.add(key);
+    if(x<r.left+12||x>r.right-12||y<r.top+12||y>r.bottom-12)continue;
     const h=view.pick(x,y);if(h?.part.body.handle!==body.handle)continue;
     const lever=Math.hypot(h.point.x-com.x,h.point.y-com.y,h.point.z-com.z);
     if(!best||lever>best.lever)best={x,y,lever};
