@@ -14,11 +14,11 @@ const cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
 // Exact approved knight-motion viewer binds; body origin is palm/grip.
 // Bind constants must be independent of ragdoll.ts initialization.
 const bindMul=(a:Q,b:Q):Q=>({x:a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y,y:a.w*b.y-a.x*b.z+a.y*b.w+a.z*b.x,z:a.w*b.z+a.x*b.y-a.y*b.x+a.z*b.w,w:a.w*b.w-a.x*b.x-a.y*b.y-a.z*b.z});
-const bindUnit=(x:number,y:number,z:number):V=>{const n=Math.hypot(x,y,z);return {x:x/n,y:y/n,z:z/n};};
-const shieldNormal=bindUnit(.84,-.15,.52),shieldFrom={x:-shieldNormal.z,y:0,z:shieldNormal.x,w:1-shieldNormal.y};
-const shieldN=Math.hypot(shieldFrom.x,shieldFrom.z,shieldFrom.w);
 export const FOOTMAN_SWORD_BIND=bindMul(bindMul(axisQ({x:0,y:0,z:1},-1.35),axisQ({x:1,y:0,z:0},.62)),axisQ({x:0,y:1,z:0},1));
-export const FOOTMAN_SHIELD_BIND=bindMul({x:-shieldFrom.x/shieldN,y:0,z:-shieldFrom.z/shieldN,w:shieldFrom.w/shieldN},axisQ({x:0,y:1,z:0},-.08));
+// The previous diagonal bind required the limited left wrist to twist
+// against the guard. Fit the plate to the actual neutral bent-arm pose
+// measured on the live-sized rig (palm origin unchanged).
+export const FOOTMAN_SHIELD_BIND:Q={x:.6021342815,y:-.2109343384,z:-.1254645944,w:.7597366075};
 export type FootmanItemKind='sword'|'shield';
 export class FootmanItem{
  readonly body:RAPIER.RigidBody;readonly collider:RAPIER.Collider;readonly colliders:RAPIER.Collider[];
