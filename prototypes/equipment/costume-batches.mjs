@@ -22,7 +22,7 @@ export function batchCostume(model){
  for(const [name,mount] of model.mounts){
   const groups=new Map();
   for(const mesh of mount.children){
-   if(!mesh.isMesh||Array.isArray(mesh.material)||!mesh.visible||mesh.children.length||mesh.geometry.groups.length>1&&Array.isArray(mesh.material))continue;
+   if(!mesh.isMesh||Array.isArray(mesh.material)||!mesh.visible||mesh.children.length||mesh.name==='wobbler-eyes')continue;
    const key=signature(mesh.material);if(key===null)continue;const sig=key+'|'+mesh.castShadow+'|'+mesh.receiveShadow+'|'+mesh.renderOrder;
    const list=groups.get(sig)??[];list.push(mesh);groups.set(sig,list);
   }
@@ -35,7 +35,7 @@ export function batchCostume(model){
    // Reinsert in the original order at the first group's position.
    const index=mount.children.indexOf(first);for(const m of list){source.push({mount,mesh:m,index:mount.children.indexOf(m)});mount.remove(m);}
    mount.add(merged);mount.children.splice(mount.children.indexOf(merged),1);mount.children.splice(index,0,merged);
-   created.push({mount,mesh:merged});original+=list.length;batches++;removed+=list.length-1;
+   created.push({mount,mesh:merged,sources:list});original+=list.length;batches++;removed+=list.length-1;
   }
  }
  model.root.updateMatrixWorld(true);
