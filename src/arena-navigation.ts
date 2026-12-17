@@ -1,4 +1,4 @@
-import {v,rotate,type V,type RagdollLab} from './ragdoll.ts';
+import {v,rotate,type V,type Q,type RagdollLab} from './ragdoll.ts';
 import {galleryRoute} from './gallery-navigation.ts';
 import {TIMBER,arenaHalf} from './arena-layout.ts';
 import {CROSSINGS,BRIDGE_WIDTH,creekCenter,creekWidthScale} from './timber-terrain.ts';
@@ -12,12 +12,16 @@ const distance=(a:V,b:V)=>Math.hypot(a.x-b.x,a.z-b.z);
 const clamp=(a:number,l:number,h:number)=>Math.max(l,Math.min(h,a));
 // A prone body is a local stepping obstacle, not a wall in the route
 // planner. Tall portions/piles still block routes. Use real local ground.
-function corpseTop(p:RagdollLab['parts'][number]){
- const q=p.body.rotation(),s=p.def.size,axis=rotate(v(0,1,0),q);
- if(p.def.form==='ball')return p.body.translation().y+s.x/2;
- if(p.def.form==='capsule')return p.body.translation().y+s.x/2+Math.abs(axis.y)*(s.y-s.x)/2;
+function corpseTop(p:RagdollLab['parts'][number],y:number,rotation?:Q,verticalAxis?:V){
+ const s=p.def.size;
+ if(p.def.form==='ball')return y+s.x/2;
+ const q=rotation??p.body.rotation();
+ if(p.def.form==='capsule'){
+  const axis=verticalAxis??rotate(v(0,1,0),q);
+  return y+s.x/2+Math.abs(axis.y)*(s.y-s.x)/2;
+ }
  const a=rotate(v(s.x/2,0,0),q),b=rotate(v(0,s.y/2,0),q),c=rotate(v(0,0,s.z/2),q);
- return p.body.translation().y+Math.abs(a.y)+Math.abs(b.y)+Math.abs(c.y);
+ return y+Math.abs(a.y)+Math.abs(b.y)+Math.abs(c.y);
 }
 export function corpseObstacles(lab:RagdollLab,unit=-1,blockingOnly=false):Obstacle[]{
  if(profileNavigation)navigationCounters.corpseBuilds++;
@@ -25,11 +29,15 @@ export function corpseObstacles(lab:RagdollLab,unit=-1,blockingOnly=false):Obsta
  for(const i of lab.limpUnits){if(i===unit||lab.sinkingUnits.has(i))continue;const rig=lab.units[i];if(!rig)continue;
   for(const p of rig.values()){
    if(!/head|torso|pelvis|thigh|shin/.test(p.def.name))continue;
-   const q=p.body.translation(),s=p.def.size,axis=rotate(v(0,1,0),p.body.rotation());
+   const q=p.body.translation(),s=p.def.size;
    const floor=lab.supportHeight(q.x,q.z,q.y+.12);
    if(q.y-floor>1.3||q.y-floor<-.3)continue;
-   if(blockingOnly&&corpseTop(p)-floor<=.58)continue;
-   const r=p.def.form==='ball'?s.x/2:p.def.form==='capsule'?s.x/2+Math.hypot(axis.x,axis.z)*(s.y-s.x)/2:Math.hypot(s.x,s.z)/2+s.y/2*Math.hypot(axis.x,axis.z);
+   // Read a non-spherical pose once; reuse it for height and radius in
+   // this synchronous query only. Nothing is cached across solver steps.
+   const rotation=p.def.form==='ball'?undefined:p.body.rotation();
+   const axis=rotation?rotate(v(0,1,0),rotation):undefined;
+   if(blockingOnly&&corpseTop(p,q.y,rotation,axis)-floor<=.58)continue;
+   const r=p.def.form==='ball'?s.x/2:p.def.form==='capsule'?s.x/2+Math.hypot(axis!.x,axis!.z)*(s.y-s.x)/2:Math.hypot(s.x,s.z)/2+s.y/2*Math.hypot(axis!.x,axis!.z);
    result.push({x:q.x,z:q.z,r:r+.28,unit:i});
   }
  }return result;
@@ -42,7 +50,7 @@ export function lowObstacleHeightAhead(lab:RagdollLab,unit:number,start:V,dir:V)
   // Only locally reachable parts can affect this step. Test the original
   // strict corridor first; do not query distant terrain/shape geometry.
   if(!(along>-.12&&along<.95&&side<.46))continue;
-  const floor=lab.supportHeight(q.x,q.z,q.y+.12),top=corpseTop(p)-floor;
+  const floor=lab.supportHeight(q.x,q.z,q.y+.12),top=corpseTop(p,q.y)-floor;
   if(top<.10||top>.58)continue;
   height=Math.max(height,top);
  }}return height;
@@ -69,9 +77,9 @@ function buildStaticArenaObstacles(lab:RagdollLab):Obstacle[]{
 function buildPropObstacles(lab:RagdollLab):Obstacle[]{
  const result:Obstacle[]=[];
  for(const p of lab.props){
-  const pos=p.body.translation(),size=p.def.size,axis=rotate(v(0,1,0),p.body.rotation());
+  const pos=p.body.translation(),size=p.def.size;
   if(pos.y>2.2+size.y/2||pos.y<-.5)continue;
-  const r=p.def.form==='cylinder'?Math.max(size.x/2,Math.abs(axis.y)<.8?size.y/2:0):Math.hypot(size.x,size.z)/2;
+  const r=p.def.form==='cylinder'?Math.max(size.x/2,Math.abs(rotate(v(0,1,0),p.body.rotation()).y)<.8?size.y/2:0):Math.hypot(size.x,size.z)/2;
   result.push({x:pos.x,z:pos.z,r:r+.40});
  }
  return result;
