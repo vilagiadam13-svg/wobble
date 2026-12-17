@@ -31,7 +31,10 @@ export function assistPickup(lab:RagdollLab,w:Weapon,hand:Part,diagnose?:(reason
  const obstacles:RAPIER.Collider[]=[];
  lab.world.forEachCollider(c=>{if(c.isEnabled()&&!c.isSensor()&&c.handle!==hand.collider.handle&&!bodies.some(b=>b.handle===c.parent()?.handle))obstacles.push(c);});
  const receivingForearm=hand.unit<12&&w instanceof SpringFist?lab.get('right forearm',hand.unit).collider:null;
- const pathClear=(lift:number)=>{for(const shape of shapes)for(const obstacle of obstacles){
+ const sourceAxis=rotate(v(0,1,0),from.q);
+ const align=cross(sourceAxis,v(0,1,0)),alignW=1+sourceAxis.y,alignNorm=Math.hypot(align.x,align.y,align.z,alignW);
+ const upQ=mulQ(alignNorm>1e-5?{x:align.x/alignNorm,y:align.y/alignNorm,z:align.z/alignNorm,w:alignW/alignNorm}:{x:1,y:0,z:0,w:0},from.q);
+ const pathClear=(lift:number,overhead=false)=>{for(const shape of shapes)for(const obstacle of obstacles){
   // The fist housing's intended mounting envelope overlaps the receiving
   // forearm, which the factory-equipped collision mask excludes. No
   // exemption for the moving glove or any other body/solid.
@@ -39,12 +42,13 @@ export function assistPickup(lab:RagdollLab,w:Weapon,hand:Part,diagnose?:(reason
   // Compare exact narrow-phase contacts, not guessed object bounds.
   const initial=obstacle.contactShape(shape.c.shape,shape.c.translation(),shape.c.rotation(),0);
   const oldDepth=Math.max(0,-(initial?.distance??0));
-  for(let i=1;i<=8;i++){
-   const t=i/8,q=blendQ(from.q,to.q,t),p=add(add(add(mul(from.p,1-t),mul(to.p,t)),v(0,lift*Math.sin(Math.PI*t),0)),rotate(shape.local,q)),r=mulQ(q,shape.rotation);
+  const steps=overhead?24:8;
+  for(let i=1;i<=steps;i++){
+   const t=i/steps,q=overhead?(t<=.5?blendQ(from.q,upQ,t*2):blendQ(upQ,to.q,(t-.5)*2)):blendQ(from.q,to.q,t),p=add(add(add(mul(from.p,1-t),mul(to.p,t)),v(0,lift*Math.sin(Math.PI*t),0)),rotate(shape.local,q)),r=mulQ(q,shape.rotation);
    const hit=obstacle.contactShape(shape.c.shape,p,r,0);
-   if(hit&&hit.distance< -(i===8?.012:Math.max(.018,oldDepth+.006))){
+   if(hit&&hit.distance< -(i===steps?.012:Math.max(.018,oldDepth+.006))){
     const owner=lab.parts.find(p=>p.collider.handle===obstacle.handle);
-    diagnose?.((i===8?'destination:':'sweep:')+(owner?.def.name??(obstacle===lab.ground?'ground':'solid')),{
+    diagnose?.((i===steps?'destination:':'sweep:')+(owner?.def.name??(obstacle===lab.ground?'ground':'solid')),{
      lift,step:i,oldDepth,depth:-hit.distance,point:p,from:from.p,to:to.p,
      fromAxis:rotate(v(0,1,0),from.q),toAxis:rotate(v(0,1,0),to.q),
      shape:shape.c===w.collider?'distal':'housing/handle',terrain:lab.supportHeight(p.x,p.z,p.y+.10)
@@ -56,7 +60,10 @@ export function assistPickup(lab:RagdollLab,w:Weapon,hand:Part,diagnose?:(reason
  // Some naturally grounded long items need to lift out of their current
  // resting contact before turning. A small upward arc is still tested
  // against all real solid geometry; never accept an obstructed final pose.
- if(!pathClear(0)&&!pathClear(.14))return false;
+ // The shortest quaternion arc can drive a long barrel downward when
+ // its source and receiving directions oppose. Try the upper hemisphere
+ // instead, with exact contact checks throughout and the same final pose.
+ if(!pathClear(0)&&!pathClear(.14)&&!(w instanceof ThunderBat&&lab.arena==='timber'&&pathClear(.22,true)))return false;
  const omega=hand.body.angvel(),linear=hand.body.linvel(),handCom=hand.body.worldCom();
  for(const body of bodies){
   const old=snapshot(body),local=rotate(sub(old.p,from.p),inv(from.q)),q=mulQ(to.q,mulQ(inv(from.q),old.q)),p=add(to.p,rotate(local,to.q));
