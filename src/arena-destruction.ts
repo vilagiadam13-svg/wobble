@@ -23,13 +23,13 @@ export function impactLogEligible(impulse:number,closing:number){
 }
 export class ArenaDestruction{
  private motion=new Map<number,Motion>();private colliderPose=new Map<number,{p:V;q:Q}>();private stress=new Map<Part,number>();
- private logs:Part[]=[];private bindings:RAPIER.ImpulseJoint[]=[];private logStress=0;private impactEpisodes=new Map<number,number>();private lastBlast=-100;
+ private logs:Part[]=[];private bindings:RAPIER.ImpulseJoint[]=[];private logStress=0;private impactEpisodes=new Map<number,number>();private lastBlast=-100;private recoilChain=0;
  private landingSolvers=new Map<number,{original:number;until:number}>();
  private effects:TimberEffect[]=[];private effectTick=0;private lastSlam=new Map<Part,number>();private lastRoll=new Map<Part,number>();
  drainEffects(){return this.effects.splice(0);}
  cratesBroken=0;barrelsBroken=0;logsReleased=false;blastTriggered=false;blastCount=0;
  isImpactLog(part:Part){return this.logs.length===5&&this.logs[1]===part;}
- reset(){this.effects=[];this.effectTick=0;this.lastSlam.clear();this.lastRoll.clear();this.motion.clear();this.colliderPose.clear();this.stress.clear();this.logs=[];this.bindings=[];this.logStress=0;this.cratesBroken=0;this.barrelsBroken=0;this.logsReleased=false;this.blastTriggered=false;this.blastCount=0;this.impactEpisodes.clear();this.lastBlast=-100;this.landingSolvers.clear();}
+ reset(){this.effects=[];this.effectTick=0;this.lastSlam.clear();this.lastRoll.clear();this.motion.clear();this.colliderPose.clear();this.stress.clear();this.logs=[];this.bindings=[];this.logStress=0;this.cratesBroken=0;this.barrelsBroken=0;this.logsReleased=false;this.blastTriggered=false;this.blastCount=0;this.impactEpisodes.clear();this.lastBlast=-100;this.recoilChain=0;this.landingSolvers.clear();}
  releaseLogs(lab:RagdollLab){
   if(this.logsReleased||this.logs.length!==5)return false;
   for(const j of this.bindings)lab.world.removeImpulseJoint(j,true);
@@ -99,8 +99,12 @@ export class ArenaDestruction{
    const falloff=source?1:1-distance/9,vel=body.linvel();
    // Only add available velocity in the launch direction. Never stack
    // unbounded upward or radial increments on a fast-moving log.
-   const radial=Math.max(0,Math.min((source?3.5:13)*falloff,14-dot(vel,dir)));
-   const lift=Math.max(0,Math.min((source?8:9)*falloff,10-vel.y));
+   // A continuous self-propelled bounce sequence spends its launch budget.
+   // Every eligible impact still emits the full visual burst and launches
+   // other objects; a fresh throw or quiet interval restores source recoil.
+   const recoil=source?Math.pow(.58,this.recoilChain):1;
+   const radial=Math.max(0,Math.min((source?3.5:13)*falloff*recoil,14-dot(vel,dir)));
+   const lift=Math.max(0,Math.min((source?8:9)*falloff*recoil,10-vel.y));
    const dv=add(mul(dir,radial),v(0,lift,0)),impulse=mul(dv,body.mass());
    const w=body.angvel(),spin=Math.hypot(w.x,w.y,w.z);
    const lever=rotate(v(0,(i%2===0?1:-1)*.34*Math.max(0,1-spin/9),0),body.rotation());
@@ -108,6 +112,7 @@ export class ArenaDestruction{
   }
  }
  private triggerBlast(lab:RagdollLab,point:V,velocity:V,held?:Part|null){
+  this.recoilChain=this.blastTriggered&&this.effectTick-this.lastBlast<120?Math.min(8,this.recoilChain+1):0;
   this.blastTriggered=true;this.blastCount++;this.lastBlast=this.effectTick;
   const delta=(p:V,horizontal:number,vertical:number):V|null=>{
    const dx=p.x-point.x,dy=p.y-point.y,dz=p.z-point.z,distance=Math.hypot(dx,dy,dz);
@@ -164,6 +169,7 @@ export class ArenaDestruction{
   // is never a deferred timer burst on an old contact.
   for(const [key,t] of this.impactEpisodes)if(this.effectTick-t>IMPACT_LOG_QUIET)this.impactEpisodes.delete(key);
   const p=this.logs[1];if(!this.logsReleased||!p||!lab.props.includes(p)||!p.body.isDynamic())return;
+  if(held?.body===p.body)this.recoilChain=0;
   const motion=this.motion.get(p.body.handle),a=this.colliderPose.get(p.collider.handle);if(!motion||!a)return;
   let best:{point:V;work:number}|null=null;
   lab.world.contactPairsWith(p.collider,other=>{
