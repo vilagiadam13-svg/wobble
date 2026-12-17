@@ -19,7 +19,7 @@ try{
   assert.ok(source.includes(anchor));
   await route.fulfill({response,body:source.replace(anchor,'window.__audit={view,lab,step,clock,grab,controllers,match:()=>match,Controller:ActiveRagdollController}; '+anchor)});
  });
- await page.goto(new URL('/ragdoll.html',base).href,{waitUntil:'networkidle'});
+ await page.goto(new URL('/ragdoll.html?debug=1',base).href,{waitUntil:'networkidle'});
  await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
  await page.evaluate(()=>{document.getElementById('randomize').checked=false;document.getElementById('seed').value='42';});
  const reset=async()=>{
