@@ -79,7 +79,8 @@ export class FootmanArmor{
  private world:RagdollLab['world'];private rigs=new Map<number,Map<string,Part>>();private units=new Map<number,ArmorPiece[]>();
  private owners=new Map<number,number>();private motions=new Map<number,Motion>();private poses=new Map<number,ColliderPose>();private captureTick=-1;private resolvedTick=-1;private serial=0;
  readonly debris:ArmorDebris[]=[];readonly contacts:ArmorContact[]=[];
- constructor(readonly lab:RagdollLab){this.world=lab.world;}
+ readonly lab:RagdollLab;
+ constructor(lab:RagdollLab){this.lab=lab;this.world=lab.world;}
  private syncWorld(){if(this.world===this.lab.world)return;this.world=this.lab.world;this.rigs.clear();this.units.clear();this.owners.clear();this.motions.clear();this.poses.clear();this.debris.length=this.contacts.length=0;this.captureTick=this.resolvedTick=-1;this.serial=0;}
  attached(unit:number){this.syncWorld();return (this.units.get(unit)??[]).filter(p=>p.attached);}
  pieces(unit:number){this.syncWorld();return this.units.get(unit)??[];}
