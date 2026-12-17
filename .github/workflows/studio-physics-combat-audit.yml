@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 415643d656c62895fad2791fc8c4cdbd5f2581d7
+          - b4e9130c830d8def5833d18348b0759eb6583905
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -44,11 +44,17 @@ jobs:
         id: install
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Actual Footman guarded duel and physical equipment checks
-        if: matrix.candidate == '415643d656c62895fad2791fc8c4cdbd5f2581d7'
+        if: matrix.candidate == 'b4e9130c830d8def5833d18348b0759eb6583905'
         shell: bash
         run: |
           set -o pipefail
           node --experimental-strip-types --test tests/footman-armor.test.mjs tests/footman-armor-high-slots.test.mjs tests/footman-weapons.test.mjs tests/footman-combat-integration.test.mjs 2>&1 | tee audit-results/footman.log
+      - name: Full core regression and production build
+        if: always() && steps.install.conclusion == 'success'
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee audit-results/build.log
       - name: Type check Footman
         if: always() && steps.install.conclusion == 'success'
         shell: bash
