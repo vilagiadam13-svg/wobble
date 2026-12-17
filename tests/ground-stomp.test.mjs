@@ -48,7 +48,7 @@ test('stomp command has distinct lift, downward strike and non-scoring recovery'
 test('actual stomp moves the foot and produces only real descending solver contact',()=>{
  const {lab,a,b,c,alive}=fixture();try{
   const p=planStomp(lab,a,b,alive);assert.ok(p);
-  let peak=0,hits=0,commands=0,aborted=false,min=Infinity,maxGap=0,trace=[];
+  let peak=0,hits=0,commands=0,aborted=false,min=Infinity,maxGap=0,trace=[],contacts=[];
   for(let k=0;k<Math.ceil(STOMP_DURATION/FIXED_DT);k++){
    const age=k*FIXED_DT;c.step({idle:false,combatFoot:p.foot});
    if(c.drivenCombatFoot!==p.foot){aborted=true;trace.push({age,rejected:true,state:c.state,tilt:c.tiltDegrees,support:stompSupport(lab,p.support),supportCount:c.supportCount,pelvis:p.pelvis.body.translation(),plant:p.support.body.translation()});break;}
@@ -58,11 +58,13 @@ test('actual stomp moves the foot and produces only real descending solver conta
    const speeds=Array.from(lab.units[b].values(),part=>[part,command.active?stompClosingSpeed(p,part):0]);
    lab.step();peak=Math.max(peak,p.foot.body.translation().y-p.start.y);maxGap=Math.max(maxGap,lab.currentGap);
    min=Math.min(min,length(sub(p.foot.body.translation(),p.target.body.translation())));
-   for(const [part,speed] of speeds){const h=readStompContact(lab,p,part,speed);if(h)hits++;}
+   for(const [part,speed] of speeds){const h=readStompContact(lab,p,part,speed);if(h){hits++;contacts.push({tick:k,zone:part.def.name,impulse:h.impulse,speed:h.speed});}}
    if(k%5===0)trace.push({age,phase:command.phase,foot:p.foot.body.translation(),goal:command.point,target:p.target.body.translation(),footVel:p.foot.body.linvel(),support:stompSupport(lab,p.support),hits});
   }
-  console.log('STOMP_ACTUAL',JSON.stringify({peak,hits,commands,aborted,min,maxGap,repairs:lab.integrityRepairs,trace}));
-  assert.ok(peak>.15,'real foot must lift');assert.ok(hits>0,'must produce real qualifying contact');assert.equal(lab.integrityRepairs,0);
+  for(let i=0;i<60;i++){c.step({idle:false});lab.step();}
+  const recovery={state:c.state,support:c.supportCount,tilt:c.tiltDegrees,accepted:c.drivenCombatFoot!==null};
+  console.log('STOMP_ACTUAL',JSON.stringify({peak,hits,commands,aborted,min,maxGap,repairs:lab.integrityRepairs,contacts,recovery,trace}));
+  assert.ok(peak>.15,'real foot must lift');assert.ok(hits>0,'must produce real qualifying contact');assert.equal(aborted,false);assert.equal(c.drivenCombatFoot,null);assert.equal(c.state,'balancing');assert.ok(c.supportCount>0);assert.equal(lab.integrityRepairs,0);
  }finally{lab.dispose();}
 });
 
@@ -75,4 +77,28 @@ test('optional combat foot restores ordinary support on cancellation and ignores
   c.step({idle:false,combatFoot:p.foot,grabbed:true});assert.equal(c.supportCount,2);
   c.step({idle:false,enabled:false,combatFoot:p.foot});assert.equal(c.supportCount,0);
  }finally{lab.dispose();}
+});
+
+test('default controller has exact trajectory parity with pre-stomp controller',{skip:!process.env.STOMP_BASELINE},async()=>{
+ const {ActiveRagdollController:Baseline}=await import('../src/active-ragdoll-baseline.ts');
+ for(const arena of ['grid','timber']){
+  const old=new RagdollLab(),next=new RagdollLab();try{
+   for(const l of [old,next])l.reset('standing',42,true,arena);
+   const x=0,z=-5,spawn=l=>l.addDummyAt(v(x,l.groundHeight(x,z),z),0,167);
+   const a=spawn(old),b=spawn(next),ca=new Baseline(old,a),cb=new ActiveRagdollController(next,b);
+   for(let k=0;k<480;k++){
+    const options={idle:false,goal:k<300?v(0,0,-1):null,combatTarget:k>=300?v(0,1.5,0):null,brawlPose:k>=300?'engaged':null};
+    ca.step(options);cb.step(options);old.step();next.step();
+    assert.equal(cb.state,ca.state);assert.equal(cb.supportCount,ca.supportCount);
+    for(const [name,p] of old.units[a]){
+     const q=next.get(name,b);
+     assert.deepEqual(q.body.translation(),p.body.translation(),arena+' '+k+' '+name);
+     assert.deepEqual(q.body.rotation(),p.body.rotation());
+     assert.deepEqual(q.body.linvel(),p.body.linvel());
+    }
+   }
+   assert.equal(next.integrityRepairs,old.integrityRepairs);
+  }finally{old.dispose();next.dispose();}
+ }
+ console.log('STOMP_DEFAULT_PARITY 960 exact ticks / all rig body positions, rotations, velocities');
 });
