@@ -164,7 +164,7 @@ try{
    // a controlled fixture. The same source body persists throughout.
    const runImpact=async(kind)=>page.evaluate(async kind=>{
     const {lab,view,step}=window.__audit,fx=window.__fxAudit;
-    const {LOG_TRAP}=await import('/src/arena-layout.ts');
+    const {LOG_TRAP,TIMBER}=await import('/src/arena-layout.ts');
     const src=fx.logs.find(f=>lab.destruction.isImpactLog(f.p)),p=src.p;
     const count=()=>fx.events.filter(e=>e.kind==='blast').length;
     const pose=(p,xyz,vel)=>{
@@ -178,8 +178,13 @@ try{
     if(count()!==quiet)throw Error('quiet airborne gap produced a blast');
     let target=null;
     if(kind==='ground'){
-     const x=9.5843,z=3.4157;
-     pose(p,{x,y:lab.groundHeight(x,z)+.9,z},{x:Math.sin(LOG_TRAP.yaw)*3.5,y:-5,z:Math.cos(LOG_TRAP.yaw)*3.5});
+     // Natural cartoon launches may rearrange the yard. Find a genuinely
+     // clear terrain patch, not the now-occupied historical impact point.
+     const candidates=[];for(let z=-8;z<=6;z+=2)for(let x=-12;x<=12;x+=2)candidates.push({x,z});
+     const clear=candidates.find(({x,z})=>TIMBER.blocks.every(b=>Math.hypot(x-b.p.x,z-b.p.z)>Math.hypot(b.size.x,b.size.y,b.size.z)/2+2.1)&&lab.props.every(q=>q===p||Math.hypot(x-q.body.translation().x,z-q.body.translation().z)>2.7));
+     if(!clear)throw Error('no clear terrain fixture');
+     const {x,z}=clear;
+     pose(p,{x,y:lab.groundHeight(x,z)+1.2,z},{x:0,y:-6,z:0});
     }else{
      target=lab.spawnProp('block',{x:0,y:45,z:2});if(!target)throw Error('prop fixture spawn');
      pose(p,{x:0,y:45,z:-1},{x:0,y:0,z:10});
