@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 50e9b9213a656271a4f17bb000699db1a8035086
+          - 0ccbff1fedab5742f83722f12708a322c059451a
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -44,11 +44,15 @@ jobs:
         id: install
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Actual support-gated stomp and contact tests
-        if: matrix.candidate == '50e9b9213a656271a4f17bb000699db1a8035086'
+        if: matrix.candidate == '0ccbff1fedab5742f83722f12708a322c059451a'
         shell: bash
         run: |
           set -o pipefail
-          node --experimental-strip-types --test tests/ground-stomp.test.mjs 2>&1 | tee audit-results/stomp.log
+          git show d6e21be8348b91270998642fdd1807a2d0086a27:src/active-ragdoll.ts > src/active-ragdoll-baseline.ts
+          STOMP_BASELINE=1 node --experimental-strip-types --test tests/ground-stomp.test.mjs tests/terrain-foot-contact.test.mjs 2>&1 | tee audit-results/stomp.log
+      - name: Remove temporary comparison source
+        if: always()
+        run: rm -f src/active-ragdoll-baseline.ts
       - name: Type check stomp
         if: always() && steps.install.conclusion == 'success'
         shell: bash
