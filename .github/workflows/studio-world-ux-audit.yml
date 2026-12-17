@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - e75a3d8dd8e886b4efaec0af91d2a140781fe83e
+          - cd5314cefaedf02dba3b5e691c6fa121a98186a6
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -82,24 +82,24 @@ jobs:
           done
           printf 'Candidate: %s\nGameplay exit: %s\nBarrel exit: %s\n' "$AUDIT_SHA" "$gameplay_status" "$barrel_status" | tee audit-results/status.txt
           test "$gameplay_status" = 0 && test "$barrel_status" = 0
-      - name: Mobile Place trace
+      - name: Knight model preview
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
-          npm run dev -- --port 4173 --strictPort >audit-results/place-trace-vite.log 2>&1 &
+          npm run dev -- --port 4173 --strictPort >audit-results/knight-vite.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           ready=0
           for i in {1..60}; do
-            if curl --silent --fail "$AUDIT_URL/ragdoll.html" >/dev/null; then
+            if curl --silent --fail "$AUDIT_URL/prototypes/equipment/knight.html" >/dev/null; then
               ready=1
               break
             fi
             sleep 1
           done
           test "$ready" = 1
-          timeout 5m node scripts/browser-placement-confirm-audit.mjs 2>&1 | tee audit-results/place-trace.log
+          timeout 5m node scripts/knight-model-preview.mjs 2>&1 | tee audit-results/knight.log
       # For a task with its own browser script, add a separate bounded step here.
       # Start a local Vite server, await readiness, run the exact script with timeout,
       # save logs/screenshots in audit-results, and propagate the real exit status.
