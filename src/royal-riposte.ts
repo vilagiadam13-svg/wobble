@@ -6,7 +6,7 @@ export const RIPOSTE_WINDOW_TICKS=150; // 2.5 seconds at the existing 60Hz fixed
 export const RIPOSTE_COOLDOWN_TICKS=480;
 export const RIPOSTE_BONUS_FRACTION=.20;
 export const RIPOSTE_BONUS_CAP=8;
-type State={sword:object|null;until:number;readyAt:number;lastParry:number;lastTick:number};
+type State={sword:object|null;activatedAt:number;until:number;readyAt:number;lastParry:number;lastTick:number};
 export type RiposteStatus={active:boolean;remainingTicks:number;cooldownTicks:number};
 export type RiposteHit={bonus:number;consumed:boolean};
 const valid=(n:number)=>Number.isSafeInteger(n)&&n>=0;
@@ -23,7 +23,7 @@ export class RoyalRiposte{
   // Record every new validated parry, even if cooldown rejects it. A caller
   // cannot replay a cooldown-era event when the cooldown eventually expires.
   if(old){old.lastTick=tick;old.lastParry=parrySerial;if(tick<old.readyAt)return false;}
-  this.states.set(rig,{sword,until:tick+RIPOSTE_WINDOW_TICKS,readyAt:tick+RIPOSTE_COOLDOWN_TICKS,lastParry:parrySerial,lastTick:tick});
+  this.states.set(rig,{sword,activatedAt:tick,until:tick+RIPOSTE_WINDOW_TICKS,readyAt:tick+RIPOSTE_COOLDOWN_TICKS,lastParry:parrySerial,lastTick:tick});
   return true;
  }
 
@@ -40,6 +40,8 @@ export class RoyalRiposte{
  consumeHit(rig:object,sword:object,tick:number,base:number):RiposteHit{
   if(!Number.isFinite(base)||base<=0||!this.status(rig,sword,tick).active)return {...inactive};
   const s=this.states.get(rig)!;
+  // A simultaneous contact in the parry solver tick is not a riposte.
+  if(tick<=s.activatedAt)return {...inactive};
   s.sword=null;s.until=0;s.lastTick=tick;
   return {bonus:Math.min(RIPOSTE_BONUS_CAP,base*RIPOSTE_BONUS_FRACTION),consumed:true};
  }
