@@ -21,8 +21,8 @@ export function canApproachPickup(lab:RagdollLab,hand:Part,w:Weapon){
 // rail's second body. The object can leave an existing shallow floor
 // contact, but must not cross a new obstacle or finish inside any solid.
 // Only the intended receiving palm is exempt. No world mutation on reject.
-export function assistPickup(lab:RagdollLab,w:Weapon,hand:Part){
- if(!canApproachPickup(lab,hand,w))return false;
+export function assistPickup(lab:RagdollLab,w:Weapon,hand:Part,diagnose?:(reason:string)=>void){
+ if(!canApproachPickup(lab,hand,w)){diagnose?.('motion');return false;}
  const from=snapshot(w.body),to={p:hand.body.translation(),q:w instanceof ThunderBat?mulQ(hand.body.rotation(),GRIP_ROTATION):hand.body.rotation()};
  const bodies=w instanceof SpringFist?[w.body,w.glove]:[w.body];
  const shapes=(w instanceof ThunderBat?[w.collider,w.handleCollider]:[w.housingCollider,w.collider]).map(c=>({
@@ -30,16 +30,24 @@ export function assistPickup(lab:RagdollLab,w:Weapon,hand:Part){
  }));
  const obstacles:RAPIER.Collider[]=[];
  lab.world.forEachCollider(c=>{if(c.isEnabled()&&!c.isSensor()&&c.handle!==hand.collider.handle&&!bodies.some(b=>b.handle===c.parent()?.handle))obstacles.push(c);});
- for(const shape of shapes)for(const obstacle of obstacles){
+ const pathClear=(lift:number)=>{for(const shape of shapes)for(const obstacle of obstacles){
   // Compare exact narrow-phase contacts, not guessed object bounds.
   const initial=obstacle.contactShape(shape.c.shape,shape.c.translation(),shape.c.rotation(),0);
   const oldDepth=Math.max(0,-(initial?.distance??0));
   for(let i=1;i<=8;i++){
-   const t=i/8,q=blendQ(from.q,to.q,t),p=add(add(mul(from.p,1-t),mul(to.p,t)),rotate(shape.local,q)),r=mulQ(q,shape.rotation);
+   const t=i/8,q=blendQ(from.q,to.q,t),p=add(add(add(mul(from.p,1-t),mul(to.p,t)),v(0,lift*Math.sin(Math.PI*t),0)),rotate(shape.local,q)),r=mulQ(q,shape.rotation);
    const hit=obstacle.contactShape(shape.c.shape,p,r,0);
-   if(hit&&hit.distance< -(i===8?.012:Math.max(.018,oldDepth+.006)))return false;
+   if(hit&&hit.distance< -(i===8?.012:Math.max(.018,oldDepth+.006))){
+    const owner=lab.parts.find(p=>p.collider.handle===obstacle.handle);
+    diagnose?.((i===8?'destination:':'sweep:')+(owner?.def.name??(obstacle===lab.ground?'ground':'solid')));
+    return false;
+   }
   }
- }
+ }return true;};
+ // Some naturally grounded long items need to lift out of their current
+ // resting contact before turning. A small upward arc is still tested
+ // against all real solid geometry; never accept an obstructed final pose.
+ if(!pathClear(0)&&!pathClear(.14))return false;
  const omega=hand.body.angvel(),linear=hand.body.linvel(),handCom=hand.body.worldCom();
  for(const body of bodies){
   const old=snapshot(body),local=rotate(sub(old.p,from.p),inv(from.q)),q=mulQ(to.q,mulQ(inv(from.q),old.q)),p=add(to.p,rotate(local,to.q));
