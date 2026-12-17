@@ -1,0 +1,53 @@
+import type RAPIER from '@dimforge/rapier3d-compat';
+import {add,sub,mul,rotate,inv,mulQ,v,snapshot,type V,type Q,type RagdollLab,type Part} from './ragdoll.ts';
+import {ThunderBat,GRIP_ROTATION} from './thunder-bat.ts';
+import {SpringFist} from './spring-fist.ts';
+type Weapon=ThunderBat|SpringFist;
+const norm=(a:V)=>Math.hypot(a.x,a.y,a.z);
+const cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
+export const PICKUP_GRIP_RADIUS=.42;
+function blendQ(a:Q,b:Q,t:number):Q{
+ const s=a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w<0?-1:1;
+ const q={x:a.x*(1-t)+b.x*t*s,y:a.y*(1-t)+b.y*t*s,z:a.z*(1-t)+b.z*t*s,w:a.w*(1-t)+b.w*t*s};
+ const n=Math.hypot(q.x,q.y,q.z,q.w);return {x:q.x/n,y:q.y/n,z:q.z/n,w:q.w/n};
+}
+export function pickupSupport(lab:RagdollLab,p:V){return lab.supportHeight(p.x,p.z,p.y+.10);}
+export function canApproachPickup(lab:RagdollLab,hand:Part,w:Weapon){
+ if(w.joint||w instanceof SpringFist&&(w.age>0||w.extension>.12))return false;
+ const a=hand.body.translation(),b=w.body.translation();
+ return norm(sub(a,b))<=PICKUP_GRIP_RADIUS&&norm(sub(hand.body.linvel(),w.body.linvel()))<=2.5&&norm(w.body.linvel())<1.6&&norm(w.body.angvel())<10;
+}
+// Check actual collider shapes at interpolated poses, including the fist
+// rail's second body. The object can leave an existing shallow floor
+// contact, but must not cross a new obstacle or finish inside any solid.
+// Only the intended receiving palm is exempt. No world mutation on reject.
+export function assistPickup(lab:RagdollLab,w:Weapon,hand:Part){
+ if(!canApproachPickup(lab,hand,w))return false;
+ const from=snapshot(w.body),to={p:hand.body.translation(),q:w instanceof ThunderBat?mulQ(hand.body.rotation(),GRIP_ROTATION):hand.body.rotation()};
+ const bodies=w instanceof SpringFist?[w.body,w.glove]:[w.body];
+ const shapes=(w instanceof ThunderBat?[w.collider,w.handleCollider]:[w.housingCollider,w.collider]).map(c=>({
+  c,local:rotate(sub(c.translation(),from.p),inv(from.q)),rotation:mulQ(inv(from.q),c.rotation())
+ }));
+ const obstacles:RAPIER.Collider[]=[];
+ lab.world.forEachCollider(c=>{if(c.isEnabled()&&!c.isSensor()&&c.handle!==hand.collider.handle&&!bodies.some(b=>b.handle===c.parent()?.handle))obstacles.push(c);});
+ for(const shape of shapes)for(const obstacle of obstacles){
+  // Compare exact narrow-phase contacts, not guessed object bounds.
+  const initial=obstacle.contactShape(shape.c.shape,shape.c.translation(),shape.c.rotation(),0);
+  const oldDepth=Math.max(0,-(initial?.distance??0));
+  for(let i=1;i<=8;i++){
+   const t=i/8,q=blendQ(from.q,to.q,t),p=add(add(mul(from.p,1-t),mul(to.p,t)),rotate(shape.local,q)),r=mulQ(q,shape.rotation);
+   const hit=obstacle.contactShape(shape.c.shape,p,r,0);
+   if(hit&&hit.distance< -(i===8?.012:Math.max(.018,oldDepth+.006)))return false;
+  }
+ }
+ const omega=hand.body.angvel(),linear=hand.body.linvel(),handCom=hand.body.worldCom();
+ for(const body of bodies){
+  const old=snapshot(body),local=rotate(sub(old.p,from.p),inv(from.q)),q=mulQ(to.q,mulQ(inv(from.q),old.q)),p=add(to.p,rotate(local,to.q));
+  body.setTranslation(p,true);body.setRotation(q,true);
+  body.setLinvel(add(linear,cross(omega,sub(body.worldCom(),handCom))),true);body.setAngvel(omega,true);
+ }
+ lab.world.propagateModifiedBodyPositionsToColliders();
+ w.previous=w.current=snapshot(w.body);
+ if(w instanceof SpringFist)w.glovePrevious=w.gloveCurrent=snapshot(w.glove);
+ return true;
+}
