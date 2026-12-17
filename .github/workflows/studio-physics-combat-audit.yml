@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - 349c57d8ac1d9de9dad91bde0d3402b49664e407
+          - 1ed2e5dd343b7d350f36a376d1aede17b05ce272
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -44,7 +44,7 @@ jobs:
         id: install
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Actual support-gated stomp and contact tests
-        if: matrix.candidate == '349c57d8ac1d9de9dad91bde0d3402b49664e407'
+        if: matrix.candidate == '1ed2e5dd343b7d350f36a376d1aede17b05ce272'
         shell: bash
         run: |
           set -o pipefail
