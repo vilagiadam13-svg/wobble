@@ -26,7 +26,7 @@ function bodyMesh(p,kind,team){
  const position=[],color=[],tint=new THREE.Color();
  for(let i=0;i<p.faces.length;i++){
   const skin=p.part==='head'||p.part.endsWith('hand'),leg=p.part.endsWith('thigh')||p.part.endsWith('shin');
-  const c=p.id==='wobbler-eyes'||skin?p.colors[i]:p.part.endsWith('foot')?palette.ink:leg?0x55514f:p.colors[i];
+  const c=p.id==='wobbler-eyes'||skin?p.colors[i]:kind==='bruiser'?0x29343d:p.part.endsWith('foot')?palette.ink:leg?0x55514f:p.colors[i];
   tint.setHex(c);for(const j of p.faces[i]){position.push(...p.vertices[j]);color.push(tint.r,tint.g,tint.b);}
  }
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(position,3));g.setAttribute('color',new THREE.Float32BufferAttribute(color,3));g.computeVertexNormals();
@@ -121,6 +121,7 @@ function bruiser(m,accent){
  neoPlate(t,'neo-chest',[[-.255,.217,.177],[-.165,.282,.164],[.165,.282,.164],[.255,.217,.177],[.227,.065,.185],[.127,-.024,.207],[-.127,-.024,.207],[-.227,.065,.185]],.045,plate,edge);
  neoPlate(t,'neo-abdominal',[[-.184,-.055,.186],[.184,-.055,.186],[.161,-.19,.188],[.104,-.252,.18],[-.104,-.252,.18],[-.161,-.19,.188]],.029,edge,under);
  neoPlate(t,'neo-keel',[[-.067,.181,.206],[.067,.181,.206],[.080,.074,.211],[0,.032,.221],[-.080,.074,.211]],.016,light,edge);
+ box(t,'neo-team-chest',[0,.238,.205],[.082,.031,.013],accent);
  // Two restrained conductive seams, rather than a full neon body.
  for(const s of [-1,1]){
   const line=box(t,'neo-chest-conductor-'+s,[s*.144,.145,.207],[.115,.014,.014],cyan,[0,0,s*.27]);
