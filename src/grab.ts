@@ -6,13 +6,15 @@ const cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
 const bound=(a:V,max:number)=>{const n=Math.hypot(a.x,a.y,a.z);return n>max?mul(a,max/n):a;};
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 const isBat=(p:Part)=>p.def.name==='Thunder Bat';
+const isSword=(p:Part)=>p.def.name==='Footman Sword';
+const isShield=(p:Part)=>p.def.name==='Footman Shield';
 // Actual asymmetric bat collider: capsule from -.205 to 1.457, scaled .82.
 function batExtent(n:V){const low=-.205*.82,split=.54*.82,high=1.457*.82,gr=.065*.82,br=.102*.82;return Math.max(gr+Math.max((low+gr)*-n.y,(split-gr)*-n.y),br+Math.max((split+br)*-n.y,(high-br)*-n.y));}
 export function worldToLocal(p:Part,point:V){return rotate(sub(point,p.body.translation()),inv(p.body.rotation()));}
 export function localToWorld(p:Part,local:V){return add(p.body.translation(),rotate(local,p.body.rotation()));}
 // Keep Grid's original limits; Timber's playable slab extends to ±20 m.
 export function limitTarget(p:V,arena:ArenaId='grid'){const half=arena==='timber'?arenaHalf(arena)-.15:10.5;return v(clamp(p.x,-half,half),clamp(p.y,arena==='timber'?-1.25:.035,arena==='timber'?16:10),clamp(p.z,-half,half));}
-export function clearance(p:Part,local:V,normal:V,orientation=p.body.rotation()){const n=rotate(normal,inv(orientation)),s=p.def.size;const radius=isBat(p)?batExtent(n):p.def.form==='ball'?s.x/2:p.def.form==='capsule'?s.x/2+Math.abs(n.y)*(s.y-s.x)/2:p.def.form==='cylinder'?Math.hypot(n.x,n.z)*s.x/2+Math.abs(n.y)*s.y/2:(Math.abs(n.x)*s.x+Math.abs(n.y)*s.y+Math.abs(n.z)*s.z)/2;return Math.max(.02,radius+local.x*n.x+local.y*n.y+local.z*n.z+.035);}
+export function clearance(p:Part,local:V,normal:V,orientation=p.body.rotation()){const n=rotate(normal,inv(orientation)),s=p.def.size;const radius=isBat(p)?batExtent(n):isSword(p)?Math.max(.155*Math.abs(n.x)+.0385*Math.abs(n.z)-.111*n.y+.024*Math.abs(n.y),.075*Math.abs(n.x)+.026*Math.abs(n.z)+Math.max(-.955*n.y,-.134*n.y),.054*Math.hypot(n.x,n.z)+Math.max(.145*n.y,-.105*n.y)):isShield(p)?Math.max(...[[0,-.46],[.25,-.28],[.35,-.06],[.39,.31],[.34,.46],[-.34,.46],[-.39,.31],[-.35,-.06],[-.25,-.28]].flatMap(([x,y])=>[-x*n.x-y*n.y-.116*n.z,-x*n.x-y*n.y-.166*n.z,-x*.88*n.x-y*.89*n.y-.191*n.z]),.033*Math.abs(n.x)+.125*Math.abs(n.y)+.028*Math.abs(n.z)):p.def.form==='ball'?s.x/2:p.def.form==='capsule'?s.x/2+Math.abs(n.y)*(s.y-s.x)/2:p.def.form==='cylinder'?Math.hypot(n.x,n.z)*s.x/2+Math.abs(n.y)*s.y/2:(Math.abs(n.x)*s.x+Math.abs(n.y)*s.y+Math.abs(n.z)*s.z)/2;return Math.max(.02,radius+local.x*n.x+local.y*n.y+local.z*n.z+.035);}
 export class MouseGrab{
  private arena:ArenaId='grid';
  private active:{part:Part;local:V;target:V;previous:V;filtered:V;normal:V|null;orientation:Q|null}|null=null;
@@ -27,7 +29,7 @@ export class MouseGrab{
  // A rotation command explicitly locks the current target orientation.
  // Before Q/E (or R/T), objects remain free to pivot about the mouse anchor.
  // Locked mode controls COM and angle separately to preserve the anchor.
- const isLimb=a.part.unit>=0&&!/^(Thunder Bat|Spring Fist)$/.test(a.part.def.name);
+ const isLimb=a.part.unit>=0&&!/^(Thunder Bat|Spring Fist|Footman Sword|Footman Shield)$/.test(a.part.def.name);
  if(!isLimb&&a.orientation){
   const q=b.rotation(),com=b.worldCom(),localCom=rotate(sub(com,b.translation()),inv(q));
   const desiredCom=add(target,rotate(sub(localCom,a.local),a.orientation));

@@ -5,6 +5,7 @@ import {add,sub,mul,v,rotate,inv,mulQ,MAX_DUMMIES,MAX_WEAPON_SLOTS,type V,type P
 import {SpringFist,AIM_TIME,fistKnockback,SPLASH_RADIUS,splashStrength} from './spring-fist.ts';
 import {ThunderBat,GRIP_ROTATION,electricKnockback,BAT_RETREAT_DISTANCE,BAT_APPROACH_DISTANCE} from './thunder-bat.ts';
 import type {ActiveRagdollController} from './active-ragdoll.ts';
+import {FootmanWeapons} from './footman-weapons.ts';
 import {PhysicalContacts,type PhysicalImpact} from './physical-contacts.ts';
 import {applyPunchReaction} from './punch-reaction.ts';
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
@@ -30,8 +31,9 @@ export class BoxingMatch{
  private continuous:boolean;eliminations=0;electricHits=0;batHits=0;fistHits=0;parries=0;splashHits=0;parryAttempts=0;impactSerial=0;launches=0;heavyHits=0;comboAttempts=0;staggerEvents=0;repositions=0;moveCounts:Record<Punch,number>={jab:0,hook:0,uppercut:0,haymaker:0};lastImpact:{point:V;direction:V;power:number;electric?:boolean;comic?:boolean;parry?:boolean}|null=null;private serialSeed=0;pickups=0;private pickupClaims=new Map<number,LooseWeapon>();private roamClock=0;private roamPlans=new Map<number,{goal:V|null;until:number}>();
  constructor(lab:RagdollLab,continuous=false){this.lab=lab;this.corpseCleanup=new CorpseCleanup(lab.sceneSeed);this.continuous=continuous;for(let i=0;i<lab.units.length;i++)if(lab.units[i].size)this.addFighter(i);}
  addFighter(i:number){if(!this.lab.units[i]?.size)return;this.fighters[i]={hp:100,phase:i*.27,side:i%2,striking:false,hit:false,cooldown:0,action:'approach',defense:0,defenseCooldown:0,counterWindow:0,countering:false,dodgeSign:i%2?1:-1,seenThreat:-1,serial:0,deadAge:0,targetId:null,move:punches[(i+this.serialSeed++)%punches.length],aim:null,launchDir:null,launchAt:-1,lunge:false,stun:0};this.finished=false;this.winner=null;this.winningTeam=null;for(const f of this.fighters)if(f){f.targetId=null;f.seenThreat=-1;}}
- equipThunder(i:number){if(!this.alive(i)||this.lab.weapons.has(i)||this.lab.fists.has(i))return null;const bat=new ThunderBat(this.lab,i);this.lab.weapons.set(i,bat);return bat;}
- equipFist(i:number){if(!this.alive(i)||this.lab.weapons.has(i)||this.lab.fists.has(i))return null;const w=new SpringFist(this.lab,i);this.lab.fists.set(i,w);return w;}
+ equipFootmanWeapons(i:number){if(!this.alive(i)||this.lab.weapons.has(i)||this.lab.fists.has(i)||this.lab.footmanWeapons.has(i))return null;const w=new FootmanWeapons(this.lab,i);this.lab.footmanWeapons.set(i,w);return w;}
+ equipThunder(i:number){if(!this.alive(i)||this.lab.weapons.has(i)||this.lab.fists.has(i)||this.lab.footmanWeapons.has(i))return null;const bat=new ThunderBat(this.lab,i);this.lab.weapons.set(i,bat);return bat;}
+ equipFist(i:number){if(!this.alive(i)||this.lab.weapons.has(i)||this.lab.fists.has(i)||this.lab.footmanWeapons.has(i))return null;const w=new SpringFist(this.lab,i);this.lab.fists.set(i,w);return w;}
  spawnLoose(kind:'thunder'|'fist',position?:V,yaw=0){
   let i=MAX_DUMMIES;while(i<MAX_WEAPON_SLOTS&&(this.lab.weapons.has(i)||this.lab.fists.has(i)))i++;
   const p=position??this.lab.findObjectSpot();if(i===MAX_WEAPON_SLOTS||!p)return null;
@@ -46,7 +48,7 @@ export class BoxingMatch{
   const options:{i:number;w:LooseWeapon;cost:number}[]=[];
   for(let i=0;i<this.fighters.length;i++){
    const f=this.fighters[i];if(!this.alive(i)||f.stun>0||held?.unit===i)continue;
-   const own=this.lab.weapons.get(i)??this.lab.fists.get(i);if(own?.joint)continue;
+   const own=this.lab.weapons.get(i)??this.lab.fists.get(i);if(own?.joint||this.lab.footmanWeapons.get(i)?.sword.joint)continue;
    const p=this.lab.get('pelvis',i).body.translation(),t=this.target(i);if(!t||Math.hypot(t.x-p.x,t.z-p.z)<3.0)continue;
    for(const w of items){if(own&&own!==w)continue;const q=w.body.translation(),d=Math.hypot(q.x-p.x,q.z-p.z);
     if(d>4||Math.hypot(t.x-q.x,t.z-q.z)<2.5||d>Math.hypot(t.x-p.x,t.z-p.z)*.85)continue;
@@ -91,7 +93,7 @@ export class BoxingMatch{
   this.pickupClaims.delete(i);this.pickups++;const f=this.fighters[i];f.phase=0;f.hit=false;f.launchDir=null;f.aim=null;f.action='guard';return true;
  }
  power(i:number){const f=this.fighters[i];return this.continuous&&f&&f.stun>0?clamp(.24+(1-f.stun/.65)*.32,.24,.56):1;}
- stance(i:number):'ready'|'engaged'|'stagger'|null{const f=this.fighters[i];if(!this.continuous||!f||!this.alive(i))return null;if(f.stun>0)return 'stagger';if(this.pickupClaims.has(i))return 'ready';const target=this.target(i);if(!target)return this.lab.weapons.get(i)?.joint||this.lab.fists.get(i)?.joint?'ready':null;const torso=this.lab.get('torso',i),p=torso.body.translation(),delta=sub(target,p),facing=flat(rotate(v(0,0,1),torso.body.rotation()));if(Math.hypot(delta.x,delta.z)>(this.lab.weapons.get(i)?.joint?2.16:this.lab.fists.get(i)?.joint?2.70:1.72)||dot(flat(delta),facing)<.45)return 'ready';return f.action==='approach'||f.action==='guard'||f.action==='down'?'ready':'engaged';}
+ stance(i:number):'ready'|'engaged'|'stagger'|null{const f=this.fighters[i];if(!this.continuous||!f||!this.alive(i))return null;if(f.stun>0)return 'stagger';if(this.pickupClaims.has(i))return 'ready';const target=this.target(i);if(!target)return this.lab.weapons.get(i)?.joint||this.lab.fists.get(i)?.joint||this.lab.footmanWeapons.get(i)?.sword.joint?'ready':null;const torso=this.lab.get('torso',i),p=torso.body.translation(),delta=sub(target,p),facing=flat(rotate(v(0,0,1),torso.body.rotation()));if(Math.hypot(delta.x,delta.z)>(this.lab.weapons.get(i)?.joint?2.16:this.lab.fists.get(i)?.joint?2.70:1.72)||dot(flat(delta),facing)<.45)return 'ready';return f.action==='approach'||f.action==='guard'||f.action==='down'?'ready':'engaged';}
  get teamCounts(){const counts={red:0,blue:0,neutral:0};for(let i=0;i<this.fighters.length;i++)if(this.alive(i))counts[this.lab.team(i)??'neutral']++;return counts;}
  private updateWinner(){const survivors=this.fighters.map((f,i)=>f&&this.alive(i)?i:-1).filter(i=>i>=0);const first=survivors[0],team=first===undefined?null:this.lab.team(first);const oneSide=survivors.length<=1||team!==null&&survivors.every(i=>this.lab.team(i)===team);this.finished=this.fighters.length>=2&&oneSide;this.winner=this.finished&&survivors.length===1?first:null;this.winningTeam=this.finished?team:null;}
  get living(){return this.fighters.reduce((n,f,i)=>n+(f&&this.alive(i)?1:0),0);}
@@ -125,6 +127,7 @@ export class BoxingMatch{
   const f=this.fighters[i];if(f.stun>0)return null;
   const fist=this.lab.fists.get(i);if(fist?.joint){if(fist.outgoing)return null;if(d<1.38){if(elevated)return null;const away=flat(sub(p,t)),dest=add(p,mul(away,1.35));return v(clamp(dest.x,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),0,clamp(dest.z,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}return d>2.08?targetGoal:null;}
   if(this.lab.weapons.get(i)?.joint){if(f.action==='block'&&f.defense>0)return null;if(d<BAT_RETREAT_DISTANCE){if(elevated)return null;const dir=flat(sub(t,p));const dest=add(p,mul(dir,-1.15));return v(clamp(dest.x,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),0,clamp(dest.z,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}return d>BAT_APPROACH_DISTANCE?targetGoal:null;}
+  if(this.lab.footmanWeapons.get(i)?.sword.joint)return d>1.52?targetGoal:null;
   if(f.defense>0&&d<1.38)return null;
   if(!elevated&&f.action==='recover'&&f.serial%3===2&&d> .83&&d<1.55){const dir=flat(sub(t,p)),side=f.side?1:-1;return v(clamp(p.x+dir.z*side*.98-dir.x*.20,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),0,clamp(p.z-dir.x*side*.98-dir.z*.20,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}
   // Actual backward steps at clinch range; body keeps facing the opponent.
@@ -152,6 +155,7 @@ export class BoxingMatch{
   this.pending=[];for(const f of this.fighters)if(f)f.stun=Math.max(0,f.stun-FIXED_DT);
   for(const [i,w] of this.lab.weapons){w.turnOffset=0;if(!w.joint)continue;if(!this.alive(i)){w.drop();continue;}if(held!==i&&this.fighters[i].stun<=0&&controllers[i]?.state==='balancing'&&(this.finished||this.opponent(i)===null))this.carryBat(w,strength);}
   for(const [i,w] of this.lab.fists){if(!w.joint)continue;if(!this.alive(i)){w.drop();continue;}if(w.joint&&held!==i&&controllers[i]?.state==='balancing'&&this.fighters[i].stun<=0&&(this.finished||this.opponent(i)===null))this.carryFist(w,strength);}
+  for(const [i,w] of this.lab.footmanWeapons){if(!this.alive(i)){w.drop();continue;}if(held!==i&&controllers[i]?.state==='balancing'&&this.fighters[i].stun<=0&&(this.finished||this.opponent(i)===null)){const torso=this.lab.get('torso',i).body;w.drive(add(torso.translation(),rotate(v(0,0,1),torso.rotation())),strength);}}
   if(this.finished)return;
   // Read a common snapshot before issuing commands: neither fighter gets a
   // one-tick advantage from array order. A defense reacts to an approaching fist.
@@ -165,7 +169,20 @@ export class BoxingMatch{
    const claim=this.pickupClaims.get(i);if(claim&&!claim.joint){f.phase=0;f.launchDir=null;f.action='approach';if(this.pickupReach(i))this.tryPickup(i,claim,strength);continue;}
    const torso=this.lab.get('torso',i),p=torso.body.translation(),enemy=this.lab.get('torso',j),q=enemy.body.translation(),d=Math.hypot(q.x-p.x,q.z-p.z),dir=flat(sub(q,p));
    const facing=flat(rotate(v(0,0,1),torso.body.rotation()));
-   const bat=this.lab.weapons.get(i),fist=this.lab.fists.get(i);
+   const bat=this.lab.weapons.get(i),fist=this.lab.fists.get(i),footman=this.lab.footmanWeapons.get(i);
+   if(footman?.sword.joint){
+    const guarded=!!this.lab.footmanWeapons.get(j)?.shield.joint;
+    // Distinct melee cycle: approach/carry, deliberate windup, physical
+    // sweep and recovery. Blade damage comes from real solver contacts.
+    if(Math.abs(q.y-p.y)>1.05||d>1.95||dot(dir,facing)<.30){f.phase=guarded?-.12*(i%2):0;f.action='approach';footman.drive(q,strength);continue;}
+    f.phase+=FIXED_DT;
+    if(f.phase>=(guarded?1.40:1.05)){f.phase=guarded?-.24*((f.serial+i)%2):0;f.serial++;}
+    if(f.phase<0){f.action='guard';footman.drive(q,strength);}
+    else if(f.phase<.27){f.action='windup';footman.drive(q,strength,0,guarded,f.serial+i,j);}
+    else if(f.phase<.62){f.action='strike';f.striking=true;footman.drive(q,strength,(f.phase-.27)/.35,guarded,f.serial+i,j);}
+    else{f.action='recover';footman.drive(q,strength);}
+    continue;
+   }
    // Finish a committed swing even if body yaw or distance briefly changes.
    if(bat?.joint&&f.launchDir&&f.phase>=.16&&f.phase<.48){this.swingBat(i,j,f,bat,torso,dir,d,strength);continue;}
    if(bat?.joint&&this.guardSpring(i,f,bat,torso,strength))continue;
