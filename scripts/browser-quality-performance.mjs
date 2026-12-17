@@ -75,7 +75,7 @@ async function run(arena,count){
   const initial=await page.evaluate(()=>({state:window.__qualityPerf.state(),device:window.__qualityPerf.device}));
   const reference=invariant(initial.state);
   assert.equal(reference.arena,arena);assert.equal(reference.count,count);assert.equal(reference.living,count);assert.equal(reference.seed,seed);assert.ok(reference.paused);assert.equal(reference.shadows,false);
-  const samples=[];let renderStats=null;
+  const samples=[];
   for(const [repeat,order] of [[0,['100','75','50']],[1,['50','75','100']]])for(const quality of order){
    await page.selectOption('#render-quality',quality);
    const ratio=Math.min(initial.device.dpr,initial.device.coarse?1:1.5)*Number(quality)/100;
@@ -91,14 +91,39 @@ async function run(arena,count){
    assert.ok(raw.intervals.length>0&&raw.submit.length>0,'empty frame measurement');
    const frame=stats(raw.intervals.slice(1)),drawCalls=stats(raw.draws),triangles=stats(raw.triangles);
    // Submitted geometry can fluctuate with scene animation; report, don't hide it.
-   if(renderStats===null)renderStats={drawCalls,triangles};
    const sample={quality,ratio,repeat,elapsedMs:raw.elapsedMs,buffer:raw.start.buffer,css:raw.start.css,frame,sampleQuality:(frame?.n??0)<20?'low-sample':'measured',submit:stats(raw.submit),drawCalls,triangles,raw:{intervals:raw.intervals,submit:raw.submit,draws:raw.draws,triangles:raw.triangles}};
    samples.push(sample);
    console.log('QUALITY_PERF_SAMPLE',JSON.stringify({arena,count,...sample,raw:undefined}));
   }
   assert.deepEqual(await page.evaluate(()=>window.__qualityPerf.state()),initial.state,'native setting must be restored');
+  let edgeChecks=null;
+  if(arena==='grid'&&count===1){
+   // Exercise actual import validation, live shadows, and a DPR change after
+   // the matched samples. These are separate correctness checks, not timings.
+   const getState=()=>page.evaluate(()=>window.__qualityPerf.state());
+   await page.locator('#shadows').check();
+   const shadowed=await getState();assert.equal(shadowed.shadows,true);
+   await page.selectOption('#render-quality','50');
+   const half=await getState();assert.equal(half.shadows,true);
+   assert.deepEqual(invariant(half),invariant(shadowed),'resolution must not change shadowed scene');
+   const cdp=await page.context().newCDPSession(page);
+   const newDpr=dpr===1.25?.8:1.25;
+   await cdp.send('Emulation.setDeviceMetricsOverride',{width:viewport.width,height:viewport.height,deviceScaleFactor:newDpr,mobile:false});
+   await page.waitForFunction(d=>devicePixelRatio===d&&window.__qualityPerf.state().ratio===Math.min(d,1.5)*.5,newDpr);
+   const changed=await getState();
+   assert.deepEqual(invariant(changed),invariant(half),'DPR-only change must preserve scene, projection and CSS');
+   for(let i=0;i<2;i++)assert.ok(Math.abs(changed.buffer[i]-changed.css[i]*changed.ratio)<2);
+   const invalid={format:'wobble-config',version:1,settings:{'render-quality':'200',shadows:true}};
+   await page.locator('#config-file').setInputFiles({name:'invalid-quality.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(invalid))});
+   await page.waitForFunction(()=>document.getElementById('config-status').textContent.includes('Imported and saved'));
+   const validated=await getState();
+   assert.equal(validated.quality,'50');assert.equal(validated.stored,'50');assert.equal(validated.ratio,changed.ratio);assert.equal(validated.shadows,true);
+   edgeChecks={shadowed,half,changedDpr:newDpr,changed,validated,invalidResolutionIgnored:true};
+   console.log('QUALITY_EDGE_CHECKS_OK',JSON.stringify({dpr,newDpr,halfBuffer:half.buffer,changedBuffer:changed.buffer,shadows:true,invalidResolutionIgnored:true}));
+   await cdp.detach();
+  }
   assert.deepEqual(errors,[]);assert.notEqual(await page.locator('#status').textContent(),'Error');
-  return {arena,count,device:initial.device,initial:{...initial.state,bodies:undefined},samples,restored:true};
+  return {arena,count,device:initial.device,initial:{...initial.state,bodies:undefined},samples,restored:true,edgeChecks};
  }finally{await page.close();}
 }
 try{
