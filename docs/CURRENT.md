@@ -1,7 +1,7 @@
 # Current checkpoint — start here
 
-Version: 0.9.24
-State: Director playtest candidate — cumulative live UI, mobile placement, persistent graphics, mobility, free grab, reusable marked impact log with moderated cartoon recoil and compact VFX, exact shadow caching, dormant visual pool matrix traversal optimization, exact static support query acceleration, exact cursor placement, local corpse probe optimization, debris cleanup; staircase log clearance corrected; live armor pending
+Version: 0.9.25
+State: Director playtest candidate — cumulative live UI, mobile placement, persistent graphics, mobility, free grab, reusable marked impact log with moderated cartoon recoil and compact VFX, exact shadow caching, dormant visual pool matrix traversal optimization, exact static support query acceleration, exact cursor placement, local corpse probe optimization, bounded real-contact punch recoil, debris cleanup; staircase log clearance corrected; live armor pending
 Updated: 2026-12-17
 
 ## Branch and deployment
