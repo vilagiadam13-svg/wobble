@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - c4ccb35ebe13d608dc8edf786e0c00503960df6a
+          - 6e919c2f4d34db9ccf3581f108abc05ba57bc9d8
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -51,7 +51,7 @@ jobs:
           node --experimental-strip-types --test tests/footman-weapons.test.mjs tests/footman-armor.test.mjs tests/footman-armor-high-slots.test.mjs tests/footman-combat-integration.test.mjs 2>&1 | tee audit-results/footman-weapons.log
           npx tsc --noEmit 2>&1 | tee audit-results/footman-types.log
       - name: Natural solo pickup assisted candidate
-        if: matrix.candidate == 'c4ccb35ebe13d608dc8edf786e0c00503960df6a'
+        if: matrix.candidate == '6e919c2f4d34db9ccf3581f108abc05ba57bc9d8'
         shell: bash
         run: |
           set -o pipefail
