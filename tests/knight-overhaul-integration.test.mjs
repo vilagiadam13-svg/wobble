@@ -40,8 +40,8 @@ function gripContactContext(l,item){
  for(const [unit,rig] of l.units.entries())for(const p of rig.values())labels.set(p.collider.handle,{unit,part:p.def.name});
  for(const p of l.props)for(const col of p.colliders??[p.collider])labels.set(col.handle,{prop:p.def.name});
  for(const [unit,w] of l.footmanWeapons)for(const it of [w.sword,w.shield])for(const col of it.colliders)labels.set(col.handle,{unit,weapon:it.kind});
- for(const [unit,w] of l.weapons)labels.set(w.collider.handle,{unit,weapon:'thunder'});
- for(const [unit,w] of l.fists)labels.set(w.collider.handle,{unit,weapon:'fist'});
+ for(const [unit,w] of l.weapons)for(const col of [w.collider,w.handleCollider])labels.set(col.handle,{unit,weapon:'thunder'});
+ for(const [unit,w] of l.fists)for(const col of [w.collider,w.housingCollider])labels.set(col.handle,{unit,weapon:'fist'});
  for(const [unit] of l.footmanWeapons)for(const p of footmanArmor(l).pieces(unit))if(p.attached)for(const col of p.colliders)labels.set(col.handle,{unit,armor:p.id});
  const contacts=[];
  for(const col of item.colliders)l.world.contactPairsWith(col,other=>{
