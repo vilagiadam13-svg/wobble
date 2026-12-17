@@ -18,7 +18,7 @@ jobs:
       max-parallel: 2
       matrix:
         candidate:
-          - f8e636d40d75d2115f23f562ad2646f6ca4c94e3
+          - 21dcd0e816162efb7ae6e4ed8b3dbc5008d0be95
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -46,7 +46,7 @@ jobs:
           node --version
           npm --version
           npm install --no-package-lock --no-audit --no-fund
-      - name: Exact targeted terrain swing baseline and typecheck
+      - name: Exact targeted terrain swing correction and typecheck
         shell: bash
         run: |
           set -o pipefail
