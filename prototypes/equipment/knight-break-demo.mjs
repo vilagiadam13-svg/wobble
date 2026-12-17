@@ -141,7 +141,7 @@ export class KnightBreakDemo{
   // each released assembly; the test stand absorbs the remaining impulse.
   const maxImpulse=Math.min(6.5,totalMass*3.6);if(push.length()>maxImpulse)push.setLength(maxImpulse);
   b.applyImpulseAtPoint(push,s.point,true);const angular=V(b.angvel());if(angular.length()>15){angular.setLength(15);b.setAngvel(angular,true);}
-  this.debris.push({id:s.id,members,body:b,mesh:group,initial:p.clone(),age:0,damage});
+  this.debris.push({id:s.id,members,body:b,mesh:group,initial:p.clone(),initialSpeed:V(b.linvel()).length(),age:0,damage});
  }
  emit(point,normal,impulse){
   // Short bounded cosmetic sparks only; the heavy plate itself is simulated.
@@ -187,7 +187,7 @@ export class KnightBreakDemo{
   if(!this.shot&&!this.debris.length&&!this.sparks.length){this.acc=0;return false;}
   this.acc+=dt;let n=0;while(this.acc>=DT&&n<8){this.step();this.acc-=DT;n++;}return true;
  }
- state(){let bodies=0,colliders=0;this.world.forEachRigidBody(()=>bodies++);this.world.forEachCollider(()=>colliders++);return {bodies,colliders,tick:this.tick,last:this.last,headImpulse:this.headImpulse,wear:[...this.dents].map(([id,d])=>({id,damage:d.damage,maxDent:d.maxDent,maxDarkening:d.maxDarkening,scratchTriangles:d.scratchTriangles})),shot:!!this.shot,detached:[...this.detached],debris:this.debris.map(d=>({id:d.id,members:d.members.slice(),position:V(d.body.translation()).toArray(),velocity:V(d.body.linvel()).toArray(),rotation:[d.body.rotation().x,d.body.rotation().y,d.body.rotation().z,d.body.rotation().w],distance:V(d.body.translation()).distanceTo(d.initial),finite:finite(d.body.translation())&&finite(d.body.linvel())})),sparks:this.sparks.length};}
+ state(){let bodies=0,colliders=0;this.world.forEachRigidBody(()=>bodies++);this.world.forEachCollider(()=>colliders++);return {bodies,colliders,tick:this.tick,last:this.last,headImpulse:this.headImpulse,wear:[...this.dents].map(([id,d])=>({id,damage:d.damage,maxDent:d.maxDent,maxDarkening:d.maxDarkening,scratchTriangles:d.scratchTriangles})),shot:!!this.shot,detached:[...this.detached],debris:this.debris.map(d=>({id:d.id,members:d.members.slice(),initialSpeed:d.initialSpeed,position:V(d.body.translation()).toArray(),velocity:V(d.body.linvel()).toArray(),rotation:[d.body.rotation().x,d.body.rotation().y,d.body.rotation().z,d.body.rotation().w],distance:V(d.body.translation()).distanceTo(d.initial),finite:finite(d.body.translation())&&finite(d.body.linvel())})),sparks:this.sparks.length};}
  reset(){
   if(this.shot){const s=this.shot;this.world.removeRigidBody(s.target);this.world.removeRigidBody(s.body);this.scene.remove(s.visual);s.visual.geometry.dispose();s.visual.material.dispose();this.shot=null;}
   for(const d of this.debris){this.world.removeRigidBody(d.body);this.disposeVisual(d.mesh);}
