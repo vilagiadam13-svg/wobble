@@ -444,7 +444,7 @@ export class ActiveRagdollController{
   const knight=this.lab.footmanWeapons.get(this.unit),loaded=!!(knight?.sword.joint||knight?.shield.joint);
   const baseTarget=this.walking?normalized(v(direction.x*(this.walkSpeed*.035+clamp(incline*.18,-.09,.16)),1,direction.z*(this.walkSpeed*.035+clamp(incline*.18,-.09,.16)))):normalized(v(clamp(-offset.x*.7-com.velocity.x*.18,-.22,.22),1,clamp(-offset.z*.7-com.velocity.z*.18,-.22,.22)));
   const lean=this.boxing&&!this.walking&&!grabbed&&!recovering?options.defensiveLean:null;
-  const target=lean?normalized(add(baseTarget,lean)):loaded&&!recovering&&!grabbed?normalized(v(baseTarget.x*.45,1,baseTarget.z*.45)):baseTarget;
+  const target=lean?normalized(add(baseTarget,lean)):loaded&&!this.walking&&!recovering&&!grabbed?normalized(v(baseTarget.x*.45,1,baseTarget.z*.45)):baseTarget;
   if((this.walking||this.boxing)&&face&&feet.length){
    this.steadyHead(face,strength);
    // Ground-gated turning assist, capped angular impulse; no transform writes.
@@ -469,10 +469,10 @@ export class ActiveRagdollController{
   }
   const steep=!!surface&&surface.normal.y<.94;
   const brace=(legHeld?.52:1)*(steep?1.32:1);
-  this.align(this.pelvis,target,(this.walking?300:210)*brace*(loaded?1.18:1),15*brace*(loaded?1.20:1),145*strength*brace*(loaded?1.18:1));
+  this.align(this.pelvis,target,(this.walking?300:210)*brace*(loaded&&!this.walking?1.18:1),15*brace*(loaded&&!this.walking?1.20:1),145*strength*brace*(loaded&&!this.walking?1.18:1));
   const reachDir=options.pickup?normalized(v(options.pickup.x-torso.x,0,options.pickup.z-torso.z)):v(0,0,1);
   const torsoTarget=this.reaching?normalized(v(reachDir.x*.65,1,reachDir.z*.65)):target;
-  this.align(this.torso,torsoTarget,(this.reaching?340:lean?380:this.walking?340:240)*brace*(loaded?1.35:1),20*brace*(loaded?1.25:1),160*strength*brace*(loaded?1.25:1));
+  this.align(this.torso,torsoTarget,(this.reaching?340:lean?380:this.walking?340:240)*brace*(loaded&&!this.walking?1.35:1),20*brace*(loaded&&!this.walking?1.25:1),160*strength*brace*(loaded&&!this.walking?1.25:1));
   if(feet.length){
    const p=this.pelvis.body.linvel(),dx=centre.x-pelvis.x,dz=centre.z-.05-pelvis.z;
    const targetHeight=this.reaching?.59:crouching?.72:recovering?(.86+.35*blend):this.walking?(terrain?(steep?.99:1.04):1.12):(steep?1.08:1.20);
