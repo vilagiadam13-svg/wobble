@@ -15,7 +15,7 @@ test('a physically settled corpse remains collidable but no longer forces a long
   const nav=new ArenaNavigation();assert.deepEqual(nav.steer(l,start,goal,1/60),goal);
   const id=l.addDummyAt(v(start.x,0,start.z),0,42),c=new ActiveRagdollController(l,id);
   assert.ok(id!==null);assert.ok(l.parts.filter(p=>p.unit===0).every(p=>p.collider.isEnabled()),'corpse retains physical collision');
-  let best=5,maxSide=0,falls=0,low=0,contactTicks=0,peakGap=0,previous=c.state;
+  let best=5,maxSide=0,falls=0,low=0,contactTicks=0,peakGap=0,previous=c.state;const samples=[];
   for(let i=0;i<1200;i++){
    c.step({goal,combatTarget:goal,brawlPose:'ready'});l.step();
    const q=l.get('pelvis',id).body.translation();
@@ -24,9 +24,10 @@ test('a physically settled corpse remains collidable but no longer forces a long
    if(lowObstacleHeightAhead(l,id,q,v(0,0,1))>0)low++;
    for(const foot of ['left foot','right foot'])l.world.contactPairsWith(l.get(foot,id).collider,other=>{if(l.units[0]&&[...l.units[0].values()].some(p=>p.collider.handle===other.handle))contactTicks++;});
    peakGap=Math.max(peakGap,l.currentGap);
+   if(i%120===119)samples.push({tick:i+1,pelvis:q,feet:['left foot','right foot'].map(n=>l.get(n,id).body.translation()),state:c.state,support:c.supportCount,swing:c.swingIndex,phase:c.stepPhase,walking:c.walking,hops:c.hops});
    if(best<1)break;
   }
-  console.log('CORPSE_CROSSING',JSON.stringify({best,maxSide,falls,low,contactTicks,peakGap,repairs:l.integrityRepairs}));
+  console.log('CORPSE_CROSSING',JSON.stringify({best,maxSide,falls,low,contactTicks,peakGap,hops:c.hops,samples,repairs:l.integrityRepairs}));
   assert.ok(best<1.6,'must actually approach goal on far side of the corpse');
   assert.ok(maxSide<1.7,'no broad detour around prone body');
   assert.ok(l.parts.every(p=>Object.values(p.body.translation()).every(Number.isFinite)));
