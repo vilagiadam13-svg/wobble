@@ -64,9 +64,20 @@ export class FootmanItem{
   let e=cross(axis,desired);if(norm(e)<.001&&angle>2)e=cross(axis,Math.abs(axis.y)<.8?v(0,1,0):v(1,0,0));
   const target=bound(mul(unit(e),angle*(attack?12:7)),attack?14:7);
   const dw=bound(mul(sub(target,this.body.angvel()),.55),(attack?5:3)*strength);
-  const frame=mulQ(this.body.rotation(),this.body.principalInertiaLocalFrame()),local=rotate(dw,inv(frame)),I=this.body.principalInertia();
-  const impulse=bound(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),(attack?.85:.38)*strength);
-  this.body.applyTorqueImpulse(impulse,true);this.lab.get('torso',this.owner).body.applyTorqueImpulse(mul(impulse,-1),true);
+  const inertiaImpulse=(body:RAPIER.RigidBody)=>{
+   const frame=mulQ(body.rotation(),body.principalInertiaLocalFrame()),local=rotate(dw,inv(frame)),I=body.principalInertia();
+   return rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame);
+  };
+  if(attack&&this.kind==='sword'){
+   // Drive the grip and its attached sword together, not through a
+   // large torque on the long blade alone. Share one capped budget.
+   const blade=inertiaImpulse(this.body),palm=inertiaImpulse(this.hand.body),total=norm(blade)+norm(palm),scale=Math.min(1,.70*strength/Math.max(total,1e-8));
+   this.body.applyTorqueImpulse(mul(blade,scale),true);this.hand.body.applyTorqueImpulse(mul(palm,scale),true);
+   this.lab.get('torso',this.owner).body.applyTorqueImpulse(mul(add(blade,palm),-scale),true);
+  }else{
+   const impulse=bound(inertiaImpulse(this.body),(attack?.85:.38)*strength);
+   this.body.applyTorqueImpulse(impulse,true);this.lab.get('torso',this.owner).body.applyTorqueImpulse(mul(impulse,-1),true);
+  }
  }
  drop(){
   if(!this.joint||this.disposed)return;
