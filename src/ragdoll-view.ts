@@ -16,6 +16,7 @@ import {configureArenaSun,createOutdoorEnvironment} from './arena-lighting.ts';
 import {ShadowInvalidation} from './shadow-invalidation.ts';
 import {interpolateRotation} from './render-pose.ts';
 import {setPooledMatrixGuard} from './pooled-matrix.ts';
+import {ActiveVisualSlots} from './active-visual-slots.ts';
 import {TIMBER,arenaHalf,type ArenaId} from './arena-layout.ts';
 import {terrainMeshData,waterMeshData} from './timber-terrain.ts';
 import {makeReferenceGround,paintGround} from './reference-ground.ts';
@@ -43,6 +44,7 @@ export class RagdollView{
  private mode:'grab'|'camera'|'goal'|'place'='grab';private goalMarker=new THREE.Mesh(new THREE.RingGeometry(.20,.29,32),new THREE.MeshBasicMaterial({color:0xf2bc37,side:THREE.DoubleSide,depthWrite:false}));
  private bursts:{mesh:THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>;age:number;power:number}[]=[];
  private comics:{sprite:THREE.Sprite;age:number}[]=[];private clangTexture:THREE.CanvasTexture;private bangTexture:THREE.CanvasTexture;
+ private activeFists=new ActiveVisualSlots();private activeBats=new ActiveVisualSlots();
  private fists=Array.from({length:MAX_WEAPON_SLOTS},()=>makeSpringFist());
  private bats=Array.from({length:MAX_WEAPON_SLOTS},()=>makeThunderBat());
  private health:number[]|null=null;private bars:{group:THREE.Group;fill:THREE.Mesh}[]=[];
@@ -141,19 +143,19 @@ export class RagdollView{
  setShadows(b:boolean){this.shadowInvalidation.invalidate();this.sunlight.shadow.needsUpdate=true;this.renderer.shadowMap.enabled=b;this.sunlight.castShadow=b;this.scene.traverse(o=>{if(o instanceof THREE.Mesh){const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)m.needsUpdate=true;}});}
  sync(lab:RagdollLab,alpha:number,points:[V,V]|null){this.lab=lab;
  if(this.arena!==lab.arena){this.shadowInvalidation.invalidate();this.arena=lab.arena;const timber=this.arena==='timber';this.fort.group.visible=timber;this.grid.visible=!timber;this.floor.visible=!timber;this.floor.scale.set(1,1,1);this.floor.position.z=0;this.terrainSurface.visible=timber;this.streamSurface.visible=timber;this.referenceGround.visible=timber;this.floor.updateMatrixWorld(true);this.terrainSurface.updateMatrixWorld(true);this.referenceGround.updateMatrixWorld(true);this.camera.far=timber?150:100;this.camera.updateProjectionMatrix();configureArenaSun(this.sunlight,this.arena,matchMedia('(pointer:coarse)').matches);(this.floor.material as THREE.MeshStandardMaterial).color.setHex(timber?0xb5af79:0x9eb59a);(this.scene.fog as THREE.Fog).near=timber?60:20;(this.scene.fog as THREE.Fog).far=timber?105:45;this.resetCamera();}
- for(let i=0;i<this.fists.length;i++){
- const m=this.fists[i],w=lab.fists.get(i);m.housing.visible=m.glove.visible=m.spring.visible=!!w;if(!w)continue;
+ this.activeFists.sync(this.fists,lab.fists,(m,w)=>{
+ m.housing.visible=m.glove.visible=true;
  for(const [obj,a,b] of [[m.housing,w.previous,w.current],[m.glove,w.glovePrevious,w.gloveCurrent]] as const){obj.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);interpolateRotation(obj.quaternion,a.q,b.q,alpha,this.q);}
  const scale=w.previousScale+(w.currentScale-w.previousScale)*alpha;const bounce=boingShape(w.boingAge),flight=w.outgoing?Math.sin(Math.PI*Math.min(1,w.extension/.65))*.11:0;
  const stretch=1+flight+.15*bounce;m.glove.scale.set(scale/Math.sqrt(stretch),scale/Math.sqrt(stretch),scale*stretch);if(w.boingAge<BOING_TIME)m.glove.rotateZ(.18*bounce);
  const start=new THREE.Vector3(0,0,.19).applyQuaternion(m.housing.quaternion).add(m.housing.position),end=new THREE.Vector3(0,0,-.16*scale*stretch).applyQuaternion(m.glove.quaternion).add(m.glove.position),delta=end.sub(start),n=delta.length();
  m.spring.visible=w.extension>.04&&n>.035;m.spring.position.copy(start);m.spring.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),delta.normalize());m.spring.scale.set(1,1,Math.max(.01,n));
- }
- for(let i=0;i<this.bats.length;i++){const model=this.bats[i],w=lab.weapons.get(i);model.group.visible=!!w;if(w){const a=w.previous,b=w.current;model.group.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);interpolateRotation(model.group.quaternion,a.q,b.q,alpha,this.q);
+ },m=>{m.housing.visible=m.glove.visible=m.spring.visible=false;});
+ this.activeBats.sync(this.bats,lab.weapons,(model,w)=>{model.group.visible=true;const a=w.previous,b=w.current;model.group.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);interpolateRotation(model.group.quaternion,a.q,b.q,alpha,this.q);
  // A fixed grip shares its hand anchor. Interpolate that anchor directly
  // while attached; retain physical shaft orientation and all loose-body poses.
  if(w.joint){const h=w.hand.previous,H=w.hand.current;model.group.position.set(h.p.x+(H.p.x-h.p.x)*alpha,h.p.y+(H.p.y-h.p.y)*alpha,h.p.z+(H.p.z-h.p.z)*alpha);}
- model.update(w.charge);}}
+ model.update(w.charge);},model=>{model.group.visible=false;});
  const colorDirty=this.lastParts!==lab.parts[0]||this.lastCount!==lab.parts.length+lab.props.length||this.lastSelected!==this.selected;for(const arr of Object.values(this.lookup))arr.length=0;for(const e of this.eyes)e.root.visible=false;
  for(const [part,mesh] of this.propMeshes)if(!lab.props.includes(part)){this.scene.remove(mesh);if(part.def.name==='Wood fragment'||part.def.name==='Barrel fragment')mesh.geometry.dispose();this.propMeshes.delete(part);}
  for(const part of lab.props){
