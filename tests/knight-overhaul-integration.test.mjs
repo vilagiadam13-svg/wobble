@@ -120,7 +120,7 @@ function duel(arena,seed,opponent,mirror){
   l.reset('standing',42,true,arena);assert.equal(l.footmanWeapons.size,0);assert.equal(armor.attached(a).length,0);assert.equal(armor.debris.length,0);
  }finally{l.dispose();}
 }
-for(const arena of ['grid','timber'])for(const [i,seed] of seeds.entries())test('Knight seeded real duel '+arena+' '+seed,()=>{
+for(const arena of ['grid','timber'])for(const [i,seed] of seeds.entries()){
  const opponents=process.env.KNIGHT_FULL==='1'?['plain','thunder','fist','footman']:[i?'footman':'plain'];
- for(const opponent of opponents)duel(arena,seed,opponent,i%2===1);
-});
+ for(const opponent of opponents)test('Knight seeded real duel '+arena+' '+seed+' vs '+opponent,()=>duel(arena,seed,opponent,i%2===1));
+}
