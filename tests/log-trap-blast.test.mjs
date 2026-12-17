@@ -175,10 +175,12 @@ for(const applyBlast of [false,true])test(applyBlast?'strong nearby response is 
   // A recoiling source can legitimately produce subsequent blasts. Test
   // restoration after the last actual launch rather than the first.
   let lastBlast=lab.destruction.blastCount,lastBlastTick=lab.simulationTick,extra=0;
+  const repeatTrace=[];
   for(let i=0;i<720;i++){
-   advance(lab,1);if(lab.destruction.blastCount!==lastBlast){lastBlast=lab.destruction.blastCount;lastBlastTick=lab.simulationTick;}
+   const events=advance(lab,1);if(lab.destruction.blastCount!==lastBlast){lastBlast=lab.destruction.blastCount;lastBlastTick=lab.simulationTick;repeatTrace.push({tick:lastBlastTick,point:blasts(events)[0]?.point,source:source.body.translation(),velocity:source.body.linvel(),chain:lab.destruction.recoilChain});}
    extra=i+1;if(extra>=180&&lab.simulationTick-lastBlastTick>=125)break;
   }
+  console.log('IMPACT_LOG_CHAIN_TRACE',JSON.stringify({applyBlast,repeatTrace,extra,lastBlastTick,quiet:lab.simulationTick-lastBlastTick,maximum,repairCount:repairs.length}));
   assert.ok(lab.simulationTick-lastBlastTick>=125,'fixture must reach a full quiet landing window');
   const restored=lab.units.map(r=>r.get('pelvis').body.additionalSolverIterations());
   console.log('IMPACT_RIG_REPAIR_TRACE',JSON.stringify({applyBlast,maximum,repairs,restored,extra,lastBlast,lastBlastTick}));
@@ -214,5 +216,20 @@ test('actual heavy contact launches the marked log and nearby released logs, lea
   for(const i of [3,4])assert.ok(norm(rs[i].delta)<.001&&norm(rs[i].spin)<.001,'held/distant log remains unchanged');
   assert.ok(logs.every((p,i)=>lab.props.includes(p)&&p.body.handle===handles[i]&&p.body.mass()===masses[i]));
   assert.equal(lab.destruction.blastCount,1);
+ }finally{lab.dispose();}
+});
+
+test('uninterrupted self-recoil diminishes, separated fresh impacts regain full recoil',()=>{
+ const {lab,source}=fixture();try{
+  landing(lab,source);const first=impact(lab,source,[lab.ground,lab.terrain],{tail:0}).hit;assert.equal(first.events.length,1);assert.ok(first.delta.y>=7.9);
+  // Controlled fixture after the existing recharge, but inside the
+  // continuous-bounce window. Still a real measured collision.
+  pose(lab,source,v(0,70,-3),v(0,0,0));assert.equal(blasts(advance(lab,42)).length,0);
+  landing(lab,source);const second=impact(lab,source,[lab.ground,lab.terrain],{tail:0}).hit;
+  assert.equal(second.events.length,1);assert.ok(second.delta.y>3&&second.delta.y<first.delta.y*.7);
+  assert.equal(blasts(separate(lab,source,125)).length,0);
+  landing(lab,source);const third=impact(lab,source,[lab.ground,lab.terrain],{tail:0}).hit;
+  assert.equal(third.events.length,1);assert.ok(third.delta.y>=7.9);
+  console.log('CARTOON_RECOIL_RECHARGE',JSON.stringify({first:first.delta,second:second.delta,third:third.delta,ticks:[first.tick,second.tick,third.tick]}));
  }finally{lab.dispose();}
 });
