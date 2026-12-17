@@ -50,7 +50,7 @@ export class RagdollView{
  private bats=Array.from({length:MAX_WEAPON_SLOTS},()=>makeThunderBat());
  private health:number[]|null=null;private bars:{group:THREE.Group;fill:THREE.Mesh}[]=[];
  private propMeshes=new Map<Part,THREE.Mesh>();
- private lastParts:Part|null=null;private lastCount=-1;private lastSelected:Part|null=null;
+ private lastParts:Part[]|null=null;private lastCount=-1;private lastSelected:Part|null=null;
  private tether=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3)),new THREE.LineBasicMaterial({color:0xffe6a3,depthTest:false,transparent:true,opacity:.9}));
  constructor(private host:HTMLElement,private events:Events){
  const r=this.renderer;this.refreshPixelRatio();r.shadowMap.enabled=false;r.shadowMap.type=THREE.PCFSoftShadowMap;r.outputColorSpace=THREE.SRGBColorSpace;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.1;host.append(r.domElement);r.domElement.tabIndex=0;r.domElement.setAttribute('aria-label','Ragdoll sandbox. F places entities, right drag looks, middle drag pans, WASD moves, wheel zooms.');
@@ -157,7 +157,7 @@ export class RagdollView{
  // while attached; retain physical shaft orientation and all loose-body poses.
  if(w.joint){const h=w.hand.previous,H=w.hand.current;model.group.position.set(h.p.x+(H.p.x-h.p.x)*alpha,h.p.y+(H.p.y-h.p.y)*alpha,h.p.z+(H.p.z-h.p.z)*alpha);}
  model.update(w.charge);},model=>{model.group.visible=false;});
- const colorDirty=this.lastParts!==lab.parts[0]||this.lastCount!==lab.parts.length+lab.props.length||this.lastSelected!==this.selected;for(const arr of Object.values(this.lookup))arr.length=0;for(const e of this.eyes)e.root.visible=false;
+ const colorDirty=this.lastParts!==lab.parts||this.lastCount!==lab.parts.length||this.lastSelected!==this.selected;for(const arr of Object.values(this.lookup))arr.length=0;for(const e of this.eyes)e.root.visible=false;
  for(const [part,mesh] of this.propMeshes)if(!lab.props.includes(part)){this.scene.remove(mesh);if(part.def.name==='Wood fragment'||part.def.name==='Barrel fragment')mesh.geometry.dispose();this.propMeshes.delete(part);}
  for(const part of lab.props){
   let mesh=this.propMeshes.get(part);if(!mesh){mesh=part.def.name==='Barrel fragment'&&part.shell?makeBarrelFragment(part.shell):part.def.name==='Wood fragment'&&part.shell?makeCrateFragment(part.shell):makeArenaProp(part.def.name==='Barrel'?'barrel':part.def.name==='Crate'?'crate':part.def.name==='Log'?(lab.destruction.isImpactLog(part)?'impact-log':'log'):part.def.name==='Swing ram'?'ram':part.def.name.endsWith('lever')?'lever':'block');this.propMeshes.set(part,mesh);this.scene.add(mesh);}
@@ -187,7 +187,7 @@ export class RagdollView{
   this.armJoints.setColorAt(jointCount++,this.partColor(lab,j.b,j.b===this.selected||j.a===this.selected));
  }
  this.armJoints.count=jointCount;markActiveInstances(this.armJoints.instanceMatrix,jointCount);if(this.armJoints.instanceColor)markActiveInstances(this.armJoints.instanceColor,jointCount);
- this.lastParts=lab.parts[0]??null;this.lastCount=lab.parts.length+lab.props.length;this.lastSelected=this.selected;
+ this.lastParts=lab.parts;this.lastCount=lab.parts.length;this.lastSelected=this.selected;
  if(this.dots.visible){let i=0;this.tmp.scale.setScalar(1);this.tmp.quaternion.identity();for(const j of lab.joints)if(!lab.sinkingUnits.has(j.a.unit))for(const p of lab.endpoints(j)){this.tmp.position.copy(p);this.tmp.updateMatrix();this.dots.setMatrixAt(i,this.tmp.matrix);const old=this.jointPicks[i]??{part:j.b,point:new THREE.Vector3(),label:''};old.part=j.b;old.point.set(p.x,p.y,p.z);old.label='Dummy '+(j.b.unit+1)+' '+j.def.name+' joint';this.jointPicks[i++]=old;}this.jointPicks.length=i;this.dots.count=i;markActiveInstances(this.dots.instanceMatrix,i);this.dots.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,3,0),100);}
  this.tether.visible=points!==null;if(points){const a=this.tether.geometry.getAttribute('position');a.setXYZ(0,points[0].x,points[0].y,points[0].z);a.setXYZ(1,points[1].x,points[1].y,points[1].z);a.needsUpdate=true;}
  if(this.debug.visible){const {vertices,colors}=lab.world.debugRender(),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(vertices,3));const rgb=new Float32Array(colors.length/4*3);for(let i=0,j=0;i<colors.length;i+=4,j+=3){rgb[j]=colors[i];rgb[j+1]=colors[i+1];rgb[j+2]=colors[i+2];}g.setAttribute('color',new THREE.BufferAttribute(rgb,3));this.debug.geometry.dispose();this.debug.geometry=g;}
