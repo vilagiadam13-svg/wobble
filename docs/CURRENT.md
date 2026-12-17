@@ -1,7 +1,7 @@
 # Current checkpoint — start here
 
-Version: 0.9.17
-State: Director playtest candidate — reviewed gate, optional render quality, and single-use log-triggered blast with layered VFX; runout, repeat-impact design and UI redesign pending exact gates
+Version: 0.9.18
+State: Director playtest candidate — live sandbox UI, explicit debug mode, mobile placement fix, persistent graphics, single-use trap with layered VFX, escaped fragment cleanup; repeated-impact log/runout and mobility pending
 Updated: 2026-12-17
 
 ## Branch and deployment
