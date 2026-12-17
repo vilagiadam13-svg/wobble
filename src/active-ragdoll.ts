@@ -1,7 +1,7 @@
 import {surfaceFrame,terrainLanding,terrainDrive,TERRAIN_GAIT} from './terrain-locomotion.ts';
 import {FIXED_DT} from './clock.ts';
 import {ArenaNavigation,lowObstacleAhead,lowObstacleHeightAhead} from './arena-navigation.ts';
-import {add,inv,mul,mulQ,rotate,sub,v,type Connection,type Part,type RagdollLab,type V} from './ragdoll.ts';
+import {add,inv,mul,rotate,sub,v,type Connection,type Part,type RagdollLab,type V} from './ragdoll.ts';
 
 export type BalanceState='passive'|'balancing'|'fallen'|'recovering';
 type Phase='stand'|'tuck'|'rise';
@@ -28,7 +28,7 @@ export class ActiveRagdollController{
  readonly unit:number;
  state:BalanceState='balancing';strength=1;supportCount=0;bracing=false;
  private navigation=new ArenaNavigation();private hopCooldown=0;hops=0;private lab:RagdollLab;private pelvis:Part;private torso:Part;private feet:Part[];private hands:Part[];private members:Part[];
- private motors:Motor[];private downTime=0;private phaseTime=0;private stableTime=0;private lastGain=-1;private age=0;private idleWeight=0;private gaze=0;private gazePitch=0;private held:Part|null=null;private reaching=false;handSupportCount=0;private idleEnabled=true;walking=false;catchingStep=false;private catchTime=0;private catchGoal:V|null=null;private gait=0;private walkWeight=0;private swingIndex=-1;private heading=0;private walkSpeed=0;private boxing=false;private brawlPose:Options['brawlPose']=null;private swingNormal:V=v(0,1,0);private swingStart:V|null=null;private swingEnd:V|null=null;private stepFoot:V|null=null;private stepPhase=0;private swingClearance=0;private settleFoot=-1;private settleTime=0;
+ private motors:Motor[];private downTime=0;private phaseTime=0;private stableTime=0;private lastGain=-1;private age=0;private idleWeight=0;private gaze=0;private gazePitch=0;private held:Part|null=null;private reaching=false;handSupportCount=0;private idleEnabled=true;walking=false;catchingStep=false;private catchTime=0;private catchGoal:V|null=null;private gait=0;private walkWeight=0;private swingIndex=-1;private heading=0;private walkSpeed=0;private boxing=false;private brawlPose:Options['brawlPose']=null;private swingNormal:V=v(0,1,0);private swingStart:V|null=null;private swingEnd:V|null=null;private stepFoot:V|null=null;private stepPhase=0;private swingClearance=0;private swingPlanPhase=-1;private swingSupportLost=0;private settleFoot=-1;private settleTime=0;
  constructor(lab:RagdollLab,unitIndex=0){
   this.lab=lab;this.unit=unitIndex;
   this.pelvis=lab.get('pelvis',unitIndex);this.torso=lab.get('torso',unitIndex);
@@ -353,14 +353,25 @@ export class ActiveRagdollController{
    const old=this.swingIndex;
    // On terrain, make slightly longer support phases; do not advance a new swing when both shoes are airborne.
    this.gait+=(terrain&&!feet.length?0:FIXED_DT)*(terrain?(rush?1.04:.88):(rush?1.32+.25*Math.min(1,this.walkSpeed/1.90):.90+.24*Math.min(1,this.walkSpeed/1.15)));
-   const phase=this.gait%1,local=(phase*2)%1;
+   const phase=this.gait%1,local=(phase*2)%1,planPhase=Math.floor(this.gait*2);
    this.swingIndex=local>.08&&local<.91?(phase<.5?0:1):-1;
+   // Do not repeatedly pick a new landing position when the actual
+   // stance contact briefly flickers. Restrict this to direct, stable
+   // ground-level combat travel; gallery transitions, recovery, pickup
+   // and corpse stepping retain the original behavior.
+   const retainPlan=terrain&&rush&&!detouring&&!options.pickup&&!this.catchingStep&&lowAhead===0&&upright>.82&&
+    Math.abs(floor-this.lab.groundHeight(pelvis.x,pelvis.z))<.10&&
+    Math.abs((rawGoal?.y??0)-this.lab.groundHeight(rawGoal?.x??pelvis.x,rawGoal?.z??pelvis.z))<.18;
+   const planned=this.swingIndex;
    // Only lift a new swing leg if the other foot has a real floor contact.
    // If support is lost, discard the stale landing target immediately.
    if(this.swingIndex>=0&&!feet.includes(this.feet[1-this.swingIndex]))this.swingIndex=-1;
    if(this.swingIndex>=0){
     const foot=this.feet[this.swingIndex],stance=this.feet[1-this.swingIndex];
-    if(old!==this.swingIndex||!this.swingStart||!this.swingEnd){
+    const resume=retainPlan&&this.swingPlanPhase===planPhase&&this.swingSupportLost>0&&this.swingSupportLost<=3;
+    this.swingSupportLost=0;
+    if((old!==this.swingIndex&&!resume)||!this.swingStart||!this.swingEnd||this.swingPlanPhase!==planPhase){
+     this.swingPlanPhase=planPhase;
      const dir=v(Math.sin(travelHeading),0,Math.cos(travelHeading));
      const side=this.swingIndex===0?-.18:.18;
      this.swingStart=foot.body.translation();
@@ -389,8 +400,13 @@ export class ActiveRagdollController{
      this.stepFoot.y=Math.max(this.stepFoot.y,clearance+.065*Math.sin(Math.PI*u));
     }
     if(feet.includes(stance))feet=feet.filter(f=>f!==foot);
-   }else{this.swingStart=this.swingEnd=this.stepFoot=null;}
-  }else{this.swingIndex=-1;this.swingStart=this.swingEnd=this.stepFoot=null;}
+   }else{
+    // Never drive a swing or assume support during the missing contact.
+    this.stepFoot=null;
+    if(retainPlan&&planned>=0&&this.swingPlanPhase===planPhase&&this.swingStart&&this.swingEnd&&this.swingSupportLost<3)this.swingSupportLost++;
+    else{this.swingStart=this.swingEnd=null;this.swingPlanPhase=-1;this.swingSupportLost=0;}
+   }
+  }else{this.swingIndex=-1;this.swingStart=this.swingEnd=this.stepFoot=null;this.swingPlanPhase=-1;this.swingSupportLost=0;}
   if(!this.walking&&this.walkWeight<.002){this.walkWeight=0;this.gait=0;}
   // Replant an overextended foot after combat/locomotion ends. Only one
   // foot moves, with actual support under the other leg.
@@ -441,19 +457,7 @@ export class ActiveRagdollController{
    const p=foot.body.translation(),sole=up(foot);
    const normal=terrain?(foot===this.feet[this.swingIndex]?this.swingNormal:surfaceFrame(this.lab,p.x,p.z,p.y+.13).normal):v(0,1,0);
    const err=cross(sole,normal),omega=foot.body.angvel(),shin=this.lab.get(foot.def.name.replace('foot','shin'),this.unit);
-   let impulse:V;
-   // Direct level walking: the former fixed torque damping is much
-   // larger than the shoe's inertia allows at 60 Hz. In the nominal
-   // shoe, Iz≈.0074 kg m²; kd=3 produces dt*kd/Iz≈6.8, causing an
-   // explicit damping overshoot. Command a bounded angular-velocity
-   // change in the actual inertia frame instead. Retain the proven
-   // special-case gallery/slope, pickup and recovery behavior.
-   const levelWalk=this.walking&&!detouring&&!options.pickup&&!this.catchingStep&&(!terrain||!!surface&&surface.normal.y>.985&&Math.abs(floor-localGround)<.12);
-   if(levelWalk){
-    const body=foot.body,q=body.rotation(),frame=mulQ(q,body.principalInertiaLocalFrame()),I=body.principalInertia();
-    const desired=bound(v(err.x*8,0,err.z*8),8),delta=bound(v((desired.x-omega.x)*.45,0,(desired.z-omega.z)*.45),7*strength),local=rotate(delta,inv(frame));
-    impulse=bound(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),(terrain?25:12)*strength*FIXED_DT);
-   }else impulse=mul(bound(v(err.x*(terrain?34:12)-omega.x*(terrain?3:1.5),0,err.z*(terrain?34:12)-omega.z*(terrain?3:1.5)),(terrain?25:12)*strength),FIXED_DT);
+   const impulse=mul(bound(v(err.x*(terrain?34:12)-omega.x*(terrain?3:1.5),0,err.z*(terrain?34:12)-omega.z*(terrain?3:1.5)),(terrain?25:12)*strength),FIXED_DT);
    foot.body.applyTorqueImpulse(impulse,true);shin.body.applyTorqueImpulse(mul(impulse,-1),true);
   }
   const steep=!!surface&&surface.normal.y<.94;
