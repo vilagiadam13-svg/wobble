@@ -44,3 +44,16 @@ test('reset preserves reproducible geometry and distance-bounded shake; ordinary
  near.clear();for(const e of [{...event,strength:0},{...event,strength:NaN},{...event,point:{...point,x:Infinity}},{...event,velocity:{...event.velocity,z:NaN}}])near.emit(e,cam);
  assert.equal(near.activeCount,0);assert.equal(near.group.children.length,2);
 });
+
+test('full-strength cartoon burst occupies a substantially larger volume while remaining pooled',()=>{
+ const fx=new TimberEffects();fx.emit(event,cam);tick(fx,12);
+ const layers=snapshot(fx),core=layers.core;
+ assert.ok(core.length>=16);
+ const size=m=>Math.max(Math.hypot(...m.slice(0,3)),Math.hypot(...m.slice(4,7)),Math.hypot(...m.slice(8,11)));
+ const extent=core.map(x=>Math.hypot(x.matrix[12]-point.x,x.matrix[13]-point.y,x.matrix[14]-point.z)+size(x.matrix));
+ console.log('CARTOON_BLAST_EXTENT',JSON.stringify({core:core.length,maxExtent:Math.max(...extent),maxParticle:Math.max(...core.map(x=>size(x.matrix))),active:fx.blast.activeCount}));
+ assert.ok(Math.max(...extent)>2.3,'oversized orange core extends well beyond original impact point');
+ assert.ok(Math.max(...core.map(x=>size(x.matrix)))>.8,'large readable fire facets');
+ assert.ok(fx.blast.activeCount<=BLAST_PARTICLE_CAP);
+ tick(fx,100);assert.equal(fx.activeCount,0);
+});
