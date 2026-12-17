@@ -148,6 +148,11 @@ test('gate braces match the rendered collision surface without changing the exis
   const braces=TIMBER.blocks.filter(b=>b.tag==='gate-brace');
   assert.equal(braces.length,2);
   assert.ok(braces.every(b=>b.navIgnore&&!b.walkable));
+  for(const b of braces){
+   assert.ok(Math.abs(b.p.z-b.size.z/2+13.37)<1e-8,'brace slice meets slab without volume overlap');
+   assert.ok(Math.abs(b.p.z+b.size.z/2+13.265)<1e-8,'brace slice reaches exposed face');
+   assert.equal(b.size.x,4.9);assert.equal(b.size.y,.25);
+  }
   // Existing gate navigation samples already cover the entire protrusion.
   const gateSamples=arenaObstacles(l).filter(o=>Math.abs(o.z+13.55)<1e-8&&Math.abs(o.x)<2.65);
   assert.equal(gateSamples.length,6);
