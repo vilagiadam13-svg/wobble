@@ -43,11 +43,21 @@ export const creekLevel=(amount:number,gain:number)=>clamp(amount,0,1)*.86*gain;
 export const environmentDucking=(foreground:boolean)=>foreground?.67:1;
 export type MixerVoice={bus:SoundBus;score:number};
 export function voiceAdmission(playing:readonly MixerVoice[],bus:SoundBus,score:number){
- const local=playing.map((v,i)=>({v,i})).filter(x=>x.v.bus===bus);
- const pool=local.length>=BUS_RULES[bus].limit?local:playing.length>=MAX_TRANSIENTS?playing.map((v,i)=>({v,i})):[];
- if(!pool.length)return -1;
- let least=pool[0];for(const k of pool)if(k.v.score<least.v.score)least=k;
- return score>least.v.score+.075?least.i:-2;
+ const busLimit=BUS_RULES[bus].limit,full=playing.length>=MAX_TRANSIENTS;
+ if(!full&&playing.length<busLimit)return -1;
+ let local=0,weakestLocal=-1,weakestOverall=-1;
+ for(let i=0;i<playing.length;i++){
+  const voice=playing[i];
+  if(voice.bus===bus){
+   local++;
+   if(weakestLocal<0||voice.score<playing[weakestLocal].score)weakestLocal=i;
+  }
+  if(full&&(weakestOverall<0||voice.score<playing[weakestOverall].score))weakestOverall=i;
+ }
+ // A full bus still competes only within itself. Strict comparisons
+ // preserve the earliest tie and the original replacement margin.
+ const victim=local>=busLimit?weakestLocal:weakestOverall;
+ return victim<0?-1:score>playing[victim].score+.075?victim:-2;
 }
 export function limiterCurve(n=4097){
  // Unity through quiet detail, soft knee at big transients. Final output

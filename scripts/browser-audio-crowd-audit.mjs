@@ -25,6 +25,9 @@ try {
  await page.waitForFunction(()=>window.__crowdAudio?.audio.active&&window.__mixerTap);
  const measurement=await page.evaluate(async()=>{
   const {audio}=window.__crowdAudio,tap=window.__mixerTap,c=tap.context;
+  let admissionArrayCopies=0;
+  const map=audio.playing.map;
+  Object.defineProperty(audio.playing,'map',{value:function(...args){admissionArrayCopies++;return map.apply(this,args);},configurable:true});
   audio.listener({x:0,y:2,z:2},{x:0,y:1,z:0});
   const source=`class Measure extends AudioWorkletProcessor{
    constructor(){super();this.peak=0;this.ss=0;this.count=0;this.ticks=0;this.port.onmessage=()=>this.port.postMessage({peak:this.peak,rms:Math.sqrt(this.ss/Math.max(1,this.count)),count:this.count});}
@@ -61,12 +64,14 @@ try {
   }
   await new Promise(r=>setTimeout(r,190));
   const stats=await new Promise(r=>{meter.port.onmessage=e=>r(e.data);meter.port.postMessage('get');});
-  tap.disconnect(meter);
-  return {...stats,live,delivered,signature};
+  tap.disconnect(meter);delete audio.playing.map;
+  return {...stats,live,delivered,signature,admissionArrayCopies};
  });
  assert.ok(measurement.count>4000&&measurement.delivered>=12&&measurement.rms>.005,JSON.stringify(measurement));
  assert.ok(measurement.peak<=.89&&measurement.live<=18,JSON.stringify(measurement));
  assert.deepEqual(measurement.signature,['shield','ram-hit','spring']);
+ if(process.env.AUDIT_VOICE_ADMISSION==='baseline')assert.ok(measurement.admissionArrayCopies>=468);
+ if(process.env.AUDIT_VOICE_ADMISSION==='bounded')assert.equal(measurement.admissionArrayCopies,0);
  assert.deepEqual(errors,[]);
  console.log('CROWD_AUDIO_OUTPUT',JSON.stringify(measurement));
 } finally {await browser.close();}

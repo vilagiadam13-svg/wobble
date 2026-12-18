@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.169
+Version: 0.9.170
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Keep crowded audio priorities without copying voice lists (v0.9.170 candidate)
+
+Voice admission scans existing voices without allocating intermediate arrays. The original bus priorities, 18-voice maximum, replacement margin, and earliest ties stay exact. Recorded takes, levels and the limiter are unchanged.
 
 ## Return the Footman’s original sword and shield (v0.9.169 candidate)
 
