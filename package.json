@@ -1,6 +1,6 @@
 {
   "name": "wobble-warfare",
-  "version": "0.9.184",
+  "version": "0.9.185",
   "private": true,
   "type": "module",
   "engines": {
@@ -13,6 +13,7 @@
     "test:terrain": "node --experimental-strip-types --test tests/natural-terrain.test.mjs tests/terrain-foot-contact.test.mjs tests/timber-terrain.test.mjs tests/reference-clearance.test.mjs tests/slope-locomotion.test.mjs",
     "check:handoff": "node scripts/check-handoff.mjs",
     "test:corpses": "node --experimental-strip-types --test tests/corpse-cleanup.test.mjs tests/passive-death.test.mjs tests/weapon-pickup.test.mjs",
+    "test:audio-browser": "node scripts/browser-audio-matrix.mjs",
     "test:perf": "node --experimental-strip-types scripts/performance-scaling.mjs"
   },
   "dependencies": {

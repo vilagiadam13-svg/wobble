@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.184
+Version: 0.9.185
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Make genuine browser audio coverage repeatable (v0.9.185 candidate)
+
+One optional command runs the ten existing real browser sound audits and saves individual output and a machine-readable pass/fail report. Gameplay and the production build command do not change.
 
 ## Skip fighter bodies outside close views (v0.9.184 candidate)
 

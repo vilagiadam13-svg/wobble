@@ -36,3 +36,41 @@ Ten integrated audits passed on exact v0.9.68: missing-bank recovery, Thunder, S
 - Every future unit needs its own phase/contact rows before playtest publication. Audit all announced states (held, fired, blocked, misses, drops, fall/settle, pool reuse).
 - `browser-audio-crowd-audit.mjs` stresses the real limiter with an extreme overlapping cue pile; the real-fight audits separately check authored cue timing.
 - Human listening on speakers, headphones and a real mobile device remains separate from browser event/level verification.
+
+## Repeat the real browser matrix
+
+With Node, the project dependencies, Playwright and its Chromium installed locally:
+
+```sh
+npm install
+npm install --no-save playwright@1.66.1
+npx playwright install chromium
+npm run test:audio-browser
+```
+
+Set `CHROMIUM_PATH` to an existing compatible Chromium executable to use that instead.
+The runner starts a loopback-only Vite instance by default. To use an already
+running local dev instance, pass `AUDIT_URL=http://127.0.0.1:4173`. Set
+`AUDIO_QA_REPORT_DIR` to choose where to write the per-audit logs and JSON.
+The runner returns a nonzero exit status if any audit fails. Select named
+cases using, for example, `npm run test:audio-browser -- thunder-audio audio-crowd`.
+
+### Latest checked candidate, separate from the hosted playtest
+
+The exact v0.9.184 candidate passed all ten native Chromium audio audits, not
+just sample checks. Thunder delivered the charge and readiness cues 240 ticks
+apart, and Spring delivered real fire, scored contact and ready tones.
+Bowman delivered draw, release, travel and lodged flesh cues in a real
+match; an actual swept creek entry played one separate water cue.
+Powder delivered all five ordinary audible phases in its match, and Ram
+delivered launch and actual scored contact while the negative case stayed
+silent on impact. The Knight audit exercised real weapon/plate contact;
+the separate parry and balance gates remain in their dedicated checks.
+Ambient tests verified localized creek and waterfall recordings, material
+contacts and the volume split. The dense decoded-output test measured
+0.665 peak with 18 active transient slots, and the optional-bank recovery
+test still delivered real substitute impact and hurt audio.
+
+These tests do not claim device FPS, real speaker quality, or that every
+role cue occurs in one fight. The v0.9.123 hosted playtest is distinct from
+these later tested candidates while publication is blocked.
