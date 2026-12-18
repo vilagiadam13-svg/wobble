@@ -1,0 +1,153 @@
+{
+  "sha256": "f7fb44e7635699105237120b90a09277e2438136a6c2bf8504da5ce65eca65cd",
+  "layers": {
+    "arrow-water-01": [
+      {
+        "take": "footstep-water-02",
+        "startWithinTake": 0.07158333333333333,
+        "credits": {
+          "by": "Webb-n-Flow",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "source": "https://freesound.org/people/Webb-n-Flow/sounds/810481/",
+          "sourceTake": "footstep-water-02.ogg",
+          "sourceTrimSeconds": [
+            46.32,
+            46.54
+          ]
+        }
+      },
+      {
+        "take": "footstep-water-04",
+        "startWithinTake": 0.042583333333333334,
+        "credits": {
+          "by": "felix.blume",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "source": "https://freesound.org/people/felix.blume/sounds/413933/",
+          "sourceTake": "footstep-water-04.ogg",
+          "sourceTrimSeconds": [
+            81.39,
+            81.58
+          ]
+        }
+      }
+    ],
+    "arrow-water-02": [
+      {
+        "take": "footstep-water-03",
+        "startWithinTake": 0.060145833333333336,
+        "credits": {
+          "by": "aglinder",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "source": "https://freesound.org/people/aglinder/sounds/265582/",
+          "sourceTake": "footstep-water-03.ogg",
+          "sourceTrimSeconds": [
+            49.83,
+            50.04
+          ]
+        }
+      },
+      {
+        "take": "footstep-water-01",
+        "startWithinTake": 0.0210625,
+        "credits": {
+          "by": "ChristopherJngs",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "source": "https://freesound.org/people/ChristopherJngs/sounds/861369/",
+          "sourceTake": "footstep-water-01.ogg",
+          "sourceTrimSeconds": [
+            3.56,
+            3.81
+          ]
+        }
+      }
+    ],
+    "arrow-water-03": [
+      {
+        "take": "footstep-water-07",
+        "startWithinTake": 0.036583333333333336,
+        "credits": {
+          "by": "aglinder",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "source": "https://freesound.org/people/aglinder/sounds/265582/",
+          "sourceTake": "footstep-water-07.ogg",
+          "sourceTrimSeconds": [
+            45.11,
+            45.3
+          ]
+        }
+      },
+      {
+        "take": "footstep-water-08",
+        "startWithinTake": 0.10939583333333333,
+        "credits": {
+          "by": "felix.blume",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "source": "https://freesound.org/people/felix.blume/sounds/413933/",
+          "sourceTake": "footstep-water-08.ogg",
+          "sourceTrimSeconds": [
+            14.94,
+            15.2
+          ]
+        }
+      }
+    ],
+    "arrow-water-04": [
+      {
+        "take": "footstep-water-09",
+        "startWithinTake": 0.11108333333333334,
+        "credits": {
+          "by": "ChristopherJngs",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "source": "https://freesound.org/people/ChristopherJngs/sounds/861369/",
+          "sourceTake": "footstep-water-09.ogg",
+          "sourceTrimSeconds": [
+            0.88,
+            1.11
+          ]
+        }
+      },
+      {
+        "take": "footstep-water-06",
+        "startWithinTake": 0.04441666666666667,
+        "credits": {
+          "by": "Webb-n-Flow",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "source": "https://freesound.org/people/Webb-n-Flow/sounds/810481/",
+          "sourceTake": "footstep-water-06.ogg",
+          "sourceTrimSeconds": [
+            3.72,
+            4.07
+          ]
+        }
+      }
+    ]
+  },
+  "index": {
+    "arrow-water": [
+      {
+        "id": "arrow-water-01",
+        "bank": "arrow-water",
+        "start": 0.16666666666666666,
+        "duration": 0.10989583333333333
+      },
+      {
+        "id": "arrow-water-02",
+        "bank": "arrow-water",
+        "start": 0.4432291666666667,
+        "duration": 0.11389583333333334
+      },
+      {
+        "id": "arrow-water-03",
+        "bank": "arrow-water",
+        "start": 0.7237916666666667,
+        "duration": 0.11789583333333334
+      },
+      {
+        "id": "arrow-water-04",
+        "bank": "arrow-water",
+        "start": 1.0083541666666667,
+        "duration": 0.12189583333333333
+      }
+    ]
+  }
+}

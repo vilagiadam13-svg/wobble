@@ -4,15 +4,15 @@ import {add,sub,mul,rotate,inv,v,type V,type RagdollLab,type Part} from './ragdo
 import {FIXED_DT} from './clock.ts';
 import {footmanArmor} from './footman-armor.ts';
 import {TIMBER} from './arena-layout.ts';
-import {mapMaterial} from './object-audio.ts';
+import {creekEntry,mapMaterial} from './object-audio.ts';
 const len=(a:V)=>Math.hypot(a.x,a.y,a.z);
 
 const SPEED=22, MAX_ARROWS=96;
 export const BOW_RANGE=12;
 export const bowDirection=(d:V)=>mul(d,1/Math.max(.00001,len(d)));
 export type BowState={rig:Map<string,Part>;ownColliders:ReadonlySet<number>;draw:number;cooldown:number;shots:number;aim:V;target:number|null;armed:boolean;down:number};
-export type Arrow={id:number;owner:number;ownColliders:ReadonlySet<number>;point:V;direction:V;velocity:V;age:number;stuck:boolean;anchor:RAPIER.Collider|null;local:V;localDir:V};
-export type BowEvent={cue:'draw'|'release'|'fly'|'flesh'|'metal'|'wood'|'stone';point:V;id:number};
+export type Arrow={id:number;owner:number;ownColliders:ReadonlySet<number>;point:V;direction:V;velocity:V;age:number;wet:boolean;stuck:boolean;anchor:RAPIER.Collider|null;local:V;localDir:V};
+export type BowEvent={cue:'draw'|'release'|'fly'|'flesh'|'metal'|'wood'|'stone'|'water';point:V;id:number};
 export class BowmanCombat{
  units=new Map<number,BowState>();
  arrows:Arrow[]=[];
@@ -87,7 +87,7 @@ export class BowmanCombat{
  launch(owner:number,point:V,aim:V){
   if(this.arrows.length>=MAX_ARROWS)this.arrows.shift();
   const id=++this.next;
-  this.arrows.push({id,owner,ownColliders:this.units.get(owner)?.ownColliders??this.handles(this.lab.units[owner]),point,direction:aim,velocity:mul(aim,SPEED),age:0,stuck:false,anchor:null,local:v(0,0,0),localDir:v(0,0,0)});
+  this.arrows.push({id,owner,ownColliders:this.units.get(owner)?.ownColliders??this.handles(this.lab.units[owner]),point,direction:aim,velocity:mul(aim,SPEED),age:0,wet:false,stuck:false,anchor:null,local:v(0,0,0),localDir:v(0,0,0)});
   return id;
  }
  advance(apply:(owner:number,part:Part,point:V,direction:V,speed:number)=>void){
@@ -104,8 +104,15 @@ export class BowmanCombat{
    a.velocity=add(a.velocity,accel);
    a.direction=bowDirection(delta);
    const h=this.ray(a.ownColliders,a.point,a.direction,len(delta));
-   if(!h){a.point=add(a.point,delta);continue;}
-   const point=add(a.point,mul(a.direction,h.timeOfImpact)),c=h.collider,part=this.bodyTarget(c);
+   const point=h?add(a.point,mul(a.direction,h.timeOfImpact)):add(a.point,delta);
+   if(this.lab.arena==='timber'&&!a.wet){
+    // Use the actually travelled segment. A bridge/plank intercept on
+    // this same step wins over a water plane behind it.
+    const wet=creekEntry(this.lab,a.point,point);
+    if(wet){a.wet=true;this.events.push({cue:'water',point:wet,id:a.id});}
+   }
+   if(!h){a.point=point;continue;}
+   const c=h.collider,part=this.bodyTarget(c);
    a.point=add(point,mul(a.direction,part ? .16 : .085));
    a.age=0;a.stuck=true;a.anchor=c;
    const inverse=inv(c.rotation());a.local=rotate(sub(a.point,c.translation()),inverse);a.localDir=rotate(a.direction,inverse);

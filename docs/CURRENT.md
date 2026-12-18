@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.52
+Version: 0.9.53
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Short catalog hints (v0.9.52 candidate)
+## Quiet arrow splashes (v0.9.53 candidate)
+- The tip of an arrow entering Timber's actual creek plays one small recorded splash. The existing swept segment stops at any earlier solid surface, so an arrow into bridge boards never plays the creek cue. Dry impacts and arrows lodging under the surface never repeat the splash. Arrow damage, trajectory, and lodging are unchanged.
+- Four short edits from credited real water recordings, with a separate compact bank. Actual browser hits verified one decoded splash for the creek and none on a bridge or dry yard.
+
+## Short catalog hints (v0.9.52)
 - The selected Wobbler, loose weapon, or prop shows one short explanation of what it does or how to counter it. The hint clears when placement is canceled and is associated with its selected button for accessibility. It doesn't add a persistent HUD panel.
 - Measured the same placement flow on desktop (F) and touch, including cancel and choosing a different unit. Both spawned the correct selected Powder Juggler.
 

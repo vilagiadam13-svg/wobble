@@ -40,8 +40,8 @@ function waterProbe(lab:RagdollLab,body:Body,cols:readonly Collider[]):V|undefin
  }
  return best;
 }
-function crossing(lab:RagdollLab,before:V,after:V):V|undefined{
- if(before.y<=WATER_Y||after.y>WATER_Y||before.y-after.y<.010)return;
+export function creekEntry(lab:RagdollLab,before:V,after:V):V|undefined{
+ if(lab.arena!=='timber'||before.y<=WATER_Y||after.y>WATER_Y||before.y-after.y<.010)return;
  const t=(before.y-WATER_Y)/(before.y-after.y);
  const x=before.x+t*(after.x-before.x),z=before.z+t*(after.z-before.z);
  if(x<-20||x>20||Math.abs(z-creekCenter(x))>CREEK_AUDIO_REACH*creekWidthScale(x)||lab.groundHeight(x,z)>=WATER_Y-.035)return;
@@ -160,7 +160,7 @@ export class ObjectAudio{
    let state=this.status.get(m.body);
    if(!state){state={hit:-100,move:-100,ground:-100,splash:-100};this.status.set(m.body,state);}
    if(m.waterProbe&&tick-state.splash>=19){
-    const after=waterProbe(lab,m.body,m.colliders),point=after&&crossing(lab,m.waterProbe,after);
+    const after=waterProbe(lab,m.body,m.colliders),point=after&&creekEntry(lab,m.waterProbe,after);
     if(after&&point){
      state.splash=tick;
      const speed=(m.waterProbe.y-after.y)*60;

@@ -62,7 +62,7 @@ test('fixed scenery can take arrows; pool and lifetime stay bounded even for mis
 });
 test('7 Bowman cues carry 24 independent measured CC0 Foley clips in a compact nonoverlapping bank',()=>{
  const manifest=JSON.parse(readFileSync(new URL('../audio/BOWMAN-SOURCES.json',import.meta.url)));
- const bank=Object.entries(recordings).filter(([k])=>k.startsWith('arrow-')).flatMap(([,takes])=>takes).sort((a,b)=>a.start-b.start);
+ const bank=Object.entries(recordings).filter(([k])=>k.startsWith('arrow-')).flatMap(([,takes])=>takes).filter(t=>t.bank==='bowman').sort((a,b)=>a.start-b.start);
  assert.equal(bank.length,24);assert.equal(new Set(manifest.clips.map(c=>c.sha256)).size,24);
  let end=0;
  for(const take of bank){
@@ -110,4 +110,22 @@ test('two actual arrows lodging in the same physics tick preserve both combat au
   match.capturePhysics(true);match.afterStep();
   assert.equal(match.frameImpacts.length,0,'no impacts replay on the next step');
  } finally{lab.dispose();}
+});
+
+test('the actual arrow segment splashes once in Timber water but never through the bridge or dry ground',()=>{
+ const lab=new RagdollLab();
+ try{
+  lab.reset('standing',42,true,'timber');lab.step();
+  const bow=new BowmanCombat(lab),cases=[
+   {x:-4,z:15.7,water:true},{x:2.5,z:15,water:false},{x:-4,z:5,water:false},
+  ];
+  for(const fixture of cases){
+   const id=bow.launch(-1,v(fixture.x,1.35,fixture.z),v(0,-1,0)),sounds=[];
+   for(let i=0;i<36;i++){bow.advance(()=>{});sounds.push(...bow.takeEvents().filter(e=>e.id===id));}
+   assert.equal(sounds.filter(e=>e.cue==='water').length,Number(fixture.water),JSON.stringify({fixture,sounds}));
+   assert.ok(bow.arrows.find(a=>a.id===id)?.stuck);
+   if(fixture.x===2.5)assert.ok(sounds.some(e=>e.cue==='wood'),'bridge boards actually intercept the arrow');
+  }
+  assert.ok(recordings['arrow-water'].length>=4&&recordings['arrow-water'].every(t=>t.bank==='arrow-water'));
+ }finally{lab.dispose();}
 });
