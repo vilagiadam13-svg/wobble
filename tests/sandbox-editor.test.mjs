@@ -41,6 +41,10 @@ test('all catalog previews can be built and hidden without physics bodies',()=>{
  for(const e of CATALOG){preview.show(e.kind,v(2,0,3),Math.PI/2,true);assert.equal(preview.root.visible,true);assert.equal(preview.root.position.x,2);assert.equal(preview.root.rotation.y,Math.PI/2);}
  preview.show(null,null,0,false);assert.equal(preview.root.visible,false);
 });
+test('the catalog offers one short gameplay explanation per choice',()=>{
+ for(const item of CATALOG)assert.ok(item.hint.trim()===item.hint&&item.hint.length>=20&&item.hint.length<=110,item.label);
+ assert.equal(new Set(CATALOG.map(item=>item.hint)).size,CATALOG.length);
+});
 test('catalog limits prevent overspawning',()=>{
  const l=new RagdollLab();try{l.reset('standing',42,true);for(let i=0;i<MAX_DUMMIES;i++)assert.notEqual(l.addDummyAt(v(i%8*2.6-9.1,0,Math.floor(i/8)*2.6-4)),null);
  assert.equal(capacity(l,'plain'),false);assert.equal(placementStatus(l,'plain',v(0,0,0)),'Entity limit reached');

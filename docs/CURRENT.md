@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.51
+Version: 0.9.52
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Physical Knight shield parry (v0.9.51 candidate)
+## Short catalog hints (v0.9.52 candidate)
+- The selected Wobbler, loose weapon, or prop shows one short explanation of what it does or how to counter it. The hint clears when placement is canceled and is associated with its selected button for accessibility. It doesn't add a persistent HUD panel.
+- Measured the same placement flow on desktop (F) and touch, including cancel and choosing a different unit. Both spawned the correct selected Powder Juggler.
+
+## Physical Knight shield parry (v0.9.51)
 - The Knight can deflect an enemy's committed sword strike during a brief shielded sidestep. An actual solved hit on the shield's front face is required. A deflection checks the attacker's follow-through and plays one of five dedicated blade-on-shield recordings. No passive invulnerability, bonus health damage, or guaranteed counterattack; an independently landed flesh contact still resolves normally.
 - Real Browser Knight duel produced three parries and three distinct recordings, plus the existing shove and all four moves. Solver tests reject rear, slow, missed, closed-window and disabled-contact cases and preserve ordinary Knight duels.
 
