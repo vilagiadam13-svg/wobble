@@ -9,10 +9,14 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||u
 try{
  const page=await browser.newPage({viewport:{width:1440,height:950},deviceScaleFactor:1}),errors=[];
  page.on('pageerror',e=>errors.push(String(e)));
+ const omitParryBank=process.env.OMIT_PARRY_BANK==='1';
+ let omitted=0;
+ if(omitParryBank)await page.route('**/knight-parry.mp3*',route=>{omitted++;return route.fulfill({status:503,body:'Intentional optional-bank failure for this audit'});});
+
  await page.route('**/src/ragdoll-main.ts*',async route=>{
   const response=await route.fetch(),source=await response.text(),anchor='function controls()';
   assert.ok(source.includes(anchor));
-  await route.fulfill({response,body:source.replace(anchor,'window.__duelAudit={view,lab,clock,step,audio,armor:()=>footmanArmor(lab),match:()=>match}; '+anchor)});
+  await route.fulfill({response,body:source.replace(anchor,'window.__duelAudit={view,lab,clock,step,audio,worldAudio,armor:()=>footmanArmor(lab),match:()=>match}; '+anchor)});
  });
  await page.goto(new URL('/ragdoll.html?debug=1',base).href,{waitUntil:'networkidle'});
  await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
@@ -25,13 +29,25 @@ try{
  await page.locator('#physical-damage').check();
  await page.locator('#remove-corpses').uncheck();
  await page.locator('#audio-toggle').click();
- await page.waitForFunction(()=>window.__duelAudit.audio.fixed.ready('knight-shove')&&window.__duelAudit.audio.fixed.ready('knight-parry'));
+ await page.waitForFunction(omit=>window.__duelAudit.audio.fixed.ready('knight-shove')&&window.__duelAudit.audio.fixed.ready(omit?'impacts':'knight-parry'),omitParryBank);
  await page.evaluate(()=>{
   const a=window.__duelAudit;
   a.clock.advance=()=>0;a.clock.setPaused(true);
   const old=a.audio.play.bind(a.audio),get=a.audio.option.bind(a.audio);
   let sample=null;window.knightShoveSounds=[];window.knightParrySounds=[];window.knightFlashProof=[];window.knightFlashPixels=null;
   a.audio.option=(...args)=>{const entry=get(...args);if(entry)sample=entry.take;return entry;};
+  window.knightContactSounds=[];
+  const oldImpacts=a.worldAudio.impacts.bind(a.worldAudio),oldImpact=a.audio.impact.bind(a.audio);
+  let inContactAudio=false;
+  a.worldAudio.impacts=(...args)=>{inContactAudio=true;try{return oldImpacts(...args);}finally{inContactAudio=false;}};
+  a.audio.impact=(point,power,kind,...args)=>{
+   if(inContactAudio&&(kind==='steel'||kind==='shield')){
+    const match=a.match(),tick=a.lab.simulationTick;
+    const parries=[...a.lab.footmanWeapons.entries()].filter(([,w])=>w.sword.lastParryFlashTick===tick).map(([i])=>i);
+    window.knightContactSounds.push({tick,kind,parries,matchedParry:match.frameImpacts.some(h=>h.sound==='knight-parry')});
+   }
+   return oldImpact(point,power,kind,...args);
+  };
   a.audio.play=(cue,...args)=>{
    sample=null;const played=old(cue,...args);
    if(played&&cue==='knight-shove')window.knightShoveSounds.push({id:sample?.id,bank:sample?.bank,verifiedShoves:a.match()?.knightShoveHits});
@@ -97,9 +113,12 @@ try{
  assert.ok(result.shoves>0&&result.steel>0&&result.hits>0,'actual solver contacts trigger shove, steel, and HP scoring');
  assert.ok(result.draws>0);
  assert.ok(result.parries>0&&result.parries<=result.attempts,JSON.stringify(result));
- assert.ok(result.parryAudio?.some(e=>e.verifiedParries>0&&e.bank==='knight-parry'&&e.id?.startsWith('knight-parry-')),JSON.stringify(result));
+ if(omitParryBank){
+  assert.equal(omitted,2,'optional parry downloads retry once');
+  assert.ok(result.parryAudio?.some(e=>e.verifiedParries>0&&e.bank==='impacts'&&e.id?.startsWith('shield-')),JSON.stringify(result));
+ }else assert.ok(result.parryAudio?.some(e=>e.verifiedParries>0&&e.bank==='knight-parry'&&e.id?.startsWith('knight-parry-')),JSON.stringify(result));
  assert.ok(result.shoveAudio?.some(e=>e.verifiedShoves>0&&e.bank==='knight-shove'&&e.id?.startsWith('knight-shove-')),JSON.stringify(result));
- const {proof,pixels}=await page.evaluate(()=>({proof:window.knightFlashProof,pixels:window.knightFlashPixels}));
+ const {proof,pixels,contacts}=await page.evaluate(()=>({proof:window.knightFlashProof,pixels:window.knightFlashPixels,contacts:window.knightContactSounds}));
  assert.equal(proof.length,result.parries);
  assert.ok(proof.every(p=>p.color===0xffcb70&&p.intensity===.33&&p.others.every(c=>c===0)),JSON.stringify(proof));
  assert.ok(pixels.sameDraws&&pixels.on!==pixels.off,'one real solved parry produces visible gold in the same draws');
@@ -107,6 +126,9 @@ try{
   await mkdir('audit-results',{recursive:true});
   for(const key of ['on','off'])await writeFile('audit-results/knight-parry-'+key+'.png',Buffer.from(pixels[key].split(',')[1],'base64'));
  }
+ assert.ok(contacts.some(c=>c.kind==='shield'&&!c.matchedParry),'ordinary shield contacts still use their own recordings');
+ assert.ok(!contacts.some(c=>c.kind==='shield'&&c.matchedParry),'a consumed sword contact must not request the generic shield layer again');
+ console.log('KNIGHT_CONTACT_FOLEY',JSON.stringify(contacts));
  console.log('KNIGHT_REVAMP_BROWSER_OK',JSON.stringify({...result,actions:[...actions],moves:[...moves],bladeGlints:proof,sameDraws:pixels.sameDraws}));
  await page.locator('#reset').click();await page.waitForFunction(()=>window.__duelAudit.lab.dummyCount===0&&window.__duelAudit.lab.footmanWeapons.size===0&&window.__duelAudit.view.footmen.root.children.length===0);
  assert.deepEqual(errors,[]);

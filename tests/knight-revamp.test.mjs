@@ -69,7 +69,18 @@ function trial(seed, arena, timed=true, physical=true){
      samples.push({forward:dot(p,line),right:dot(p,side)});
     }
    }
+   const parriesBefore=match.knightParries;
    match.afterStep(cs);
+   if(match.knightParries>parriesBefore){
+    const who=gear.findIndex(w=>w.sword.lastParryFlashTick===lab.simulationTick),attacker=1-who;
+    assert.ok(who>=0,'real qualifying attack recorded a defending rig');
+    const serial=match.fighters[attacker].serial;
+    assert.ok(match.parryOwnsClang(gear[attacker].sword,gear[who].shield,serial));
+    assert.equal(match.parryOwnsClang(gear[attacker].sword,gear[who].shield,serial+1),false);
+    assert.equal(match.parryOwnsClang(gear[attacker].sword,gear[attacker].shield,serial),false);
+    assert.equal(match.parryOwnsClang(gear[attacker].sword,gear[who].sword,serial),false);
+    assert.equal(match.parryOwnsClang(gear[who].sword,gear[who].shield,serial),false);
+   }
    parryFoley+=match.frameImpacts.filter(e=>e.parry&&e.sound==='knight-parry').length;
    shoveFoley+=match.frameImpacts.filter(e=>e.sound==='knight-shove').length;
    lab.resolveDestruction();

@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.61
+Version: 0.9.62
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## A brief golden blade glint after a real parry (v0.9.61 candidate)
+## A clean single sound for a timed parry (v0.9.62 candidate)
+- The dedicated Knight parry now owns its exact sword-to-shield sound for the already-spent attack. It no longer stacks a generic shield clang on top of the same impact. Ordinary shield blocks, sword-on-sword steel, later strikes, and optional-bank fallback stay as before.
+- In the same browser duel, three recorded parries and ten genuine normal shield requests remained. The obsolete duplicate at solver tick 758 disappeared. Health, physical hits, and parry timing matched the original run. With both optional-bank downloads deliberately failed, three different core shield recordings played once each as the fallback.
+
+## A brief golden blade glint after a real parry (v0.9.61)
 - The Knight’s held sword gleams warm gold for 0.6 simulated seconds after a confirmed shield parry. Only the successful defender’s actual sword changes material, then returns to normal. No glint from dodge alone, ordinary blocks, detached weapons, or the Ram.
 - No damage, armor, timing, draw count, physics, or audio changes. A real Chromium duel triggered three distinct decoded parries and three actual blade glints without changing draw count between lit/unlit copies of the same frame.
 

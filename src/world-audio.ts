@@ -61,7 +61,7 @@ export class WorldAudio{
    if(!f?.striking||f.knightMove==='shove'||!w.sword.joint||j==null||!lab.enemies(i,j)||tick-(this.metalContact.get(w.sword)??-100)<12)continue;
    const other=lab.footmanWeapons.get(j);if(!other)continue;
    let peak=0,kind:'steel'|'shield'='steel';
-   for(const item of [other.shield,other.sword])if(item.joint)lab.world.contactPair(w.sword.collider,item.collider,m=>{
+   for(const item of [other.shield,other.sword])if(item.joint&&(item.kind!=='shield'||!match.parryOwnsClang(w.sword,item,f.serial)))lab.world.contactPair(w.sword.collider,item.collider,m=>{
     for(let k=0;k<m.numContacts();k++)if(m.contactImpulse(k)>peak){peak=m.contactImpulse(k);kind=item.kind==='shield'?'shield':'steel';}
    });
    if(peak>1.3){this.metalContact.set(w.sword,tick);audio.impact(w.sword.tip,Math.min(33,8+peak*1.6),kind);}

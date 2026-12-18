@@ -7,7 +7,7 @@ import {add,sub,mul,v,rotate,inv,mulQ,MAX_DUMMIES,MAX_WEAPON_SLOTS,type V,type P
 import {SpringFist,AIM_TIME,fistKnockback,SPLASH_RADIUS,splashStrength} from './spring-fist.ts';
 import {ThunderBat,GRIP_ROTATION,electricKnockback,BAT_RETREAT_DISTANCE,BAT_APPROACH_DISTANCE} from './thunder-bat.ts';
 import type {ActiveRagdollController} from './active-ragdoll.ts';
-import {FootmanWeapons} from './footman-weapons.ts';
+import {FootmanWeapons,type FootmanItem} from './footman-weapons.ts';
 import {footmanArmor} from './footman-armor.ts';
 import {captureShieldContact,readShieldContact,type ShieldContactFrame} from './knight-shield-contact.ts';
 import {knightCycle,knightReach,knightTiming,type KnightMove} from './knight-moves.ts';
@@ -41,6 +41,7 @@ export class BoxingMatch{
  private physical=new PhysicalContacts();private knightShoves:KnightShoveFrame[]=[];private knightGuardFrames:KnightParryFrame[]=[];knightGuardAttempts=0;knightParries=0;knightShoveHits=0;knightSteelHits=0;ramCharges=0;ramHits=0;ramBlocks=0;private physicalEnabled=false;private scored=new Set<number>();physicalHits=0;
  private continuous:boolean;eliminations=0;electricHits=0;batHits=0;fistHits=0;parries=0;splashHits=0;parryAttempts=0;impactSerial=0;launches=0;heavyHits=0;comboAttempts=0;staggerEvents=0;repositions=0;moveCounts:Record<Punch,number>={jab:0,hook:0,uppercut:0,haymaker:0};lastImpact:CombatImpact|null=null;private serialSeed=0;pickups=0;private pickupClaims=new Map<number,LooseWeapon>();private roamClock=0;private roamPlans=new Map<number,{goal:V|null;until:number}>();
  private readonly enableKnightParry:boolean;
+ private readonly parriedSwordClang=new WeakMap<FootmanItem,{shield:FootmanItem;serial:number}>();
  constructor(lab:RagdollLab,continuous=false,enableKnightParry=continuous){this.enableKnightParry=enableKnightParry;this.lab=lab;this.bows=new BowmanCombat(lab);this.powder=new PowderJugglerCombat(lab);this.corpseCleanup=new CorpseCleanup(lab.sceneSeed);this.continuous=continuous;for(let i=0;i<lab.units.length;i++)if(lab.units[i].size)this.addFighter(i);}
  addFighter(i:number){if(!this.lab.units[i]?.size)return;this.fighters[i]={hp:100,phase:i*.27,side:i%2,striking:false,hit:false,cooldown:0,action:'approach',defense:0,defenseCooldown:0,counterWindow:0,countering:false,dodgeSign:i%2?1:-1,seenThreat:-1,serial:0,deadAge:0,targetId:null,move:punches[(i+this.serialSeed++)%punches.length],aim:null,launchDir:null,launchAt:-1,lunge:false,stun:0,knightMove:null,knightStep:null,knightCycle:i%3};this.finished=false;this.winner=null;this.winningTeam=null;for(const f of this.fighters)if(f){f.targetId=null;f.seenThreat=-1;}}
  equipFootmanWeapons(i:number,ram=false){if(!this.alive(i)||this.lab.weapons.has(i)||this.lab.fists.has(i)||this.lab.footmanWeapons.has(i))return null;const w=new FootmanWeapons(this.lab,i,ram);this.lab.footmanWeapons.set(i,w);return w;}
@@ -466,6 +467,7 @@ export class BoxingMatch{
    // separate physical contact in the same solved frame. No teleport or HP bonus.
    f.knightGuard=undefined;f.lastKnightParryTick=this.lab.simulationTick;enemy.hit=true;enemy.stun=Math.max(enemy.stun,.095);
    if(defense.sword.joint)defense.sword.lastParryFlashTick=this.lab.simulationTick;
+   this.parriedSwordClang.set(offense.sword,{shield:defense.shield,serial});
    this.knightParries++;this.impactSerial++;
    this.recordImpact({point:hit.point,direction:hit.normal,power:17,sound:'knight-parry',parry:true});
   }
@@ -792,6 +794,12 @@ export class BoxingMatch{
  }
  private recordImpact(hit:CombatImpact){this.lastImpact=hit;this.impactAudio.push(hit);}
  get frameImpacts():readonly CombatImpact[]{return this.impactAudio;}
+ // Only the exact sword/plate and already-spent attack are redundant.
+ // Ordinary blocks, sword-on-sword steel, and later strikes stay audible.
+ parryOwnsClang(sword:FootmanItem,shield:FootmanItem,serial:number){
+  const used=this.parriedSwordClang.get(sword);
+  return used?.shield===shield&&used.serial===serial;
+ }
  // A frame can score multiple simultaneous contacts. Unlike lastImpact,
  // committed battery discharges cannot be overwritten by later contacts.
  forEachThunderDischarge(emit:(point:V,power:number)=>void){

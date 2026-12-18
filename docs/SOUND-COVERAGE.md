@@ -18,7 +18,7 @@ Sound follows real events and real terrain, not merely a model being visible. Ad
 | Loose bow | Solver contacts play light wood and string recordings; settled bows are silent. A successful handoff plays the short grip cue, not another drop. | `bow-drop.test.mjs`, `browser-playable-bowman-audit.mjs` |
 | The Ram | Launch, committed shield-face hit and ordinary armored deflection are distinct; disabled damage and whiffs cannot score | `browser-ram-audit.mjs` |
 | Powder Juggler | Distinct toy prep, lob, interrupted drop, actual bounce, warning and quiet pop; no log blast reused | `browser-powder-juggler-audit.mjs`, `powder-juggler.test.mjs` |
-| Knight parry | A committed enemy sword meets the front of the real shield during a sidestep; the short guard window and per-defender cooldown prevent repeated clangs. | `browser-knight-combat-revamp-audit.mjs`, `knight-revamp.test.mjs`, `knight-shield-contact.test.mjs` |
+| Knight parry | A committed enemy sword meets the front of the real shield during a sidestep; the short guard window and per-defender cooldown limit activation. That exact spent sword/plate pair cannot also request a generic shield clang; later strikes and the recorded fallback still can be heard. | `browser-knight-combat-revamp-audit.mjs`, `knight-revamp.test.mjs`, `knight-shield-contact.test.mjs` |
 | Sword, shield, armor | Contact strength/material, break, landing and scrape; a committed Knight shield shove has dedicated contact feedback from its existing physical gate | `browser-knight-combat-revamp-audit.mjs`, `knight-revamp.test.mjs`, and browser object tests |
 
 ## Recovery
