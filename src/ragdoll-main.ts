@@ -97,7 +97,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
    audio.prop(cue,e.point,e.cue==='release'?.26:e.cue==='draw'?.10:.17,e.id);
   }
   for(const e of match?.bows.drops.takeEvents()??[])audio.prop(e.cue,e.point,e.strength,e.id);
-  if(audio.active)objectAudio.collect(lab,e=>audio.prop(e.cue,e.point,e.strength,e.object));
+  if(audio.active)objectAudio.collect(lab,e=>audio.prop(e.cue,e.point,e.strength,e.object,e.materialTone?e.surface:undefined));
   if(audio.active&&match){
    for(const gear of lab.footmanWeapons.values())if(gear.ramLaunchTick===lab.simulationTick)audio.prop('ram-launch',gear.shield.body.translation(),.23,gear.shield.body.handle);
    for(const hit of footmanArmor(lab).contacts)if(hit.broken)audio.armorBreak(hit.point);

@@ -144,8 +144,8 @@ try {
   const bridge=m.powder.launch(-1,{x:-10,y:1.42,z:15},velocity);
   const handles=new Map([[bow.body.handle,'bow'],[toy.body.handle,'toy'],[bridge.body.handle,'bridge']]);
   const answers=[];
-  const old=audio.prop.bind(audio);audio.prop=(cue,point,strength,id)=>{
-   const played=old(cue,point,strength,id);
+  const old=audio.prop.bind(audio);audio.prop=(cue,point,strength,id,material)=>{
+   const played=old(cue,point,strength,id,material);
    if(played&&cue==='footstep-water'&&handles.has(id))answers.push(handles.get(id));
    return played;
   };
@@ -153,7 +153,41 @@ try {
   return answers.sort();
  });
  assert.deepEqual(newWater,['bow','toy']);
+ // Drop the same stone onto the same map's ground and a real elevated
+ // deck, then inspect the filter actually used for each decoded one-shot.
+ const tones=await page.evaluate(async()=>{
+  const {lab,clock,step,view,audio}=window.__soundWorld;
+  clock.advance=()=>0;clock.setPaused(true);
+  const hits=[],oldProp=audio.prop.bind(audio),oldFilter=audio.ctx.createBiquadFilter.bind(audio.ctx);
+  let filters=[],expected=null,observed=null;
+  audio.ctx.createBiquadFilter=()=>{const f=oldFilter();filters.push(f);return f;};
+  audio.prop=(cue,point,strength,id,surface)=>{
+   if(cue!=='rock'||id!==expected)return oldProp(cue,point,strength,id,surface);
+   filters=[];
+   const ok=oldProp(cue,point,strength,id,surface);
+   if(ok){const clip=window.__played.at(-1);observed={surface,filter:filters[0]?.frequency.value??null,bank:clip?.bank,cue:clip?.cue};}
+   return ok;
+  };
+  try{
+   for(const at of [{x:-4,z:5},{x:2.5,z:15}]){
+    const y=lab.supportHeight(at.x,at.z,3),p={x:at.x,y:y+1.05,z:at.z};
+    view.camera.position.set(p.x+.75,p.y+1.2,p.z+2.35);
+    view.controls.target.set(p.x,p.y-.5,p.z);view.controls.update();
+    audio.listener(view.camera.position,view.controls.target);
+    const stone=lab.spawnCustomProp('Test Stone','box',{x:.16,y:.16,z:.16},8,0x82919b,p,{x:0,y:0,z:0,w:1});
+    if(!stone)throw Error('material impact fixture could not spawn');
+    expected=stone.body.handle;observed=null;stone.body.setLinvel({x:0,y:-4,z:0},true);
+    for(let i=0;i<36&&!observed;i++){step();if(i===7)await new Promise(r=>setTimeout(r,90));}
+    hits.push(observed);lab.removeProp(stone);
+    await new Promise(r=>setTimeout(r,110));
+   }
+  }finally{audio.ctx.createBiquadFilter=oldFilter;audio.prop=oldProp;}
+  return hits;
+ });
+ assert.deepEqual(tones.map(x=>x?.surface),['earth','wood'],JSON.stringify(tones));
+ assert.deepEqual(tones.map(x=>x?.filter),[3650,7200],JSON.stringify(tones));
+ assert.ok(tones.every(x=>x.cue==='rock'&&['impacts','contact-props'].includes(x.bank)),JSON.stringify(tones));
  const errorsFound=[...errors];
  assert.deepEqual(errorsFound,[]);
- console.log('FIGHTER_FIRST_OBJECT_AUDIO_OK',JSON.stringify({overview,far,close,waterfall:{...identity,near:fallsNear,away:fallsAway},timberParts,newWater,cues:result.cues,blast,splash,actualBlasts:result.actualBlasts}));
+ console.log('FIGHTER_FIRST_OBJECT_AUDIO_OK',JSON.stringify({overview,far,close,waterfall:{...identity,near:fallsNear,away:fallsAway},timberParts,newWater,tones,cues:result.cues,blast,splash,actualBlasts:result.actualBlasts}));
 } finally {await browser.close();}

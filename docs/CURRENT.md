@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.45
+Version: 0.9.46
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Lighter directed gaze (v0.9.45 candidate)
+## Surface-aware prop impacts (v0.9.46 candidate)
+- The same recorded prop sound now changes with what it physically strikes: hard stone stays bright, bridge decking rounds the attack, and exposed earth or brush sounds more muted. Rolling and scraping use the real support surface too. This combines with distance filtering in one node, with no extra voices or sound download.
+- Controlled browser drops compared the same stone on a real Timber deck and bare terrain. Both used a real stone recording, with a shallower cutoff on wood and extra damping on soil. Gate, wheel, footsteps, and physical splashes keep their own cues.
+
+## Lighter directed gaze (v0.9.45)
 - The movement and combat gaze controller skips nearest-head queries when its target is already known. Idle glances, tie behavior, and camera/physics are unchanged. In a seeded 8-on-8 Timber scenario, 3,507 gaze updates took 3,507 head reads instead of 56,112; match trace was identical.
 
 ## Less corpse-support work in Timber battles (v0.9.44)

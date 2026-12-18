@@ -1,4 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
+import type {ContactTone} from './sound-mix.ts';
 import {TIMBER} from './arena-layout.ts';
 import {creekCenter,creekWidthScale,WATER_Y} from './timber-terrain.ts';
 import {footmanArmor} from './footman-armor.ts';
@@ -6,7 +7,7 @@ import {add,sub,mul,rotate,v,type RagdollLab,type V} from './ragdoll.ts';
 
 type Body=RAPIER.RigidBody;
 type Collider=RAPIER.Collider;
-type Material='stone'|'wood'|'scrub'|'earth';
+type Material=ContactTone;
 export type CueProfile={hit:string;roll?:string;slide?:string;threshold:number};
 export const modelAudioProfiles:Readonly<Record<string,CueProfile>>={
  crate:{hit:'crate',slide:'crateslide',threshold:.56},
@@ -24,7 +25,7 @@ export const modelAudioProfiles:Readonly<Record<string,CueProfile>>={
 };
 type Model=keyof typeof modelAudioProfiles;
 type Motion={body:Body;colliders:readonly Collider[];p:V;vel:V;omega:V;waterProbe?:V}&({model:Model;waterOnly?:never}|{model?:never;waterOnly:true});
-type GameEvent={cue:string;point:V;strength:number;object:number;surface:Material};
+type GameEvent={cue:string;point:V;strength:number;object:number;surface:Material;materialTone?:true};
 type Status={hit:number;move:number;ground:number;splash:number};
 const CREEK_AUDIO_REACH=2.1;
 function waterProbe(lab:RagdollLab,body:Body,cols:readonly Collider[]):V|undefined{
@@ -184,7 +185,7 @@ export class ObjectAudio{
    });
    if(hit.energy>.22&&tick-state.hit>=8){
     state.hit=tick;state.move=tick;
-    emit({cue:profile.hit,point:hit.point,strength:strength(hit.energy),object:m.body.handle,surface:hit.surface});
+    emit({cue:profile.hit,point:hit.point,strength:strength(hit.energy),object:m.body.handle,surface:hit.surface,materialTone:true});
     if(hit.tag.includes('gate')||hit.tag.includes('waterwheel'))emit({cue:hit.tag.includes('gate')?'gate':'wheel',point:hit.point,strength:strength(hit.energy)*.58,object:m.body.handle,surface:hit.surface});
    }
    if(!grounded)continue;
@@ -193,7 +194,7 @@ export class ObjectAudio{
    if(tick-state.move<19||speed<.58)continue;
    const rolling=magnitude(m.omega)>1.35;
    const cue=rolling&&profile.roll?profile.roll:profile.slide;
-   if(cue){state.move=tick;emit({cue,point:p,strength:Math.min(.78,.20+speed*.10),object:m.body.handle,surface:floor});}
+   if(cue){state.move=tick;emit({cue,point:p,strength:Math.min(.78,.20+speed*.10),object:m.body.handle,surface:floor,materialTone:true});}
   }
  }
 }

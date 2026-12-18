@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,statSync} from 'node:fs';
-import {BUS_RULES,MAX_OUTPUT,MAX_TRANSIENTS,TakeBag,acousticDistance,limiterCurve,voiceAdmission} from '../src/sound-mix.ts';
+import {BUS_RULES,CONTACT_TONES,MAX_OUTPUT,MAX_TRANSIENTS,TakeBag,acousticDistance,limiterCurve,voiceAdmission} from '../src/sound-mix.ts';
 import {recordings} from '../src/recorded-audio.ts';
 import {terrainStep} from '../src/world-audio.ts';
 import {creekCenter} from '../src/timber-terrain.ts';
@@ -31,6 +31,16 @@ test('banks contain independent recorded variants with CC0 provenance and disjoi
 
   }
  }
+});
+
+test('softer contacted materials damp the attack without boosting the close prop bus',()=>{
+ const sequence=['stone','wood','earth','scrub'].map(x=>CONTACT_TONES[x]);
+ for(let i=1;i<sequence.length;i++){
+  assert.ok(sequence[i].gain<sequence[i-1].gain);
+  assert.ok(sequence[i].lowpass<sequence[i-1].lowpass);
+ }
+ assert.equal(CONTACT_TONES.stone.gain,1);
+ assert.ok(acousticDistance(30,'prop').lowpass<CONTACT_TONES.wood.lowpass,'distance still wins over material on a far deck');
 });
 
 test('farther hits and footsteps get quieter, duller, and eventually silent',()=>{

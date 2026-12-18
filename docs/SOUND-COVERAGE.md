@@ -7,6 +7,7 @@ Sound follows real events and real terrain, not merely a model being visible. Ad
 | Boots, armor, foliage | Real grounded step transitions, scenery support beats terrain; no water footsteps on the bridge | `object-audio.test.mjs`, `browser-wobble-audio-audit.mjs` |
 | Wind, creek, falls, bird calls | Background only on Timber; separately recorded falls and stream follow camera distance and Environment volume | `browser-object-audio-audit.mjs` |
 | Loose bodies/equipment, wood crates and barrels, stone | Actual moving solver contacts, including before a crate breaks; settled bodies remain quiet | `object-audio.test.mjs`, `browser-object-audio-audit.mjs` |
+| Contact material | Real solver surface damps prop impacts and moving scrapes: hard stone, timber deck, earth, and brush. One voice only. | `browser-object-audio-audit.mjs`, `recorded-audio.test.mjs` |
 | Creek entry | Moving prop, loose equipment including bow, or Powder toy crosses water surface in actual creek; no repeated splash while submerged or on dry ground or above the water on a bridge | Same tests |
 | Gate and waterwheel | Wooden and masonry contacts, not continuous fictional hinge or motor movement; effects bypass Environment volume | `browser-object-audio-audit.mjs` and object profile checks |
 | Trap ropes, normal logs and enchanted log | Release/tension snap, actual rolls and scrapes; only the marked log emits the one-shot blast | `browser-object-audio-audit.mjs` |

@@ -76,3 +76,13 @@ export class TakeBag{
   return this.last=this.pool.pop()!;
  }
 }
+
+// Keep the recorded instrument/prop identity, but let soft surfaces absorb
+// the sharp attack without adding another simultaneous voice to the mixer.
+export type ContactTone='stone'|'wood'|'scrub'|'earth';
+export const CONTACT_TONES:Readonly<Record<ContactTone,{gain:number;lowpass:number}>>={
+ stone:{gain:1,lowpass:Infinity},
+ wood:{gain:.94,lowpass:7200},
+ earth:{gain:.78,lowpass:3650},
+ scrub:{gain:.70,lowpass:2450},
+};
