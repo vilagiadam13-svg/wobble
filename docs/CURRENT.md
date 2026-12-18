@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.83
+Version: 0.9.84
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Keep exact joint checks without rebuilding endpoint objects (v0.9.83 candidate)
+## Grab the padded end of the Spring Fist (v0.9.84 candidate)
+- The glove mesh now selects its own real rigid body, not the invisible area around the housing. The rail still moves naturally. The rest of the fist keeps its existing controls, and a Wobbler cannot claim the item while the player holds either end.
+- The previous build could not select the visible glove in the matched mouse test. The new build passes unassisted pivot, Q/E orientation, activation and release, plus a real touch drag. No spring damage or contact settings changed.
+
+## Keep exact joint checks without rebuilding endpoint objects (v0.9.83)
 - The private joint-gap scan uses two reusable vectors with the original rotate/add arithmetic. The public exact anchor points, threshold, telemetry, and real repair path stay unchanged.
 - Four matched 16-fighter replays over 420 ticks each have identical poses, peak gap, and scored hits. A busy run replaced 94,080 temporary endpoint pairs with reused scratch values. This is measured work avoided, not measured FPS.
 

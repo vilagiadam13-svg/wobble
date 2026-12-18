@@ -147,3 +147,17 @@ test('same-phase opponent distances are reused without changing ties or survivin
   }finally{Math.hypot=old;}
  }finally{l.dispose();}
 });
+
+test('a player holding either spring body prevents an autonomous grab of that same loose fist',()=>{
+ const l=new RagdollLab();try{
+  l.reset('standing',42,true);
+  l.addDummyAt(v(0,0,0),0,42,'red');
+  l.addDummyAt(v(0,0,8),Math.PI,43,'blue');
+  const m=new BoxingMatch(l,true),w=m.spawnLoose('fist',v(0,.18,1.8));
+  assert.ok(w);
+  m.preparePickups();assert.deepEqual(m.pickupTarget(0),w.body.translation());
+  m.preparePickups({unit:w.owner,body:w.glove});assert.equal(m.pickupTarget(0),null);
+  m.preparePickups({unit:w.owner,body:w.body});assert.equal(m.pickupTarget(0),null);
+  m.preparePickups();assert.deepEqual(m.pickupTarget(0),w.body.translation());
+ }finally{l.dispose();}
+});

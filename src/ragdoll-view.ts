@@ -139,12 +139,24 @@ export class RagdollView{
  private pickWeapon():{pick:Pick;distance:number}|null{
   if(!this.lab)return null;
   let best:{pick:Pick;distance:number}|null=null;
-  const consider=(obj:THREE.Object3D,part:Part)=>{
+  const consider=(obj:THREE.Object3D,makePart:()=>Part)=>{
    if(!obj.visible)return;
-   const hit=this.rays.intersectObject(obj,true)[0];if(hit&&(!best||hit.distance<best.distance))best={pick:{part,point:hit.point.clone(),label:part.def.name},distance:hit.distance};
+   const hit=this.rays.intersectObject(obj,true)[0];
+   if(hit&&(!best||hit.distance<best.distance)){
+    const part=makePart();best={pick:{part,point:hit.point.clone(),label:part.def.name},distance:hit.distance};
+   }
   };
-  for(const [i,w] of this.lab.weapons){const p=snapshot(w.body);consider(this.bats[i].group,{unit:i,body:w.body,collider:w.collider,def:{name:'Thunder Bat',form:'capsule',at:v(0,0,0),size:v(.18,1.37,.18),mass:w.body.mass(),color:0xffffff},previous:p,current:p});}
-  for(const [i,w] of this.lab.fists){const p=snapshot(w.body);consider(this.fists[i].housing,{unit:i,body:w.body,collider:w.housingCollider,def:{name:'Spring Fist',form:'box',at:v(0,0,0),size:v(.29,.27,.36),mass:w.body.mass(),color:0xffffff},previous:p,current:p});}
+  for(const [i,w] of this.lab.weapons)consider(this.bats[i].group,()=>{
+   const p=snapshot(w.body);return {unit:i,body:w.body,collider:w.collider,def:{name:'Thunder Bat',form:'capsule',at:v(0,0,0),size:v(.18,1.37,.18),mass:w.body.mass(),color:0xffffff},previous:p,current:p};
+  });
+  for(const [i,w] of this.lab.fists){
+   consider(this.fists[i].housing,()=>{
+    const p=snapshot(w.body);return {unit:i,body:w.body,collider:w.housingCollider,def:{name:'Spring Fist',form:'box',at:v(0,0,0),size:v(.29,.27,.36),mass:w.body.mass(),color:0xffffff},previous:p,current:p};
+   });
+   consider(this.fists[i].glove,()=>{
+    const p=snapshot(w.glove);return {unit:i,body:w.glove,collider:w.collider,def:{name:'Spring Fist glove',form:'ball',at:v(0,0,0),size:v(.34,.34,.34),mass:w.glove.mass(),color:0xffffff},previous:p,current:p};
+   });
+  }
   return best;
  }
  private pickProp():{pick:Pick;distance:number}|null{

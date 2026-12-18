@@ -71,7 +71,7 @@ export class BoxingMatch{
   this.pickupClaims.clear();if(!this.continuous||this.finished)return;
   const items:{w:LooseWeapon;q:V}[]=[];
   const consider=(w:LooseWeapon)=>{
-   if(w.joint||w.body===held?.body||!(len(w.body.linvel())<1.6))return;
+   if(w.joint||w.body===held?.body||w instanceof SpringFist&&w.glove===held?.body||!(len(w.body.linvel())<1.6))return;
    const q=w.body.translation();
    if(q.y<1.2&&(!(w instanceof SpringFist)||w.age<=0&&w.extension<.12))items.push({w,q});
   };

@@ -20,16 +20,16 @@ try{
  await page.evaluate(()=>{document.getElementById('randomize').checked=false;document.getElementById('seed').value='42';});
  await page.selectOption('#arena','grid');
  const canvas=page.locator('#viewport canvas');await canvas.scrollIntoViewIfNeeded();
- const fixtures=['bat','crate','barrel','block','fist'];
+ const fixtures=['bat','crate','barrel','block','fist','fist-glove'];
  for(const kind of fixtures){
   await page.locator('#reset').click();await page.locator('#mode-grab').click();
   await page.evaluate(kind=>{
    const {lab,view,match}=window.__audit;
    lab.setGravity(9.81);
-   if(kind==='bat'||kind==='fist'){
+   if(kind==='bat'||kind==='fist'||kind==='fist-glove'){
     const w=match().spawnLoose(kind==='bat'?'thunder':'fist',{x:0,y:3,z:0});
     if(!w)throw Error('weapon fixture spawn failed');
-    window.__object=w.body;window.__objectModel=kind==='bat'?view.bats[w.owner].group:view.fists[w.owner].housing;
+    window.__object=kind==='fist-glove'?w.glove:w.body;window.__objectModel=kind==='bat'?view.bats[w.owner].group:kind==='fist-glove'?view.fists[w.owner].glove:view.fists[w.owner].housing;
    }else{
     const p=lab.spawnProp(kind,{x:0,y:3,z:0});if(!p)throw Error('prop fixture spawn failed');window.__object=p.body;window.__objectModel=null;
    }
@@ -107,8 +107,57 @@ try{
    return {tick:lab.simulationTick,paused:clock.paused,angleError:2*Math.acos(Math.min(1,Math.abs(q.x*d.x+q.y*d.y+q.z*d.z+q.w*d.w))),anchorError:Math.hypot(p.x-t.x,p.y-t.y,p.z-t.z),omega:Math.hypot(w.x,w.y,w.z)};
   });
   assert.equal(result.tick,tick0+340);assert.equal(result.paused,true);assert.ok(result.angleError<.25&&result.anchorError<.28&&result.omega<1,'explicit lock must settle '+kind+' '+JSON.stringify(result));
+  if(kind==='fist-glove'){
+   const before=await page.evaluate(()=>{const {grab,lab}=window.__audit,w=lab.fists.get(grab.part.unit);return {shots:w.shots,extension:w.extension,correct:grab.part.body===w.glove};});
+   assert.ok(before.correct&&before.extension<.12,JSON.stringify(before));
+   await page.keyboard.press('KeyF');
+   const after=await page.evaluate(()=>{const {grab,lab}=window.__audit,w=lab.fists.get(grab.part.unit);return {shots:w.shots,age:w.age};});
+   assert.equal(after.shots,before.shots+1,'the held glove activates its existing spring exactly once');
+   assert.ok(after.age>0);
+  }
   await page.mouse.up();assert.ok(await page.evaluate(()=>{const {grab,view}=window.__audit;return !grab.part&&!view.selected&&!grab.points;}));
   console.log('FREE_GRAB_BROWSER',JSON.stringify({kind,lever:hit.lever,maxRotation,maxOmega,...result}));
  }
+ const touch=await browser.newPage({viewport:{width:393,height:852},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+ touch.on('pageerror',e=>errors.push(String(e)));
+ await touch.route('**/src/ragdoll-main.ts*',async route=>{
+  const response=await route.fetch(),source=await response.text(),anchor='function controls()';
+  assert.ok(source.includes(anchor));
+  await route.fulfill({response,body:source.replace(anchor,'window.__audit={view,lab,clock,grab,step,match:()=>match}; '+anchor)});
+ });
+ await touch.goto(new URL('/ragdoll.html?debug=1',base).href);
+ await touch.locator('#loading').waitFor({state:'hidden',timeout:45000});
+ await touch.selectOption('#arena','grid');
+ await touch.locator('#reset').click();await touch.locator('#viewport canvas').scrollIntoViewIfNeeded();
+ const point=await touch.evaluate(()=>{
+  const {lab,view,match,clock}=window.__audit;
+  const w=match().spawnLoose('fist',{x:0,y:3,z:0});
+  if(!w)throw Error('missing touch glove');
+  window.__gloveTouch=w.glove;
+  lab.collapse();view.sync(lab,1,null);view.camera.position.set(1,3.8,5.7);view.controls.target.set(0,3,0);
+  view.controls.update();view.camera.updateMatrixWorld(true);view.scene.updateMatrixWorld(true);
+  const c=view.renderer.domElement.getBoundingClientRect(),p=w.glove.translation(),s=view.camera.position.clone().set(p.x,p.y,p.z).project(view.camera);
+  const cx=Math.round(c.left+(s.x+1)*c.width/2),cy=Math.round(c.top+(1-s.y)*c.height/2);
+  clock.setPaused(true);
+  const original=clock.setPaused;clock.setPaused=function(p){original.call(this,p);if(!p){this.setPaused=original;original.call(this,true);}};
+  for(const dx of [0,4,-4,8,-8])for(const dy of [0,4,-4,8,-8]){
+   const x=cx+dx,y=cy+dy;if(view.pick(x,y)?.part.body===w.glove)return {x,y};
+  }
+  return null;
+ });
+ assert.ok(point,'touch view can select the visible padded glove');
+ const cdp=await touch.context().newCDPSession(touch);
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+ assert.ok(await touch.evaluate(()=>window.__audit.grab.part?.body===window.__gloveTouch));
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:point.x+38,y:point.y-24}]});
+ const touched=await touch.evaluate(()=>{
+  const {step,grab}=window.__audit,b=window.__gloveTouch,start=b.translation();
+  for(let i=0;i<60;i++)step();const end=b.translation();
+  return {held:grab.part?.body===b,moved:Math.hypot(end.x-start.x,end.y-start.y,end.z-start.z)};
+ });
+ assert.ok(touched.held&&touched.moved>.10,JSON.stringify(touched));
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ assert.ok(await touch.evaluate(()=>!window.__audit.grab.part));
+ console.log('FIST_GLOVE_TOUCH_OK',JSON.stringify(touched));
  assert.deepEqual(errors,[]);console.log('FREE_GRAB_BROWSER_OK',fixtures.length);
 }finally{await browser.close();}

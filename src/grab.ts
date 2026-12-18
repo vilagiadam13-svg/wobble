@@ -29,14 +29,14 @@ export class MouseGrab{
  // A rotation command explicitly locks the current target orientation.
  // Before Q/E (or R/T), objects remain free to pivot about the mouse anchor.
  // Locked mode controls COM and angle separately to preserve the anchor.
- const isLimb=a.part.unit>=0&&!/^(Thunder Bat|Spring Fist|Footman Sword|Footman Shield)$/.test(a.part.def.name);
+ const isLimb=a.part.unit>=0&&!/^(Thunder Bat|Spring Fist(?: glove)?|Footman Sword|Footman Shield)$/.test(a.part.def.name);
  if(!isLimb&&a.orientation){
   const q=b.rotation(),com=b.worldCom(),localCom=rotate(sub(com,b.translation()),inv(q));
   const desiredCom=add(target,rotate(sub(localCom,a.local),a.orientation));
   const accel=bound(add(mul(sub(desiredCom,com),65),mul(sub(a.filtered,b.linvel()),15)),75);
-  const fist=a.part.def.name==='Spring Fist';
+  const fist=/^Spring Fist(?: glove)?$/.test(a.part.def.name);
   // The loose fist is two equal-mass bodies linked by a prismatic rail.
-  // Its housing alone has roughly half the supported mass.
+  // Either end alone has roughly half the supported mass.
   b.applyImpulse(mul(add(accel,v(0,8,0)),b.mass()*(fist?2:1)*FIXED_DT),true);
   const error=mulQ(a.orientation,inv(q)),sgn=error.w<0?-1:1;
   const desiredOmega=bound(v(error.x*sgn*24,error.y*sgn*24,error.z*sgn*24),9);
@@ -44,8 +44,8 @@ export class MouseGrab{
   const frame=mulQ(q,b.principalInertiaLocalFrame()),local=rotate(delta,inv(frame)),I=b.principalInertia();
   let torque=rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame);
   if(fist){
-   // Approximate the retracted glove's additional inertia about the
-   // housing, using its actual rest offset and equal mass. Do not lock
+   // Approximate the other end's additional inertia about the held body
+   // using the normal rest offset and near-equal mass. Do not lock
    // or modify the rail itself; physical recoil/extension remains free.
    const dw=rotate(delta,inv(q)),m=b.mass(),sphere=.4*m*.17*.17,radial=m*FIST_REST*FIST_REST+sphere;
    torque=add(torque,mul(rotate(v(dw.x*radial,dw.y*radial,dw.z*sphere),q),.6));
