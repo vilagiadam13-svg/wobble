@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.227
+Version: 0.9.228
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
 Active work continues from the exact v0.9.222 audio audit checkpoint ([2102906d](https://github.com/vilagiadam13-svg/wobble/commit/2102906d2cfeecf623c7a336a6866bb688f719a7)). The existing [playtest](https://wobble-warfare-foundation.vercel.app/ragdoll.html) remains v0.9.222; the new candidate is not deployed. The [Timber alpha roadmap](TIMBER-ALPHA-ROADMAP.md) supersedes older release and priority notes below.
+
+## Separate heavy cuts, arrow hits and blunt impacts visually (v0.9.228 candidate)
+
+A heavy exposed blade hit gets a short directional accent, a scored arrow a tighter one, and blunt contact only a small muted accent. Strong accepted hits get the per-frame budget first. The same 48-droplet batch, decay, no-effect and comfort options, and combat solver checks remain. No extra damage, debris or effects through armor.
 
 ## Remove the rough pre-attack from Powder audio (v0.9.227 candidate)
 

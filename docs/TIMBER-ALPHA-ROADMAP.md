@@ -38,6 +38,8 @@ Keep a short changelog for each slice: current build, observed defect, before/af
 
 Numbers in the stages are provisional budgets, not measured current performance. Choose fewer effects if older phones or the ASUS machine cannot hold a steady frame time.
 
+The [next substantial playtest checkpoint](TIMBER-PLAYTEST-CHECKPOINT.md) collects release evidence without lowering these alpha gates.
+
 ## Parallel backlog in the plan, not parallel edits
 
 ### Combat and units

@@ -4,7 +4,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 const origin=new URL(process.env.AUDIT_URL||'http://127.0.0.1:4756');
 assert.ok(origin.protocol==='http:'&&['127.0.0.1','localhost'].includes(origin.hostname));
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
-const errors=[];
+const errors=[],arena=process.env.AUDIT_ARENA==='timber'?'timber':'grid',focused=process.env.BLOOD_DUEL==='1';
 await mkdir('audit-results',{recursive:true});
 try{
  for(const touch of [false,true]){
@@ -12,11 +12,11 @@ try{
   for(const detail of ['off','standard']){
    const page=await browser.newPage(touch?{...devices['iPhone 13'],deviceScaleFactor:1}:{viewport:{width:1366,height:900}});
    page.on('pageerror',e=>errors.push(String(e)));
-   await page.addInitScript(()=>{if(!localStorage.getItem('wobble.lab.preferences.v1'))localStorage.setItem('wobble.lab.preferences.v1',JSON.stringify({arena:'grid',randomize:false,seed:42,'render-quality':'75'}));});
+   await page.addInitScript(arena=>{if(!localStorage.getItem('wobble.lab.preferences.v1'))localStorage.setItem('wobble.lab.preferences.v1',JSON.stringify({arena,randomize:false,seed:42,'render-quality':'75'}));},arena);
    await page.route('**/src/ragdoll-main.ts*',async route=>{
     const response=await route.fetch(),source=await response.text(),anchor='function controls()';
     assert.ok(source.includes(anchor));
-    await route.fulfill({response,body:source.replace(anchor,'window.__audit={view,lab,clock,step,match:()=>match}; '+anchor)});
+    await route.fulfill({response,body:source.replace(anchor,'window.__audit={view,lab,clock,step,place,match:()=>match}; '+anchor)});
    });
    await page.goto(new URL('/ragdoll.html',origin).href);
    await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
@@ -25,10 +25,16 @@ try{
    });
    if(touch)await page.locator('#reset').tap();else await page.locator('#reset').click();
    await page.selectOption('#blood-level',detail);
-   if(touch)await page.locator('#quick-battle').tap();else await page.locator('#quick-battle').click();
-   await page.waitForFunction(()=>window.__audit.lab.dummyCount===6);
+   const act=s=>touch?page.locator(s).tap():page.locator(s).click();
+   if(focused){
+    for(const [team,kind,z,yaw] of [['red','footman',-7.9,0],['blue','dummy',-5.8,Math.PI]]){
+     await act('#team-'+team);await act('#add-'+kind);
+     await page.evaluate(({z,yaw})=>{const a=window.__audit,x=0;a.place({x,y:a.lab.groundHeight(x,z),z},yaw);},{z,yaw});
+    }
+   }else await act('#quick-battle');
+   await page.waitForFunction(count=>window.__audit.lab.dummyCount===count,focused?2:6,{timeout:10000});
    const report=await page.evaluate(async detail=>{
-    const {view,lab,step,match}=window.__audit,m=match(),frames=[];
+    const {view,lab,step,match}=window.__audit,m=match(),frames=[],kinds={};
     const pixels=(t)=>{view.sync(lab,1,null);view.render(t);return view.renderer.domElement.toDataURL();};
     let shot=null,groundShot=null,photo=null,first=null,qualified=0,peak=0,groundPeak=0,blocked=0,unearned=0,offAllocated=false;
     for(let n=1;n<=780;n++){
@@ -54,7 +60,7 @@ try{
        blocked++;if(h.flesh)unearned++;
       }
       if(!h.flesh)continue;
-      qualified++;
+      qualified++;kinds[h.flesh.kind]=(kinds[h.flesh.kind]??0)+1;
       first??={tick:n,kind:h.flesh.kind,damage:h.flesh.damage};
       if(!shot&&!photo&&mesh&&active)photo={n:n+5,point:h.flesh.point,outward:h.flesh.outward};
      }
@@ -77,18 +83,18 @@ try{
       frames.push([...digest].map(x=>x.toString(16).padStart(2,'0')).join(''));
      }
     }
-    return {frames,first,qualified,peak,groundPeak,blocked,unearned,offAllocated,repairs:lab.integrityRepairs,shot,groundShot};
+    return {frames,first,kinds,qualified,peak,groundPeak,blocked,unearned,offAllocated,repairs:lab.integrityRepairs,shot,groundShot};
    },detail);
-   const {shot,groundShot,...metrics}=report;console.log('BLOOD_CONTACT_BROWSER',JSON.stringify({touch,detail,...metrics,visual:shot&&{changed:shot.on!==shot.off,extraCalls:shot.onDraws-shot.offDraws}}));
-   assert.ok(report.qualified>0&&report.blocked>0);assert.equal(report.unearned,0);assert.equal(report.repairs,0);
+   const {shot,groundShot,...metrics}=report;console.log('BLOOD_CONTACT_BROWSER',JSON.stringify({touch,arena,focused,detail,...metrics,visual:shot&&{changed:shot.on!==shot.off,extraCalls:shot.onDraws-shot.offDraws}}));
+   assert.ok(report.qualified>0&&(focused?report.kinds.blade>0:report.blocked>0),JSON.stringify(metrics));assert.equal(report.unearned,0);assert.equal(report.repairs,0);
    if(detail==='off'){assert.equal(report.peak,0);assert.equal(report.groundPeak,0);assert.equal(report.offAllocated,false);}
    else{
     assert.ok(report.peak>=3&&report.peak<=48);
     assert.ok(shot&&shot.on!==shot.off&&shot.onDraws===shot.offDraws+1);
-    await writeFile('audit-results/blood-contact-real-'+(touch?'touch':'desktop')+'.png',Buffer.from(shot.on.split(',')[1],'base64'));
+    await writeFile('audit-results/blood-contact-'+arena+(focused?'-duel':'')+'-real-'+(touch?'touch':'desktop')+'.png',Buffer.from(shot.on.split(',')[1],'base64'));
     assert.ok(report.groundPeak>0&&report.groundPeak<=64);
     assert.ok(groundShot&&groundShot.on!==groundShot.off&&groundShot.onDraws===groundShot.offDraws+1);
-    await writeFile('audit-results/blood-ground-real-'+(touch?'touch':'desktop')+'.png',Buffer.from(groundShot.on.split(',')[1],'base64'));
+    await writeFile('audit-results/blood-ground-'+arena+(focused?'-duel':'')+'-real-'+(touch?'touch':'desktop')+'.png',Buffer.from(groundShot.on.split(',')[1],'base64'));
     await page.selectOption('#blood-level','off');
     assert.equal(await page.evaluate(()=>window.__audit.view.scene.getObjectByName('blood-contact-particles').visible||window.__audit.view.scene.getObjectByName('blood-ground-marks').visible),false);
     await page.reload();await page.locator('#loading').waitFor({state:'hidden',timeout:45000});

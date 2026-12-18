@@ -51,3 +51,25 @@ test('blood setting is valid in ordinary mode and survives saves independently o
  assert.equal(modePreferences({'blood-level':'off',solver:7},false)['blood-level'],'off');
  assert.deepEqual(mergeModePreferences({'blood-level':'standard',solver:9},{'blood-level':'off'},false),{'blood-level':'off',solver:'9'});
 });
+
+test('blade, arrow, and blunt accents read differently without turning low effects into confetti',async()=>{
+ const {impactAccent}=await import('../src/blood-impact-fx.ts');
+ assert.equal(impactAccent({kind:'blade',damage:26},'standard').count,8);
+ assert.equal(impactAccent({kind:'arrow',damage:26},'standard').count,5);
+ assert.equal(impactAccent({kind:'blunt',damage:26},'standard').count,4);
+ assert.equal(impactAccent({kind:'blunt',damage:13},'low').count,1);
+ assert.equal(impactAccent({kind:'blade',damage:26},'standard',true).count,2);
+ assert.equal(impactAccent({kind:'blade',damage:26},'off').count,0);
+ const fx=new BloodImpactFX(),point=v(0,0,0),outward=v(1,0,0);
+ const many=Array.from({length:25},(_,i)=>({flesh:{part:{},point:v(0,0,i+4),outward,damage:13,kind:'blunt'}}));
+ many.push({flesh:{part:{},point,outward,damage:32,kind:'blade'}});
+ fx.emitFrame(1,many,'standard');
+ assert.equal(fx.active,21);
+ const first=fx.slots.slice(0,8);
+ assert.ok(first.every(x=>Math.abs(x.p.z)<.06&&x.stretch>1.8),'heavy real contact gets its full read before the busy frame consumes its budget');
+ const arrows=new BloodImpactFX(),blunt=new BloodImpactFX();
+ arrows.emitFrame(1,[{flesh:{part:{},point,outward,damage:27,kind:'arrow'}}],'standard');
+ blunt.emitFrame(1,[{flesh:{part:{},point,outward,damage:27,kind:'blunt'}}],'standard');
+ assert.ok(Math.max(...arrows.slots.map(p=>Math.abs(p.velocity.z)))<.5);
+ assert.ok(blunt.slots.every(p=>p.size<.039&&p.life<.26));
+});
