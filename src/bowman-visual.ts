@@ -4,7 +4,8 @@ import {createBowman,BOW_TIPS} from '../prototypes/equipment/bowman-geometry.mjs
 import {createKnight} from '../prototypes/equipment/knight-geometry.mjs';
 import {interpolateRotation} from './render-pose.ts';
 import type {Part,RagdollLab,Team} from './ragdoll.ts';
-import type {BowmanCombat} from './bowman.ts';
+import {MAX_BOW_ARROWS,type BowmanCombat} from './bowman.ts';
+import {markActiveInstances} from './active-instance-upload.ts';
 
 const bodyNames=new Set(createKnight().pieces.filter(p=>p.kind==='body').map(p=>p.id));
 const cache=new Map<Team,ReturnType<typeof createBowman>>();
@@ -18,6 +19,19 @@ function makeArrow(){
  for(let k=0;k<3;k++){const f=new THREE.Mesh(feather,white);f.rotation.z=Math.PI*k/3;g.add(f);}
  return g;
 }
+function flightBatch(name:string,g:THREE.BufferGeometry,m:THREE.Material){
+ const mesh=new THREE.InstancedMesh(g,m,MAX_BOW_ARROWS);
+ mesh.name=name;mesh.count=0;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.frustumCulled=false;
+ return mesh;
+}
+function flightFeathers(){
+ const pieces=Array.from({length:3},(_,k)=>feather.clone().rotateZ(Math.PI*k/3));
+ const geometry=mergeGeometries(pieces);
+ for(const piece of pieces)piece.dispose();
+ if(!geometry)throw Error('Arrow feather batches must use one geometry layout');
+ return geometry;
+}
+const featherBatchGeometry=flightFeathers();
 const baked=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.88,flatShading:true});
 function bakeGroup(group:THREE.Group,preserve:THREE.Object3D|null,name:string){
  const bindInv=group.matrixWorld.clone().invert(),geometries:THREE.BufferGeometry[]=[];
@@ -68,11 +82,14 @@ export function makeBowmanGhost(){return createBowman('blue').root;}
 export class BowmanVisuals{
  readonly root=new THREE.Group();
  private units=new Map<number,ReturnType<typeof makeKit>>();
- private arrows=new Map<number,THREE.Group>();
+ private readonly flight=new THREE.Group();
+ private readonly flightBatches=[flightBatch('flying-arrow-shafts',shaft,wood),flightBatch('flying-arrow-tips',point,metal),flightBatch('flying-arrow-feathers',featherBatchGeometry,white)];
+ private readonly flightPose=new THREE.Object3D();
+ constructor(){this.flight.add(...this.flightBatches);}
  private loose=new Map<number,{mesh:THREE.Group;part:Part}>();
  private state:BowmanCombat|null=null;
  sync(lab:RagdollLab,state:BowmanCombat|null,alpha:number){
-  if(this.state!==state){this.state=state;this.root.clear();this.arrows.clear();this.units.clear();this.loose.clear();}
+  if(this.state!==state){this.state=state;this.root.clear();this.units.clear();this.loose.clear();for(const batch of this.flightBatches)batch.count=0;}
   if(!state)return;
   for(const [i,kit] of this.units)if(!state.units.has(i)){kit.root.removeFromParent();this.units.delete(i);}
   for(const [i,bow] of state.units){
@@ -105,11 +122,22 @@ export class BowmanVisuals{
    mesh.position.copy(part.previous.p).lerp(part.current.p,alpha);
    interpolateRotation(mesh.quaternion,part.previous.q,part.current.q,alpha,rev);
   }
-  const live=new Set(state.arrows.map(a=>a.id));
-  for(const [id,obj] of this.arrows)if(!live.has(id)){obj.removeFromParent();this.arrows.delete(id);}
-  for(const arrow of state.arrows){
-   let mesh=this.arrows.get(arrow.id);if(!mesh){mesh=makeArrow();this.arrows.set(arrow.id,mesh);this.root.add(mesh);}
-   mesh.position.copy(arrow.point);mesh.quaternion.setFromUnitVectors(forward,a.copy(arrow.direction));
+  // The world arrows share equipment geometry and materials. Keep the
+  // solved flight/lodged pose per arrow but submit three draws total.
+  const count=state.arrows.length;
+  if(count>MAX_BOW_ARROWS)throw Error('Arrow visual pool exceeds the physics cap');
+  if(count===0)this.flight.removeFromParent();
+  else if(this.flight.parent!==this.root)this.root.add(this.flight);
+  for(let i=0;i<count;i++){
+   const arrow=state.arrows[i];
+   this.flightPose.position.copy(arrow.point);
+   this.flightPose.quaternion.setFromUnitVectors(forward,a.copy(arrow.direction));
+   this.flightPose.updateMatrix();
+   for(const batch of this.flightBatches)batch.setMatrixAt(i,this.flightPose.matrix);
+  }
+  for(const batch of this.flightBatches){
+   batch.count=count;
+   if(count)markActiveInstances(batch.instanceMatrix,count);
   }
  }
  pick(rays:THREE.Raycaster){

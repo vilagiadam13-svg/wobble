@@ -31,3 +31,10 @@ updates dropped from 56,112 to 3,507. The pelvis/health/ground trace hash, conta
 counts and 20 hits were unchanged. Goal-directed walking and boxing bypass
 unused nearest-head lookups; idle looks preserve nearest order, tie behavior,
 and smoothing. This measures a narrow query count, not FPS.
+
+## Batched flight arrows
+With 48 visible arrows, including 24 actually lodged, the isolated WebGL view
+needed 240 arrow draws before and 3 after. 3,276 scene triangles in both shots,
+and identical screenshots. Clearing arrows restored the two background draws.
+Only flying/lodged visuals changed; body, trajectory and damage all stay in the
+same real projectile simulation.

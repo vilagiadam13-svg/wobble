@@ -7,7 +7,8 @@ import {TIMBER} from './arena-layout.ts';
 import {creekEntry,mapMaterial} from './object-audio.ts';
 const len=(a:V)=>Math.hypot(a.x,a.y,a.z);
 
-const SPEED=22, MAX_ARROWS=96;
+const SPEED=22;
+export const MAX_BOW_ARROWS=96;
 export const BOW_RANGE=12;
 export const bowDirection=(d:V)=>mul(d,1/Math.max(.00001,len(d)));
 export type BowState={rig:Map<string,Part>;ownColliders:ReadonlySet<number>;draw:number;cooldown:number;shots:number;aim:V;target:number|null;armed:boolean;down:number};
@@ -85,7 +86,7 @@ export class BowmanCombat{
   bow.shots++;bow.draw=0;bow.cooldown=.91+(i%6)*.07;bow.target=null;
  }
  launch(owner:number,point:V,aim:V){
-  if(this.arrows.length>=MAX_ARROWS)this.arrows.shift();
+  if(this.arrows.length>=MAX_BOW_ARROWS)this.arrows.shift();
   const id=++this.next;
   this.arrows.push({id,owner,ownColliders:this.units.get(owner)?.ownColliders??this.handles(this.lab.units[owner]),point,direction:aim,velocity:mul(aim,SPEED),age:0,wet:false,stuck:false,anchor:null,local:v(0,0,0),localDir:v(0,0,0)});
   return id;

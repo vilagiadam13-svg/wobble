@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.54
+Version: 0.9.55
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Ready-made mixed 3v3 (v0.9.54 candidate)
+## Cheaper arrow rendering (v0.9.55 candidate)
+- Flying and lodged arrows share three instanced batches while retaining their actual poses, materials, and silhouettes. Held/nocked arrows are unchanged. The batches clear to zero on reset and do not change arrow physics, hits, or state limits.
+- A matched browser frame of 48 arrow models, half already lodged, dropped from 240 arrow draws to 3 with identical triangles and a byte-identical rendered image. This is measured GPU submission work, not a device FPS claim.
+
+## Ready-made mixed 3v3 (v0.9.54)
 - The Battlefield panel can load a six-fighter mixed demonstration with one action: two Footmen, a Bowman, a Spring Wobbler, a Powder Juggler, and a Thunder Wobbler. It is only available when no Wobblers are already present, and if an intended spot is blocked it adds none. Existing props, selected team, graphics and audio preferences, camera, and simulation state are untouched.
 - The playable browser test verified the exact roster, live hits, toys and arrows in Grid on desktop and Timber on touch, with no integrity repairs. This is a setup shortcut, not a separate mode or a simulation start button.
 
