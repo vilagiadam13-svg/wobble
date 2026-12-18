@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.133
+Version: 0.9.134
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Make the shield’s real parry contact visible (v0.9.134 candidate)
+
+A brief gold shard burst shows the exact point of a committed Knight shield parry even when muted or another blow lands on the same tick. The sword’s longer Riposte glint, an ordinary block and the used-up counter stay distinct. The visual adds one small temporary draw, with no change to defense timing, damage, recordings or physics.
 
 ## Reuse velocities just checked before a collision (v0.9.133 candidate)
 

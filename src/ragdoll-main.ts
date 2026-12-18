@@ -159,7 +159,11 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
    shownHit=match.impactSerial;const hit=match.lastImpact;
    if(!hit.electric&&hit.sound!=='powder')view.impact(hit.point,hit.direction,hit.power,false,hit.springFx,hit.sound==='steel'||hit.sound==='plate'||hit.sound==='shield'||hit.sound==='ram-hit'||hit.sound==='knight-shove'||hit.sound==='knight-parry');
   }
-  if(audio.active&&match)audio.impactFrame(match.frameImpacts,lab.simulationTick);
+  if(match){
+   const impacts=match.frameImpacts;
+   for(const hit of impacts)if(hit.parry&&hit.sound==='knight-parry')view.knightParryFX.emit(hit.point,hit.direction);
+   if(audio.active)audio.impactFrame(impacts,lab.simulationTick);
+  }
   view.powderVisuals.stepEffects(1/60);
   for(const e of match?.powder.takeEvents()??[]){
    const cue=POWDER_FOLEY[e.cue];
