@@ -93,6 +93,14 @@ for(const arena of ['grid','timber'])for(const seed of seeds)test('Knight paired
   assert.ok(knight.idle.shieldFacing>.65&&knight.idle.shieldAhead>0,'actual shield faces forward and is in front');
  }
 });
+// Reproduced spontaneous falls with genuine armor and physical equipment,
+// on ordinary ground while the Knight was simply walking to a goal.
+for(const seed of [71,333333])test('loaded Knight crosses Timber ground without losing its footing '+seed,()=>{
+ const result=walk('timber',seed,'footman');
+ assert.equal(result.travel.falls,0);
+ assert.ok(result.arrival&&result.arrival<490,'reach the six-meter goal in this seeded run');
+ assert.ok(result.idle.shieldFacing>.65&&result.idle.shieldAhead>0);
+});
 function duel(arena,seed,opponent,mirror){
  const l=new RagdollLab();try{
   l.reset('standing',42,true,arena);

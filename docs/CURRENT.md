@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.117
+Version: 0.9.118
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Give loaded Knights steadier Timber walks (v0.9.118 candidate)
+
+Share a little more of the load across the hip and torso during ordinary Timber ground walking with a planted foot. This does not change the sword, shield, armor mass, combat rush, steep slopes or ledge traversal.
 
 ## Replace detached gear by hand (v0.9.117 candidate)
 

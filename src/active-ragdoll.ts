@@ -523,7 +523,10 @@ export class ActiveRagdollController{
    // On steep ground the reciprocal leg force alone can jam the shoes or
    // tip the torso. Share part of the load with a bounded grounded body
    // actuator. The original joints and all dynamic colliders stay intact.
-   const share=supportedAssist?(steep?(loadedTerrain?.48:.38):loadedTerrain&&this.walking&&moving&&this.walkSpeed>.08?.12:0):0;
+   // With a deliberate ground walk, share a little more of the Knight's
+   // carried weight before any slope or opponent-driven rush is involved.
+   const steadyLoadedWalk=loadedTerrain&&!options.combatTarget&&!detouring&&lowAhead===0&&Math.abs(floor-this.lab.groundHeight(pelvis.x,pelvis.z))<.12;
+   const share=supportedAssist?(steep?(loadedTerrain?.48:.38):loadedTerrain&&this.walking&&moving&&this.walkSpeed>.08?(steadyLoadedWalk?.14:.12):0):0;
    // Only relieve rapid grounded pursuit toward a standing-height target.
    // Ground goals, pickup reaches and chasing a collapsed opponent keep
    // the original load vector applied directly at the shoe.
