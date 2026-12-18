@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.103
+Version: 0.9.104
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Keep settled arm socket transforms (v0.9.104 candidate)
+
+When both rendered limb poses and the joint slot are unchanged, reuse the shoulder, elbow or wrist marker's exact matrix. Active limbs, motion, retint, selection and rig replacements remain live.
 
 ## Stop rebuilding matrices for settled defeated bodies (v0.9.103 candidate)
 
