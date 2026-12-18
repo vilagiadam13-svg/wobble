@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.81
+Version: 0.9.82
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Share exact opponent positions before each physics step (v0.9.81 candidate)
+## Reuse exact opponent distances within each AI phase (v0.9.82 candidate)
+- The same fighter-to-fighter distances are no longer recomputed for idle, chase and combat queries in one fixed step. Every query still checks current enemy eligibility and committed targets. Distances expire before another solver step or a replacement rig.
+- In one 16-fighter matched replay, opponent distance calculations went from 327,416 to 53,760 without changing hits, poses, or choices. This is measured work avoided, not measured FPS.
+
+## Share exact opponent positions before each physics step (v0.9.81)
 - The AI reads a given pelvis once during the same synchronous pre-solver phase. Target selection still checks living enemies and real committed attacks; the snapshots are dropped before the world moves. Moving, rebuilding, or starting a new fight outside that phase gets fresh positions.
 - Four matched crowded replays preserve contact and pose traces. One 16-fighter case used 6,720 instead of 368,343 opponent-query position reads. This is measured work avoided, not measured FPS.
 

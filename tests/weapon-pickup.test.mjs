@@ -120,3 +120,30 @@ test('one pre-solver opponent pose phase preserves ties, eligibility and later m
   }finally{proto.translation=old;}
  }finally{l.dispose();}
 });
+
+
+test('same-phase opponent distances are reused without changing ties or surviving opponents',()=>{
+ const l=new RagdollLab();try{
+  l.reset('standing',42,true);
+  l.addDummyAt(v(0,0,0),0,42,'red');
+  l.addDummyAt(v(-3,0,0),0,42,'blue');
+  l.addDummyAt(v(3,0,0),0,42,'blue');
+  const m=new BoxingMatch(l,true),a=l.get('pelvis',0).body,b=l.get('pelvis',1).body,c=l.get('pelvis',2).body;
+  b.setTranslation(v(-3,a.translation().y,0),true);c.setTranslation(v(3,a.translation().y,0),true);
+  const old=Math.hypot;let norms=0;
+  Math.hypot=(...x)=>{norms++;return old(...x);};
+  try{
+   m.withOpponentPosePhase(()=>{
+    for(let i=0;i<8;i++)assert.equal(m.opponent(0),1,'exact tie still goes to lower index');
+    assert.equal(norms,2,'one exact length per pair');
+    m.fighters[1].hp=0;assert.equal(m.opponent(0),2);
+    m.fighters[1].hp=100;
+   });
+   c.setTranslation(v(1,a.translation().y,0),true);norms=0;
+   m.withOpponentPosePhase(()=>{
+    assert.equal(m.opponent(0),2,'the next phase reads the new location');
+    assert.equal(norms,2);
+   });
+  }finally{Math.hypot=old;}
+ }finally{l.dispose();}
+});
