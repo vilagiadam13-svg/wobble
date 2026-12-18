@@ -207,7 +207,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
   if(match?.lastImpact&&match.impactSerial!==shownHit){
    shownHit=match.impactSerial;
    forEachImpactRing(match.frameImpacts,match.lastImpact,hit=>{
-    view.impact(hit.point,hit.direction,hit.power,false,hit.springFx,hit.sound==='steel'||hit.sound==='plate'||hit.sound==='shield'||hit.sound==='ram-hit'||hit.sound==='knight-shove'||hit.sound==='knight-parry');
+    view.impact(hit.point,hit.direction,hit.power,false,hit.springFx,hit.sound==='steel'||hit.sound==='plate'||hit.sound==='shield'||hit.sound==='ram-block'||hit.sound==='ram-hit'||hit.sound==='knight-shove'||hit.sound==='knight-parry');
    });
   }
   if(match){

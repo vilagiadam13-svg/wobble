@@ -10,7 +10,7 @@ type FighterAudio={mask:number;air:[number,number];step:number;voice:number;seri
 export const AUDIO_PREFERENCE='wobble.sound.enabled.v1';
 export const AUDIO_VOLUME='wobble.sound.volume.v1';
 export const AUDIO_AMBIENCE='wobble.sound.ambience.v1';
-export type WobbleImpactSound='body'|'steel'|'shield'|'spring'|'electric'|'plate'|'fall'|'ram-hit'|'knight-shove'|'knight-parry'|'arrow'|'powder';
+export type WobbleImpactSound='body'|'steel'|'shield'|'spring'|'electric'|'plate'|'fall'|'ram-hit'|'ram-block'|'knight-shove'|'knight-parry'|'arrow'|'powder';
 type FrameImpact={point:V;power:number;sound:WobbleImpactSound;victim?:number};
 export type StepSurface='dirt'|'grass'|'gravel'|'stone'|'wood'|'water'|'body';
 const hash=(n:number)=>{let x=Math.imul(n^0x9e3779b9,0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);return (x^(x>>>16))>>>0;};
@@ -311,7 +311,11 @@ export class WobbleAudio{
  }
  impact(point:V,power:number,kind:WobbleImpactSound,victim?:number,tick=0){
   if(!this.active)return;const t=this.ctx!.currentTime;
-  if(kind==='ram-hit'||kind==='spring'||kind==='knight-shove'||kind==='knight-parry'){
+  if(kind==='ram-block'){
+   // A real shield catch has the same recorded metal take and level as
+   // an ordinary shield clang, but an unrelated body impact cannot mute it.
+   if(t>=(this.nextFeatureImpact.get(kind)??0)&&this.play('shield',clamp(.44+power*.010,.44,.91),4,point))this.nextFeatureImpact.set(kind,t+.057);
+  }else if(kind==='ram-hit'||kind==='spring'||kind==='knight-shove'||kind==='knight-parry'){
    // The separate, bounded weapon and shove cues must not be masked by a common
    // hit already queued this frame. They still share the crowd voice cap.
    if(t>=(this.nextFeatureImpact.get(kind)??0)&&this.play(kind,clamp(.46+power*.011,.46,.91),4,point))this.nextFeatureImpact.set(kind,t+.065);

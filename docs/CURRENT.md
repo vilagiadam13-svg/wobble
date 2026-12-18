@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.173
+Version: 0.9.174
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Hear a shield catch the Ram even in a crowd (v0.9.174 candidate)
+
+A proved Ram-versus-shield contact uses the original recorded shield clang and gain with its own short audio interval, so a separate body hit in the same step cannot mute it. It still shares the overall voice budget. Block physics, health, knockback and the ring are unchanged.
 
 ## Draw the same Knight and Ram tabards together (v0.9.173 candidate)
 

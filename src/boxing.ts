@@ -848,7 +848,7 @@ export class BoxingMatch{
      this.lastDamage=damage;this.lastImpulse=hit.impulse;this.lastSpeed=hit.closingSpeed;this.lastZone='Ram charge';
      if(foe.hp===0){this.eliminations++;this.defeat(entry.j,controllers);}
     }
-    this.recordImpact({point:hit.point,direction:n,power:blocked?18:26,sound:blocked?'shield':'ram-hit',victim:damage?entry.j:undefined});
+    this.recordImpact({point:hit.point,direction:n,power:blocked?18:26,sound:blocked?'ram-block':'ram-hit',victim:damage?entry.j:undefined});
    }else{this.knightShoveHits++;this.recordImpact({point:hit.point,direction:n,power:19,sound:'knight-shove'});}
   }
   // Armor already proved this was real plate contact. A clang makes the
