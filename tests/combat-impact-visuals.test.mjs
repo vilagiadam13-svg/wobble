@@ -13,3 +13,12 @@ test('dedicated electrical and powder contacts never replay as normal rings',()=
  assert.deepEqual(rings([powder,ordinary,electric],electric),[ordinary]);
  assert.deepEqual(rings([electric,powder],powder),[]);
 });
+
+test('two actual punches on different victims stay visible even in a close clinch',()=>{
+ const first={point:{x:.08,y:1,z:0},power:13,sound:'body',victim:1,directPunch:true};
+ const second={point:{x:.13,y:1,z:0},power:15,sound:'body',victim:0,directPunch:true};
+ const scrape={point:{x:.09,y:1,z:0},power:8,sound:'body',victim:1};
+ const out=[];
+ forEachImpactRing([scrape,first,second],second,h=>out.push(h));
+ assert.deepEqual(out,[first,second]);
+});

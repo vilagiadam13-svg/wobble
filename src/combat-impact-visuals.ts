@@ -1,9 +1,13 @@
 import type {V} from './ragdoll.ts';
 
-type RingHit={point:V;power:number;electric?:boolean;springFx?:boolean;sound?:string};
+type RingHit={point:V;power:number;electric?:boolean;springFx?:boolean;sound?:string;victim?:number;directPunch?:boolean};
 const separateSq=.22**2;
 const ring=(h:RingHit)=>!h.electric&&h.sound!=='powder';
-const apart=(a:RingHit,b:RingHit)=>((a.point.x-b.point.x)**2+(a.point.y-b.point.y)**2+(a.point.z-b.point.z)**2)>=separateSq;
+const apart=(a:RingHit,b:RingHit)=>
+ // Two different victims of scored contacts can be very close in a
+ // clinch. Don't hide an actual strike just for sharing screen space.
+ ((a.directPunch||b.directPunch)&&a.victim!==undefined&&b.victim!==undefined&&a.victim!==b.victim)||
+ ((a.point.x-b.point.x)**2+(a.point.y-b.point.y)**2+(a.point.z-b.point.z)**2)>=separateSq;
 function strongest<T extends RingHit>(frame:readonly T[],last:T,a?:T){
  let best:T|undefined,rank=-Infinity;
  for(const hit of frame){

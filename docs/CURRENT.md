@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.175
+Version: 0.9.176
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Show punches at the actual point of contact (v0.9.176 candidate)
+
+Bare-fist attack rings and position-based audio use the solved contact instead of the center of the struck limb. Two fighters can land separate real hits even if the contact points are close. Ordinary duplicate effects and the three-ring budget remain unchanged, and there is no change to punch damage or physics.
 
 ## Stop the Ram wasting charges into the closed Timber gate (v0.9.175 candidate)
 

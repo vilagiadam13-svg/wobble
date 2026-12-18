@@ -33,7 +33,7 @@ const timing:Record<Punch,[number,number,number]>={jab:[.16,.19,.53],hook:[.25,.
 type Fighter={hp:number;phase:number;side:number;striking:boolean;hit:boolean;cooldown:number;action:CombatAction;defense:number;defenseCooldown:number;counterWindow:number;countering:boolean;dodgeSign:number;seenThreat:number;serial:number;deadAge:number;targetId:number|null;move:Punch;aim:V|null;launchDir:V|null;launchAt:number;lunge:boolean;stun:number;knightMove:KnightMove|null;knightStep:V|null;knightCycle:number;lastKnightParryTick?:number;knightGuard?:{attacker:number;serial:number;expires:number};}
 type KnightShoveFrame={i:number;j:number;serial:number;weapon:FootmanWeapons;target:Part;contact:ShieldContactFrame};
 type KnightParryFrame={defender:number;attacker:number;serial:number;defense:FootmanWeapons;offense:FootmanWeapons;shieldRig:Part;strikeRig:Part;contact:ShieldContactFrame};
-type CombatImpact={point:V;direction:V;power:number;electric?:boolean;springFx?:boolean;sound:WobbleImpactSound;victim?:number;parry?:boolean};
+type CombatImpact={point:V;direction:V;power:number;electric?:boolean;springFx?:boolean;sound:WobbleImpactSound;victim?:number;parry?:boolean;directPunch?:boolean};
 type LooseWeapon=ThunderBat|SpringFist;
 type BatGrasp={weapon:ThunderBat;hand:Part;joint:RAPIER.ImpulseJoint;until:number;floor:number;along:number;manual?:boolean};
 type Candidate={attacker:number;victim:number;hand:Part;part:Part;speed:number;direction:V;weapon?:ThunderBat;fist?:SpringFist};
@@ -1203,7 +1203,13 @@ export class BoxingMatch{
    this.scored.add(h.victim);const previousHp=victim.hp;victim.hp=Math.max(0,victim.hp-h.damage);if(previousHp>0&&victim.hp===0){this.eliminations++;victim.action='down';victim.deadAge=0;}f.hit=true;f.cooldown=.25;this.hits++;this.impactSerial++;
    this.lastDamage=h.damage;this.lastImpulse=h.impulse;this.lastSpeed=h.speed;this.lastZone=h.zone;
    if(this.continuous){
-    const point=h.part.body.translation();this.recordImpact({point,direction:h.direction,power:h.damage,electric,springFx:!!h.fist,sound:electric?'electric':h.fist?'spring':'body',victim:h.victim});
+    // Bare fists already earned a real manifold point for the recoil.
+    // Use that same place for the ring and sound, not the limb's midpoint.
+    // Mounted gadgets keep their separately authored cue geometry.
+    const point=h.contact??h.part.body.translation();
+    const impact:CombatImpact={point,direction:h.direction,power:h.damage,electric,springFx:!!h.fist,sound:electric?'electric':h.fist?'spring':'body',victim:h.victim};
+    if(h.contact)impact.directPunch=true;
+    this.recordImpact(impact);
     if(h.fist||electric||(h.impulse>=1.8&&h.damage>=7)||victim.hp===0){
      // Arcade amplification only AFTER a genuine damaging collision. It changes
      // physical velocity, never HP, and is capped to avoid explosive instability.
