@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.188
+Version: 0.9.189
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Let the shield meet the incoming sword (v0.9.189 candidate)
+
+During a readable guard window, the Knight moves the real shield toward the nearest part of the observed sword path, with limited physical reach. A moving blade still has to hit the front of the plate to parry; late, slow, rear and missed contacts retain the original result.
 
 ## Let the Knight step into the cut (v0.9.188 candidate)
 

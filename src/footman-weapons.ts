@@ -272,7 +272,28 @@ export class FootmanWeapons{
   pull(this.shield,add(p,local([.35-.20*tuck,-.32-.19*tuck,-.23-.05*tuck])),120);
   this.shield.steer(unit(local([1,-.28*tuck,0])),strength*.8);
  }
- drive(target:V,strength:number,phase?:number,guarded=false,variant=0,enemy?:number){
+ private shieldIntercept(sword:FootmanItem,torso:V,dir:V,right:V){
+  if(!this.shield.joint||!sword.joint)return null;
+  const h=sword.body.translation(),axis=sword.axis,vel=sword.body.linvel(),omega=sword.body.angvel();
+  const ahead=add(torso,mul(dir,.45)),dt=.092;
+  const predict=(along:number)=>{
+   const offset=mul(axis,along);
+   return add(add(h,offset),bound(mul(add(vel,cross(omega,offset)),dt),.55));
+  };
+  const lower=predict(.22),upper=predict(.90),segment=sub(upper,lower);
+  const a=dot(sub(lower,ahead),dir),b=dot(sub(upper,ahead),dir),s=b-a;
+  // Use only the observed blade near the guard plane. A late sidestep
+  // or a sword passing elsewhere retains the ordinary guard.
+  const t=Math.abs(s)>.08?Math.max(0,Math.min(1,-a/s)):(Math.abs(a)<Math.abs(b)?0:1);
+  const q=add(lower,mul(segment,t)),delta=sub(q,torso);
+  if(dot(delta,dir)<.08||dot(delta,dir)>1.30||norm(delta)>1.70)return null;
+  const lateral=Math.max(-.52,Math.min(.26,dot(delta,right)*.82-.06));
+  const vertical=Math.max(-.44,Math.min(.41,delta.y*.77-.04));
+  const point=add(add(torso,mul(dir,.47)),add(mul(right,lateral),v(0,vertical,0)));
+  const toward=unit(add(dir,add(mul(right,lateral*.46),v(0,vertical*.38,0))));
+  return {point,toward};
+ }
+ drive(target:V,strength:number,phase?:number,guarded=false,variant=0,enemy?:number,incomingSword?:FootmanItem){
   if(this.disposed)return;
   const torso=this.lab.get('torso',this.unit),p=torso.body.translation(),dir=unit(v(target.x-p.x,0,target.z-p.z)),right=v(dir.z,0,-dir.x);
   const attack=phase!==undefined,winding=attack&&phase!<0,u=Math.max(0,Math.min(1,phase??0)),sweep=attack?Math.cos(Math.PI*u):.45;
@@ -293,8 +314,9 @@ export class FootmanWeapons{
   // During a committed sword cut, retract the real shield towards the
   // left hip instead of bracing both arms forward simultaneously.
   // This opens a physical window in the guard, not a damage exception.
-  const retract=attack&&guarded;
-  pull(this.shield,add(p,add(mul(dir,retract?.12:.35),add(mul(right,retract?-.56:-.32),v(0,retract?-.35:-.23,0)))),retract?105:115);
-  this.sword.steer(swordDir,strength,attack);this.shield.steer(retract?unit(add(dir,mul(right,-.55))):dir,strength*(retract?.60:1));
+  const retract=attack&&guarded,line=!attack&&incomingSword?this.shieldIntercept(incomingSword,p,dir,right):null;
+  pull(this.shield,line?.point??add(p,add(mul(dir,retract?.12:.35),add(mul(right,retract?-.56:-.32),v(0,retract?-.35:-.23,0)))),line?218:retract?105:115);
+  this.sword.steer(swordDir,strength,attack);
+  this.shield.steer(line?.toward??(retract?unit(add(dir,mul(right,-.55))):dir),strength*(retract?.60:1));
  }
 }

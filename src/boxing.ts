@@ -743,10 +743,15 @@ export class BoxingMatch{
  }
  private fightKnight(i:number,j:number,f:Fighter,threat:Fighter,weapon:FootmanWeapons,target:V,dir:V,d:number,dy:number,facing:number,strength:number,controller:ActiveRagdollController,springAiming:boolean){
   if(f.targetId!==j){f.targetId=j;f.seenThreat=-1;}
+  const raiseShield=()=>{
+   const guard=f.knightGuard, incoming=guard?.attacker===j&&guard.serial===threat.serial&&guard.expires>=this.lab.simulationTick&&
+    (threat.action==='windup'||threat.action==='strike')?this.lab.footmanWeapons.get(j)?.sword:undefined;
+   weapon.drive(target,strength,undefined,false,0,undefined,incoming);
+  };
   if(f.action==='dodge'&&f.defense>0){
    f.defense=Math.max(0,f.defense-FIXED_DT);
    if(f.defense===0){f.knightStep=null;f.action='guard';f.cooldown=.15;}
-   weapon.drive(target,strength);return;
+   raiseShield();return;
   }
   const threatKey=threat.serial+j*100000;
   // Defensive footwork is an occasional response to a visible windup,
@@ -769,7 +774,7 @@ export class BoxingMatch{
     // One small supported weight transfer, followed by the normal
     // obstacle-aware gait toward the fixed sidestep goal.
     if(controller.supportCount>0&&this.lab.gravity>.1)this.knightWeightShift(i,flat(sub(q,p)),.55*strength);
-    weapon.drive(target,strength);return;
+    raiseShield();return;
    }
   }
   if(!f.knightMove){
