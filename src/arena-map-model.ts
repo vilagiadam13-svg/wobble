@@ -6,9 +6,11 @@ import {coplanarBoxGeometry} from './coplanar-boxes.ts';
 import {unitRockGeometry,unitConeGeometry} from './reference-rock.ts';
 import {isTimberStone,timberStoneColors} from './stone-palette.ts';
 import {bankScrubGeometry} from './bank-scrub.ts';
+import {makeTimberFortMaterial,timberRoofCoordinates} from './timber-roof-finish.ts';
 import {FortFrustumTiles} from './fort-frustum-tiles.ts';
 export function makeTimberFort(){
  const group=new THREE.Group(),pieces:THREE.BufferGeometry[]=[coplanarBoxGeometry(TIMBER.decor,timberBoardFinish)];
+ timberRoofCoordinates(pieces[0],false);
  let stoneIndex=0;
  for(const d of TIMBER.decor){
   let g:THREE.BufferGeometry,shades:number[]|undefined;
@@ -17,6 +19,7 @@ export function makeTimberFort(){
   else if(d.shape==='cone')g=unitConeGeometry(d.size.x);
   else if(d.shape==='rock'){g=unitRockGeometry();}else g=new THREE.CylinderGeometry(.5,.5,1,7);
   if(g.index){const n=g.toNonIndexed();g.dispose();g=n;}
+  timberRoofCoordinates(g,d.solid?.tag==='tower-roof');
   g.scale(d.size.x,d.size.y,d.size.z);g.applyQuaternion(new THREE.Quaternion(d.q.x,d.q.y,d.q.z,d.q.w));g.translate(d.p.x,d.p.y,d.p.z);
   g.deleteAttribute('uv');const c=new THREE.Color(d.color),count=g.getAttribute('position').count,a=new Float32Array(count*3);
   if(isTimberStone(d))a.set(timberStoneColors(g,stoneIndex++));
@@ -24,7 +27,7 @@ export function makeTimberFort(){
   g.setAttribute('color',new THREE.BufferAttribute(a,3));pieces.push(g);
  }
  const geometry=mergeGeometries(pieces);for(const g of pieces)g.dispose();if(!geometry)throw Error('Timber geometry merge failed');
- geometry.computeBoundingSphere();const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.92}));mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
+ geometry.computeBoundingSphere();const mesh=new THREE.Mesh(geometry,makeTimberFortMaterial());mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
  const tiles=new FortFrustumTiles(mesh);
  const lashings=new THREE.Group(),rope=new THREE.MeshStandardMaterial({color:0xc2a06c,roughness:1});
  // The convex envelope of the five-log stack in ramp coordinates.

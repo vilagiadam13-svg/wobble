@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.200
+Version: 0.9.201
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Give Timber’s four tower roofs readable shingle courses (v0.9.201 candidate)
+
+Staggered wood seams and soft overlap shading follow the original roof faces. Distance filtering suppresses far aliasing. The existing fort batch, silhouette, geometry, material around the roofs, and every collider stay fixed.
 
 ## Give Powder Juggler a real cartoon blast (v0.9.200 candidate)
 
