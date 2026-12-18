@@ -192,6 +192,8 @@ export class BoxingMatch{
   // Read a common snapshot before issuing commands: neither fighter gets a
   // one-tick advantage from array order. A defense reacts to an approaching fist.
   const snapshot=this.fighters.map(f=>({...f}));
+  const springThreat=new Map<number,number>();
+  for(const [i,w] of this.lab.fists)if(w.joint&&w.aimTarget>=0&&(w.outgoing||w.ready&&w.aimTime>=AIM_TIME*.43))springThreat.set(i,w.aimTarget);
   for(let i=0;i<this.fighters.length;i++){
    const f=this.fighters[i];if(!f||!this.alive(i))continue;f.striking=false;f.cooldown=Math.max(0,f.cooldown-FIXED_DT);
    f.defenseCooldown=Math.max(0,f.defenseCooldown-FIXED_DT);f.counterWindow=Math.max(0,f.counterWindow-FIXED_DT);
@@ -202,7 +204,7 @@ export class BoxingMatch{
    const torso=this.lab.get('torso',i),p=torso.body.translation(),enemy=this.lab.get('torso',j),q=enemy.body.translation(),d=Math.hypot(q.x-p.x,q.z-p.z),dir=flat(sub(q,p));
    const facing=flat(rotate(v(0,0,1),torso.body.rotation()));
    const bat=this.lab.weapons.get(i),fist=this.lab.fists.get(i),footman=this.lab.footmanWeapons.get(i);
-   if(footman?.sword.joint){this.fightKnight(i,j,f,snapshot[j],footman,q,dir,d,Math.abs(q.y-p.y),dot(dir,facing),strength,c);continue;}
+   if(footman?.sword.joint){this.fightKnight(i,j,f,snapshot[j],footman,q,dir,d,Math.abs(q.y-p.y),dot(dir,facing),strength,c,springThreat.get(j)===i);continue;}
    f.knightMove=null;f.knightStep=null;
    // Finish a committed swing even if body yaw or distance briefly changes.
    if(bat?.joint&&f.launchDir&&f.phase>=.16&&f.phase<.48){this.swingBat(i,j,f,bat,torso,dir,d,strength);continue;}
@@ -271,7 +273,7 @@ export class BoxingMatch{
    }
   }
  }
- private fightKnight(i:number,j:number,f:Fighter,threat:Fighter,weapon:FootmanWeapons,target:V,dir:V,d:number,dy:number,facing:number,strength:number,controller:ActiveRagdollController){
+ private fightKnight(i:number,j:number,f:Fighter,threat:Fighter,weapon:FootmanWeapons,target:V,dir:V,d:number,dy:number,facing:number,strength:number,controller:ActiveRagdollController,springAiming:boolean){
   if(f.targetId!==j){f.targetId=j;f.seenThreat=-1;}
   if(f.action==='dodge'&&f.defense>0){
    f.defense=Math.max(0,f.defense-FIXED_DT);
@@ -281,12 +283,12 @@ export class BoxingMatch{
   const threatKey=threat.serial+j*100000;
   // Defensive footwork is an occasional response to a visible windup,
   // never immunity and never an interruption of a committed strike.
-  if((!f.knightMove||f.action==='recover'||f.action==='windup'&&f.phase<.09)&&dy<.55&&d<1.85&&d>.68&&facing>.28&&
-    f.defenseCooldown<=0&&threat.action==='windup'&&threat.phase>.10&&f.seenThreat!==threatKey){
+  if((!f.knightMove||f.action==='recover'||f.action==='windup'&&f.phase<.09)&&dy<(springAiming?.75:.55)&&d<(springAiming?2.52:1.85)&&d>.68&&facing>.28&&
+    f.defenseCooldown<=0&&(springAiming||threat.action==='windup'&&threat.phase>.10)&&f.seenThreat!==threatKey){
    const p=this.lab.get('pelvis',i).body.translation(),limit=arenaHalf(this.lab.arena)-.75;
    const right=v(dir.z,0,-dir.x),hand=this.lab.get('right hand',j).body.translation();
    const side=dot(sub(hand,p),right)>0?-1:1;
-   const step=(sign:number)=>add(p,add(mul(right,sign*.91),mul(dir,-.38)));
+   const step=(sign:number)=>add(p,add(mul(right,sign*.91),mul(dir,springAiming?.34:-.38)));
    for(const sign of [side,-side]){
     const q=step(sign),floor=this.lab.groundHeight(q.x,q.z),here=this.lab.groundHeight(p.x,p.z);
     if(Math.abs(q.x)>limit||Math.abs(q.z)>limit||Math.abs(floor-here)>.22||p.y-here>1.55)continue;
