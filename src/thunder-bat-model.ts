@@ -2,50 +2,31 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {BAT_SCALE,litSegments} from './thunder-bat.ts';
 import {markActiveInstances} from './active-instance-upload.ts';
-// Exact V2 design profiles from the approved render. Same vertices, facets,
-// grip-relative origin and 4 separate core segments; no replacement asset.
-const palette:Record<string,[string,number,number]>={shell:['#d7e5df',.84,.04],edge:['#8baeb5',.7,.14],grip:['#344d60',.94,0],wrap:['#415c6b',.94,0],cyan:['#45dcff',.4,.04],ceramic:['#408fba',.78,.03],recess:['#1c4d69',.77,.05]};
+// Original simplified eight-facet art from the studio V2 workshop
+// (7c8d2ce3, makeSimplifiedBat). Same local grip bind and four charge cells.
+// Play uses the recovered geometry; collision and force stay in thunder-bat.
+const palette:Record<string,[number,number]>={shell:[0x8e6947,.88],edge:[0x707b7a,.88],grip:[0x684d3c,.88],recess:[0x435356,.88],cyan:[0x45dcff,.55]};
 const groups=new Map<string,THREE.BufferGeometry[]>();
-function mesh(key:string,V:number[][],F:number[][]){
- const positions:number[]=[];
- // Correct winding for outward normals, matching trimesh.fix_normals.
- let volume=0;for(const [a,b,c] of F){const p=new THREE.Vector3(...V[a]),q=new THREE.Vector3(...V[b]),r=new THREE.Vector3(...V[c]);volume+=p.dot(q.cross(r));}
- for(const tri of F){const order=volume<0?[tri[0],tri[2],tri[1]]:tri;for(const i of order)positions.push(V[i][0]*BAT_SCALE,(V[i][1]-.205)*BAT_SCALE,V[i][2]*BAT_SCALE);}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.computeVertexNormals();
- const a=groups.get(key)??[];a.push(g);groups.set(key,a);
+function lathe(key:string,rings:number[][]){
+ const indexed=new THREE.LatheGeometry(rings.map(([y,r])=>new THREE.Vector2(r*BAT_SCALE,(y-.205)*BAT_SCALE)),8);
+ const g=indexed.toNonIndexed();indexed.dispose();g.deleteAttribute('uv');
+ const parts=groups.get(key)??[];parts.push(g);groups.set(key,parts);
 }
-function lathe(key:string,rings:number[][],n=10,rot=Math.PI/10){
- const V=rings.flatMap(([y,r])=>Array.from({length:n},(_,i)=>{const a=rot+i*2*Math.PI/n;return [r*Math.sin(a),y,r*Math.cos(a)];}));
- const F:number[][]=[];
- for(let j=0;j<rings.length-1;j++)for(let i=0;i<n;i++){const a=j*n+i,b=j*n+(i+1)%n;F.push([a,b,b+n],[a,b+n,a+n]);}
- for(let i=1;i<n-1;i++){const a=(rings.length-1)*n;F.push([0,i+1,i],[a,a+i,a+i+1]);}mesh(key,V,F);
-}
-lathe('shell',[[0,.046],[.014,.059],[.044,.059],[.064,.046]],12);
-lathe('grip',[[.045,.044],[.065,.048],[.30,.044],[.365,.048],[.385,.044]],12);
-for(let i=0;i<7;i++){const y=.078+i*.039;lathe('wrap',[[y,.048],[y+.006,.050],[y+.027,.049],[y+.031,.047]],12);}
-lathe('shell',[[.36,.046],[.405,.051],[.48,.054],[.57,.064],[.66,.077],[.70,.088],[.735,.080]]);
-lathe('edge',[[.692,.082],[.722,.088],[.753,.073],[.778,.060]]);
-lathe('recess',[[.739,.052],[.79,.055],[1.205,.055],[1.23,.063]],8);
-for(let i=0;i<4;i++){const y=.766+i*.108;lathe('charge'+i,[[y,.054],[y+.012,.066],[y+.086,.066],[y+.101,.054]],8,Math.PI/8);}
-for(let i=0;i<3;i++){
- const a=Math.PI/2+i*2*Math.PI/3,rings=[[.716,.078,.018],[.76,.086,.016],[.84,.089,.011],[1.06,.094,.011],[1.19,.100,.017],[1.245,.097,.022]],V:number[][]=[],F:number[][]=[];
- for(const [y,r,w] of rings)for(const [x,z] of [[-w,0],[-w*.8,.012],[w*.8,.012],[w,0],[w*.72,-.012],[-w*.72,-.012]])V.push([Math.sin(a)*(r+z)+Math.cos(a)*x,y,Math.cos(a)*(r+z)-Math.sin(a)*x]);
- for(let j=0;j<rings.length-1;j++)for(let k=0;k<6;k++){const x=j*6+k,z=j*6+(k+1)%6;F.push([x,z,z+6],[x,z+6,x+6]);}
- for(let k=1;k<5;k++){const last=(rings.length-1)*6;F.push([0,k+1,k],[last,last+k,last+k+1]);}mesh('shell',V,F);
-}
-lathe('edge',[[1.18,.063],[1.213,.086],[1.242,.10],[1.275,.102]]);
-lathe('shell',[[1.25,.100],[1.32,.104],[1.48,.104],[1.57,.097],[1.624,.078],[1.64,.054]]);
-lathe('ceramic',[[1.468,.104],[1.475,.105],[1.499,.103],[1.508,.102]]);
-lathe('edge',[[1.618,.069],[1.64,.055],[1.65,.042]]);
-lathe('tip',[[1.646,.035],[1.656,.035],[1.662,.025]],8);
+lathe('shell',[[0,0],[0,.055],[.05,.055],[.08,.044],[.38,.049],[.54,.065],[.73,.085],[.76,0]]);
+lathe('grip',[[.05,.048],[.37,.048]]);
+lathe('edge',[[.68,.083],[.74,.088],[.78,.074]]);
+lathe('recess',[[.74,.057],[1.24,.057]]);
+for(let i=0;i<4;i++){const y=.766+i*.108;lathe('charge'+i,[[y,.058],[y+.008,.069],[y+.086,.069],[y+.101,.058]]);}
+lathe('edge',[[1.18,.072],[1.25,.103],[1.54,.103],[1.64,.056],[1.65,0]]);
+lathe('tip',[[1.64,.035],[1.656,.035],[1.662,.025],[1.662,0]]);
 const shapes=[...groups].map(([key,gs])=>({key,geo:mergeGeometries(gs)!}));
 for(const gs of groups.values())for(const g of gs)g.dispose();groups.clear();
- // The fixed shell palette never changes. Keep mutable charge and tip materials per weapon.
+// Only fixed materials are shared. Each bat still owns its actual charge.
 const staticMaterials=new Map<string,THREE.MeshStandardMaterial>();
 function batMaterial(key:string,glowing:boolean){
  const cached=glowing?undefined:staticMaterials.get(key);if(cached)return cached;
- const [color,roughness,metalness]=palette[glowing?'cyan':key];
- const material=new THREE.MeshStandardMaterial({color,roughness,metalness,flatShading:true,emissive:glowing?0x45dcff:0x000000,emissiveIntensity:glowing?1.35:0});
+ const [color,roughness]=palette[glowing?'cyan':key];
+ const material=new THREE.MeshStandardMaterial({color,roughness,metalness:0,flatShading:true,emissive:glowing?0x45dcff:0x000000,emissiveIntensity:glowing?1.35:0});
  if(!glowing)staticMaterials.set(key,material);
  return material;
 }
@@ -56,7 +37,8 @@ export function makeThunderBat(){
   const m=new THREE.Mesh(geo,mat);m.name=key;m.castShadow=true;group.add(m);
   if(key.startsWith('charge'))charges[Number(key.slice(6))]=mat;if(key==='tip')tip=mat;
  }
- return {group,update(charge:number){for(let i=0;i<4;i++){const on=i<litSegments(charge);charges[i].color.setHex(on?0x45dcff:0x1c4d69);charges[i].emissiveIntensity=on?1.35:0;}if(tip)tip.emissiveIntensity=charge>=1?1.8:0;}};
+ const model={group,update(charge:number){for(let i=0;i<4;i++){const on=i<litSegments(charge);charges[i].color.setHex(on?0x45dcff:0x294c55);charges[i].emissiveIntensity=on?1.35:0;}if(tip)tip.emissiveIntensity=charge>=1?1.8:0;}};
+ model.update(1);return model;
 }
 
 // Bat shells are immutable, unlike their charge segments. Original

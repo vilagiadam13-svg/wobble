@@ -10,7 +10,7 @@ import {springTricksterColor} from './spring-trickster.ts';
 import {SpringWardrobe} from './spring-wardrobe.ts';
 import type {BowmanCombat} from './bowman.ts';
 import * as THREE from 'three';
-import {makeThunderSuitDetail,thunderSuitColor} from './thunder-suit.ts';
+import {makeThunderSuitDetail,makeThunderNinjaHead,thunderSuitColor} from './thunder-suit.ts';
 import {markActiveInstances} from './active-instance-upload.ts';
 import {ActiveVisualSlots} from './active-visual-slots.ts';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -67,7 +67,7 @@ export class RagdollView{
  private anchorA=new THREE.Vector3();private anchorB=new THREE.Vector3();private anchorQ=new THREE.Quaternion();private anchorQ2=new THREE.Quaternion();private lookup:Record<Form|'shoe',Part[]>={box:[],ball:[],capsule:[],cylinder:[],shoe:[]};
  private readonly passiveFrames=new WeakMap<Part,PassiveRenderFrame>();private readonly bodyMatricesDirty=new Set<Form|'shoe'>();private bodySyncStamp=0;
  private tmp=new THREE.Object3D();private q=new THREE.Quaternion();private color=new THREE.Color();
- private thunderSuits=new WeakSet<Part>();private suitDetail=makeThunderSuitDetail(MAX_DUMMIES);
+ private thunderSuits=new WeakSet<Part>();private suitDetail=makeThunderSuitDetail(MAX_DUMMIES);private ninjaHead=makeThunderNinjaHead(MAX_DUMMIES);
  markThunderSuit(lab:RagdollLab,unit:number){const torso=lab.units[unit]?.get('torso');if(torso){this.thunderSuits.add(torso);this.lastParts=null;}}
  private isThunderSuit(p:Part){const torso=p.rig?.get('torso');return !!torso&&this.thunderSuits.has(torso);}
  private springTricksters=new WeakSet<Part>();private springWardrobe=new SpringWardrobe(MAX_DUMMIES);
@@ -108,7 +108,7 @@ export class RagdollView{
  this.scene.add(this.propBatches.root);
  this.floor=new THREE.Mesh(new THREE.BoxGeometry(24,1,24),new THREE.MeshStandardMaterial({color:0x9eb59a,roughness:.98}));this.floor.position.y=-.5;this.floor.receiveShadow=true;this.scene.add(this.floor);const td=terrainMeshData(),tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(td.vertices,3));tg.setIndex(new THREE.BufferAttribute(td.indices,1));tg.computeVertexNormals();paintGround(tg);this.terrainSurface=new THREE.Mesh(tg,makeTimberGroundMaterial(THREE.DoubleSide,.98));this.terrainSurface.receiveShadow=true;this.terrainSurface.castShadow=false;this.terrainSurface.visible=false;this.grassTiles=new FortFrustumTiles(this.referenceGround.getObjectByName('batched-grass') as THREE.Mesh,'timber-meadow-visible-triangles',1400);const wd=waterMeshData(),wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.BufferAttribute(wd.vertices,3));wg.setIndex(new THREE.BufferAttribute(wd.indices,1));wg.computeVertexNormals();this.creekFinish=makeCreekFinish(wg);this.streamSurface=new THREE.Mesh(wg,this.creekFinish.material);this.streamSurface.receiveShadow=true;this.streamSurface.visible=false;this.scene.add(this.terrainSurface,this.streamSurface,this.creekRipples.mesh,this.referenceGround);this.goalMarker.rotation.x=-Math.PI/2;this.goalMarker.visible=false;this.scene.add(this.goalMarker,this.placement.root);this.grid=new THREE.GridHelper(24,48,0x6f9587,0x88aa99);this.grid.position.y=.006;this.fort.group.visible=false;this.scene.add(this.grid,this.fort.group,this.timberFX.group,this.spawnFX.mesh,this.thunderFX.mesh,this.knightParryFX.mesh,this.swordSweeps.mesh,this.footmen.root,this.bowmen.root,this.powderVisuals.root);
  const mat=new THREE.MeshStandardMaterial({roughness:.72}),n=MAX_DUMMIES*15+MAX_PROPS;this.batches={box:new THREE.InstancedMesh(new RoundedBoxGeometry(1,1,1,2,.07),mat,n),ball:new THREE.InstancedMesh(new THREE.SphereGeometry(.5,24,16),mat,n),capsule:new THREE.InstancedMesh(new THREE.CapsuleGeometry(.5,1.5,6,12),mat,n),cylinder:new THREE.InstancedMesh(new THREE.CylinderGeometry(.5,.5,1,16),mat,n),shoe:new THREE.InstancedMesh(new RoundedBoxGeometry(1,1,1,3,.23),mat,MAX_DUMMIES*2)};
- this.scene.add(this.suitDetail,this.springWardrobe.root);
+ this.scene.add(this.suitDetail,this.ninjaHead,this.springWardrobe.root);
  for(const m of Object.values(this.batches)){m.count=0;m.castShadow=true;m.receiveShadow=true;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;this.scene.add(m);}
  for(const m of Object.values(this.batches))m.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,3,0),100);
  this.armJoints=new THREE.InstancedMesh(new THREE.SphereGeometry(1,12,8),mat,MAX_DUMMIES*6);this.armJoints.count=0;this.armJoints.castShadow=true;this.armJoints.receiveShadow=true;this.armJoints.frustumCulled=false;this.armJoints.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.scene.add(this.armJoints);
@@ -360,7 +360,7 @@ export class RagdollView{
   this.fragmentBatch.configure(this.scene,fragments,this.renderer.extensions.has('WEBGL_multi_draw'));
  }
  const socketsChanged=this.armSocketTopology(lab.joints),poseFrame=++this.armPoseFrame;
- this.bars.begin();let suitCount=0;this.springWardrobe.begin();
+ this.bars.begin();let suitCount=0,ninjaHeadCount=0;this.springWardrobe.begin();
  const stamp=++this.bodySyncStamp,dirtyMatrices=this.bodyMatricesDirty,hasPassive=lab.limpUnits.size>0;dirtyMatrices.clear();
  for(const p of lab.parts){
   const a=p.previous,b=p.current,d=p.def,shape=d.name.endsWith('foot')?'shoe':d.form,list=this.lookup[shape],m=this.batches[shape],i=list.length;
@@ -386,20 +386,20 @@ export class RagdollView{
    const face=lab.faces.get(p.unit);if(face)e.update(face,this.partColor(lab,p,p===this.selected));
    const team=lab.team(p.unit);this.bars.anchor(p.unit,position,d.size.y*.5+(this.isSpringTrickster(p)?.44:.20),team?TEAM_COLORS[team]:p.unit%2?0xd55444:0x367dd5);
   }
-  const thunder=d.name==='torso'&&this.isThunderSuit(p),spring=this.springWardrobe.uses(d.name)&&this.isSpringTrickster(p);
+  const ninja=(d.name==='head'||d.name==='torso')&&this.isThunderSuit(p),spring=this.springWardrobe.uses(d.name)&&this.isSpringTrickster(p);
   const springTeam=spring?lab.team(p.unit):null;
   if(springTeam)this.springWardrobe.push(springTeam,p.unit,d.name,position,quaternion);
-  if(!unchanged||thunder){
+  if(!unchanged||ninja){
    if(unchanged){this.tmp.position.copy(position);this.tmp.quaternion.copy(quaternion);}
    if(d.form==='capsule')this.tmp.scale.set(d.size.x,d.size.y/2.5,d.size.z);else this.tmp.scale.copy(d.size);
    this.tmp.updateMatrix();
   }
   list.push(p);
   if(!unchanged){m.setMatrixAt(i,this.tmp.matrix);dirtyMatrices.add(shape);}
-  if(thunder){
-   this.suitDetail.setMatrixAt(suitCount,this.tmp.matrix);
-   if(colorDirty)this.suitDetail.setColorAt(suitCount,this.color.setHex(lab.team(p.unit)==='red'?0xffdfa8:0xb3d6ff));
-   suitCount++;
+  if(ninja){
+   const head=d.name==='head',mesh=head?this.ninjaHead:this.suitDetail,index=head?ninjaHeadCount++:suitCount++;
+   mesh.setMatrixAt(index,this.tmp.matrix);
+   if(colorDirty)mesh.setColorAt(index,this.color.setHex(lab.team(p.unit)==='red'?0xeac5bf:0xc2dcf0));
   }
   if(colorDirty)m.setColorAt(i,this.partColor(lab,p,p===this.selected));
  }
@@ -408,7 +408,10 @@ export class RagdollView{
   if(dirtyMatrices.has(k))markActiveInstances(m.instanceMatrix,m.count);
   if(colorDirty&&m.instanceColor)markActiveInstances(m.instanceColor,m.count);
  }
- this.suitDetail.count=suitCount;this.suitDetail.visible=suitCount>0;if(suitCount){markActiveInstances(this.suitDetail.instanceMatrix,suitCount);if(colorDirty&&this.suitDetail.instanceColor)markActiveInstances(this.suitDetail.instanceColor,suitCount);}
+ for(const [m,count] of [[this.suitDetail,suitCount],[this.ninjaHead,ninjaHeadCount]] as const){
+  m.count=count;m.visible=count>0;
+  if(count){markActiveInstances(m.instanceMatrix,count);if(colorDirty&&m.instanceColor)markActiveInstances(m.instanceColor,count);}
+ }
  this.springWardrobe.finish();
  // Interpolate every active socket, but keep invariant topology, sizes,
  // and colors out of the hot path unless an actual rig or tint changed.

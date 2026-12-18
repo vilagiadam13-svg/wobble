@@ -29,15 +29,15 @@ try{
   assert.equal(await page.evaluate(()=>window.__suitAudit.lab.weapons.size),2,await page.locator('#placement-status').textContent());
   if(!touch)await page.keyboard.press('Escape');
   const a=await page.evaluate(()=>{const {view,lab,clock}=window.__suitAudit;clock.setPaused(true);view.clearImpacts();view.camera.position.set(1.3,2.1,5.25);view.controls.target.set(0,1.35,0);view.controls.update();lab.collapse();view.sync(lab,1,null);view.render(performance.now());
-   const m=view.scene.getObjectByName('thunder-suit-cloth');
+   const m=view.scene.getObjectByName('thunder-suit-cloth'),head=view.scene.getObjectByName('thunder-ninja-head-wrap');
    const counter=()=>{view.renderer.render(view.scene,view.camera);return {draws:view.renderer.info.render.calls,triangles:view.renderer.info.render.triangles};};
    const visible=counter();let hidden=visible;
-   if(m){m.visible=false;hidden=counter();m.visible=true;counter();}
-   return {png:view.renderer.domElement.toDataURL(),...visible,addedDraws:visible.draws-hidden.draws,addedTriangles:visible.triangles-hidden.triangles,bodies:lab.world.bodies.len(),colliders:lab.world.colliders.len(),suits:m?.count??0};});
+   if(m){m.visible=false;if(head)head.visible=false;hidden=counter();m.visible=true;if(head)head.visible=true;counter();}
+   return {png:view.renderer.domElement.toDataURL(),...visible,addedDraws:visible.draws-hidden.draws,addedTriangles:visible.triangles-hidden.triangles,bodies:lab.world.bodies.len(),colliders:lab.world.colliders.len(),suits:m?.count??0,headWraps:head?.count??0,batKeys:view.bats[0]?.group?.children.map(o=>o.name)??[]};});
   const {png,...report}=a;
   const shot=Buffer.from(png.split(',')[1],'base64');
   assert.ok(shot.length>(touch?4000:10000));
-  await writeFile('audit-results/thunder-suit-'+(touch?'touch-':'desktop-')+(index?'after':'before')+'.png',shot);
+  await writeFile('audit-results/thunder-neo-ninja-'+(touch?'touch-':'desktop-')+(index?'after':'before')+'.png',shot);
   results.push({...report,shot});
   if(index){
    await page.evaluate(()=>{const {lab,view}=window.__suitAudit;lab.weapons.get(0).drop();view.sync(lab,1,null);});
@@ -50,7 +50,7 @@ try{
  const [{shot:before,...a},{shot:after,...b}]=results;
  assert.notDeepEqual(before,after);
  assert.equal(a.bodies,b.bodies);assert.equal(a.colliders,b.colliders);
- assert.equal(b.suits,2);assert.equal(b.addedDraws,1);assert.ok(b.addedTriangles>0&&b.addedTriangles<=164);
- console.log('THUNDER_SUIT_BROWSER_OK',JSON.stringify({touch,before:a,after:b}));
+ assert.equal(b.suits,2);assert.equal(a.headWraps,0);assert.equal(b.headWraps,2);assert.equal(b.addedDraws,2);assert.ok(b.addedTriangles>0&&b.addedTriangles<=500);
+ console.log('THUNDER_NEO_NINJA_BROWSER_OK',JSON.stringify({touch,before:a,after:b}));
  }
 }finally{await browser.close();}

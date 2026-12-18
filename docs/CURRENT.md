@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.204
+Version: 0.9.205
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Replace Thunder’s outfit with Neo Ninja cloth (v0.9.205 candidate)
+
+A sewn head wrap, lower-face mask, tied cloth headband, and wrapped tabard replace the jacket. The live bat uses the original simplified darker workshop model, with the same four charge indicators, grip bind, collision and gameplay.
 
 ## Model the Timber mine entrance lanterns (v0.9.204 candidate)
 
