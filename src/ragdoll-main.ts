@@ -95,6 +95,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
   }
   for(const e of match?.bows.takeEvents()??[]){
    if('normal' in e)view.arrowContact(e);
+   if(e.cue==='water')view.arrowSplash(e.point);
    const cue='arrow-'+(e.cue==='fly'?'flyby':e.cue);
    audio.prop(cue,e.point,e.cue==='release'?.26:e.cue==='draw'?.10:.17,e.id);
   }

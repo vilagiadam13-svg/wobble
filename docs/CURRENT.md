@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.65
+Version: 0.9.66
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## More depth in Timber’s creek (v0.9.65 candidate)
+## Tiny wakes where arrows enter the creek (v0.9.66 candidate)
+- The exact swept entry that plays the recorded splash now creates a brief expanding ring, even if audio is muted. No visual or audio splash appears on dry land or through bridge planks. No arrows, water height, damage or hit rules changed.
+- One capped batch when a ring is visible and zero draws when idle. Actual Chromium shots verified the wet/dry/bridge distinction, independent mute behavior, one rendered ring, and clean reset.
+
+## More depth in Timber’s creek (v0.9.65)
 - The existing water pass now shows brighter shallows, a cooler center, and faint tonal bands that drift downstream. The shading follows both banks and the bends using the original geometry. There is no added texture, mesh or draw, and the water height and physical splash rules are unchanged.
 - Inspected matched near-bank/bridge views at desktop and phone sizes. The existing 82 vertices, 80 water triangles, and total scene draw/physics counts matched at each size.
 
