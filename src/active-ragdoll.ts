@@ -110,7 +110,25 @@ export class ActiveRagdollController{
   }
   const follow=(this.walking||this.boxing)?.14:.055;this.gaze+=(yaw-this.gaze)*follow;this.gazePitch+=(pitch-this.gazePitch)*follow;
  }
+ // The three joint motors in one leg all consume the same inverse
+ // kinematics pose and surface query. Joint motor configuration does not
+ // move the bodies until the solver runs, after this controller step.
+ private walkingLegPose(i:number,side:number,swing:boolean){
+  const foot=this.feet[i],p=this.pelvis.body.translation(),pelvisRotation=this.pelvis.body.rotation(),terrain=this.lab.arena==='timber';
+  const point=swing&&this.stepFoot?this.stepFoot:foot.body.translation();
+  const ankleOffset=terrain?rotate(v(0,.10,-.075),foot.body.rotation()):v(0,.10,-.075);
+  const local=rotate(sub(add(point,ankleOffset),p),inv(pelvisRotation));
+  const y=Math.max(.24,-local.y-.02),z=this.brawlPose?clamp(local.z,-.56,.56):local.z;
+  const a=.55,b=.45,d=clamp(Math.hypot(y,z),.24,a+b-.005);
+  const knee=Math.acos(clamp((d*d-a*a-b*b)/(2*a*b),-1,1));
+  const hip=-Math.atan2(z,y)-Math.atan2(b*Math.sin(knee),a+b*Math.cos(knee));
+  const groundNormal=terrain?(swing?this.swingNormal:surfaceFrame(this.lab,point.x,point.z,point.y+.13).normal):v(0,1,0);
+  const localNormal=rotate(groundNormal,inv(pelvisRotation));
+  const solePitch=terrain?Math.atan2(localNormal.z,localNormal.y):0;
+  return {hip:clamp(hip,-1.25,.65),knee:clamp(knee,.10,1.7),ankle:clamp(-hip-knee+solePitch,-.69,.69),roll:terrain?clamp(Math.atan2(local.x-(side*.16),y),-.32,.32):0};
+ }
  private pose(phase:Phase,gain:number,blend=0){
+  let leftLeg:ReturnType<ActiveRagdollController['walkingLegPose']>|undefined,rightLeg:typeof leftLeg;
   const chain=this.chain(this.held),time=this.age+this.unit*1.73;
   for(const m of this.motors){
    const name=m.joint.def.name,side=name.startsWith('left')?-1:1;
@@ -137,22 +155,9 @@ export class ActiveRagdollController{
    if(gaitWeight>.001){
     const cycle=(this.gait%1)*2%1,arc=Math.sin(Math.PI*cycle),armSwing=Math.sin(this.gait*Math.PI*2)*(side<0?1:-1);
     if(/^(hip|knee|ankle)$/.test(m.role)&&this.walking){
-     // Both legs follow the same geometric model. Swing targets land ahead of
-     // the pelvis; stance targets follow the real supporting ankle, not a phase-only pose.
-     const foot=this.feet[side<0?0:1],p=this.pelvis.body.translation();
-     const point=swingLeg&&this.stepFoot?this.stepFoot:foot.body.translation();
-     const ankleOffset=this.lab.arena==='timber'?rotate(v(0,.10,-.075),foot.body.rotation()):v(0,.10,-.075);
-     const local=rotate(sub(add(point,ankleOffset),p),inv(this.pelvis.body.rotation()));
-     const y=Math.max(.24,-local.y-.02),z=this.brawlPose?clamp(local.z,-.56,.56):local.z;
-     const a=.55,b=.45,d=clamp(Math.hypot(y,z),.24,a+b-.005);
-     const knee=Math.acos(clamp((d*d-a*a-b*b)/(2*a*b),-1,1));
-     const hip=-Math.atan2(z,y)-Math.atan2(b*Math.sin(knee),a+b*Math.cos(knee));
-     const groundNormal=this.lab.arena==='timber'?(swingLeg?this.swingNormal:surfaceFrame(this.lab,point.x,point.z,point.y+.13).normal):v(0,1,0);
-     const localNormal=rotate(groundNormal,inv(this.pelvis.body.rotation()));
-     const solePitch=this.lab.arena==='timber'?Math.atan2(localNormal.z,localNormal.y):0;
-     const wanted=m.role==='hip'?clamp(hip,-1.25,.65):m.role==='knee'?clamp(knee,.10,1.7):clamp(-hip-knee+solePitch,-.69,.69);
-     angle+=(wanted-angle)*gaitWeight;
-     if(this.lab.arena==='timber'&&m.role==='hip')roll=clamp(Math.atan2(local.x-(side*.16),y),-.32,.32)*gaitWeight;
+     const leg=side<0?(leftLeg??=this.walkingLegPose(0,side,swingLeg)):(rightLeg??=this.walkingLegPose(1,side,swingLeg));
+     angle+=(leg[m.role as 'hip'|'knee'|'ankle']-angle)*gaitWeight;
+     if(m.role==='hip')roll=leg.roll*gaitWeight;
     }
     if(m.role==='shoulder'){angle+=gaitWeight*(.11+.42*armSwing);roll+=side*gaitWeight*.10;}
     if(m.role==='elbow')angle-=gaitWeight*(.30+.13*armSwing);

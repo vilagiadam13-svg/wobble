@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import RAPIER from '@dimforge/rapier3d-compat';
+await RAPIER.init();
+const roots=process.argv.slice(2);
+assert.equal(roots.length,2,'provide baseline and candidate worktree roots');
+async function profile(root,arena,seed,crowd){
+ const src=path=>pathToFileURL(resolve(root,'src',path)).href;
+ const [{RagdollLab,v},{ActiveRagdollController},{BoxingMatch}]=await Promise.all([import(src('ragdoll.ts')),import(src('active-ragdoll.ts')),import(src('boxing.ts'))]);
+ const lab=new RagdollLab();
+ try{
+  lab.reset('standing',seed,true,arena);
+  const controllers=[];
+  for(let i=0;i<(crowd?16:1);i++){
+   const j=i>>1,red=i%2===0,x=crowd?(red?-7:7):0,z=crowd?(j-3.5)*1.8+(red?-.32:.32):-6;
+   const slot=lab.addDummyAt(v(x,lab.groundHeight(x,z),z),crowd?(red?Math.PI/2:-Math.PI/2):0,seed+i*17,red?'red':'blue');
+   assert.equal(slot,i);controllers.push(new ActiveRagdollController(lab,slot));
+  }
+  const match=new BoxingMatch(lab,true);
+  if(crowd)for(const i of [0,1,6,7,12,13]){match.equipFootmanWeapons(i,i>=12);}
+  let inPose=false,poseCalls=0,walkingPoses=0,poseSupportReads=0,poseMs=0;
+  const support=lab.supportHeight.bind(lab);lab.supportHeight=(...args)=>{if(inPose)poseSupportReads++;return support(...args);};
+  for(const c of controllers){
+   const pose=c.pose.bind(c);
+   c.pose=(...args)=>{poseCalls++;walkingPoses+=Number(c.walking);const t=performance.now();inPose=true;try{return pose(...args);}finally{inPose=false;poseMs+=performance.now()-t;}};
+  }
+  const records=createHash('sha256');
+  for(let tick=0;tick<600;tick++){
+   if(crowd){match.preparePickups(null);match.prepareRoam(true,null);}
+   for(const c of controllers)c.step(crowd?{enabled:match.alive(c.unit),recoveryEnabled:true,strength:match.power(c.unit),idle:true,combatTarget:match.pickupTarget(c.unit)??match.target(c.unit,true),goal:match.goal(c.unit),pickup:match.pickupReach(c.unit),brawlPose:match.stance(c.unit),defensiveLean:match.lean(c.unit)}:{idle:true,goal:v(0,0,2)});
+   if(crowd){match.beforeStep(controllers,1,null);match.capturePhysics(true);}
+   lab.step();if(crowd)match.afterStep(controllers);
+   lab.resolveDestruction();lab.destruction.drainEffects();
+   records.update(JSON.stringify([lab.parts.map(p=>[p.current,p.body.linvel(),p.body.angvel()]),controllers.map(c=>[c.state,c.footGroundMask,c.swingIndex,c.gait]),match.health,match.hits,match.knightParries]));
+  }
+  return {arena,seed,crowd,poseCalls,walkingPoses,poseSupportReads,poseMs:+poseMs.toFixed(2),physicsHash:records.digest('hex'),hits:match.hits,repairs:lab.integrityRepairs};
+ }finally{lab.dispose();}
+}
+for(const [arena,seed,crowd] of [['grid',42,false],['timber',42,false],['timber',167,false],['timber',42,true],['timber',167,true]]){
+ const [before,after]=[await profile(roots[0],arena,seed,crowd),await profile(roots[1],arena,seed,crowd)];
+ assert.equal(before.physicsHash,after.physicsHash,JSON.stringify({before,after}));
+ assert.equal(before.poseCalls,after.poseCalls);assert.equal(before.walkingPoses,after.walkingPoses);assert.equal(before.repairs,after.repairs);
+ assert.equal(before.poseSupportReads,after.poseSupportReads*3,'one geometric solve per leg instead of one per joint');
+ console.log('GAIT_POSE_REUSE_OK',JSON.stringify({before,after}));
+}

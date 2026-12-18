@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.59
+Version: 0.9.60
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Fewer draw calls for pristine armor (v0.9.59 candidate)
+## Less repeated leg pose work (v0.9.60 candidate)
+- The three joint motors in each leg now share one exact geometric pose instead of recalculating it independently. Contacts, targets, timing, gait, and solver settings are unchanged.
+- Five matched 600-tick scenes (Grid/Timber walks and two 16-fighter Timber crowds) had byte-identical hashes of physical transforms, velocities, controller state, and hit results. The two crowd runs reduced terrain support queries inside the pose routine from 346,740 to 115,580. This removes overhead but does not fix or conceal the separately measured Timber foot tapping.
+
+## Fewer draw calls for pristine armor (v0.9.59)
 - Share a render batch only between pristine, attached copies of the exact team-colored armor geometry and material. Singletons, worn plates, detached pieces and held weapons still render individually. The same raycast proxies keep precise picking, and all physics bodies and colliders are unchanged.
 - In matched Chromium frames of 16 Knights and Rams, armor drew in 30 batches instead of 156 individual draws. Total scene draws went from 291 to 165 with the same 210,068 scene triangles. Desktop and phone-sized comparisons with shadows off/on differed in no more than 0.033% of pixels, almost all edge pixels. Real-device FPS was not measured.
 

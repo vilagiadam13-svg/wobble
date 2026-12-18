@@ -186,3 +186,20 @@ test('player can lift the complete active ragdoll by one hand',()=>run('standing
  console.log('PLAYER_LIFT',JSON.stringify({highest,footHeight,gap:l.currentGap}));assert.ok(highest>2.2);assert.ok(footHeight>.45);assert.ok(l.currentGap<.15);
  g.release();
 }));
+
+test('actual walking solves one geometric pose per leg, once per controller update',()=>{
+ const l=new RagdollLab();
+ try{
+  l.reset('standing',42,true,'timber');
+  const i=l.addDummyAt(v(0,l.groundHeight(0,-6),-6),0,42),c=new ActiveRagdollController(l,i);
+  const old=c.walkingLegPose.bind(c),uses=[];c.walkingLegPose=(...args)=>{uses.push(args[0]);return old(...args);};
+  let walks=0;const covered=new Set();
+  for(let n=0;n<200;n++){
+   uses.length=0;c.step({goal:v(0,0,1.3)});l.step();
+   assert.ok(uses.length<=2);assert.equal(new Set(uses).size,uses.length);
+   for(const leg of uses)covered.add(leg);
+   if(uses.length===2)walks++;
+  }
+  assert.ok(walks>60);assert.deepEqual([...covered].sort(),[0,1]);assert.equal(l.integrityRepairs,0);
+ }finally{l.dispose();}
+});
