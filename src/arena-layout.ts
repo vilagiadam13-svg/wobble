@@ -1,5 +1,6 @@
 import type {V,Q} from './ragdoll.ts';
 import {WORKSHOP,CAMP,CRANE,RIGHT_STAIR_FOOT,CRANE_STONE_OFFSET} from './reference-anchors.ts';
+import {timberCrossingFinish} from './timber-bridge-finish.ts';
 import {timberGateHardware} from './timber-gate-hardware.ts';
 import {timberMineLight,timberMineTrim} from './timber-mine-trim.ts';
 import {referenceSmallLandmarks} from './reference-landmarks-detail.ts';
@@ -313,6 +314,7 @@ export function timberLayout(){
   const a=Math.atan2(.08,.75),len=Math.hypot(.08,.75);
   for(const z of [12.025,17.975])bridge(v(x,-.06,z),v(BRIDGE_WIDTH,.20,len),pitch(z<15?-a:a));
   for(const dx of [-1.4,1.4])solidBox(x+dx,-.20,15,.20,.16,5.2,dark,'bridge-beam',identity,true);
+  decor.push(...timberCrossingFinish(x,BRIDGE_WIDTH,CROSSINGS.indexOf(x)));
  }
  // The curved low foreground fence closes the visual composition rather
  // than outlining the full square slab. Breaks retain both bridge exits
