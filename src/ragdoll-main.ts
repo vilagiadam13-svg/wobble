@@ -12,7 +12,7 @@ import {BoxingMatch} from './boxing.ts';
 import {footmanArmor} from './footman-armor.ts';
 import {CONFIG_KEY,encodeConfig,decodeConfig,isRenderQuality,modePreferences,mergeModePreferences,parseStoredConfig,PLAYABLE_CONFIG_IDS,type SandboxConfig} from './sandbox-config.ts';
 import {CATALOG,entry,capacity,isFighter,isProp,evaluatePlacement,placementPosition,type CatalogKind} from './sandbox-catalog.ts';
-const el=<T extends HTMLElement=HTMLElement>(id:string)=>{const e=document.getElementById(id);if(!e)throw new Error('Missing '+id);return e as T;};const btn=(id:string)=>el<HTMLButtonElement>(id),inp=(id:string)=>el<HTMLInputElement>(id);const set=(id:string,s:string)=>{el(id).textContent=s;};
+const el=<T extends HTMLElement=HTMLElement>(id:string)=>{const e=document.getElementById(id);if(!e)throw new Error('Missing '+id);return e as T;};const btn=(id:string)=>el<HTMLButtonElement>(id),inp=(id:string)=>el<HTMLInputElement>(id);const set=(id:string,s:string)=>{const label=el(id);if(label.textContent!==s)label.textContent=s;};
 const debugMode=new URLSearchParams(location.search).get('debug')==='1';
 document.body.classList.toggle('playable',!debugMode);
 if(!debugMode){el('play-status').append(el('status'));document.querySelectorAll<HTMLElement>('[data-debug-only]').forEach(e=>e.inert=true);}else{document.querySelectorAll<HTMLElement>('.play-only').forEach(e=>e.inert=true);document.title='Wobble Warfare - Ragdoll Lab';}

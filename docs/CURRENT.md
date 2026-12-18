@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.151
+Version: 0.9.152
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Avoid rewriting unchanged game labels (v0.9.152 candidate)
+
+The active FPS, roster, battle and live-status labels still update when their values change. Repeated polling no longer rewrites identical text or churns the live-status region.
 
 ## Keep debug telemetry out of normal play (v0.9.151 candidate)
 
