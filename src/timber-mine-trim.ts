@@ -3,6 +3,16 @@ import type {Q,V} from './ragdoll.ts';
 
 const darkIron=0x343936, wornIron=0x606357, bolt=0x837b5d;
 const amber=0xe5a945, glass=0xf5c876;
+const lanternSide=1.325,lanternDepth=2.227;
+
+// Two soft baked pools share their lateral and depth anchors with the
+// fixtures. Keep them out of the mine's back wall and the surrounding path.
+export function timberMineLight(lateral:number,depth:number,height?:number){
+ const wall=height!==undefined,u=(Math.abs(lateral)-lanternSide)/(wall?1.00:1.30),z=(depth-lanternDepth)/(wall?1.44:1.87);
+ const y=wall?(height-1.69)/1.67:0;
+ const t=Math.max(0,1-u*u-z*z-y*y);
+ return t*t*(3-2*t);
+}
 
 // Authored in mine-local space; the entrance and its trim use the same
 // yaw in the arena. All hardware is cosmetic, outside the clear opening.
@@ -16,17 +26,17 @@ export function timberMineTrim(project:(x:number,y:number,z:number)=>V,yaw:numbe
   pieces.push({shape:'box',p:project(x,y,z),size:{x:w,y:h,z:d},q:rotate(roll),color});
  };
  for(const sign of [-1,1]){
-  const x=sign*1.325;
+  const x=sign*lanternSide;
   // A black bracket and cap give the lantern a readable silhouette.
   box(x,2.13,2.082,.14,.13,.055,darkIron);
   box(x,2.105,2.167,.052,.045,.15,wornIron);
-  box(x,2.057,2.227,.055,.119,.052,darkIron);
-  box(x,1.987,2.227,.192,.065,.150,wornIron);
-  box(x,1.917,2.227,.213,.082,.169,darkIron);
-  box(x,1.789,2.227,.144,.177,.114,amber);
+  box(x,2.057,lanternDepth,.055,.119,.052,darkIron);
+  box(x,1.987,lanternDepth,.192,.065,.150,wornIron);
+  box(x,1.917,lanternDepth,.213,.082,.169,darkIron);
+  box(x,1.789,lanternDepth,.144,.177,.114,amber);
   box(x,1.792,2.290,.113,.132,.016,glass);
-  box(x,1.683,2.227,.210,.055,.161,darkIron);
-  for(const u of [-1,1])for(const w of [-1,1])box(x+u*.083,1.792,2.227+w*.063,.024,.20,.024,wornIron);
+  box(x,1.683,lanternDepth,.210,.055,.161,darkIron);
+  for(const u of [-1,1])for(const w of [-1,1])box(x+u*.083,1.792,lanternDepth+w*.063,.024,.20,.024,wornIron);
   // Hammered straps at the top and feet read as part of the timber joint,
   // not free-floating metal on the rock or extra obstacles in the doorway.
   box(sign*1.27,2.972,2.094,.405,.10,.045,darkIron,-sign*.07);

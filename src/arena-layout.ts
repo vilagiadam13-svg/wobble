@@ -1,7 +1,7 @@
 import type {V,Q} from './ragdoll.ts';
 import {WORKSHOP,CAMP,CRANE,RIGHT_STAIR_FOOT,CRANE_STONE_OFFSET} from './reference-anchors.ts';
 import {timberGateHardware} from './timber-gate-hardware.ts';
-import {timberMineTrim} from './timber-mine-trim.ts';
+import {timberMineLight,timberMineTrim} from './timber-mine-trim.ts';
 import {referenceSmallLandmarks} from './reference-landmarks-detail.ts';
 import {TIMBER_BUNDLES,timberCentres,timberPoint} from './reference-timber.ts';
 import {GALLERY_GRADES,gradeStart} from './reference-galleries.ts';
@@ -49,6 +49,11 @@ export function minePoint(x:number,y:number,z:number):V{
  return v(m.x+x*c+z*s,m.y+y,m.z-x*s+z*c);
 }
 const mineCos=Math.cos(MINE_YAW),mineSin=Math.sin(MINE_YAW);
+export function mineLanternSpill(x:number,z:number,height?:number){
+ const dx=x-LANDMARKS.mine.x,dz=z-LANDMARKS.mine.z;
+ if(Math.abs(dx)>5||Math.abs(dz)>5)return 0;
+ return timberMineLight(dx*mineCos-dz*mineSin,dx*mineSin+dz*mineCos,height);
+}
 export function mineThreshold(x:number,z:number){
  const dx=x-LANDMARKS.mine.x,dz=z-LANDMARKS.mine.z;
  if(Math.abs(dx)>5||Math.abs(dz)>5)return 0;

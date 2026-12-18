@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {yardMeshData,sceneryTerrainMeshData} from './timber-terrain.ts';
 import {makeTimberGroundMaterial} from './timber-ground-finish.ts';
-import {mineThreshold} from './arena-layout.ts';
+import {mineLanternSpill,mineThreshold} from './arena-layout.ts';
 import {makeReferenceGrass} from './reference-grass.ts';
 // Broad continuous dirt routes, rather than randomly scattered patches.
 // These are layout colours, not final grass or terrain materials.
@@ -9,7 +9,7 @@ import {pathDistance} from './reference-paths.ts';
 export function paintGround(g:THREE.BufferGeometry){
  const p=g.getAttribute('position'),colors=new Float32Array(p.count*3),turfMix=new Float32Array(p.count);
  const grass=new THREE.Color(0x899f50),moss=new THREE.Color(0x657d46),dirt=new THREE.Color(0xb78d62),
-  wear=new THREE.Color(0xd0ae81),shoulder=new THREE.Color(0x9e8659),bed=new THREE.Color(0x7b795e),mineSoil=new THREE.Color(0x8e806b),mineRock=new THREE.Color(0x6a685c),c=new THREE.Color(),mine=new THREE.Color();
+  wear=new THREE.Color(0xd0ae81),shoulder=new THREE.Color(0x9e8659),bed=new THREE.Color(0x7b795e),mineSoil=new THREE.Color(0x8e806b),mineRock=new THREE.Color(0x6a685c),lantern=new THREE.Color(0xe4ab69),c=new THREE.Color(),mine=new THREE.Color();
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),z=p.getZ(i),y=p.getY(i),dist=pathDistance(x,z);
   // Feet wear the center of the paths. Broken shoulders mingle into the
@@ -28,6 +28,9 @@ export function paintGround(g:THREE.BufferGeometry){
   // A dry stone-and-soil threshold only, through the existing color
   // buffer. Both navigation gradients and the physical ground remain.
   if(stone>0)c.lerp(mine.copy(mineSoil).lerp(mineRock,THREE.MathUtils.clamp(.56+grain*.7,0,1)),stone);
+  // Warm spill is baked into this same color buffer. No point lights or shadow passes.
+  const spill=mineLanternSpill(x,z);
+  if(spill>0)c.lerp(lantern,spill*.31);
   c.multiplyScalar(1+grain*.12);
   colors.set([c.r,c.g,c.b],i*3);
  }g.setAttribute('color',new THREE.BufferAttribute(colors,3));g.setAttribute('timberTurf',new THREE.BufferAttribute(turfMix,1));return g;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {TIMBER,LOG_TRAP,localLogCentres,logTrapPoint} from './arena-layout.ts';
+import {TIMBER,LOG_TRAP,localLogCentres,logTrapPoint,mineLanternSpill,LANDMARKS} from './arena-layout.ts';
 import {timberBoardFinish} from './timber-board-finish.ts';
 import {coplanarBoxGeometry} from './coplanar-boxes.ts';
 import {unitRockGeometry,unitConeGeometry} from './reference-rock.ts';
@@ -27,6 +27,23 @@ export function makeTimberFort(){
   g.setAttribute('color',new THREE.BufferAttribute(a,3));pieces.push(g);
  }
  const geometry=mergeGeometries(pieces);for(const g of pieces)g.dispose();if(!geometry)throw Error('Timber geometry merge failed');
+ // Bake the light on the nearest stone facets and door timbers into
+ // their existing vertex stream. No new meshes, lights, or shadow passes.
+ const pos=geometry.getAttribute('position'),paint=geometry.getAttribute('color');
+ const warm=new THREE.Color(0xe4ab69),col=new THREE.Color(),mine=LANDMARKS.mine;
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),z=pos.getZ(i);
+  if(Math.abs(x-mine.x)>4||Math.abs(z-mine.z)>4)continue;
+  const y=pos.getY(i);if(y<.02||y>3.32)continue;
+  const weight=mineLanternSpill(x,z,y);
+  if(weight<=0)continue;
+  col.setRGB(paint.getX(i),paint.getY(i),paint.getZ(i));
+  if(col.r>=warm.r)continue; // Do not dim the glass or the light source.
+  // Blackened steel reflects less of the glow than the pale stone.
+  const response=THREE.MathUtils.smoothstep(Math.max(col.r,col.g,col.b),.07,.23);
+  col.lerp(warm,weight*.31*response);
+  paint.setXYZ(i,col.r,col.g,col.b);
+ }
  geometry.computeBoundingSphere();const mesh=new THREE.Mesh(geometry,makeTimberFortMaterial());mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
  const tiles=new FortFrustumTiles(mesh);
  const lashings=new THREE.Group(),rope=new THREE.MeshStandardMaterial({color:0xc2a06c,roughness:1});

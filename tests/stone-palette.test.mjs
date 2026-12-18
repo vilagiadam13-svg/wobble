@@ -6,7 +6,7 @@ import {HEAVY_STONE_FACETS,HEAVY_STONE_UNDERSIDE,isTimberStone,timberStoneColors
 import {unitRockGeometry,unitConeGeometry} from '../src/reference-rock.ts';
 import {makeArenaProp} from '../src/arena-prop-models.ts';
 import {makeTimberFort} from '../src/arena-map-model.ts';
-import {TIMBER} from '../src/arena-layout.ts';
+import {TIMBER,mineLanternSpill} from '../src/arena-layout.ts';
 import {timberBoardFinish} from '../src/timber-board-finish.ts';
 import {coplanarBoxGeometry} from '../src/coplanar-boxes.ts';
 const palette=[0x87908a,0x929b95,0x737e79,0xa3a9a0,0x818b87,0x6c7774];
@@ -29,8 +29,23 @@ test('stone finish uses six shared colours, deterministic flat triangles and no 
 test('actual merged Timber geometry keeps its board finish and other non-stone materials; rocks use Heavy Stone colours',()=>{
  const {group}=makeTimberFort(),geometry=group.children[0].geometry,boxes=coplanarBoxGeometry(TIMBER.decor,timberBoardFinish);
  const positions=geometry.getAttribute('position').array,normals=geometry.getAttribute('normal').array,colors=geometry.getAttribute('color').array;
- let offset=boxes.getAttribute('position').count*3,stone=0,other=0;
- for(const [attr,a] of [['position',positions],['normal',normals],['color',colors]])assert.deepEqual(a.slice(0,offset),boxes.getAttribute(attr).array);
+ let offset=boxes.getAttribute('position').count*3,stone=0,other=0,warmed=0;
+ // The approved palette is unchanged outside the two bounded mine
+ // lantern reflections. Within a pool, only the local color may change.
+ const checkColors=(start,original)=>{
+  for(let i=0;i<original.length;i+=3){
+   const j=start+i;
+   const actual=[colors[j],colors[j+1],colors[j+2]];
+   const expected=[original[i],original[i+1],original[i+2]];
+   if(actual.every((v,k)=>v===expected[k]))continue;
+   const [x,y,z]=positions.subarray(j,j+3),weight=mineLanternSpill(x,z,y);
+   assert.ok(weight>0&&y>=.02&&y<=3.32,`color change outside a lantern pool at ${x} ${y} ${z}`);
+   assert.ok(actual[0]>expected[0],`lantern reflection should add warmth at ${x} ${y} ${z}`);
+   warmed++;
+  }
+ };
+ for(const [attr,a] of [['position',positions],['normal',normals]])assert.deepEqual(a.slice(0,offset),boxes.getAttribute(attr).array);
+ checkColors(0,boxes.getAttribute('color').array);
  for(const d of TIMBER.decor){
   if(d.shape==='box')continue;
   const scrub=d.shape==='scrub'?bankScrubGeometry():null;
@@ -41,16 +56,16 @@ test('actual merged Timber geometry keeps its board finish and other non-stone m
   assert.deepEqual(positions.slice(offset,end),g.getAttribute('position').array);
   assert.deepEqual(normals.slice(offset,end),g.getAttribute('normal').array);
   if(d.shape==='rock'&&[0x92908a,0x858680].includes(d.color)){
-   assert.equal(isTimberStone(d),true);assert.deepEqual(colors.slice(offset,end),timberStoneColors(g,stone++));
+   assert.equal(isTimberStone(d),true);checkColors(offset,timberStoneColors(g,stone++));
   }else if(scrub){
    assert.equal(isTimberStone(d),false);
    const c=new THREE.Color(d.color);
-   assert.deepEqual(colors.slice(offset,end),Float32Array.from(scrub.shades.flatMap(t=>[c.r*t,c.g*t,c.b*t])));
+   checkColors(offset,Float32Array.from(scrub.shades.flatMap(t=>[c.r*t,c.g*t,c.b*t])));
    assert.equal(scrub.shades.length,35*3);
-  }else{assert.equal(isTimberStone(d),false);assert.deepEqual(unique(colors.slice(offset,end)),new Set([rgb(d.color)]));other++;}
+  }else{assert.equal(isTimberStone(d),false);const c=new THREE.Color(d.color);checkColors(offset,Float32Array.from({length:end-offset},(_,i)=>i%3===0?c.r:i%3===1?c.g:c.b));other++;}
   offset=end;g.dispose();
  }
- assert.equal(offset,positions.length);assert.ok(stone>20&&other>0);
+ assert.equal(offset,positions.length);assert.ok(stone>20&&other>0&&warmed>20);
  console.log('STONE_FINISH',JSON.stringify({stone,other,vertices:positions.length/3,draws:1}));
  boxes.dispose();geometry.dispose();
 });

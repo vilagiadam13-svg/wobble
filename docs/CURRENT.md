@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.212
+Version: 0.9.213
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Let the mine lanterns warm the entrance (v0.9.213 candidate)
+
+Two local amber pools follow the existing lantern positions on the ground, posts and stone. The lighting is baked into the same meshes and vertex buffers, leaving geometry, draw count, physics and shadows untouched.
 
 ## Refit the Neo Ninja to the charcoal reference (v0.9.212 candidate)
 
