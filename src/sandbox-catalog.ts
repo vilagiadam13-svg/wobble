@@ -53,6 +53,20 @@ function canOverlapSphere(bound:StaticBound,p:V,radius:number){
  const x=bound.p.x-p.x,y=bound.p.y-p.y,z=bound.p.z-p.z,r=bound.radius+radius;
  return x*x+y*y+z*z<=r*r;
 }
+// Drag floors are intentionally not placement surfaces: vertical walls,
+// props and living bodies must not pull a drag target onto a roof or edge.
+export function timberDragSupportDistance(lab:RagdollLab,origin:V,direction:V,maxDistance:number){
+ const ray=new RAPIER.Ray(origin,direction),bounds=placementBounds(lab);
+ let nearest=Infinity;
+ const hit=(c:RAPIER.Collider)=>{
+  const box=bounds?.get(c.handle);
+  if(box&&!canReachSphere(box,origin,direction,Math.min(maxDistance,nearest)))return;
+  const t=c.castRay(ray,maxDistance,true);if(t>=0)nearest=Math.min(nearest,t);
+ };
+ if(lab.ground)hit(lab.ground);
+ for(let i=0;i<lab.staticColliders.length;i++)if(TIMBER.blocks[i]?.walkable)hit(lab.staticColliders[i]);
+ return nearest;
+}
 // Pick the actual first solid surface along the cursor ray, including non-walkable
 // roofs and loose bodies. Direct collider queries also see newly spawned bodies
 // before the next fixed step; never reuse the AI walkable-only ray for spawning.

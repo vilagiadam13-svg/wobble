@@ -48,3 +48,25 @@ test('Timber’s conservative placement prefilter preserves exact scene hits and
   assert.ok(blockedCount>0);
  }finally{lab.dispose();}
 });
+
+test('the drag floor prefilter preserves walkable-only distance even under roof cover',async()=>{
+ const {TIMBER}=await import('../src/arena-layout.ts'),{timberDragSupportDistance}=await import('../src/sandbox-catalog.ts');
+ const lab=new RagdollLab();
+ try{
+  lab.reset('standing',55,true,'timber');
+  let seed=8234,known=0;
+  const f=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  for(let i=0;i<230;i++){
+   const o=v((f()-.5)*53,f()*18+.3,(f()-.5)*52),x=f()-.5,y=-f(),z=f()-.5,n=Math.hypot(x,y,z),d=v(x/n,y/n,z/n),range=70;
+   const ray=new RAPIER.Ray(o,d);
+   let expected=Infinity;
+   const check=c=>{const t=c.castRay(ray,range,true);if(t>=0)expected=Math.min(t,expected);};
+   check(lab.ground);
+   for(const [j,c] of lab.staticColliders.entries())if(TIMBER.blocks[j].walkable)check(c);
+   const actual=timberDragSupportDistance(lab,o,d,range);
+   assert.equal(actual,expected);
+   if(Number.isFinite(actual))known++;
+  }
+  assert.ok(known>40);
+ }finally{lab.dispose();}
+});

@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.108
+Version: 0.9.109
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Avoid distant walkable casts while dragging on Timber (v0.9.109 candidate)
+
+The drag floor keeps the same eligible terrain, planks, ramps and decks. Ignore only bounds the camera ray cannot reach. Earlier nearest hit, actual drag torque, the grabbed body and explicit placement rules are unchanged.
 
 ## Spend fewer exact collision queries on the Timber placement cursor (v0.9.108 candidate)
 

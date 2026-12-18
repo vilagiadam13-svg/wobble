@@ -12,7 +12,6 @@ import * as THREE from 'three';
 import {makeThunderSuitDetail,thunderSuitColor} from './thunder-suit.ts';
 import {markActiveInstances} from './active-instance-upload.ts';
 import {ActiveVisualSlots} from './active-visual-slots.ts';
-import RAPIER from '@dimforge/rapier3d-compat';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {lookTarget,cameraMove} from './editor-camera.ts';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -30,11 +29,11 @@ import {configureArenaSun,createOutdoorEnvironment} from './arena-lighting.ts';
 import {ShadowInvalidation} from './shadow-invalidation.ts';
 import {interpolateRotation,sameInterpolationFrame,type InterpolationFrame} from './render-pose.ts';
 import {setPooledMatrixGuard} from './pooled-matrix.ts';
-import {TIMBER,arenaHalf,type ArenaId} from './arena-layout.ts';
+import {arenaHalf,type ArenaId} from './arena-layout.ts';
 import {terrainMeshData,waterMeshData} from './timber-terrain.ts';
 import {makeReferenceGround,paintGround} from './reference-ground.ts';
 import {SandboxPreview} from './sandbox-preview.ts';
-import {cursorSurface,evaluatePlacement,type CatalogKind} from './sandbox-catalog.ts';
+import {cursorSurface,timberDragSupportDistance,evaluatePlacement,type CatalogKind} from './sandbox-catalog.ts';
 import {renderPixelRatio,type RenderQuality} from './sandbox-config.ts';
 import {MAX_DUMMIES,MAX_PROPS,MAX_WEAPON_SLOTS,TEAM_COLORS,v,snapshot,type RagdollLab,type Part,type Form,type V,type Connection,type Team} from './ragdoll.ts';
 type Pick={part:Part;point:THREE.Vector3;label:string};
@@ -193,10 +192,7 @@ export class RagdollView{
  private goalPoint():V|null{
   const ray=this.rays.ray,lab=this.lab;
   if(this.arena==='timber'&&lab){
-   const r=new RAPIER.Ray(ray.origin,ray.direction);let nearest=Infinity;
-   const hit=(c:RAPIER.Collider)=>{const t=c.castRay(r,this.camera.far,true);if(t>=0)nearest=Math.min(nearest,t);};
-   if(lab.ground)hit(lab.ground);
-   for(let i=0;i<lab.staticColliders.length;i++)if(TIMBER.blocks[i]?.walkable)hit(lab.staticColliders[i]);
+   const nearest=timberDragSupportDistance(lab,ray.origin,ray.direction,this.camera.far);
    return Number.isFinite(nearest)?ray.at(nearest,new THREE.Vector3()):null;
   }
   return ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());
