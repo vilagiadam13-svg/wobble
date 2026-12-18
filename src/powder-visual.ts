@@ -3,7 +3,8 @@ import {createPowderJuggler,makeCartoonProp} from '../prototypes/equipment/powde
 import {createKnight} from '../prototypes/equipment/knight-geometry.mjs';
 import {interpolateRotation} from './render-pose.ts';
 import type {RagdollLab,Team,V} from './ragdoll.ts';
-import type {PowderJugglerCombat} from './powder-juggler.ts';
+import {TOY_CAP,type PowderJugglerCombat} from './powder-juggler.ts';
+import {markActiveInstances} from './active-instance-upload.ts';
 
 const bodyNames=new Set(createKnight().pieces.filter(p=>p.kind==='body').map(p=>p.id));
 const kits=new Map<Team,THREE.Group>(),toyTemplate=makeCartoonProp();
@@ -11,6 +12,16 @@ const quat=new THREE.Quaternion();
 const puffTexture=new THREE.SphereGeometry(1,8,6);
 const warningMaterial=new THREE.MeshBasicMaterial({color:0xffae51,opacity:.18,transparent:true,depthWrite:false});
 type Puff={age:number;mesh:THREE.Mesh<THREE.SphereGeometry,THREE.MeshBasicMaterial>};
+function makeFlightBatches(){
+ return toyTemplate.children.flatMap(source=>{
+  if(!(source instanceof THREE.Mesh))return [];
+  source.updateMatrix();
+  const mesh=new THREE.InstancedMesh(source.geometry,source.material,TOY_CAP);
+  mesh.name='flying-powder-'+source.name;mesh.count=0;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.castShadow=source.castShadow;mesh.receiveShadow=source.receiveShadow;mesh.frustumCulled=false;
+  return [{mesh,local:source.matrix.clone()}];
+ });
+}
 function getKit(team:Team){
  let template=kits.get(team);
  if(!template){
@@ -27,13 +38,17 @@ export class PowderVisuals{
  readonly root=new THREE.Group();
  private readonly characters=new THREE.Group();
  private readonly projectiles=new THREE.Group();
+ private readonly flight=new THREE.Group();
+ private readonly batches=makeFlightBatches();
+ private readonly instance=new THREE.Matrix4();
  private readonly effects=new THREE.Group();
  private readonly units=new Map<number,ReturnType<typeof getKit>>();
  private readonly toys=new Map<number,THREE.Group>();
  private readonly puffs:Puff[]=[];
  private state:PowderJugglerCombat|null=null;
  constructor(){
-  this.root.add(this.characters,this.projectiles,this.effects);
+  this.flight.add(...this.batches.map(x=>x.mesh));
+  this.root.add(this.characters,this.flight,this.projectiles,this.effects);
   for(let i=0;i<8;i++){const mesh=new THREE.Mesh(puffTexture,new THREE.MeshBasicMaterial({color:0xe9bc74,opacity:.22,transparent:true,depthWrite:false}));mesh.visible=false;this.puffs.push({age:1,mesh});this.effects.add(mesh);}
  }
  puff(p:V){const fx=this.puffs.find(e=>e.age>=1)??this.puffs.reduce((a,b)=>a.age>b.age?a:b);fx.age=0;fx.mesh.position.copy(p);fx.mesh.scale.setScalar(.18);fx.mesh.material.opacity=.27;fx.mesh.visible=true;}
@@ -41,6 +56,7 @@ export class PowderVisuals{
  sync(lab:RagdollLab,state:PowderJugglerCombat|null,alpha:number){
   if(this.state!==state){
    this.state=state;this.units.clear();this.toys.clear();this.characters.clear();this.projectiles.clear();
+   for(const {mesh} of this.batches)mesh.count=0;
    for(const e of this.puffs){e.age=1;e.mesh.visible=false;}
   }
   if(!state)return;
@@ -56,11 +72,21 @@ export class PowderVisuals{
   }
   const live=new Set(state.toys.map(t=>t.id));
   for(const [id,obj] of this.toys)if(!live.has(id)){obj.removeFromParent();this.toys.delete(id);}
-  for(const t of state.toys){
-   let mesh=this.toys.get(t.id);if(!mesh){mesh=toyTemplate.clone();mesh.add(new THREE.Mesh(puffTexture,warningMaterial));this.toys.set(t.id,mesh);this.projectiles.add(mesh);}
+  const count=state.toys.length;
+  if(count>TOY_CAP)throw Error('Powder visual pool exceeds the physics cap');
+  for(const [index,t] of state.toys.entries()){
+   // Keep transparent warning spheres individually sortable (and identical
+   // through reset) while the four opaque parts share draw calls.
+   let mesh=this.toys.get(t.id);if(!mesh){mesh=new THREE.Group();mesh.add(new THREE.Mesh(puffTexture,warningMaterial));this.toys.set(t.id,mesh);this.projectiles.add(mesh);}
    mesh.position.copy(t.previous.p).lerp(t.current.p,alpha);interpolateRotation(mesh.quaternion,t.previous.q,t.current.q,alpha,quat);
+   mesh.updateMatrix();
+   for(const {mesh:batch,local} of this.batches)batch.setMatrixAt(index,this.instance.multiplyMatrices(mesh.matrix,local));
    const halo=mesh.children.at(-1)! as THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
    halo.visible=t.warned;halo.scale.setScalar(.19+(t.age%11)*.006);
+  }
+  for(const {mesh} of this.batches){
+   mesh.count=count;
+   if(count)markActiveInstances(mesh.instanceMatrix,count);
   }
  }
 }

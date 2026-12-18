@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.55
+Version: 0.9.56
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Cheaper arrow rendering (v0.9.55 candidate)
+## Cheaper Powder toy rendering (v0.9.56 candidate)
+- Flying Powder toys share the same four opaque material draws. Transparent warning halos still sort individually; held toys, puffs, fuse, impacts, and damage are unchanged.
+- 12 flying toys with six warnings went from 54 toy draws to 10 with identical scene triangles and pixel-identical before/after frames. Normal catalog duels retained held, flight, warning, bounce and pop effects, recorded cues, and mobile placement.
+
+## Cheaper arrow rendering (v0.9.55)
 - Flying and lodged arrows share three instanced batches while retaining their actual poses, materials, and silhouettes. Held/nocked arrows are unchanged. The batches clear to zero on reset and do not change arrow physics, hits, or state limits.
 - A matched browser frame of 48 arrow models, half already lodged, dropped from 240 arrow draws to 3 with identical triangles and a byte-identical rendered image. This is measured GPU submission work, not a device FPS claim.
 

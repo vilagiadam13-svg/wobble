@@ -38,3 +38,10 @@ needed 240 arrow draws before and 3 after. 3,276 scene triangles in both shots,
 and identical screenshots. Clearing arrows restored the two background draws.
 Only flying/lodged visuals changed; body, trajectory and damage all stay in the
 same real projectile simulation.
+
+## Batched flight toys
+12 airborne Powder toys, six showing a warning halo, rendered with 10 toy
+draws instead of 54; scene triangle count stayed at 4,188 and before/after
+pixels matched. Warning halos retain individual ordering. Normal browser
+combat separately exercises the same cue timing, visible explosion puff,
+and damage as before. No device FPS claim.
