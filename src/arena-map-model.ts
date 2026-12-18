@@ -59,5 +59,5 @@ export function makeTimberFort(){
   const recoil=1-Math.exp(-age*12);snapMaterial.opacity=Math.min(1,Math.max(0,(.85-age)/.23));
   for(const {mesh,side} of piecesRope)mesh.position.set(side*(.16*Math.cos(LOG_TRAP.yaw)+.48*Math.sin(LOG_TRAP.yaw))*recoil,-3.6*age*age,side*(.48*Math.cos(LOG_TRAP.yaw)-.16*Math.sin(LOG_TRAP.yaw))*recoil);
  }
- return {group,lashings,updateRopes};
+ return {group,mesh,lashings,updateRopes};
 }

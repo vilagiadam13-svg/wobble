@@ -35,6 +35,7 @@ import {arenaHalf,type ArenaId} from './arena-layout.ts';
 import {terrainMeshData,waterMeshData} from './timber-terrain.ts';
 import {makeTimberGroundMaterial} from './timber-ground-finish.ts';
 import {makeReferenceGround,paintGround} from './reference-ground.ts';
+import {StaticMeshOcclusion} from './static-mesh-occlusion.ts';
 import {SandboxPreview} from './sandbox-preview.ts';
 import {cursorSurface,timberDragSupportDistance,evaluatePlacement,type CatalogKind} from './sandbox-catalog.ts';
 import {renderPixelRatio,type RenderQuality} from './sandbox-config.ts';
@@ -149,6 +150,34 @@ export class RagdollView{
   out.x+=a.p.x+(b.p.x-a.p.x)*alpha;out.y+=a.p.y+(b.p.y-a.p.y)*alpha;out.z+=a.p.z+(b.p.z-a.p.z)*alpha;
  }
  private ray(x:number,y:number){const r=this.renderer.domElement.getBoundingClientRect();this.pointer.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);this.camera.updateMatrixWorld();this.rays.setFromCamera(this.pointer,this.camera);}
+ private readonly occluders=new WeakMap<THREE.Mesh,StaticMeshOcclusion>();
+ private occlusionWarmQueued=false;
+ private grabOccluderMeshes(){return [this.fort.mesh,this.terrainSurface,this.referenceGround.children[0]] as THREE.Mesh<THREE.BufferGeometry,THREE.Material>[];}
+ private occluder(mesh:THREE.Mesh<THREE.BufferGeometry,THREE.Material>){
+  let index=this.occluders.get(mesh);
+  if(!index){index=new StaticMeshOcclusion(mesh);this.occluders.set(mesh,index);}
+  return index;
+ }
+ private warmGrabOcclusion(){
+  if(this.occlusionWarmQueued||typeof window.requestIdleCallback!=='function')return;
+  const meshes=this.grabOccluderMeshes().filter(mesh=>!this.occluders.has(mesh));
+  if(!meshes.length)return;
+  this.occlusionWarmQueued=true;
+  const next=()=>{
+   if(this.arena!=='timber'){this.occlusionWarmQueued=false;return;}
+   const mesh=meshes.shift();
+   if(mesh)this.occluder(mesh);
+   if(meshes.length)window.requestIdleCallback(next);
+   else this.occlusionWarmQueued=false;
+  };
+  window.requestIdleCallback(next);
+ }
+ private visibleGrab(distance:number){
+  if(this.arena!=='timber'||distance<=.045)return true;
+  const max=distance-.035,ray=this.rays.ray;
+  for(const mesh of this.grabOccluderMeshes())if(this.occluder(mesh).before(ray,max))return false;
+  return true;
+ }
  private partFor(h:THREE.Intersection){const shape=(Object.keys(this.batches) as (Form|'shoe')[]).find(k=>this.batches[k]===h.object);const p=shape&&h.instanceId!==undefined?this.lookup[shape][h.instanceId]:null;return p&&!this.lab?.sinkingUnits.has(p.unit)?p:null;}
  private pickWeapon():{pick:Pick;distance:number}|null{
   if(!this.lab)return null;
@@ -181,7 +210,7 @@ export class RagdollView{
   }
   return best;
  }
- private pick(x:number,y:number):Pick|null{this.ray(x,y);const hit=this.rays.intersectObjects(Object.values(this.batches),false).find(h=>!!this.partFor(h)),weapon=this.pickWeapon(),prop=this.pickProp();const existing=weapon&&prop?(weapon.distance<prop.distance?weapon:prop):weapon??prop,footman=this.footmen.pick(this.rays);const gear=footman&&(!existing||footman.distance<existing.distance)?footman:existing,looseBow=this.bowmen.pick(this.rays);const object=looseBow&&(!gear||looseBow.distance<gear.distance)?looseBow:gear;if(object&&(!hit||object.distance<hit.distance))return object.pick;const anchor=this.dots.visible?this.rays.intersectObject(this.dots,false)[0]:undefined;if(anchor&&anchor.instanceId!==undefined&&(!hit||anchor.distance<=hit.distance+.15)){const j=this.jointPicks[anchor.instanceId];if(j)return {...j,point:j.point.clone()};}if(!hit)return null;const p=this.partFor(hit);return p?{part:p,point:hit.point.clone(),label:p.unit<0?p.def.name:'Dummy '+(p.unit+1)+' '+p.def.name}:null;}
+ private pick(x:number,y:number):Pick|null{this.ray(x,y);const hit=this.rays.intersectObjects(Object.values(this.batches),false).find(h=>!!this.partFor(h)),weapon=this.pickWeapon(),prop=this.pickProp();const existing=weapon&&prop?(weapon.distance<prop.distance?weapon:prop):weapon??prop,footman=this.footmen.pick(this.rays);const gear=footman&&(!existing||footman.distance<existing.distance)?footman:existing,looseBow=this.bowmen.pick(this.rays);const object=looseBow&&(!gear||looseBow.distance<gear.distance)?looseBow:gear;if(object&&(!hit||object.distance<hit.distance)&&this.visibleGrab(object.distance))return object.pick;const anchor=this.dots.visible?this.rays.intersectObject(this.dots,false)[0]:undefined;if(anchor&&anchor.instanceId!==undefined&&(!hit||anchor.distance<=hit.distance+.15)){const j=this.jointPicks[anchor.instanceId];if(j)return {...j,point:j.point.clone()};}if(!hit||!this.visibleGrab(hit.distance))return null;const p=this.partFor(hit);return p?{part:p,point:hit.point.clone(),label:p.unit<0?p.def.name:'Dummy '+(p.unit+1)+' '+p.def.name}:null;}
  private updateTarget(){this.ray(this.client.x,this.client.y);const ray=this.rays.ray,target=ray.intersectPlane(this.plane,new THREE.Vector3());if(!target)return;const distance=ray.origin.distanceTo(target);const ground=this.goalPoint();if(ground&&Math.abs(ground.x)<=arenaHalf(this.arena)&&Math.abs(ground.z)<=arenaHalf(this.arena)&&ray.origin.distanceTo(ground)<=distance+.001){this.events.move(ground,new THREE.Vector3(0,1,0));return;}const hit=this.rays.intersectObjects(Object.values(this.batches),false).find(h=>h.distance<distance-.015&&!!this.partFor(h)&&this.partFor(h)?.unit!==this.selected?.unit);if(hit&&this.selected&&this.lab?.units[this.selected.unit]?.get(this.selected.def.name)===this.selected){this.events.move(hit.point,ray.direction.clone().negate());return;}this.events.move(target,null);}
  private endLook(){const id=this.lookPointer;if(id===null)return;this.lookPointer=null;this.controls.enabled=true;const c=this.renderer.domElement;if(c.hasPointerCapture(id))c.releasePointerCapture(id);c.style.cursor=this.mode==='place'?'crosshair':'default';}
  rotateHeldOnScreen(angle:number){
@@ -221,7 +250,7 @@ export class RagdollView{
  setAnchors(b:boolean){this.dots.visible=b;}setDebug(b:boolean){this.debug.visible=b;}
  setShadows(b:boolean){this.shadowInvalidation.invalidate();this.sunlight.shadow.needsUpdate=true;this.renderer.shadowMap.enabled=b;this.sunlight.castShadow=b;this.scene.traverse(o=>{if(o instanceof THREE.Mesh){const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)m.needsUpdate=true;}});}
  sync(lab:RagdollLab,alpha:number,points:[V,V]|null){this.lab=lab;
- if(this.arena!==lab.arena){this.shadowInvalidation.invalidate();this.arena=lab.arena;const timber=this.arena==='timber';this.fort.group.visible=timber;this.grid.visible=!timber;this.floor.visible=!timber;this.floor.scale.set(1,1,1);this.floor.position.z=0;this.terrainSurface.visible=timber;this.streamSurface.visible=timber;this.referenceGround.visible=timber;this.floor.updateMatrixWorld(true);this.terrainSurface.updateMatrixWorld(true);this.referenceGround.updateMatrixWorld(true);this.camera.far=timber?150:100;this.camera.updateProjectionMatrix();configureArenaSun(this.sunlight,this.arena,matchMedia('(pointer:coarse)').matches);(this.floor.material as THREE.MeshStandardMaterial).color.setHex(timber?0xb5af79:0x9eb59a);(this.scene.fog as THREE.Fog).near=timber?60:20;(this.scene.fog as THREE.Fog).far=timber?105:45;this.resetCamera();}
+ if(this.arena!==lab.arena){this.shadowInvalidation.invalidate();this.arena=lab.arena;const timber=this.arena==='timber';this.fort.group.visible=timber;if(timber)this.warmGrabOcclusion();this.grid.visible=!timber;this.floor.visible=!timber;this.floor.scale.set(1,1,1);this.floor.position.z=0;this.terrainSurface.visible=timber;this.streamSurface.visible=timber;this.referenceGround.visible=timber;this.floor.updateMatrixWorld(true);this.terrainSurface.updateMatrixWorld(true);this.referenceGround.updateMatrixWorld(true);this.camera.far=timber?150:100;this.camera.updateProjectionMatrix();configureArenaSun(this.sunlight,this.arena,matchMedia('(pointer:coarse)').matches);(this.floor.material as THREE.MeshStandardMaterial).color.setHex(timber?0xb5af79:0x9eb59a);(this.scene.fog as THREE.Fog).near=timber?60:20;(this.scene.fog as THREE.Fog).far=timber?105:45;this.resetCamera();}
  this.activeFists.sync(this.fists,lab.fists,(m,w)=>{
  m.housing.visible=m.glove.visible=true;
  for(const [obj,a,b] of [[m.housing,w.previous,w.current],[m.glove,w.glovePrevious,w.gloveCurrent]] as const){obj.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);interpolateRotation(obj.quaternion,a.q,b.q,alpha,this.q);}

@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.134
+Version: 0.9.135
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Keep grabs on the visible side of Timber’s fort (v0.9.135 candidate)
+
+Mouse and touch cannot grab a prop or fighter through opaque Timber scenery. The check uses the exact rendered fort, yard and creek-bank triangles, not wider collision boxes, so real openings work. Transparent water and grass, debug joint handles and Physics Grid keep their existing behavior.
 
 ## Make the shield’s real parry contact visible (v0.9.134 candidate)
 
