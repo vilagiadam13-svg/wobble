@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.104
+Version: 0.9.105
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Detach held equipment on a touch screen (v0.9.105 candidate)
+
+The stage offers **Detach** only while a mounted weapon or shield is genuinely held. A second-finger press releases the equipment joint without dropping the player's grab. The existing G binding does the same on desktop.
 
 ## Keep settled arm socket transforms (v0.9.104 candidate)
 

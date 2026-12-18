@@ -130,5 +130,6 @@
 #quick-battle-note:empty{display:none}
 
 /* Second-finger spring control, above the canvas but inside its stage. */
-.touch-spring-fire{position:absolute;z-index:2;right:9px;bottom:36px;min-width:86px;min-height:44px;padding:5px 9px;touch-action:none;user-select:none}
-.touch-spring-fire[hidden]{display:none}
+.touch-gear-actions{position:absolute;z-index:2;right:9px;bottom:36px;display:flex;gap:6px;pointer-events:none}
+.touch-gear-actions button{min-width:77px;min-height:44px;padding:5px 9px;touch-action:none;user-select:none;pointer-events:auto}
+.touch-gear-actions button[hidden]{display:none}
