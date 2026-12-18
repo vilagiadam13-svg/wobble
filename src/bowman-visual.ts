@@ -8,6 +8,7 @@ import {interpolateRotation} from './render-pose.ts';
 import type {Part,RagdollLab,Team} from './ragdoll.ts';
 import {MAX_BOW_ARROWS,bowReleaseProgress,type BowmanCombat} from './bowman.ts';
 import {BOW_ARM_NAMES,createBowDrawPose,fitBowDrawArm,fitBowSupportArm} from './bow-draw-arm.ts';
+import {BowArmTransition,BowTurnTransition} from './bow-pose-transition.ts';
 import {markActiveInstances} from './active-instance-upload.ts';
 
 const bodyNames=new Set(createKnight().pieces.filter(p=>p.kind==='body').map(p=>p.id));
@@ -97,7 +98,7 @@ function makeKit(team:Team){
  for(const name of template.mounts.keys())mounts.set(name,root.getObjectByName('mount:'+name) as THREE.Group);
  const weapon=root.getObjectByName('bow') as THREE.Group,strings=[new THREE.Mesh(cord,white),new THREE.Mesh(cord,white)],arrow=makeArrow();
  weapon.add(...strings,arrow);root.traverse(o=>{if(o instanceof THREE.Mesh)o.receiveShadow=true;});
- return {root,mounts,weapon,strings,arrow,drawArm:createBowDrawPose(),supportArm:createBowDrawPose(),visibleDraw:false,supportDraw:false};
+ return {root,mounts,weapon,strings,arrow,drawArm:createBowDrawPose(),supportArm:createBowDrawPose(),visibleDraw:false,supportDraw:false,renderDrawArm:false,drawTransition:new BowArmTransition(),supportTransition:new BowArmTransition(),turnTransition:new BowTurnTransition()};
 }
 function restString(string:THREE.Mesh,index:number){
  a.set(...BOW_TIPS[index]);const notch=b.set(0,0,-.19);
@@ -133,7 +134,7 @@ export class BowmanVisuals{
  drawPose(part:Part){
   const kit=this.units.get(part.unit);
   if(!kit||!BOW_ARM_NAMES.includes(part.def.name as typeof BOW_ARM_NAMES[number]))return undefined;
-  if(part.def.name.startsWith('left')?!kit.supportDraw:!kit.visibleDraw)return undefined;
+  if(part.def.name.startsWith('left')?!kit.supportDraw:!kit.renderDrawArm)return undefined;
   return kit.mounts.get(part.def.name);
  }
  sync(lab:RagdollLab,state:BowmanCombat|null,alpha:number){
@@ -146,30 +147,31 @@ export class BowmanVisuals{
     mesh.position.copy(part.previous.p).lerp(part.current.p,alpha);
     interpolateRotation(mesh.quaternion,part.previous.q,part.current.q,alpha,rev);
    }
-   kit.visibleDraw=kit.supportDraw=false;
-   kit.weapon.visible=bow.armed;if(!bow.armed)continue;
+   kit.visibleDraw=kit.supportDraw=kit.renderDrawArm=false;
+   kit.weapon.visible=bow.armed;if(!bow.armed){kit.supportTransition.clear();kit.drawTransition.clear();kit.turnTransition.clear();continue;}
    const lhs=kit.mounts.get('left hand')!,rhs=kit.mounts.get('right hand')!;
-   const aiming=bow.draw>0,release=bowReleaseProgress(bow,lab.simulationTick-1+alpha);
+   const now=lab.simulationTick-1+alpha,aiming=bow.draw>0,release=bowReleaseProgress(bow,now);
 
    // Never derive roll from the wrist or shortest-arc +Z alignment.
    // That alignment flips when firing back towards -Z. Use a world-up
    // shooting frame, a torso-relative carry, and blend continuously.
    const torso=kit.mounts.get('torso')!;
+   const leftUpper=kit.mounts.get('left upper arm')!,leftForearm=kit.mounts.get('left forearm')!;
    if(bow.draw>.12||release!==null){
     const raw=this.supportGrip.copy(lhs.position);raw.y+=.055;
     const origin=bowFiringAnchor(raw,torso.position,torso.quaternion);
     if(origin!==raw){
-     const u=kit.mounts.get('left upper arm')!,l=kit.mounts.get('left forearm')!;
      const upPart=bow.rig.get('left upper arm')!,loPart=bow.rig.get('left forearm')!;
      const arm=kit.supportArm;
      raw.set(origin.x,origin.y-.055,origin.z);
      if(fitBowSupportArm(arm,torso,raw,upPart.def.size.y,loPart.def.size.y+.094)){
       lhs.position.copy(arm.hand);lhs.quaternion.copy(arm.qHand);
-      l.position.copy(arm.forearm);l.quaternion.copy(arm.qFore);
-      u.position.copy(arm.upper);u.quaternion.copy(arm.qUpper);kit.supportDraw=true;
+      leftForearm.position.copy(arm.forearm);leftForearm.quaternion.copy(arm.qFore);
+      leftUpper.position.copy(arm.upper);leftUpper.quaternion.copy(arm.qUpper);kit.supportDraw=true;
      }
     }
    }
+   kit.supportDraw=kit.supportTransition.apply(now,torso,[leftUpper,leftForearm,lhs],kit.supportDraw);
    kit.weapon.position.set(0,.055,0).applyQuaternion(rev.copy(lhs.quaternion).invert());
    a.copy(forward).applyQuaternion(torso.quaternion);a.y=0;
    if(a.lengthSq()<.0001)a.set(0,0,1);a.normalize();
@@ -181,12 +183,14 @@ export class BowmanVisuals{
     const ready=aiming?THREE.MathUtils.smoothstep(bow.draw,0,.32):1-(release??0)**2;
     kit.weapon.quaternion.slerp(aimQ,ready);
    }
+   kit.turnTransition.apply(now,torso.quaternion,kit.weapon.quaternion);
    kit.weapon.quaternion.premultiply(rev.copy(lhs.quaternion).invert());
    // These aiming helpers already refresh the hand and bow ancestor
    // paths. The renderer updates all other gear on its normal pass.
    const notch=b.set(0,0,-.19);
+   const l=kit.mounts.get('right forearm')!,u=kit.mounts.get('right upper arm')!;
+   let fitted=false;
    if(aiming){
-    const l=kit.mounts.get('right forearm')!,u=kit.mounts.get('right upper arm')!;
     const upPart=bow.rig.get('right upper arm')!,loPart=bow.rig.get('right forearm')!;
     const origin=kit.weapon.getWorldPosition(this.drawOrigin),axis=this.drawAxis.copy(forward).applyQuaternion(kit.weapon.getWorldQuaternion(this.drawWorld));
     const arm=kit.drawArm;
@@ -197,8 +201,16 @@ export class BowmanVisuals{
      rhs.position.copy(arm.hand);rhs.quaternion.copy(arm.qHand);
      l.position.copy(arm.forearm);l.quaternion.copy(arm.qFore);
      u.position.copy(arm.upper);u.quaternion.copy(arm.qUpper);
-     kit.visibleDraw=true;notch.z=-arm.depth;
+     fitted=true;
     }
+   }
+   kit.renderDrawArm=kit.drawTransition.apply(now,torso,[u,l,rhs],fitted);
+   if(fitted){
+    const gap=rhs.position.distanceTo(kit.drawArm.hand);
+    kit.visibleDraw=gap<.052;
+    const fitDepth=kit.drawArm.depth;
+    const handDepth=-kit.weapon.worldToLocal(this.drawOrigin.copy(rhs.position)).z-.034;
+    notch.z=-(kit.visibleDraw?fitDepth:THREE.MathUtils.clamp(handDepth,.19,Math.max(.19,fitDepth)));
    }
    for(let j=0;j<2;j++){a.set(...BOW_TIPS[j]);delta.subVectors(notch,a);const string=kit.strings[j];string.position.copy(a).lerp(notch,.5);string.scale.y=delta.length();string.quaternion.setFromUnitVectors(up,delta.normalize());}
    kit.arrow.visible=aiming&&kit.visibleDraw;

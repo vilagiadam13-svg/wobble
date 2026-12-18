@@ -27,7 +27,7 @@ test('noticing a rival is silent; quiet chatter only follows an uninterrupted ap
  for(let t=276;t<=430;t+=3)voice(0,t,true,true);
  const idle=heard.filter(e=>e.kind==='idle');assert.equal(idle.length,1);
  assert.equal(idle[0].gain,.23);assert.equal(idle[0].rank,0);
- assert.equal(idle[0].performer,'round');
+ assert.equal(idle[0].performer,'grounded');
  assert.ok(heard.every(e=>e.kind!=='cry'));
  for(let t=432;t<=790;t+=3)voice(0,t,true,true);
  assert.equal(heard.filter(e=>e.kind==='idle').length,1);

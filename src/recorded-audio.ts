@@ -13,7 +13,7 @@ import {THUNDER_RECORDINGS} from './recorded-thunder-index.ts';
 import {POWDER_RECORDINGS} from './recorded-powder-index.ts';
 import {RAM_RECORDINGS} from './recorded-ram-index.ts';
 export type AudioTake={id:string;bank:AudioBankName;start:number;duration:number;performer?:string};
-export type AudioBankName='voices'|'steps'|'impacts'|'birds'|'wind'|'stream'|'contact-props'|'contact-details'|'thunder'|'bowman'|'ram'|'waterfall'|'timber-contacts'|'powder'|'loose-bow'|'spring-ready'|'knight-shove'|'knight-parry'|'arrow-water'|'log-blast'|'shield-foley'|'voice-foley'|'powder-blast'|'powder-blast-backup'|'powder-fuse';
+export type AudioBankName='steps'|'impacts'|'birds'|'wind'|'stream'|'contact-props'|'contact-details'|'thunder'|'bowman'|'ram'|'waterfall'|'timber-contacts'|'powder'|'loose-bow'|'spring-ready'|'knight-shove'|'knight-parry'|'arrow-water'|'log-blast'|'shield-foley'|'voice-foley'|'powder-blast'|'powder-blast-backup'|'powder-fuse';
 const assets:Record<AudioBankName,URL>={
  'powder-blast':new URL('../audio/powder-blast.wav',import.meta.url),
  'powder-blast-backup':new URL('../audio/powder-blast-backup.wav',import.meta.url),
@@ -27,7 +27,6 @@ const assets:Record<AudioBankName,URL>={
  'spring-ready':new URL('../audio/spring-ready.mp3',import.meta.url),
  'loose-bow':new URL('../audio/loose-bow.mp3',import.meta.url),
  bowman:new URL('../audio/bowman.mp3',import.meta.url),
- voices:new URL('../audio/voices.mp3',import.meta.url),
  steps:new URL('../audio/steps.mp3',import.meta.url),
  impacts:new URL('../audio/impacts.mp3',import.meta.url),
  birds:new URL('../audio/birds.mp3',import.meta.url),
@@ -41,19 +40,19 @@ const assets:Record<AudioBankName,URL>={
  thunder:new URL('../audio/thunder.mp3',import.meta.url),
  'contact-details':new URL('../audio/contact-details.mp3',import.meta.url),
 };
-const all:Record<string,readonly AudioTake[]>={...RECORDINGS,...LOG_BLAST_RECORDINGS,...THUNDER_RECORDINGS,...BOWMAN_RECORDINGS,...LOOSE_BOW_RECORDINGS,...SPRING_READY_RECORDINGS,'knight-shove':Object.values(GUARD_REPLACEMENTS).filter(t=>t.bank==='knight-shove'),'knight-parry':Object.values(GUARD_REPLACEMENTS).filter(t=>t.bank==='knight-parry'),...ARROW_WATER_RECORDINGS,...RAM_RECORDINGS,...POWDER_RECORDINGS,...CLEAN_POWDER_RECORDINGS,fallwater:[{id:'mammoth-cave-falls-01',bank:'waterfall',start:0,duration:14.4}]};
+// Do not ship or register legacy character voices; the approved bank is fail-closed.
+const {cry:_cry,idle:_idle,effort:_effort,hurt:_hurt,...baseRecordings}=RECORDINGS;
+const all:Record<string,readonly AudioTake[]>={...baseRecordings,...LOG_BLAST_RECORDINGS,...THUNDER_RECORDINGS,...BOWMAN_RECORDINGS,...LOOSE_BOW_RECORDINGS,...SPRING_READY_RECORDINGS,'knight-shove':Object.values(GUARD_REPLACEMENTS).filter(t=>t.bank==='knight-shove'),'knight-parry':Object.values(GUARD_REPLACEMENTS).filter(t=>t.bank==='knight-parry'),...ARROW_WATER_RECORDINGS,...RAM_RECORDINGS,...POWDER_RECORDINGS,...CLEAN_POWDER_RECORDINGS,fallwater:[{id:'mammoth-cave-falls-01',bank:'waterfall',start:0,duration:14.4}]};
 for(const [cue,takes] of Object.entries(CONTACT_RECORDINGS))all[cue]=[...(all[cue]??[]),...takes];
 for(const [cue,takes] of Object.entries(TIMBER_CONTACT_RECORDINGS))all[cue]=[...(all[cue]??[]),...takes];
 // Keep event/take IDs stable, but never schedule the original unverified
 // waveforms, including where those sources turned up in layered banks.
 const guard:Readonly<Record<string,AudioTake>>=GUARD_REPLACEMENTS;
-const voice:Readonly<Record<string,AudioTake>>=VOICE_FOLEY_REPLACEMENTS;
 const guardFallback:Readonly<Record<string,string>>=GUARD_FALLBACKS;
-for(const [cue,takes] of Object.entries(all))all[cue]=takes.map(take=>voice[take.id]??guard[take.id]??take);
-// Historical cry ranges in the aggregate sprite are no longer playable.
-delete all.cry;
+for(const [cue,takes] of Object.entries(all))all[cue]=takes.map(take=>guard[take.id]??take);
+for(const cue of ['idle','effort','hurt'])all[cue]=Object.values(VOICE_FOLEY_REPLACEMENTS).filter(t=>t.id.startsWith(cue+'-'));
 export const recordings:Readonly<Record<string,readonly AudioTake[]>>=all;
-const baseBanks=['voices','steps','impacts'] as const;
+const baseBanks=['steps','impacts'] as const;
 const extraBanks=['contact-props','contact-details','thunder','bowman','ram','powder','powder-blast','powder-blast-backup','powder-fuse','loose-bow','spring-ready','knight-shove','knight-parry','arrow-water','log-blast','shield-foley','voice-foley'] as const;
 const pause=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));
 export class RecordedAudio{
@@ -83,7 +82,7 @@ export class RecordedAudio{
    await pause(450);
    await this.load(ctx,name);
   })).then(()=>{}).finally(()=>{this.warming=null;});
-  // Start with voices, steps, and combat. One custom kit timing out must
+  // Start with footsteps and physical combat. One custom kit timing out must
   // not silence the arena or the other kits; retry it once in the background.
   const optional=this.warming,states=await essentials;
   if(!states.every(Boolean))return false;

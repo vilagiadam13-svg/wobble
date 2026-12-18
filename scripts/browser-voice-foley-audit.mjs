@@ -8,7 +8,8 @@ try {
  for(const [touch,omit] of [[false,false],[true,false],[true,true]]){
   const p=await browser.newPage(touch?{...devices['iPhone 13'],deviceScaleFactor:1}:{viewport:{width:1366,height:900}});
   p.on('pageerror',e=>errors.push(String(e)));
-  const statuses=[];
+  const statuses=[],legacy=[];
+  p.on('request',r=>{if(/\/voices(?:-[^/]+)?\.mp3(?:\?|$)/.test(r.url()))legacy.push(r.url());});
   p.on('response',r=>{if(/voice-foley(?:-[^/]+)?\.wav/.test(r.url()))statuses.push(r.status());});
   if(omit)await p.route('**/voice-foley.wav*',r=>r.fulfill({status:503,body:'Intentional optional voice outage'}));
   await p.addInitScript(()=>localStorage.setItem('wobble.lab.preferences.v1',JSON.stringify({arena:'grid',randomize:false,seed:42,ffa:true,'render-quality':'75'})));
@@ -27,7 +28,7 @@ try {
   const check=await p.evaluate(async omit=>{
    const {audio}=window.__audit,{recordings}=await import('/src/recorded-audio.ts');
    const groups={},newIds=[];
-   for(const cue of ['effort','hurt'])for(const tag of ['deep','round','bright']){
+   for(const cue of ['idle','effort','hurt'])for(const tag of ['grounded']){
     const expected=recordings[cue].filter(t=>t.performer===tag&&audio.fixed.ready(t.bank)).length;
     const set=new Set(),banks=new Set();
     for(let i=0;i<expected;i++){
@@ -37,10 +38,11 @@ try {
      if(x.take.bank==='voice-foley'){
       const d=x.buffer.getChannelData(0),start=Math.round(x.start*x.buffer.sampleRate),n=Math.round(x.duration*x.buffer.sampleRate);
       let peak=0;for(let j=start;j<start+n;j++)peak=Math.max(peak,Math.abs(d[j]));
-      if(peak<.26||peak>.71)throw Error('Decoded signal outside bounds '+x.take.id+': '+peak);
+      if(peak<.24||peak>.71)throw Error('Decoded signal outside bounds '+x.take.id+': '+peak);
       newIds.push(x.take.id);
      }
     }
+    if(omit&&audio.option(cue,tag)!==null)throw Error('Unapproved voice fallback '+cue);
     groups[cue+'-'+tag]={expected,selected:set.size,banks:[...banks]};
    }
    if(omit&&audio.fixed.ready('voice-foley'))throw Error('Blocked bank unexpectedly loaded');
@@ -48,11 +50,11 @@ try {
    const play=audio.play.bind(audio),option=audio.option.bind(audio);
    let current=null;window.__heard=[];
    audio.option=(...args)=>{const a=option(...args);if(a)current=a.take;return a;};
-   audio.play=(kind,...args)=>{current=null;const ok=play(kind,...args);if(ok&&current&&['effort','hurt'].includes(kind))window.__heard.push({kind,id:current.id,bank:current.bank,actor:current.performer});return ok;};
+   audio.play=(kind,...args)=>{current=null;const ok=play(kind,...args);if(ok&&current&&['idle','effort','hurt'].includes(kind))window.__heard.push({kind,id:current.id,bank:current.bank,actor:current.performer});return ok;};
    return {groups,newIds};
   },omit);
-  assert.ok(Object.values(check.groups).every(g=>g.expected>0&&g.expected===g.selected),JSON.stringify(check));
-  assert.equal(new Set(check.newIds).size,omit?0:12);
+  assert.ok(Object.values(check.groups).every(g=>(omit||g.expected>0)&&g.expected===g.selected),JSON.stringify(check));
+  assert.equal(new Set(check.newIds).size,omit?0:10);
   await press('#crowd-trial');
   await p.waitForFunction(()=>window.__audit.lab.dummyCount===16);
   let result;
@@ -63,11 +65,13 @@ try {
     for(let i=0;i<35;i++)step();
     return {hits:match().hits,tick:lab.simulationTick,heard:window.__heard.slice(),playing:audio.playing.length,repairs:lab.integrityRepairs};
    });
-   if(result.hits>3&&result.heard.some(s=>s.kind==='effort')&&result.heard.some(s=>s.kind==='hurt')&&(omit||result.heard.some(s=>s.bank==='voice-foley')))break;
+   if(result.hits>3&&(omit?statuses.length>=2:result.heard.some(s=>s.kind==='effort')&&result.heard.some(s=>s.kind==='hurt')))break;
    // Let actual one-shots retire on the real browser audio clock.
    await new Promise(resolve=>setTimeout(resolve,135));
   }
-  assert.ok(result.hits>3&&result.heard.some(s=>s.kind==='effort')&&result.heard.some(s=>s.kind==='hurt'),JSON.stringify(result));
+  assert.ok(result.hits>3,JSON.stringify(result));
+  if(omit)assert.equal(result.heard.length,0);else assert.ok(result.heard.some(s=>s.kind==='effort')&&result.heard.some(s=>s.kind==='hurt')&&result.heard.every(s=>s.bank==='voice-foley'));
+  assert.deepEqual(legacy,[]);
   assert.equal(result.heard.some(s=>s.bank==='voice-foley'),!omit,JSON.stringify(result));
   assert.ok(result.playing<=18);assert.equal(result.repairs,0);
   assert.deepEqual(statuses,omit?[503,503]:[200]);

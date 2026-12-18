@@ -63,9 +63,9 @@ export class LogTrapBlastFX{
  }
  emit(e:TrapBlastEffect){
   if(!finite(e.point)||!finite(e.velocity)||!Number.isFinite(e.strength)||e.strength<=0)return false;
-  const power=Math.min(1,e.strength),scale=(.65+.75*power)*(this.powder?.43:1),origin=e.point;
+  const power=Math.min(1,e.strength),scale=(.65+.75*power)*(this.powder?.60:1),origin=e.point;
   for(const k of layers){
-   const pool=this.pools[k],s=spec[k],n=Math.max(1,Math.round(s.count*(.55+.45*power)*(this.powder?.52:1))),r0=this.rand()*Math.PI*2;
+   const pool=this.pools[k],s=spec[k],n=Math.max(1,Math.round(s.count*(.55+.45*power)*(this.powder?.67:1))),r0=this.rand()*Math.PI*2;
    for(let i=0;i<n;i++){
     const p=pool.slots[pool.cursor];pool.cursor=(pool.cursor+1)%pool.slots.length;if(!p.alive)this.alive++;
     const a=r0+i*2*Math.PI/n+(this.rand()-.5)*.40,r=this.rand(),x=Math.cos(a),z=Math.sin(a);

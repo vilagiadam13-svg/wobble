@@ -35,3 +35,6 @@ The separate [performance diagnostic](../scripts/browser-performance-sample-audi
 - Verify every existing terrain path, unit, important prop and sustained reset/placement sequence; polish any unreadable landmark or repeated visual seam.
 - Finish the remaining recordings audit and a mixed game listening pass. Existing recorded-only changes do not certify every legacy clip.
 - Keep optional prototype ideas separate from acceptance. Do not add a new required unit or mechanic without a pictured pitch and feedback.
+
+## Male-only Wobbler voices (staged)
+The idle, effort, and hurt pools now contain only short cuts from the CC0 adult male recordings credited in [the source ledger](../audio/VERIFIED-VOICE-SOURCES.json). The old mixed voice sprite is not loaded by the game. A missing new bank leaves the characters quiet without muting physical hits, footsteps, or ambience, and no sighting cry was added.

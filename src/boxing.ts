@@ -30,19 +30,20 @@ export function impactDamage(impulse:number,closingSpeed:number,zone:string){
 export type CombatAction='approach'|'guard'|'windup'|'strike'|'recover'|'block'|'dodge'|'counter'|'down';
 export type Punch='jab'|'hook'|'uppercut'|'haymaker';
 const punches:Punch[]=['jab','hook','uppercut','jab','haymaker'];
+const BOW_DEFENSE_REACH=1.16,BOW_DEFENSE_WIND=.135,BOW_DEFENSE_ACTIVE=.18,BOW_DEFENSE_RECOVERY=.53;
 const GRID_BAT_REACH_RETRY_AGE=210; // 3.5 simulated seconds loose
 const timing:Record<Punch,[number,number,number]>={jab:[.16,.19,.53],hook:[.25,.25,.72],uppercut:[.23,.23,.70],haymaker:[.34,.27,.91]};
-type Fighter={hp:number;phase:number;side:number;striking:boolean;hit:boolean;cooldown:number;action:CombatAction;defense:number;defenseCooldown:number;counterWindow:number;countering:boolean;dodgeSign:number;seenThreat:number;serial:number;deadAge:number;targetId:number|null;move:Punch;aim:V|null;launchDir:V|null;launchAt:number;lunge:boolean;stun:number;knightMove:KnightMove|null;knightStep:V|null;knightCycle:number;lastKnightParryTick?:number;knightGuard?:{attacker:number;serial:number;expires:number};}
+type Fighter={hp:number;phase:number;side:number;striking:boolean;hit:boolean;cooldown:number;action:CombatAction;defense:number;defenseCooldown:number;counterWindow:number;countering:boolean;dodgeSign:number;seenThreat:number;serial:number;deadAge:number;targetId:number|null;move:Punch;aim:V|null;launchDir:V|null;launchAt:number;lunge:boolean;stun:number;knightMove:KnightMove|null;knightStep:V|null;knightCycle:number;lastKnightParryTick?:number;knightGuard?:{attacker:number;serial:number;expires:number};bowDefense?:{target:number;time:number;direction:V};}
 type KnightShoveFrame={i:number;j:number;serial:number;weapon:FootmanWeapons;target:Part;contact:ShieldContactFrame};
 type KnightParryFrame={defender:number;attacker:number;serial:number;defense:FootmanWeapons;offense:FootmanWeapons;shieldRig:Part;strikeRig:Part;contact:ShieldContactFrame};
 type CombatImpact={point:V;direction:V;power:number;electric?:boolean;springFx?:boolean;sound:WobbleImpactSound;victim?:number;parry?:boolean;directPunch?:boolean;flesh?:FleshHit};
 type LooseWeapon=ThunderBat|SpringFist;
 type BatGrasp={weapon:ThunderBat;hand:Part;joint:RAPIER.ImpulseJoint;until:number;floor:number;along:number;manual?:boolean};
-type Candidate={attacker:number;victim:number;hand:Part;part:Part;speed:number;direction:V;weapon?:ThunderBat;fist?:SpringFist};
+type Candidate={attacker:number;victim:number;hand:Part;part:Part;speed:number;direction:V;weapon?:ThunderBat;fist?:SpringFist;bowDefense?:true};
 export class BoxingMatch{
  fighters:Fighter[]=[];hits=0;blocks=0;dodgeAttempts=0;blockAttempts=0;counters=0;defensiveReactions=0;lastDamage=0;lastImpulse=0;lastSpeed=0;lastZone='';winner:number|null=null;winningTeam:Team|null=null;finished=false;private pending:Candidate[]=[];private thunderDischarges:{point:V;power:number;direction:V}[]=[];private impactAudio:CombatImpact[]=[];private lab:RagdollLab;private corpseCleanup:CorpseCleanup;
  powder:PowderJugglerCombat;powderHits=0;
- bows:BowmanCombat;arrowHits=0;
+ bows:BowmanCombat;arrowHits=0;bowDefenseAttempts=0;bowDefenseHits=0;
  private physical=new PhysicalContacts();private knightShoves:KnightShoveFrame[]=[];private knightGuardFrames:KnightParryFrame[]=[];knightGuardAttempts=0;knightParries=0;knightRiposteGrants=0;knightRiposteHits=0;knightShoveHits=0;knightSteelHits=0;ramCharges=0;ramHits=0;ramBlocks=0;private physicalEnabled=false;private scored=new Set<number>();physicalHits=0;
  private readonly elevatedPickupFloors=new Map<number,number>();
  private continuous:boolean;eliminations=0;electricHits=0;batHits=0;fistHits=0;parries=0;splashHits=0;parryAttempts=0;impactSerial=0;launches=0;heavyHits=0;comboAttempts=0;staggerEvents=0;repositions=0;moveCounts:Record<Punch,number>={jab:0,hook:0,uppercut:0,haymaker:0};lastImpact:CombatImpact|null=null;private serialSeed=0;pickups=0;private pickupClaims=new Map<number,LooseWeapon>();private roamClock=0;private roamPlans=new Map<number,{goal:V|null;until:number}>();
@@ -485,6 +486,7 @@ export class BoxingMatch{
   }
   if(this.bows.hasBow(i)){
    const bow=this.bows.units.get(i)!;
+   if(f.bowDefense&&f.bowDefense.time<BOW_DEFENSE_WIND+BOW_DEFENSE_ACTIVE)return null;
    if(d<2.1&&!elevated){const away=flat(sub(p,t)),dest=add(p,mul(away,1.42));return v(clamp(dest.x,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),ownFloor,clamp(dest.z,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}
    if(d>BOW_RANGE-.65||d>4.5&&bow.draw===0&&bow.cooldown===0)return targetGoal;
    // Reuse ordinary route planning until a real line of sight reopens.
@@ -587,8 +589,8 @@ export class BoxingMatch{
    }
   }
  }
- clearAI(){this.powder.cancel();this.bows.cancel();for(const w of this.lab.footmanWeapons.values())w.sword.committedEdge=false;this.roamPlans.clear();this.pickupClaims.clear();this.endBatGrasps();this.pending=[];for(const f of this.fighters)if(f){f.striking=false;f.action='guard';f.phase=0;f.launchDir=null;f.hit=false;f.knightMove=null;f.knightStep=null;f.knightGuard=undefined;f.defense=0;}}
- manualStep(){this.powder.cancel();this.bows.cancel();for(const w of this.lab.footmanWeapons.values())w.sword.committedEdge=false;this.roamPlans.clear();this.pickupClaims.clear();this.endBatGrasps(true);this.pending=[];for(const f of this.fighters)if(f){f.stun=Math.max(0,f.stun-FIXED_DT);f.striking=false;f.knightGuard=undefined;f.cooldown=Math.max(0,f.cooldown-FIXED_DT);}}
+ clearAI(){this.powder.cancel();this.bows.cancel();for(const w of this.lab.footmanWeapons.values())w.sword.committedEdge=false;this.roamPlans.clear();this.pickupClaims.clear();this.endBatGrasps();this.pending=[];for(const f of this.fighters)if(f){f.striking=false;f.action='guard';f.phase=0;f.launchDir=null;f.hit=false;f.knightMove=null;f.knightStep=null;f.knightGuard=undefined;f.bowDefense=undefined;f.defense=0;}}
+ manualStep(){this.powder.cancel();this.bows.cancel();for(const w of this.lab.footmanWeapons.values())w.sword.committedEdge=false;this.roamPlans.clear();this.pickupClaims.clear();this.endBatGrasps(true);this.pending=[];for(const f of this.fighters)if(f){f.stun=Math.max(0,f.stun-FIXED_DT);f.striking=false;f.knightGuard=undefined;f.bowDefense=undefined;f.cooldown=Math.max(0,f.cooldown-FIXED_DT);}}
  beforeStep(controllers:ActiveRagdollController[],strength=1,held:number|null=null){
   this.pending=[];for(const f of this.fighters)if(f)f.stun=Math.max(0,f.stun-FIXED_DT);
   for(const [i,w] of this.lab.weapons){w.turnOffset=0;if(!w.joint)continue;if(!this.alive(i)){w.drop();continue;}if(held!==i&&this.fighters[i].stun<=0&&controllers[i]?.state==='balancing'&&(this.finished||this.opponent(i)===null))this.carryBat(w,strength);}
@@ -623,6 +625,12 @@ export class BoxingMatch{
    if(bow?.armed){
     const torso=this.lab.get('torso',i),target=j===null?null:this.lab.get('torso',j),ahead=flat(rotate(v(0,0,1),torso.body.rotation()));
     const canAim=f.stun<=0&&!!c&&c.state==='balancing'&&c.tiltDegrees<38&&c.footGroundMask!==0&&held!==i;
+    const canDefend=f.stun<=0&&!!c&&c.state==='balancing'&&c.tiltDegrees<48&&held!==i;
+    if(this.continuous&&canDefend&&this.defendBowman(i,j,f,canAim,strength)){
+     this.bows.step(i,null,false,0,true);
+     continue;
+    }
+    f.bowDefense=undefined;
     const shots=bow.shots;
     this.bows.step(i,target,canAim,target?dot(ahead,flat(sub(target.body.translation(),torso.body.translation()))):0,true);
     if(canAim&&bow.draw>0)this.drawBow(i,bow.draw,strength);
@@ -633,6 +641,7 @@ export class BoxingMatch{
     if(shots!==bow.shots){f.serial++;f.striking=true;}
     f.action=f.striking?'strike':bow.draw>0?'windup':canAim?'guard':'down';continue;
    }
+   f.bowDefense=undefined;
    if(this.continuous&&f.stun>0){const w=this.lab.fists.get(i);if(w)w.aimTime=0;f.action='down';f.defense=0;f.phase=0;f.knightGuard=undefined;f.knightMove=null;f.knightStep=null;f.launchDir=null;f.aim=null;f.countering=false;continue;}
    if(j===null||!c||c.state!=='balancing'||held===i||c.tiltDegrees>55){this.endBatGrasp(i);f.action=j===null?'guard':'down';f.defense=0;f.phase=0;f.knightGuard=undefined;f.knightMove=null;f.knightStep=null;f.launchDir=null;f.countering=false;continue;}
    const claim=this.pickupClaims.get(i);if(claim&&!claim.joint){f.phase=0;f.launchDir=null;f.action='approach';if(this.pickupReach(i)||this.batGrasps.has(i))this.tryPickup(i,claim,strength,c.footGroundMask!==0);continue;}
@@ -1059,6 +1068,34 @@ export class BoxingMatch{
    }
   }else{f.action='recover';f.striking=false;this.carryBat(bat,strength);}
  }
+ private defendBowman(i:number,opponent:number|null,f:Fighter,grounded:boolean,strength:number){
+  const torso=this.lab.get('torso',i),p=torso.body.translation();
+  const hand=this.lab.get('right hand',i);
+  if(!f.bowDefense){
+   if(!grounded||opponent===null||f.cooldown>0||!this.lab.enemies(i,opponent))return false;
+   const delta=sub(this.lab.get('torso',opponent).body.translation(),p),reach=Math.hypot(delta.x,delta.z),dir=flat(delta);
+   if(reach<.30||reach>BOW_DEFENSE_REACH||Math.abs(delta.y)>.65||dot(dir,flat(rotate(v(0,0,1),torso.body.rotation())))<.50)return false;
+   f.bowDefense={target:opponent,time:0,direction:dir};f.hit=false;f.side=1;f.targetId=opponent;f.serial++;this.bowDefenseAttempts++;
+  }
+  const action=f.bowDefense;
+  action.time+=FIXED_DT;
+  if(action.time>=BOW_DEFENSE_RECOVERY){f.bowDefense=undefined;f.cooldown=Math.max(f.cooldown,.65);return false;}
+  const elapsed=action.time,dir=action.direction,right=v(dir.z,0,-dir.x),wind=elapsed<BOW_DEFENSE_WIND;
+  const impactWindow=!wind&&elapsed<BOW_DEFENSE_WIND+BOW_DEFENSE_ACTIVE;
+  f.action=wind?'windup':impactWindow&&!f.hit?'strike':'recover';f.striking=impactWindow&&!f.hit;
+  const reach=wind?.18:impactWindow?.80:.29,offset=wind?.40:impactWindow?.095:.29;
+  const grip=add(p,add(mul(dir,reach),add(mul(right,offset),v(0,impactWindow?.025:-.06,0))));
+  this.pullHand(hand,torso,grip,(impactWindow?280:135)*strength,impactWindow?550:280,impactWindow?13:18);
+  if(!f.striking||!this.alive(action.target)||!this.lab.enemies(i,action.target))return true;
+  const palm=hand.body.translation(),vHand=hand.body.linvel();
+  for(const name of ['torso','pelvis','left hand','right hand','left forearm','right forearm','left upper arm','right upper arm']){
+   const part=this.lab.get(name,action.target),delta=sub(part.body.translation(),palm),n=len(delta);
+   if(n>.77||dot(delta,dir)<-.15)continue;
+   const speed=Math.max(0,dot(sub(vHand,part.body.linvel()),n>.0001?mul(delta,1/n):dir));
+   this.pending.push({attacker:i,victim:action.target,hand,part,speed,direction:dir,bowDefense:true});
+  }
+  return true;
+ }
  private collect(i:number,hand:Part,dir:V){
   for(let j=0;j<this.fighters.length;j++)if(j!==i&&this.alive(j)){
    for(const part of this.lab.units[j].values()){
@@ -1196,16 +1233,16 @@ export class BoxingMatch{
    if(!this.alive(i))return;
    const rig=[...this.lab.units[i].values()],mass=rig.reduce((a,p)=>a+p.body.mass(),0);
    for(const p of rig)p.body.applyImpulse(mul(dir,impulse*p.body.mass()/mass),true);
-   // A small opposing couple tips the upper body away from the contact
+   // An opposing couple tips the upper body away from the contact
    // instead of sliding an otherwise rigid pose. The net shove is unchanged.
-   const lean=mul(v(dir.x,0,dir.z),impulse*.045);
+   const lean=mul(v(dir.x,0,dir.z),impulse*.057);
    this.lab.get('torso',i).body.applyImpulse(lean,true);
    this.lab.get('pelvis',i).body.applyImpulse(mul(lean,-1),true);
    if(!this.physicalEnabled||damage<.35)return;
    const f=this.fighters[i];f.hp=Math.max(0,f.hp-damage);
-   if(impulse>62)f.stun=Math.max(f.stun,Math.min(.39,impulse/510));
+   if(impulse>62)f.stun=Math.max(f.stun,Math.min(.60,impulse/530));
    this.powderHits++;this.hits++;this.physicalHits++;this.impactSerial++;
-   this.lastDamage=damage;this.lastImpulse=impulse;this.lastSpeed=0;this.lastZone='Powder puff';
+   this.lastDamage=damage;this.lastImpulse=impulse;this.lastSpeed=0;this.lastZone='Powder blast';
    this.recordImpact({point,direction:dir,power:damage,sound:'powder',victim:i});
    if(damage>=12)this.powder.interrupt(i);
    if(f.hp===0){this.eliminations++;this.defeat(i,controllers);}
@@ -1236,9 +1273,9 @@ export class BoxingMatch{
   if(this.continuous){for(let i=0;i<this.fighters.length;i++){const f=this.fighters[i];if(!f||!this.lab.units[i]?.size)continue;if(f.hp>0&&this.lab.get('pelvis',i).body.translation().y< -3){f.hp=0;this.eliminations++;this.defeat(i,controllers);}if(f.hp<=0)f.deadAge+=FIXED_DT;}}
   if(this.finished)return;
   const parried=this.resolveParries();
-  const best=new Map<number,{victim:number;damage:number;impulse:number;speed:number;zone:string;part:Part;direction:V;contact:V|null;weapon?:ThunderBat;fist?:SpringFist}>();
+  const best=new Map<number,{victim:number;damage:number;impulse:number;speed:number;zone:string;part:Part;direction:V;contact:V|null;weapon?:ThunderBat;fist?:SpringFist;bowDefense?:true}>();
   for(const a of this.pending){
-   if(a.fist&&parried.has(a.attacker))continue;
+   if(a.fist&&parried.has(a.attacker)||a.bowDefense&&!this.physicalEnabled)continue;
    let impulse=0,strongest=0,contact:V|null=null;
    this.lab.world.contactPair(a.fist?.collider??a.weapon?.collider??a.hand.collider,a.part.collider,(m,flipped)=>{
     for(let k=0;k<m.numContacts();k++){
@@ -1249,8 +1286,10 @@ export class BoxingMatch{
      }
     }
    });
-   const damage=impactDamage(impulse,a.speed,a.part.def.name);
-   if(damage>(best.get(a.attacker)?.damage??0))best.set(a.attacker,{victim:a.victim,damage,impulse,speed:a.speed,zone:a.part.def.name,part:a.part,direction:a.direction,contact,weapon:a.weapon,fist:a.fist});
+   const damage=a.bowDefense
+    ?contact&&impulse>=.8&&a.speed>=.6?clamp(impulse*.65+a.speed*1.1,2.1,8):0
+    :impactDamage(impulse,a.speed,a.part.def.name);
+   if(damage>(best.get(a.attacker)?.damage??0))best.set(a.attacker,{victim:a.victim,damage,impulse,speed:a.speed,zone:a.part.def.name,part:a.part,direction:a.direction,contact,weapon:a.weapon,fist:a.fist,bowDefense:a.bowDefense});
   }
   for(const [i,h] of best){
    if(!this.alive(h.victim))continue;
@@ -1265,12 +1304,19 @@ export class BoxingMatch{
     // Mounted gadgets keep their separately authored cue geometry.
     const point=h.contact??h.part.body.translation();
     const impact:CombatImpact={point,direction:h.direction,power:h.damage,electric,springFx:!!h.fist,sound:electric?'electric':h.fist?'spring':'body',victim:h.victim};
-    if(h.contact){
+    if(h.contact&&!h.bowDefense){
      impact.directPunch=true;
      impact.flesh=fleshHit(this.lab,h.part,h.contact,h.direction,h.damage,'blunt',victim.action==='block');
     }
     this.recordImpact(impact);
-    if(h.fist||electric||(h.impulse>=1.8&&h.damage>=7)||victim.hp===0){
+    if(h.bowDefense){
+     this.bowDefenseHits++;
+     const parts=[...this.lab.units[h.victim].values()],mass=parts.reduce((m,p)=>m+p.body.mass(),0);
+     const shove=mul(bound(v(h.direction.x,.16,h.direction.z),1),Math.min(48,24+h.impulse*1.25));
+     for(const p of parts)p.body.applyImpulse(mul(shove,p.body.mass()/mass),true);
+     this.lab.get('torso',i).body.applyImpulse(mul(shove,-.14),true);
+     victim.stun=Math.max(victim.stun,.19);
+    }else if(h.fist||electric||(h.impulse>=1.8&&h.damage>=7)||victim.hp===0){
      // Arcade amplification only AFTER a genuine damaging collision. It changes
      // physical velocity, never HP, and is capped to avoid explosive instability.
      const n=h.fist?bound(add(mul(flat(h.direction),.94),v(0,.34,0)),1):bound(v(h.direction.x,h.direction.y*.55+.20,h.direction.z),1);

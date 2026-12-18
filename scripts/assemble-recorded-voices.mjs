@@ -7,8 +7,7 @@ import {execFileSync} from 'node:child_process';
 const hz=48000,root=new URL('../',import.meta.url),input=process.argv[2];
 if(!input)throw Error('Usage: node scripts/assemble-recorded-voices.mjs directory-of-verified-previews');
 const rows=[
- [524558,'InfrawaveSound','SE 4400a microphone, Focusrite Clarett; noise cleaned','10946071','450c4c6e41518dda550e3a9d1182c5cc65e857098b0115e594cd5f441ccd1430'],
- [784919,'9voltfan','Uploader recorded their own voice','13922306','5e320319c2de31ce9bc0532c149ece61b09a56ff89913a89503f2d52960ed553'],
+ [524558,'InfrawaveSound','Adult male grunts recorded with SE 4400a microphone and Focusrite Clarett','10946071','450c4c6e41518dda550e3a9d1182c5cc65e857098b0115e594cd5f441ccd1430'],
  [547199,'MrFossy','Adult male reaction recorded with Tascam DR-40x','129727','c898dc49cfb4fcb6ed697b5eefa827805a57ab910e6094505502d11f62cacf15'],
  [547200,'MrFossy','Adult male reaction recorded with Tascam DR-40x','129727','3934383d26f60f85d9672c9230670e11deb26db96de7a76a450dcffa496e120c'],
  [547201,'MrFossy','Adult male reaction recorded with Tascam DR-40x','129727','f58aa6cc77a0a5b5a9fc5055eccd27160e553360a6ded5da6284ad6c2195268f'],
@@ -24,20 +23,18 @@ for(const [id,maker,capture,slug,sha256] of rows){
   credit:{id,maker,capture,page:`https://freesound.org/people/${maker}/sounds/${id}/`,preview:`https://cdn.freesound.org/previews/${String(id).slice(0,3)}/${id}_${slug}-hq.mp3`,license:'https://creativecommons.org/publicdomain/zero/1.0/',sha256}};
 }
 // Each window contains a separate physical performance, not a pitch variant
-// of one grunt. The actor palettes are the game's existing tone groups.
+// of one grunt. 'Grounded' names one game palette, not one actor.
 const cuts=[
- ['effort-01','round',524558,2.230,2.500,.44],
- ['effort-02','round',524558,6.665,6.925,.48],
- ['effort-03','round',524558,9.255,9.620,.54],
- ['effort-04','round',524558,15.900,16.125,.48],
- ['effort-05','round',524558,24.255,24.510,.46],
- ['effort-06','round',524558,31.285,31.590,.52],
- ['effort-19','bright',784919,.035,.340,.43],
- ['effort-20','bright',784919,.690,1.013,.42],
- ['hurt-06','deep',547199,0,.329,.59],
- ['hurt-13','deep',547200,0,.318,.57],
- ['hurt-14','deep',547201,0,.290,.61],
- ['hurt-15','deep',547202,0,.242,.55],
+ ['effort-01','grounded',524558,2.230,2.500,.44],
+ ['idle-01','grounded',524558,6.665,6.925,.48],
+ ['effort-03','grounded',524558,9.255,9.620,.54],
+ ['idle-02','grounded',524558,15.900,16.125,.48],
+ ['effort-05','grounded',524558,24.255,24.510,.46],
+ ['effort-06','grounded',524558,31.285,31.590,.52],
+ ['hurt-06','grounded',547199,0,.329,.59],
+ ['hurt-13','grounded',547200,0,.318,.57],
+ ['hurt-14','grounded',547201,0,.290,.61],
+ ['hurt-15','grounded',547202,0,.242,.55],
 ];
 const pad=4800, gap=6720, frames=n=>Math.round(n*hz);
 const pcm=new Int16Array(pad+cuts.reduce((n,x)=>n+frames(x[4]-x[3])+gap,0));
@@ -53,7 +50,7 @@ for(const [id,performer,source,start,end,targetPeak] of cuts){
   peak=Math.max(peak,Math.abs(clip[i]));inputEnergy+=clip[i]*clip[i];
  }
  if(peak<.075)throw Error('Too quiet/rising noise floor in source '+id);
- const targetRms=id.startsWith('effort-')?.087:.094;
+ const targetRms=id.startsWith('idle-')?.071:id.startsWith('effort-')?.087:.094;
  const gain=Math.min(4.5,targetPeak/peak,targetRms/Math.sqrt(inputEnergy/n));
  let energy=0;
  for(let i=0;i<n;i++){

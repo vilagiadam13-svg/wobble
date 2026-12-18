@@ -47,7 +47,7 @@ function payout({wall=false,armor=false}={}){
  return {near:hits.find(h=>h[0]===i),far:hits.find(h=>h[0]===j)};
 }
 test('self and an ally react once, falloff and real cover apply, armor cuts damage',()=>{
- const {near,far}=payout();assert.ok(near&&far);assert.ok(near[3]>far[3]&&near[3]<=43&&near[4]>far[4]);
+ const {near,far}=payout();assert.ok(near&&far);assert.ok(near[3]>far[3]&&near[3]>60&&near[3]<78&&far[3]>35&&near[4]>far[4]);
  const blocked=payout({wall:true});assert.equal(blocked.near,undefined);assert.equal(blocked.far,undefined);
  const protected_=payout({armor:true});assert.ok(protected_.near[3]<near[3]*.80);
 });
@@ -158,9 +158,9 @@ test('one solved Powder burst gives a nearby rig a real radial and upward shove,
    if(wall)assert.deepEqual(after,before);
    else{
     const upper=t.linvel();
-    assert.ok(after.x-before.x>1.55&&after.y-before.y>.85);
-    assert.ok(upper.x-upperBefore.x-(after.x-before.x)>.25,'upper body visibly tips away');
-    assert.ok(m.health[i]>=57&&m.health[i]<67);assert.ok(m.fighters[i].stun>.08);
+    assert.ok(after.x-before.x>2.9&&after.y-before.y>2.6,JSON.stringify({dX:after.x-before.x,dY:after.y-before.y,hp:m.health[i]}));
+    assert.ok(upper.x-upperBefore.x-(after.x-before.x)>.65,'upper body visibly tips away');
+    assert.ok(m.health[i]>20&&m.health[i]<38);assert.ok(m.fighters[i].stun>.45);
    }
    before=p.linvel();m.capturePhysics(true);m.afterStep();assert.deepEqual(p.linvel(),before);
   }finally{lab.dispose();}
@@ -191,6 +191,29 @@ test('a compact burst fractures nearby wooden props and moves loose cargo, never
     assert.ok(lab.props.some(p=>p.def.name==='Barrel fragment'&&p.body.linvel().x>.6));
     assert.deepEqual(lab.destruction.drainPropAudio().map(e=>e.kind).sort(),['barrelbreak','cratebreak']);
    }
+  }finally{lab.dispose();}
+ }
+});
+
+test('a clear ordinary near-hit carries the ragdoll outward, while a wall or the edge prevents it',()=>{
+ for(const mode of ['clear','wall','outside']){
+  const lab=new RagdollLab();
+  try{
+   lab.reset('standing',42,true,'grid');
+   const i=lab.addDummyAt(v(mode==='outside'?3.45:1.55,0,0),0,99,'blue');
+   const fight=new BoxingMatch(lab,true),pelvis=lab.get('pelvis',i).body;
+   if(mode==='wall')lab.world.createCollider(RAPIER.ColliderDesc.cuboid(.06,1.4,2).setTranslation(.72,1.2,0));
+   lab.world.propagateModifiedBodyPositionsToColliders();
+   for(let n=0;n<3;n++)lab.step();
+   const jar=fight.powder.launch(-1,v(0,.27,0),v(0,0,0));jar.fuse=1;
+   fight.capturePhysics(true);fight.afterStep();
+   const start=pelvis.translation(),initialHealth=fight.health[i];
+   for(let n=0;n<24;n++){fight.capturePhysics(true);lab.step();fight.afterStep();}
+   const outward=pelvis.translation().x-start.x;
+   if(mode==='clear'){assert.ok(initialHealth<=63&&initialHealth>38,initialHealth);assert.ok(outward>.9,outward);}
+   else{assert.equal(initialHealth,100);assert.ok(Math.abs(outward)<.2,outward);}
+   assert.equal(fight.powderHits,mode==='clear'?1:0);
+   assert.equal(lab.integrityRepairs,0);
   }finally{lab.dispose();}
  }
 });

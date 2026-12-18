@@ -1,12 +1,12 @@
 {
   "encoding": "PCM 48 kHz mono; edited from official HQ previews",
-  "sha256": "92a87d7b1452493cdbccdf99bd71d386a3367e62e44d56826ed322e00f641ee7",
-  "bytes": 501836,
+  "sha256": "9eedcc6c171ba8399ab90429d39febd7eec1c94d0e35bf9cee3e69257a2d6580",
+  "bytes": 414668,
   "sources": [
     {
       "id": 524558,
       "maker": "InfrawaveSound",
-      "capture": "SE 4400a microphone, Focusrite Clarett; noise cleaned",
+      "capture": "Adult male grunts recorded with SE 4400a microphone and Focusrite Clarett",
       "page": "https://freesound.org/people/InfrawaveSound/sounds/524558/",
       "preview": "https://cdn.freesound.org/previews/524/524558_10946071-hq.mp3",
       "license": "https://creativecommons.org/publicdomain/zero/1.0/",
@@ -47,15 +47,6 @@
       "preview": "https://cdn.freesound.org/previews/547/547202_129727-hq.mp3",
       "license": "https://creativecommons.org/publicdomain/zero/1.0/",
       "sha256": "99a6c2af1f3f84d55d84ba53da8bfe97351d4d9d4edff289cdb6fa8e2bae1db8"
-    },
-    {
-      "id": 784919,
-      "maker": "9voltfan",
-      "capture": "Uploader recorded their own voice",
-      "page": "https://freesound.org/people/9voltfan/sounds/784919/",
-      "preview": "https://cdn.freesound.org/previews/784/784919_13922306-hq.mp3",
-      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "sha256": "5e320319c2de31ce9bc0532c149ece61b09a56ff89913a89503f2d52960ed553"
     }
   ],
   "takes": [
@@ -64,7 +55,7 @@
       "bank": "voice-foley",
       "start": 0.1,
       "duration": 0.27,
-      "performer": "round",
+      "performer": "grounded",
       "source": 524558,
       "trim": [
         2.23,
@@ -77,28 +68,28 @@
       "gain": 3.9404520223683956
     },
     {
-      "id": "effort-02",
+      "id": "idle-01",
       "bank": "voice-foley",
       "start": 0.51,
       "duration": 0.26,
-      "performer": "round",
+      "performer": "grounded",
       "source": 524558,
       "trim": [
         6.665,
         6.925
       ],
-      "peak": 0.4799999999999999,
-      "rms": 0.08655534479706734,
+      "peak": 0.3937365171371218,
+      "rms": 0.07100000000000012,
       "highpassHz": 75,
       "lowpassHz": 9800,
-      "gain": 2.5083197332168607
+      "gain": 2.0575355742148362
     },
     {
       "id": "effort-03",
       "bank": "voice-foley",
       "start": 0.91,
       "duration": 0.365,
-      "performer": "round",
+      "performer": "grounded",
       "source": 524558,
       "trim": [
         9.255,
@@ -111,28 +102,28 @@
       "gain": 1.6288961994400055
     },
     {
-      "id": "effort-04",
+      "id": "idle-02",
       "bank": "voice-foley",
       "start": 1.415,
       "duration": 0.225,
-      "performer": "round",
+      "performer": "grounded",
       "source": 524558,
       "trim": [
         15.9,
         16.125
       ],
-      "peak": 0.48000000000000004,
-      "rms": 0.07728827425539654,
+      "peak": 0.4409465773214692,
+      "rms": 0.07100000000000031,
       "highpassHz": 75,
       "lowpassHz": 9800,
-      "gain": 2.278589868365212
+      "gain": 2.093200840781286
     },
     {
       "id": "effort-05",
       "bank": "voice-foley",
       "start": 1.78,
       "duration": 0.255,
-      "performer": "round",
+      "performer": "grounded",
       "source": 524558,
       "trim": [
         24.255,
@@ -149,7 +140,7 @@
       "bank": "voice-foley",
       "start": 2.175,
       "duration": 0.305,
-      "performer": "round",
+      "performer": "grounded",
       "source": 524558,
       "trim": [
         31.285,
@@ -162,45 +153,11 @@
       "gain": 2.4956695860919176
     },
     {
-      "id": "effort-19",
-      "bank": "voice-foley",
-      "start": 2.62,
-      "duration": 0.305,
-      "performer": "bright",
-      "source": 784919,
-      "trim": [
-        0.035,
-        0.34
-      ],
-      "peak": 0.4055790758013381,
-      "rms": 0.08700000000000001,
-      "highpassHz": 75,
-      "lowpassHz": 9800,
-      "gain": 0.3156370245372489
-    },
-    {
-      "id": "effort-20",
-      "bank": "voice-foley",
-      "start": 3.065,
-      "duration": 0.323,
-      "performer": "bright",
-      "source": 784919,
-      "trim": [
-        0.69,
-        1.013
-      ],
-      "peak": 0.31019299543761986,
-      "rms": 0.08700000000000022,
-      "highpassHz": 75,
-      "lowpassHz": 9800,
-      "gain": 0.3494099327038692
-    },
-    {
       "id": "hurt-06",
       "bank": "voice-foley",
-      "start": 3.528,
+      "start": 2.62,
       "duration": 0.329,
-      "performer": "deep",
+      "performer": "grounded",
       "source": 547199,
       "trim": [
         0,
@@ -215,9 +172,9 @@
     {
       "id": "hurt-13",
       "bank": "voice-foley",
-      "start": 3.997,
+      "start": 3.089,
       "duration": 0.318,
-      "performer": "deep",
+      "performer": "grounded",
       "source": 547200,
       "trim": [
         0,
@@ -232,9 +189,9 @@
     {
       "id": "hurt-14",
       "bank": "voice-foley",
-      "start": 4.455,
+      "start": 3.547,
       "duration": 0.29,
-      "performer": "deep",
+      "performer": "grounded",
       "source": 547201,
       "trim": [
         0,
@@ -249,9 +206,9 @@
     {
       "id": "hurt-15",
       "bank": "voice-foley",
-      "start": 4.885,
+      "start": 3.977,
       "duration": 0.242,
-      "performer": "deep",
+      "performer": "grounded",
       "source": 547202,
       "trim": [
         0,

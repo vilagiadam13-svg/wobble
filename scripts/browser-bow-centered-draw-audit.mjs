@@ -38,14 +38,15 @@ try{
    const maxSteps=940;
    for(let i=1;i<=maxSteps;i++){
     step();
+    // Update the visible pose on every simulated render frame, including
+    // the carry-to-draw transition before the sampled full-draw frames.
+    view.sync(lab,1,null);
     if(m.bows.arrows.some(a=>!a.stuck)){
-     view.sync(lab,1,null);
      streak||=!!view.scene.getObjectByName('bow-flight-streaks')?.visible;
     }
     const b=m.bows.units.get(0);
     peak=Math.max(peak,b.draw);
     if(b.draw<.5||i%3!==0)continue;
-    view.sync(lab,1,null);
     const kit=view.bowmen.units.get(0),{weapon,strings,arrow}=kit;
     if(!arrow.visible){
      if(missed.length<9){

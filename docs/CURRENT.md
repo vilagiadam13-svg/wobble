@@ -1,10 +1,24 @@
 # Current checkpoint — start here
 
-Version: 0.9.232
+Version: 0.9.235
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-Active work continues from the exact v0.9.222 audio audit checkpoint ([2102906d](https://github.com/vilagiadam13-svg/wobble/commit/2102906d2cfeecf623c7a336a6866bb688f719a7)). The existing [playtest](https://wobble-warfare-foundation.vercel.app/ragdoll.html) remains v0.9.222; the new candidate is not deployed. The [Timber alpha roadmap](TIMBER-ALPHA-ROADMAP.md) supersedes older release and priority notes below.
+The existing [playtest](https://wobble-warfare-foundation.vercel.app/ragdoll.html) remains on test build [v0.9.232](https://github.com/vilagiadam13-svg/wobble/commit/f126a8ef21cd0f74534454c19cdf82516dc588cc). v0.9.235 is a staged candidate, not an alpha. The [Timber alpha roadmap](TIMBER-ALPHA-ROADMAP.md) governs release.
+
+## Give the Bowman a close-range shove (v0.9.235 candidate)
+
+An armed Bowman can wind up and shove a nearby enemy with the free hand. The bow stays in the supporting hand, and the Bowman resumes ranged behavior after recovery. Only actual solved contact with an enemy earns the modest damage and push. A whiff, solid cover, or a teammate cannot trigger the defense payoff; distant opponents still use the ordinary bow path.
+
+## Smooth the Bowman grip and draw transitions (v0.9.234 candidate)
+
+The raised bow and both arm mounts now follow a bounded, torso-relative presentation pose instead of jumping to an aiming fit. Failed fits and cancelled or released shots ease back to the real rig, and the bow stays attached to the rendered support hand. The nocked arrow only shows once the draw grip is in place. The game still uses the original Rapier parts and launch logic for release and contact.
+
+## Give the Juggler a real blast, and restrict Wobbler voices (v0.9.233 candidate)
+
+A clean close blast takes meaningful health and throws a fighter off their spot. A clear near hit still moves them visibly. The stronger body tip is paired and does not add translational force; walls still block the hit, armor and an intervening shield still mitigate, and the weaker outer edge falls to zero. Loose props use their own smaller radius and capped impulse; the log trap's separate blast is unchanged. The burst visual is larger within its existing instance pools, not a lingering cloud or repeat pop. Real falloff, movement, cover, frangible props, and the stock Timber lineup have dedicated checks.
+
+Wobbler idle, effort, and hurt cues now use only the short verified recorded male palette. A failed voice-bank decode leaves vocals silent without affecting physical or environmental audio.
 
 ## Lower generic ragdoll geometry in Performance graphics (v0.9.232 candidate)
 

@@ -3,8 +3,8 @@ import {FIXED_DT} from './clock.ts';
 import {add,sub,mul,v,rotate,snapshot,rigCollisionBit,type V,type RagdollLab,type Pose,type Part} from './ragdoll.ts';
 import {footmanArmor} from './footman-armor.ts';
 
-export const TOY_CAP=12,TOY_RADIUS=2.05,TOY_RANGE=6.2,TOY_MIN=.60;
-const WINDUP=.62,FUSE=84,SHORT_FUSE=66,TIGHT_FUSE=56,NEAR_LOB=2.75;
+export const TOY_CAP=12,TOY_RADIUS=3.15,TOY_RANGE=6.2,TOY_MIN=.60;
+const WINDUP=.62,FUSE=84,SHORT_FUSE=66,TIGHT_FUSE=56,NEAR_LOB=2.75,PROP_BLAST_RADIUS=2.55,ALT_LANE_CLEARANCE=2.05;
 const length=(d:V)=>Math.hypot(d.x,d.y,d.z);
 const normal=(d:V)=>mul(d,1/Math.max(.00001,length(d)));
 const clamp=(x:number,min:number,max:number)=>Math.min(max,Math.max(min,x));
@@ -85,7 +85,7 @@ export class PowderJugglerCombat{
     if(j===target||j===i||!rig.size||this.lab.limpUnits.has(j)||!this.lab.enemies(i,j))continue;
     const p=this.zone(j),x=p.x-own.x,z=p.z-own.z,d=Math.hypot(x,z);
     if(d>=best||d<TOY_MIN||d>TOY_RANGE||Math.abs(p.y-own.y)>1.1||(x*facing.x+z*facing.z)/(d*heading)<.76)continue;
-    if(allyNear(j,p,TOY_RADIUS)||!clear(p))continue;
+    if(allyNear(j,p,ALT_LANE_CLEARANCE)||!clear(p))continue;
     best=d;chosen=j;to=p;
    }
    if(chosen===target)return;
@@ -145,22 +145,23 @@ export class PowderJugglerCombat{
    const shoulder=plates.some(p=>p.id==='breastplate'||p.id==='backplate')?.72:1;
    const solid=new Set(kit?.shield.joint?kit.shield.colliders.map(c=>c.handle):[]);
    const shield=solid.size&&!this.clearPath(start,p,c=>solid.has(c.handle))?.44:1;
-   // Stronger local hit, with a soft edge and the same hard cover/armor checks.
+   // Substantial near-hit force with a soft edge. A solid wall still cancels
+   // both the impulse and the damage; armor and shields retain their roles.
    const proximity=1-d/TOY_RADIUS,swell=proximity*proximity*(3-2*proximity);
-   const damage=(11*proximity+32*swell)*shoulder*shield;
-   const radial=Math.max(.32,horizontal),dir=normal(v(p.x-point.x,.52*radial,p.z-point.z));
-   hit(i,point,dir,damage,(105*Math.sqrt(proximity)+180*swell)*shield);
+   const damage=(16*proximity+62*swell)*shoulder*shield;
+   const radial=Math.max(.32,horizontal),dir=normal(v(p.x-point.x,.59*radial,p.z-point.z));
+   hit(i,point,dir,damage,(175*Math.sqrt(proximity)+310*swell)*shield);
   }
   for(const prop of this.lab.props){
    const kind=prop.def.name,p=prop.body.worldCom(),delta=sub(p,point);
    if(!prop.body.isDynamic()||kind==='Log'&&!this.lab.destruction.logsReleased)continue;
    const d=Math.hypot(delta.x,delta.z,Math.max(0,Math.abs(delta.y)-.35));
-   if(d>=TOY_RADIUS||!this.clearPath(start,p,c=>this.fixed(c)))continue;
-   const proximity=1-d/TOY_RADIUS,swell=proximity*proximity*(3-2*proximity);
+   if(d>=PROP_BLAST_RADIUS||!this.clearPath(start,p,c=>this.fixed(c)))continue;
+   const proximity=1-d/PROP_BLAST_RADIUS,swell=proximity*proximity*(3-2*proximity);
    const kick=normal(v(delta.x,Math.max(.32,.44*Math.hypot(delta.x,delta.z)),delta.z));
    // Inherit this motion if the ordinary prop fracture system sheds panels.
-   prop.body.applyImpulse(mul(kick,Math.min(96,prop.body.mass()*(.65*proximity+4.4*swell))),true);
-   this.lab.destruction.addPowderStress(prop,85*swell);
+   prop.body.applyImpulse(mul(kick,Math.min(130,prop.body.mass()*(.95*proximity+5.8*swell))),true);
+   this.lab.destruction.addPowderStress(prop,106*swell);
 
   }
  }
