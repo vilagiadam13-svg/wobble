@@ -42,9 +42,19 @@ export class PhysicalContacts{
  capture(lab:RagdollLab){
   this.tick++;for(const [k,t] of this.cooling)if(t<=this.tick)this.cooling.delete(k);
   this.entries.clear();this.groundMotion.clear();
-  for(const [i,parts] of lab.units.entries()){const pelvis=parts.get('pelvis'),torso=parts.get('torso');if(pelvis&&torso)this.groundMotion.set(i,{down:-pelvis.body.linvel().y,torsoDown:-torso.body.linvel().y,upright:rotate(v(0,1,0),torso.body.rotation()).y,velocity:pelvis.body.linvel(),torsoVelocity:torso.body.linvel()});}
-  const addEntry=(collider:RAPIER.Collider,body:RAPIER.RigidBody|null,extra:Partial<ObjectInfo>={},target=this.entries)=>{
-   target.set(collider.handle,{collider,body,pos:collider.translation(),com:body?.worldCom()??collider.translation(),vel:body?.linvel()??v(0,0,0),omega:body?.angvel()??v(0,0,0),rot:collider.rotation(),...extra});
+  for(const [i,parts] of lab.units.entries()){
+   const pelvis=parts.get('pelvis'),torso=parts.get('torso');if(!pelvis||!torso)continue;
+   const velocity=pelvis.body.linvel(),torsoVelocity=torso.body.linvel();
+   this.groundMotion.set(i,{down:-velocity.y,torsoDown:-torsoVelocity.y,upright:rotate(v(0,1,0),torso.body.rotation()).y,velocity,torsoVelocity});
+  }
+  const motion=(body:RAPIER.RigidBody)=>({com:body.worldCom(),vel:body.linvel(),omega:body.angvel()});
+  const addEntry=(collider:RAPIER.Collider,body:RAPIER.RigidBody|null,extra:Partial<ObjectInfo>={},target=this.entries,shared?:ReturnType<typeof motion>)=>{
+   const pos=collider.translation();
+   target.set(collider.handle,{
+    collider,body,pos,com:shared?.com??body?.worldCom()??pos,
+    vel:shared?.vel??body?.linvel()??v(0,0,0),omega:shared?.omega??body?.angvel()??v(0,0,0),
+    rot:collider.rotation(),...extra,
+   });
   };
   // Fixed terrain and landmark transforms cannot change during a world lifetime.
   // Avoid thousands of repeated JS/WASM snapshots as the map gains colliders.
@@ -54,10 +64,15 @@ export class PhysicalContacts{
    for(const collider of lab.staticColliders)addEntry(collider,collider.parent(),{},this.fixedEntries);
   }
   for(const p of lab.parts)if(!lab.sinkingUnits.has(p.unit))addEntry(p.collider,p.body,{part:p});
-  for(const p of lab.props)for(const c of p.colliders??[p.collider])addEntry(c,p.body);
-  for(const w of lab.weapons.values()){addEntry(w.collider,w.body,{bat:w,barrel:true});addEntry(w.handleCollider,w.body);}
+  // Compound colliders have different local poses, but share the same
+  // rigid-body kinematics before the solver. Sample the body only once.
+  for(const p of lab.props){const state=motion(p.body);for(const c of p.colliders??[p.collider])addEntry(c,p.body,undefined,undefined,state);}
+  for(const w of lab.weapons.values()){const state=motion(w.body);addEntry(w.collider,w.body,{bat:w,barrel:true},undefined,state);addEntry(w.handleCollider,w.body,undefined,undefined,state);}
   for(const w of lab.fists.values()){addEntry(w.housingCollider,w.body);addEntry(w.collider,w.glove,{fist:w,glove:true});}
-  for(const w of lab.footmanWeapons.values())for(const item of [w.sword,w.shield])for(const c of item.colliders)addEntry(c,item.body,{footmanItem:item,blade:item.kind==='sword'&&c===item.collider});
+  for(const w of lab.footmanWeapons.values())for(const item of [w.sword,w.shield]){
+   const state=motion(item.body);
+   for(const c of item.colliders)addEntry(c,item.body,{footmanItem:item,blade:item.kind==='sword'&&c===item.collider},undefined,state);
+  }
  }
  read(lab:RagdollLab):PhysicalImpact[]{
   const results:PhysicalImpact[]=[];

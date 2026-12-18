@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.74
+Version: 0.9.75
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Falling equipment no longer exhausts the loose slots (v0.9.74 candidate)
+## Share pre-contact motion samples within compound bodies (v0.9.75 candidate)
+- Compound prop and weapon colliders share the same fresh center-of-mass motion before the solver. Each collider keeps its own pose for hit geometry. Central body velocities are also read once for fall checks.
+- Matched Grid and Timber 16-fighter replays compare actual hits, solver state and sound traces. This is measured work avoided, not measured FPS.
+
+## Falling equipment no longer exhausts the loose slots (v0.9.74)
 - The game cleans up a loose Thunder Bat or both bodies of a dropped Spring Fist only after it has fallen well below either map. Attached kits, valid floor loot, an object the player is still dragging, and partly visible equipment are left alone.
 - In a matched Chromium scene, the lost bat and fist used three physics bodies and four colliders indefinitely on the old build. The new build removed those bodies, cleared their visuals, and reused the released slot while preserving the exact position of the intact floor bat. No score, hits, or normal pickup limits changed.
 
