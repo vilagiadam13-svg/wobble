@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.138
+Version: 0.9.139
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Show the Ram’s real brace on the shield (v0.9.139 candidate)
+
+The brass horns brighten on the existing shield only during the Ram’s actual grounded windup, then go dark at launch or interruption. The cue shows with sound muted and uses the existing shield draw and geometry. Charge timing, direction, damage and recordings are unchanged.
 
 ## Don’t replay muted gear events on unmute (v0.9.138 candidate)
 

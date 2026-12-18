@@ -133,7 +133,7 @@ export class FootmanItem{
 export class FootmanWeapons{
  readonly sword:FootmanItem;readonly shield:FootmanItem;readonly lab:RagdollLab;readonly ram:boolean;readonly unit:number;
  private disposed=false;
- private guardTarget:RAPIER.Collider|null=null;ramLaunchTick=-1;
+ private guardTarget:RAPIER.Collider|null=null;ramLaunchTick=-1;ramBraceTick=-1;ramBraceProgress=0;
  constructor(lab:RagdollLab,unit:number,ram=false){
   this.ram=ram;this.lab=lab;this.unit=unit;lab.enableWeaponWrist(unit);
   this.sword=new FootmanItem(lab,unit,'sword');this.shield=new FootmanItem(lab,unit,'shield',ram);

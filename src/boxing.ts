@@ -660,7 +660,10 @@ export class BoxingMatch{
    f.knightMove=null;f.launchDir=null;f.action='guard';f.cooldown=Math.max(f.cooldown,.64);weapon.drive(target,strength);return;
   }
   let phase=0;
-  if(f.phase<wind){f.action='windup';phase=f.phase/wind-1;}
+  if(f.phase<wind){
+   f.action='windup';phase=f.phase/wind-1;
+   weapon.ramBraceTick=this.lab.simulationTick+1;weapon.ramBraceProgress=f.phase/wind;
+  }
   else if(f.phase<wind+active&&!f.hit){
    if(!f.launchDir){
     if(c.supportCount===0||d>3.0||dy>.85||facing<.60){f.phase=wind+active;return;}

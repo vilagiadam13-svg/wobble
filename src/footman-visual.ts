@@ -3,7 +3,7 @@ import {createKnight,RIG,type KnightPiece} from '../prototypes/equipment/knight-
 import {footmanArmor,type ArmorPiece,type ArmorMark,type ArmorDebris} from './footman-armor.ts';
 import {FOOTMAN_SWORD_BIND,FOOTMAN_SHIELD_BIND,type FootmanItem} from './footman-weapons.ts';
 import {ramKitGeometry} from './ram-kit-model.ts';
-import {ramShieldGeometry} from './ram-shield-model.ts';
+import {ramShieldGeometry,ramCrestMaterial} from './ram-shield-model.ts';
 import {markActiveInstances} from './active-instance-upload.ts';
 import {MAX_DUMMIES,v,type Part,type Pose,type RagdollLab,type Team,type V} from './ragdoll.ts';
 
@@ -102,6 +102,14 @@ export class FootmanVisuals{
  // Cached pristine geometry bundles same blueprint, team colors, and
  // material. Damaged and detached pieces keep their individually worn meshes.
  private pristine=new Map<THREE.BufferGeometry,{batch:THREE.InstancedMesh|null;parts:THREE.Mesh[]}>();
+ private readonly ramCrests=new Map<FootmanItem,ReturnType<typeof ramCrestMaterial>>();
+ private showRamBrace(item:FootmanItem,mesh:THREE.Mesh,progress:number){
+  let crest=this.ramCrests.get(item);
+  if(!crest){
+   crest=ramCrestMaterial(metal);this.ramCrests.set(item,crest);mesh.material=crest.material;
+  }
+  crest.strength.value=progress>0?.29*Math.min(1,progress)**1.65:0;
+ }
  private showParryGlint(item:FootmanItem,mesh:THREE.Mesh,tick:number){
   const age=tick-item.lastParryFlashTick,ready=item.hasRiposte(tick);
   let glint=this.parryGlints.get(item);
@@ -169,12 +177,13 @@ export class FootmanVisuals{
    // B's actual physical weapon body origin is the palm-local bind. Do
    // not double-apply the bind or freeze released items onto the hand.
    pose(mesh,item.previous,item.current,alpha);mesh.updateMatrixWorld(true);
-   this.showParryGlint(item,mesh,lab.simulationTick);
+   if(item.ram)this.showRamBrace(item,mesh,item.joint&&equipment.ramBraceTick===lab.simulationTick?equipment.ramBraceProgress:0);
+   else this.showParryGlint(item,mesh,lab.simulationTick);
    const name=item.kind==='sword'?'Footman Sword':item.ram?'Ram Shield':'Footman Shield';
    this.pickables.push({mesh,part:synthetic(item.body,item.collider,unit,name,bounds(mesh),item.previous,item.current),label:name});
   }
   for(const [p,visual] of this.armor)if(!seen.has(p)){disposeArmor(visual);this.armor.delete(p);}
-  for(const [item,mesh] of this.weapons)if(!seenWeapons.has(item)){mesh.removeFromParent();this.weapons.delete(item);this.parryGlints.get(item)?.flash.dispose();this.parryGlints.delete(item);}
+  for(const [item,mesh] of this.weapons)if(!seenWeapons.has(item)){mesh.removeFromParent();this.weapons.delete(item);this.parryGlints.get(item)?.flash.dispose();this.parryGlints.delete(item);this.ramCrests.get(item)?.material.dispose();this.ramCrests.delete(item);}
   for(const [part,mesh] of this.tabards)if(!seenTabards.has(part)){mesh.removeFromParent();this.tabards.delete(part);}
  }
  pick(ray:THREE.Raycaster):Pick|null{let best:Pick|null=null;for(const {mesh,part,label} of this.pickables){const hit=ray.intersectObject(mesh,false)[0];if(hit&&(!best||hit.distance<best.distance))best={pick:{part,point:hit.point.clone(),label},distance:hit.distance};}return best;}
