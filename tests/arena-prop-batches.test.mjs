@@ -20,3 +20,18 @@ test('intact arena props share only exact geometry and keep individual pick prox
  groups.begin();groups.instance(a);groups.instance(b);groups.finish();assert.equal(groups.root.children[0],batch);
  groups.begin();groups.finish();assert.equal(groups.root.children.length,0);
 });
+
+test('no-shadow prop batches cull exact off-camera instances and refresh as the camera moves',()=>{
+ const groups=new ArenaPropBatches(),sources=Array.from({length:3},()=>makeArenaProp('crate'));
+ const camera=new THREE.PerspectiveCamera(42,1,.05,30);
+ camera.position.set(0,0,3);camera.lookAt(0,0,0);
+ for(const [i,p] of sources.entries()){p.position.x=i===2?18:(i-.5)*.8;p.updateMatrixWorld(true);}
+ groups.begin();for(const p of sources)groups.instance(p);
+ groups.finish(camera);
+ const [batch]=groups.root.children;
+ assert.equal(batch.count,2);assert.equal(sources[2].visible,true);
+ const upload=batch.instanceMatrix.version;groups.finish(camera);assert.equal(batch.instanceMatrix.version,upload);
+ camera.position.x=18;camera.lookAt(18,0,0);groups.finish(camera);
+ assert.equal(groups.root.children.length,0);assert.ok(sources.every(p=>p.visible));
+ groups.finish();assert.equal(groups.root.children[0].count,3);assert.ok(sources.every(p=>!p.visible));
+});

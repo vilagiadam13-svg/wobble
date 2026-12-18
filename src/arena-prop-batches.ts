@@ -2,24 +2,40 @@ import * as THREE from 'three';
 import {markActiveInstances} from './active-instance-upload.ts';
 import {MAX_PROPS} from './ragdoll.ts';
 
-type Entry={sources:THREE.Mesh[];batch:THREE.InstancedMesh|null;material:THREE.Material};
+type Entry={sources:THREE.Mesh[];inView:THREE.Mesh[];batch:THREE.InstancedMesh|null;material:THREE.Material};
 // Keep ordinary meshes as accurate mouse/touch raycast proxies. Draw their
 // shared opaque geometry in batches without changing props or collision.
 export class ArenaPropBatches{
  readonly root=new THREE.Group();
  private readonly byGeometry=new Map<THREE.BufferGeometry,Entry>();
- begin(){for(const e of this.byGeometry.values())e.sources.length=0;}
+ private readonly frustum=new THREE.Frustum();
+ private readonly projection=new THREE.Matrix4();
+ private readonly previousProjection=new THREE.Matrix4();
+ private collected=true;private priorCull:boolean|null=null;
+ begin(){this.collected=true;for(const e of this.byGeometry.values())e.sources.length=0;}
  instance(source:THREE.Mesh){
   source.visible=true;
   const {geometry,material}=source;
   if(Array.isArray(material)||material.transparent||material.alphaTest>0)return;
   let e=this.byGeometry.get(geometry);
-  if(!e){e={sources:[],batch:null,material};this.byGeometry.set(geometry,e);}
+  if(!e){e={sources:[],inView:[],batch:null,material};this.byGeometry.set(geometry,e);}
   if(e.material===material&&e.sources.length<MAX_PROPS)e.sources.push(source);
  }
- finish(){
+ finish(camera?:THREE.Camera){
+  if(camera){
+   // Same sphere/frustum test as WebGLRenderer for the old prop meshes.
+   camera.updateMatrixWorld();
+   this.projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+   if(!this.collected&&this.priorCull===true&&this.previousProjection.equals(this.projection))return;
+   this.previousProjection.copy(this.projection);this.frustum.setFromProjectionMatrix(this.projection);
+  }else if(!this.collected&&this.priorCull===false)return;
+  this.collected=false;this.priorCull=!!camera;
   for(const [geometry,e] of this.byGeometry){
-   const {sources}=e;
+   const sources=e.inView;sources.length=0;
+   for(const proxy of e.sources){
+    proxy.visible=true;
+    if(!camera||!proxy.frustumCulled||this.frustum.intersectsObject(proxy))sources.push(proxy);
+   }
    if(sources.length<2){
     if(e.batch){e.batch.count=0;e.batch.visible=false;e.batch.removeFromParent();}
     continue;

@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.68
+Version: 0.9.69
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Less repeated arm-socket rendering work (v0.9.68 candidate)
+## Avoid submitting off-camera props when zoomed in (v0.9.69 candidate)
+- The intact-prop batches use the individual meshes’ camera bounds when shadows are off. A moving camera refreshes the visible group; a stopped camera and unchanged scene do not rewrite it. With shadows on, outside props still cast into the visible area as before.
+- In the matched phone closeups of 24 props, the scene submitted 7,436 and 5,212 triangles rather than 20,108 at both angles. Draw counts remained five. All eight desktop/phone views were pixel-identical, including wide and shadowed views. Physics and picking are unchanged.
+
+## Less repeated arm-socket rendering work (v0.9.68)
 - The shoulder, elbow, and wrist covers keep interpolating from their actual joint anchors. Invariant sizes and joint lists are reused, and color data is only rewritten when the equipment, team, selection, or physical rig changes.
 - A 16-fighter Chromium run eliminated 11,520 redundant arm-color writes over 120 steady frames. The arm matrix/color trace and the matched framebuffer were bit-identical, including selection, team color change, removal, replacement, and reset. Draw and triangle counts stayed the same.
 
