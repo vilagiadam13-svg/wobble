@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.195
+Version: 0.9.196
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Keep the live bow upright while drawing (v0.9.196 candidate)
+
+The bow socket carries with the torso, raises gradually, and uses an upright aiming frame even facing the opposite direction. It remains attached to the physical grip. The draw strings still converge on the solved hand and the real shot, damage and landing stay unchanged.
 
 ## Restore the actual hooded Bowman (v0.9.195 candidate)
 

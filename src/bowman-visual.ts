@@ -15,6 +15,15 @@ const point=new THREE.ConeGeometry(.026,.11,4).rotateX(Math.PI/2).translate(0,0,
 const feather=new THREE.BoxGeometry(.061,.007,.13).translate(0,0,-.80);
 const wood=new THREE.MeshStandardMaterial({color:0xc1965d,roughness:.88}),metal=new THREE.MeshStandardMaterial({color:0xbac1bc,roughness:.47,metalness:.27}),white=new THREE.MeshStandardMaterial({color:0xf0dfb9,roughness:.91}),cord=new THREE.CylinderGeometry(.0055,.0055,1,5);
 const forward=new THREE.Vector3(0,0,1),up=new THREE.Vector3(0,1,0),rev=new THREE.Quaternion(),a=new THREE.Vector3(),b=new THREE.Vector3(),delta=new THREE.Vector3();
+const tiltUp=new THREE.Vector3(-.23,.97,0).normalize(),carrySide=new THREE.Vector3(),carryUp=new THREE.Vector3(),bowAxis=new THREE.Vector3(),bowRight=new THREE.Vector3(),bowUp=new THREE.Vector3();
+const bowBasis=new THREE.Matrix4(),carryQ=new THREE.Quaternion(),aimQ=new THREE.Quaternion();
+function bowFrame(q:THREE.Quaternion,direction:THREE.Vector3,preferredUp:THREE.Vector3){
+ bowAxis.copy(direction).normalize();
+ bowRight.crossVectors(preferredUp,bowAxis);
+ if(bowRight.lengthSq()<.0001)bowRight.crossVectors(Math.abs(bowAxis.x)<.9?a.set(1,0,0):up,bowAxis);
+ bowRight.normalize();bowUp.crossVectors(bowAxis,bowRight);
+ return q.setFromRotationMatrix(bowBasis.makeBasis(bowRight,bowUp,bowAxis));
+}
 function makeArrow(){
  const g=new THREE.Group();g.add(new THREE.Mesh(shaft,wood),new THREE.Mesh(point,metal),new THREE.Mesh(featherBatchGeometry,white));
  return g;
@@ -113,11 +122,21 @@ export class BowmanVisuals{
    const lhs=kit.mounts.get('left hand')!,rhs=kit.mounts.get('right hand')!;
    const aiming=bow.draw>0,release=bowReleaseProgress(bow,lab.simulationTick-1+alpha);
    kit.weapon.position.set(0,.055,0).applyQuaternion(rev.copy(lhs.quaternion).invert());
+   // Never derive roll from the wrist or shortest-arc +Z alignment.
+   // That alignment flips when firing back towards -Z. Use a world-up
+   // shooting frame, a torso-relative carry, and blend continuously.
+   const torso=kit.mounts.get('torso')!;
+   a.copy(forward).applyQuaternion(torso.quaternion);a.y=0;
+   if(a.lengthSq()<.0001)a.set(0,0,1);a.normalize();
+   carrySide.crossVectors(up,a);carryUp.copy(up).multiplyScalar(tiltUp.y).addScaledVector(carrySide,tiltUp.x);
+   bowFrame(carryQ,a,carryUp);
+   kit.weapon.quaternion.copy(carryQ);
    if(aiming||release!==null){
-    const q=kit.weapon.quaternion.setFromUnitVectors(forward,a.copy(aiming?bow.aim:bow.release!.aim));
-    q.premultiply(rev.copy(lhs.quaternion).invert());
-    if(!aiming){const settle=release??0;q.slerp(rev.identity(),settle*settle);}
-   }else kit.weapon.quaternion.identity();
+    bowFrame(aimQ,a.copy(aiming?bow.aim:bow.release!.aim),up);
+    const ready=aiming?THREE.MathUtils.smoothstep(bow.draw,0,.32):1-(release??0)**2;
+    kit.weapon.quaternion.slerp(aimQ,ready);
+   }
+   kit.weapon.quaternion.premultiply(rev.copy(lhs.quaternion).invert());
    // These aiming helpers already refresh the hand and bow ancestor
    // paths. The renderer updates all other gear on its normal pass.
    const notch=b.set(0,0,-.19);
