@@ -148,6 +148,9 @@ try {
  }
  const reach=await bringToPalm();
  await input.cancel();
+ // Input delivery is asynchronous even when CDP has acknowledged it.
+ // Wait for the grab to clear, then verify it did not commit a handoff.
+ await surface.waitForFunction(()=>!window.__bowAudit.grab.part,null,{timeout:3500});
  assert.equal(await surface.evaluate(()=>{const a=window.__bowAudit;return !a.grab.part&&!a.match().bows.hasBow(0)&&window.__bowHandoff.item.part.body.isValid()}),true,'cancel does not hand the bow back');
  const current=await surface.evaluate(()=>{const {item,project}=window.__bowHandoff;return project(item.part.body.translation());});
  await input.start(current);

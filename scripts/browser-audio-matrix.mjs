@@ -1,6 +1,6 @@
 import {spawn} from 'node:child_process';
 import {createWriteStream} from 'node:fs';
-import {mkdir,mkdtemp,writeFile} from 'node:fs/promises';
+import {mkdir,mkdtemp,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -21,12 +21,15 @@ if(supplied.includes('--help')){
  await mkdir(outRoot,{recursive:true});
  const evidence=await mkdtemp(join(outRoot,'wobble-audio-qa-'));
  const liveChildren=new Set();
- let ownServer;
+ let ownServer,cache;
  try{
   let origin;
   if(process.env.AUDIT_URL)origin=new URL(process.env.AUDIT_URL);
   else{
-   ownServer=await createServer({root,server:{host:'127.0.0.1',port:0,strictPort:true},logLevel:'error'});
+   // Side-by-side playtests can share the dependency installation.
+   // Their optimizer outputs must not overwrite one another mid-page.
+   cache=await mkdtemp(join(tmpdir(),'wobble-audio-vite-'));
+   ownServer=await createServer({root,cacheDir:cache,server:{host:'127.0.0.1',port:0,strictPort:true},logLevel:'error'});
    await ownServer.listen();
    origin=new URL('http://127.0.0.1:'+ownServer.httpServer.address().port);
   }
@@ -57,7 +60,8 @@ if(supplied.includes('--help')){
     console.log(results[i].status.toUpperCase().padEnd(7),name);
    }
   }
-  await Promise.all(Array.from({length:Math.min(2,names.length)},worker));
+  const jobs=process.env.AUDIO_QA_JOBS==='2'?2:1;
+  await Promise.all(Array.from({length:Math.min(jobs,names.length)},worker));
   await writeFile(join(evidence,'summary.json'),JSON.stringify({marker,results},null,2)+'\n');
   console.log(results.filter(x=>x.status==='pass').length+'/'+results.length,'browser audio audits passed for',marker);
   console.log('Evidence:',evidence);
@@ -65,5 +69,6 @@ if(supplied.includes('--help')){
  }finally{
   for(const p of liveChildren)p.kill('SIGKILL');
   await ownServer?.close();
+  if(cache)await rm(cache,{recursive:true,force:true});
  }
 }

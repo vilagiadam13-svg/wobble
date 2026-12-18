@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.191
+Version: 0.9.192
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Keep browser QA runs from interfering with one another (v0.9.192 candidate)
+
+The optional browser audio runner gives its local server a private Vite cache and defaults to one test at a time. The touch test still requires an aborted bow grab to stay loose, after the browser has actually processed the input. No gameplay changes.
 
 ## Give a real Bowman shot a physical follow-through (v0.9.191 candidate)
 

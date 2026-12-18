@@ -52,7 +52,7 @@ Set `CHROMIUM_PATH` to an existing compatible Chromium executable to use that in
 The runner starts a loopback-only Vite instance by default. To use an already
 running local dev instance, pass `AUDIT_URL=http://127.0.0.1:4173`. Set
 `AUDIO_QA_REPORT_DIR` to choose where to write the per-audit logs and JSON.
-The runner returns a nonzero exit status if any audit fails. Select named
+The runner isolates the local dev cache and runs the browser tests one at a time by default. Set `AUDIO_QA_JOBS=2` to opt into two children if your machine can run both. It returns a nonzero exit status if any audit fails. Select named
 cases using, for example, `npm run test:audio-browser -- thunder-audio audio-crowd`.
 
 ### Latest checked candidate, separate from the hosted playtest
