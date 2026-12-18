@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.216
+Version: 0.9.217
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Let real exposed hits leave a few fading ground marks (v0.9.217 candidate)
+
+Short-lived marks come from the actual accepted contact and settle onto fixed terrain or deck surfaces. Skip the creek, off-map, steep walls and dynamic props. Drop delay, opacity fading, and a fixed ground-mark pool preserve a restrained footprint and require no solver bodies. Clothing stains and motion-based trails are still later milestones.
 
 ## Begin the blood overhaul with confirmed-hit accents (v0.9.216 candidate)
 

@@ -238,7 +238,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
   }
   if(match){
    const impacts=match.frameImpacts;
-   view.stepBlood(lab.simulationTick,impacts);
+   view.stepBlood(lab,lab.simulationTick,impacts);
    for(const hit of impacts)if(hit.parry&&hit.sound==='knight-parry')view.knightParryFX.emit(hit.point,hit.direction);
    if(audio.active)audio.impactFrame(impacts,lab.simulationTick);
   }

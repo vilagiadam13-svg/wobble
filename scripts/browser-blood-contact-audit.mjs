@@ -30,11 +30,24 @@ try{
    const report=await page.evaluate(async detail=>{
     const {view,lab,step,match}=window.__audit,m=match(),frames=[];
     const pixels=(t)=>{view.sync(lab,1,null);view.render(t);return view.renderer.domElement.toDataURL();};
-    let shot=null,photo=null,first=null,qualified=0,peak=0,blocked=0,unearned=0,offAllocated=false;
+    let shot=null,groundShot=null,photo=null,first=null,qualified=0,peak=0,groundPeak=0,blocked=0,unearned=0,offAllocated=false;
     for(let n=1;n<=780;n++){
      step();
      const mesh=view.scene.getObjectByName('blood-contact-particles'),active=mesh?.count??0;
-     if(mesh&&detail==='off')offAllocated=true;
+     const ground=view.scene.getObjectByName('blood-ground-marks');
+     if((mesh||ground)&&detail==='off')offAllocated=true;
+     groundPeak=Math.max(groundPeak,ground?.count??0);
+     if(!groundShot&&ground?.count&&n%4===0){
+      const onPose=view.camera.position.clone(),oldTarget=view.controls.target.clone(),mark=ground.matrix.clone();
+      ground.getMatrixAt(0,mark);const a=mark.elements;
+      view.camera.position.set(a[12]+.9,a[13]+2.2,a[14]+1.8);
+      view.controls.target.set(a[12],a[13]+.08,a[14]);view.controls.update();
+      const now=performance.now(),on=pixels(now),onDraws=view.renderer.info.render.calls;
+      ground.visible=false;const off=pixels(now),offDraws=view.renderer.info.render.calls;
+      ground.visible=true;
+      if(on!==off&&onDraws===offDraws+1)groundShot={on,off,onDraws,offDraws};
+      view.camera.position.copy(onPose);view.controls.target.copy(oldTarget);view.controls.update();
+     }
      peak=Math.max(peak,active);
      for(const h of m.frameImpacts){
       if(['steel','plate','shield','knight-parry','powder'].includes(h.sound)){
@@ -64,17 +77,20 @@ try{
       frames.push([...digest].map(x=>x.toString(16).padStart(2,'0')).join(''));
      }
     }
-    return {frames,first,qualified,peak,blocked,unearned,offAllocated,repairs:lab.integrityRepairs,shot};
+    return {frames,first,qualified,peak,groundPeak,blocked,unearned,offAllocated,repairs:lab.integrityRepairs,shot,groundShot};
    },detail);
-   const {shot,...metrics}=report;console.log('BLOOD_CONTACT_BROWSER',JSON.stringify({touch,detail,...metrics,visual:shot&&{changed:shot.on!==shot.off,extraCalls:shot.onDraws-shot.offDraws}}));
+   const {shot,groundShot,...metrics}=report;console.log('BLOOD_CONTACT_BROWSER',JSON.stringify({touch,detail,...metrics,visual:shot&&{changed:shot.on!==shot.off,extraCalls:shot.onDraws-shot.offDraws}}));
    assert.ok(report.qualified>0&&report.blocked>0);assert.equal(report.unearned,0);assert.equal(report.repairs,0);
-   if(detail==='off'){assert.equal(report.peak,0);assert.equal(report.offAllocated,false);}
+   if(detail==='off'){assert.equal(report.peak,0);assert.equal(report.groundPeak,0);assert.equal(report.offAllocated,false);}
    else{
     assert.ok(report.peak>=3&&report.peak<=48);
     assert.ok(shot&&shot.on!==shot.off&&shot.onDraws===shot.offDraws+1);
     await writeFile('audit-results/blood-contact-real-'+(touch?'touch':'desktop')+'.png',Buffer.from(shot.on.split(',')[1],'base64'));
+    assert.ok(report.groundPeak>0&&report.groundPeak<=64);
+    assert.ok(groundShot&&groundShot.on!==groundShot.off&&groundShot.onDraws===groundShot.offDraws+1);
+    await writeFile('audit-results/blood-ground-real-'+(touch?'touch':'desktop')+'.png',Buffer.from(groundShot.on.split(',')[1],'base64'));
     await page.selectOption('#blood-level','off');
-    assert.equal(await page.evaluate(()=>window.__audit.view.scene.getObjectByName('blood-contact-particles').visible),false);
+    assert.equal(await page.evaluate(()=>window.__audit.view.scene.getObjectByName('blood-contact-particles').visible||window.__audit.view.scene.getObjectByName('blood-ground-marks').visible),false);
     await page.reload();await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
     assert.equal(await page.locator('#blood-level').inputValue(),'off');
     assert.equal(await page.evaluate(()=>!!window.__audit.view.scene.getObjectByName('blood-contact-particles')),false);
