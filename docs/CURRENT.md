@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.148
+Version: 0.9.149
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Avoid unused fighter ray tests while dragging objects (v0.9.149 candidate)
+
+Loose props and gear still follow the same drag plane and ground. Only a dragged live rig part checks another fighter for a surface to press against; that contact and the physical grip are unchanged.
 
 ## Show when the Spring Fist is ready while muted (v0.9.148 candidate)
 

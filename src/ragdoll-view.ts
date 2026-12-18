@@ -218,7 +218,17 @@ export class RagdollView{
   return best;
  }
  private pick(x:number,y:number):Pick|null{this.ray(x,y);const hit=this.rays.intersectObjects(Object.values(this.batches),false).find(h=>!!this.partFor(h)),weapon=this.pickWeapon(),prop=this.pickProp();const existing=weapon&&prop?(weapon.distance<prop.distance?weapon:prop):weapon??prop,footman=this.footmen.pick(this.rays);const gear=footman&&(!existing||footman.distance<existing.distance)?footman:existing,looseBow=this.bowmen.pick(this.rays);const object=looseBow&&(!gear||looseBow.distance<gear.distance)?looseBow:gear;if(object&&(!hit||object.distance<hit.distance)&&this.visibleGrab(object.distance))return object.pick;const anchor=this.dots.visible?this.rays.intersectObject(this.dots,false)[0]:undefined;if(anchor&&anchor.instanceId!==undefined&&(!hit||anchor.distance<=hit.distance+.15)){const j=this.jointPicks[anchor.instanceId];if(j)return {...j,point:j.point.clone()};}if(!hit||!this.visibleGrab(hit.distance))return null;const p=this.partFor(hit);return p?{part:p,point:hit.point.clone(),label:p.unit<0?p.def.name:'Dummy '+(p.unit+1)+' '+p.def.name}:null;}
- private updateTarget(){this.ray(this.heldClient.x,this.heldClient.y);const ray=this.rays.ray,target=ray.intersectPlane(this.plane,new THREE.Vector3());if(!target)return;const distance=ray.origin.distanceTo(target);const ground=this.goalPoint();if(ground&&Math.abs(ground.x)<=arenaHalf(this.arena)&&Math.abs(ground.z)<=arenaHalf(this.arena)&&ray.origin.distanceTo(ground)<=distance+.001){this.events.move(ground,new THREE.Vector3(0,1,0));return;}const hit=this.rays.intersectObjects(Object.values(this.batches),false).find(h=>h.distance<distance-.015&&!!this.partFor(h)&&this.partFor(h)?.unit!==this.selected?.unit);if(hit&&this.selected&&this.lab?.units[this.selected.unit]?.get(this.selected.def.name)===this.selected){this.events.move(hit.point,ray.direction.clone().negate());return;}this.events.move(target,null);}
+ private updateTarget(){this.ray(this.heldClient.x,this.heldClient.y);const ray=this.rays.ray,target=ray.intersectPlane(this.plane,new THREE.Vector3());if(!target)return;const distance=ray.origin.distanceTo(target);const ground=this.goalPoint();if(ground&&Math.abs(ground.x)<=arenaHalf(this.arena)&&Math.abs(ground.z)<=arenaHalf(this.arena)&&ray.origin.distanceTo(ground)<=distance+.001){this.events.move(ground,new THREE.Vector3(0,1,0));return;}// Only a real limb can be dragged onto another fighter. Props, loose
+ // gear and armor already use the drag plane even if a body is in front.
+ const selected=this.selected;
+ if(selected&&this.lab?.units[selected.unit]?.get(selected.def.name)===selected){
+  const hit=this.rays.intersectObjects(Object.values(this.batches),false).find(h=>{
+   if(!(h.distance<distance-.015))return false;
+   const part=this.partFor(h);return !!part&&part.unit!==selected.unit;
+  });
+  if(hit){this.events.move(hit.point,ray.direction.clone().negate());return;}
+ }
+ this.events.move(target,null);}
  private endLook(){const id=this.lookPointer;if(id===null)return;this.lookPointer=null;this.controls.enabled=true;const c=this.renderer.domElement;if(c.hasPointerCapture(id))c.releasePointerCapture(id);c.style.cursor=this.mode==='place'?'crosshair':'default';}
  rotateHeldOnScreen(angle:number){
   if(this.held!==null)this.events.rotate(this.camera.getWorldDirection(new THREE.Vector3()),angle);
