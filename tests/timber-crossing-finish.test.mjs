@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {timberCrossingFinish} from '../src/timber-bridge-finish.ts';
-import {TIMBER} from '../src/arena-layout.ts';
+import {TIMBER,minePoint} from '../src/arena-layout.ts';
 import {BRIDGE_WIDTH,CROSSINGS} from '../src/timber-terrain.ts';
 
 test('approach boards align to bridge ramps and decorative hardware stays near exterior',()=>{
@@ -22,7 +22,19 @@ test('approach boards align to bridge ramps and decorative hardware stays near e
   }
  }
 });
-test('new bridge trim leaves the exact approved physics and navigation layout unchanged',()=>{
- const physics=createHash('sha256').update(JSON.stringify(TIMBER.blocks)).digest('hex');
- assert.equal(physics,'7a9a641b4fe4c86e7f44b54f4e3e0cc50b2afd070e253c39e4259117c598bf92');
+test('bridge trim and the approved collision layout stay identical outside the documented mine overhead flags',()=>{
+ const roof=minePoint(0,3.24,0),lintel=minePoint(0,3.03,1.9);
+ const samePoint=(a,b)=>a.x===b.x&&a.y===b.y&&a.z===b.z;
+ let overhead=0;
+ const prior=TIMBER.blocks.map(b=>{
+  if(samePoint(b.p,roof)||samePoint(b.p,lintel)){
+   assert.equal(b.navIgnore,true);
+   overhead++;
+   const {navIgnore,...unchanged}=b;
+   return unchanged;
+  }
+  return b;
+ });
+ assert.equal(overhead,2);
+ assert.equal(createHash('sha256').update(JSON.stringify(prior)).digest('hex'),'7a9a641b4fe4c86e7f44b54f4e3e0cc50b2afd070e253c39e4259117c598bf92');
 });

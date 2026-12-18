@@ -15,6 +15,8 @@ This is the integrated checkpoint the director described as “worth 0.9.3,” n
 
 ## Promotion guard
 
+Cross-check the [Director feedback ledger](TIMBER-FEEDBACK-LEDGER.md) before choosing the exact release candidate. Do not mistake a staged fix for acceptance or this playtest for alpha.
+
 Do not deploy individual fixes for feedback. When the integrated build is demonstrably playable, pin its exact commit and tested output, verify the existing main playtest target and access settings, retain the previous known-good deployment as rollback, and promote only the established playtest link. Re-open that exact link afterward and confirm the build label, catalog, and audio health before reporting it. Do not switch to a new host or second link as a shortcut.
 
 Keep results in the activity and verification notes while the work is in flight. Report when there is a real major playable checkpoint, not a series of smaller patch notices. An incomplete map, rough combat, bad audio, or an exact-build regression is not solved by a higher release number.

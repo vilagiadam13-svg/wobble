@@ -33,7 +33,20 @@ function timberGroundDetail(){
  tex.needsUpdate=true;
  return sharedDetail=tex;
 }
-export function makeTimberGroundMaterial(side:THREE.Side=THREE.FrontSide,roughness=1){
+// Only on the creek-bank material. The short worn apron stops at the
+// tested east entrance, rather than suggesting a crossing through water.
+const campTrackFragment=`
+vec2 campGround=vTimberFinish.xy*${PERIOD.toFixed(2)};
+if(campGround.x>11.45&&campGround.x<15.45&&campGround.y>13.12&&campGround.y<14.98){
+ const vec2 campStart=vec2(12.13,13.87),campRun=vec2(2.62,.43);
+ vec2 campOffset=campGround-campStart;
+ float campAlong=clamp(dot(campOffset,campRun)/dot(campRun,campRun),0.0,1.0);
+ float campEdge=length(campOffset-campRun*campAlong)+timberGrain.x*.36;
+ float campWear=1.0-smoothstep(.25,.65,campEdge);
+ vec3 campEarth=vec3(.39,.265,.132)*(1.0+timberGrain.x*.46);
+ diffuseColor.rgb=mix(diffuseColor.rgb,campEarth,campWear*.70);
+}`;
+export function makeTimberGroundMaterial(side:THREE.Side=THREE.FrontSide,roughness=1,campTrack=false){
  const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness,flatShading:true,side});
  material.onBeforeCompile=shader=>{
   shader.uniforms.timberGroundDetail={value:timberGroundDetail()};
@@ -45,8 +58,8 @@ vTimberFinish=vec3(position.xz/${PERIOD.toFixed(2)},timberTurf);`);
 vec2 timberGrain=texture2D(timberGroundDetail,vTimberFinish.xy).rg-vec2(.502);
 float timberField=smoothstep(.15,.90,vTimberFinish.z);
 float timberHue=mix(timberGrain.x,timberGrain.y,timberField);
-diffuseColor.rgb*=1.0+timberHue*mix(vec3(.48,.43,.36),vec3(.39,.50,.28),timberField);`);
+diffuseColor.rgb*=1.0+timberHue*mix(vec3(.48,.43,.36),vec3(.39,.50,.28),timberField);${campTrack?campTrackFragment:''}`);
  };
- material.customProgramCacheKey=()=> 'wobble-timber-ground-finish-1';
+ material.customProgramCacheKey=()=> campTrack?'wobble-timber-ground-camp-track-1':'wobble-timber-ground-finish-1';
  return material;
 }

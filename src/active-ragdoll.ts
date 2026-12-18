@@ -1,3 +1,5 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import {RIGHT_LOOKOUT,TIMBER} from './arena-layout.ts';
 import {surfaceFrame,terrainLanding,terrainDrive,TERRAIN_GAIT} from './terrain-locomotion.ts';
 import {FIXED_DT} from './clock.ts';
 import {ArenaNavigation,lowObstacleAhead,lowObstacleHeightAhead} from './arena-navigation.ts';
@@ -24,7 +26,7 @@ function controllerHeadPosition(lab:RagdollLab,head:Part){
 }
 export type BalanceState='passive'|'balancing'|'fallen'|'recovering';
 type Phase='stand'|'tuck'|'rise';
-type Options={combatFootSupport?:boolean;enabled?:boolean;recoveryEnabled?:boolean;strength?:number;grabbed?:boolean;grabbedPart?:Part|null;idle?:boolean;goal?:V|null;manualGoal?:boolean;combatTarget?:V|null;defensiveLean?:V|null;pickup?:V|null;brawlPose?:'ready'|'engaged'|'stagger'|null};
+type Options={combatFootSupport?:boolean;enabled?:boolean;recoveryEnabled?:boolean;strength?:number;walkPace?:number;grabbed?:boolean;grabbedPart?:Part|null;idle?:boolean;goal?:V|null;manualGoal?:boolean;combatTarget?:V|null;defensiveLean?:V|null;pickup?:V|null;brawlPose?:'ready'|'engaged'|'stagger'|null};
 type MotorBinding={jointConfigureMotorPosition:(h:number,axis:number,pos:number,stiffness:number,damping:number)=>void;jointConfigureMotorModel:(h:number,axis:number,model:number)=>void};
 type LegMotor='hip'|'knee'|'ankle';
 const HINGE_AXES=[3] as const,SPHERICAL_AXES=[3,4,5] as const;
@@ -45,10 +47,35 @@ const cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
 const normalized=(a:V)=>{const n=norm(a);return n>1e-8?mul(a,1/n):v(0,1,0);};
 const up=(p:Part)=>rotate(v(0,1,0),p.body.rotation());
 
+// Right lookout's standing eave crosses the corner of the elevated route.
+// Sample the actual fascia and roof hull ahead of the head, not an imaginary
+// floor and not a collision exemption. The original deck/roof stay solid.
+const rightRoofIndex=(tag:string)=>TIMBER.blocks.findIndex(b=>b.p.x===RIGHT_LOOKOUT.x&&b.p.z===RIGHT_LOOKOUT.z&&b.tag===tag);
+const lookoutFascia=rightRoofIndex('tower-roof-base'),lookoutRoof=rightRoofIndex('tower-roof');
+const LOOKOUT_MAX_DUCK=.54;
+const lookoutSamples=[[0,0],[-.43,0],[.43,0],[0,-.43],[0,.43],[-.31,-.31],[.31,-.31],[-.31,.31],[.31,.31]] as const;
+function lookoutDuck(lab:RagdollLab,p:V,head:V,floor:number,loaded:boolean){
+ const origin=v(p.x,floor+.14,p.z),ray=new RAPIER.Ray(origin,v(0,1,0));
+ const fascia=lab.staticColliders[lookoutFascia],roof=lab.staticColliders[lookoutRoof],standingCrown=loaded?2.54:2.40;
+ let bottom=Infinity;
+ for(let i=0;i<=lookoutSamples.length;i++){
+  const sample=lookoutSamples[i];
+  // The head centre also moves fore and aft during a loaded stride.
+  origin.x=sample?p.x+sample[0]:head.x;origin.z=sample?p.z+sample[1]:head.z;
+  // This flat fascia is lower than the roof hull everywhere. Once one
+  // probe finds its underside there is no tighter overhead limit.
+  const eave=fascia?.castRay(ray,2.54,true)??-1;
+  if(eave>=0)return clamp(standingCrown-(eave+.14),0,LOOKOUT_MAX_DUCK);
+  const t=roof?.castRay(ray,2.54,true)??-1;
+  if(t>=0)bottom=Math.min(bottom,t+.14);
+ }
+ return clamp(standingCrown-bottom,0,LOOKOUT_MAX_DUCK);
+}
+
 export class ActiveRagdollController{
  readonly unit:number;
  state:BalanceState='balancing';strength=1;supportCount=0;footGroundMask=0;bracing=false;
- private navigation=new ArenaNavigation();private lastGridLowHop:{point:V;goal:V;tick:number}|null=null;private hopCooldown=0;hops=0;private lab:RagdollLab;private pelvis:Part;private torso:Part;private head:Part;private feet:Part[];private hands:Part[];private members:Part[];
+ private navigation=new ArenaNavigation();private lastGridLowHop:{point:V;goal:V;tick:number}|null=null;private hopCooldown=0;private longLoadedApproach=false;private duckDepth=0;hops=0;private lab:RagdollLab;private pelvis:Part;private torso:Part;private head:Part;private feet:Part[];private hands:Part[];private members:Part[];
  private motors:Motor[];private downTime=0;private phaseTime=0;private stableTime=0;private lastGain=-1;private age=0;private idleWeight=0;private gaze=0;private gazePitch=0;private held:Part|null=null;private reaching=false;handSupportCount=0;private idleEnabled=true;walking=false;catchingStep=false;private catchTime=0;private catchGoal:V|null=null;private gait=0;private walkWeight=0;private swingIndex=-1;private heading=0;private walkSpeed=0;private boxing=false;private brawlPose:Options['brawlPose']=null;private swingNormal:V=v(0,1,0);private swingStart:V|null=null;private swingEnd:V|null=null;private stepFoot:V|null=null;private stepPhase=0;private swingClearance=0;private swingPlanPhase=-1;private swingSupportLost=0;private settleFoot=-1;private settleTime=0;
  constructor(lab:RagdollLab,unitIndex=0){
   this.lab=lab;this.unit=unitIndex;
@@ -72,10 +99,10 @@ export class ActiveRagdollController{
  }
  get label(){if(this.bracing)return 'Bracing';if(this.catchingStep)return 'Catching balance';return this.state==='passive'?'Passive':this.state==='fallen'?'Down':this.state==='recovering'?'Trying to stand':this.supportCount?'Balancing':'Airborne';}
  get tiltDegrees(){return Math.acos(clamp(Math.min(up(this.pelvis).y,up(this.torso).y),-1,1))*180/Math.PI;}
- reset(){this.navigation.reset();this.lastGridLowHop=null;this.hopCooldown=0;this.settleFoot=-1;this.settleTime=0;this.bracing=false;this.catchingStep=false;this.catchTime=0;this.catchGoal=null;this.state='balancing';this.downTime=this.phaseTime=this.stableTime=0;this.supportCount=0;this.footGroundMask=0;this.walking=false;this.gait=0;this.walkWeight=0;this.swingIndex=-1;}
+ reset(){this.navigation.reset();this.lastGridLowHop=null;this.hopCooldown=0;this.longLoadedApproach=false;this.duckDepth=0;this.settleFoot=-1;this.settleTime=0;this.bracing=false;this.catchingStep=false;this.catchTime=0;this.catchGoal=null;this.state='balancing';this.downTime=this.phaseTime=this.stableTime=0;this.supportCount=0;this.footGroundMask=0;this.walking=false;this.gait=0;this.walkWeight=0;this.swingIndex=-1;}
  // Switch permanently to passive anatomical constraints on defeat.
  goLimp(){
-  this.bracing=false;this.catchingStep=false;this.catchTime=0;this.catchGoal=null;
+  this.bracing=false;this.duckDepth=0;this.catchingStep=false;this.catchTime=0;this.catchGoal=null;
   this.boxing=false;this.brawlPose=null;this.walking=false;this.walkWeight=0;this.walkSpeed=0;this.swingIndex=-1;this.idleWeight=0;
   this.lab.makeLimp(this.unit);
   this.lastGain=0;this.state='passive';this.supportCount=0;this.footGroundMask=0;this.handSupportCount=0;this.reaching=false;this.held=null;this.settleFoot=-1;this.settleTime=0;this.navigation.reset();
@@ -152,7 +179,7 @@ export class ActiveRagdollController{
   const solePitch=terrain?Math.atan2(localNormal.z,localNormal.y):0;
   return {hip:clamp(hip,-1.25,.65),knee:clamp(knee,.10,1.7),ankle:clamp(-hip-knee+solePitch,-.69,.69),roll:terrain?clamp(Math.atan2(local.x-(side*.16),y),-.32,.32):0};
  }
- private pose(phase:Phase,gain:number,blend=0){
+ private pose(phase:Phase,gain:number,blend=0,airborneStagger=false,duckLean=0){
   let leftLeg:ReturnType<ActiveRagdollController['walkingLegPose']>|undefined,rightLeg:typeof leftLeg;
   const chain=this.chain(this.held),time=this.age+this.unit*1.73;
   const standing=phase==='stand',w=standing?this.idleWeight:0,gaitWeight=standing?this.walkWeight:0;
@@ -194,7 +221,7 @@ export class ActiveRagdollController{
     if(m.role==='elbow')angle-=gaitWeight*(.30+.13*armSwing);
     if(m.role==='wrist')angle+=gaitWeight*.08*armSwing;
    }
-   const swingGain=gaitWeight>.1&&swingLeg&&m.leg? .42:1;
+   const swingGain=airborneStagger&&m.leg ? .38 : gaitWeight>.1&&swingLeg&&m.leg ? .42 : 1;
    if(this.boxing&&phase==='stand'){
     if(m.role==='shoulder'){angle=-.85;roll=side*.16;yaw=0;}
     if(m.role==='elbow')angle=-.95;
@@ -210,7 +237,7 @@ export class ActiveRagdollController{
    const firmWrist=bat&&m.rightWrist;
    const armed=(fist||!!knight?.sword.joint)&&m.rightWrist;
    if(firmWrist){angle=0;yaw=0;roll=0;}
-   if(this.reaching&&m.role==='spine')angle=.36;
+   if(m.role==='spine'){if(this.reaching)angle=.36;else if(standing&&duckLean)angle+=duckLean;}
    const drivenArm=(bat&&(this.brawlPose==='engaged'||this.brawlPose==='ready')||!!knight?.sword.joint&&this.brawlPose==='engaged')&&phase==='stand'&&m.onRight&&(m.role==='shoulder'||m.role==='elbow');
    const knightArm=phase==='stand'&&m.arm&&!!(side<0?knight?.shield.joint:knight?.sword.joint);
    const reachArm=this.reaching&&m.onRight&&m.arm;
@@ -351,7 +378,14 @@ export class ActiveRagdollController{
   const localGround=terrain?this.lab.supportHeight(pelvis.x,pelvis.z,pelvis.y-.40):floor;
   const hipHeight=pelvis.y-(terrain?Math.min(floor,localGround+.20):floor),torsoHeight=torso.y-(terrain?Math.min(floor,localGround+.20):floor);
   const upright=Math.min(up(this.pelvis).y,up(this.torso).y);
-  const down=(!options.pickup&&hipHeight<.69)||(torsoHeight<1.10&&upright<.55);
+  const nearLookout=terrain&&Math.abs(localGround-RIGHT_LOOKOUT.y)<.15&&Math.abs(pelvis.x-RIGHT_LOOKOUT.x)<2.35&&Math.abs(pelvis.z-RIGHT_LOOKOUT.z)<2.35;
+  const duck=nearLookout&&this.state==='balancing'&&!grabbed&&!options.pickup&&this.brawlPose!=='stagger'&&upright>.52
+   ?lookoutDuck(this.lab,pelvis,controllerHeadPosition(this.lab,this.head),localGround,loaded):0;
+  if(this.duckDepth||duck){const d=duck-this.duckDepth;this.duckDepth+=clamp(d,-.023,.047);if(this.duckDepth<.001)this.duckDepth=0;}
+  // Lower through the existing planted-foot load controller. Do not
+  // disable collisions or treat a falling, dragged or staggered rig as ducking.
+  const plantedDuck=feet.length>0&&upright>.54&&!grabbed&&this.brawlPose!=='stagger'?this.duckDepth:0;
+  const down=(!options.pickup&&hipHeight<.69-plantedDuck*.31)||(torsoHeight<1.10&&upright<.55);
   const stable=feet.length>0&&hipHeight>1.0&&torsoHeight>1.38&&upright>.88;
   // Combat-only, and only during a genuine descending, severe tilt.
   this.bracing=!!this.brawlPose&&!grabbed&&this.state==='balancing'&&upright<.55&&upright>-.35&&torsoHeight>.70&&torsoHeight<1.65&&this.torso.body.linvel().y<-.65;
@@ -395,10 +429,10 @@ export class ActiveRagdollController{
   if(this.lastGridLowHop&&(!tryStalledHop||!rawGoal))this.lastGridLowHop=null;
   const direct=rawGoal?normalized(v(rawGoal.x-pelvis.x,0,rawGoal.z-pelvis.z)):v(0,0,1);
   const plannedRoute=options.goal&&!grabbed&&!recovering?this.navigation.steer(this.lab,pelvis,options.goal,FIXED_DT,this.unit,loadedTerrain&&!!options.manualGoal&&!options.combatTarget&&!options.pickup):rawGoal;
-  const lowAhead=options.goal&&!options.pickup&&!grabbed&&!recovering?lowObstacleHeightAhead(this.lab,this.unit,pelvis,direct):0;
+  const lowAhead=options.goal&&!options.pickup&&!grabbed&&!recovering?lowObstacleHeightAhead(this.lab,this.unit,pelvis,direct,terrain?floor:undefined):0;
   const facing=rotate(v(0,0,1),this.pelvis.body.rotation());
   const blockedLow=lowAhead>0&&plannedRoute===rawGoal&&speed<.38&&facing.x*direct.x+facing.z*direct.z>.70&&hipHeight>.88;
-  const hop=!!options.goal&&(!plannedRoute||Math.hypot(plannedRoute.x-pelvis.x,plannedRoute.z-pelvis.z)<.30||blockedLow)&&!grabbed&&!recovering&&!this.bracing&&this.state==='balancing'&&feet.length===2&&upright>.88&&gravity>1&&this.hopCooldown===0&&(options.pickup?lowObstacleAhead(this.lab,this.unit,pelvis,direct):lowAhead>0);
+  const hop=options.walkPace!==0&&!!options.goal&&(!plannedRoute||Math.hypot(plannedRoute.x-pelvis.x,plannedRoute.z-pelvis.z)<.30||blockedLow)&&!grabbed&&!recovering&&!this.bracing&&this.state==='balancing'&&feet.length===2&&upright>.88&&gravity>1&&this.hopCooldown===0&&(options.pickup?lowObstacleAhead(this.lab,this.unit,pelvis,direct,terrain?floor:undefined):lowAhead>0);
   if(hop){
    // A small ground-reaction impulse, once per grounded obstacle encounter.
    // No teleporting, and no repeated airborne acceleration.
@@ -430,7 +464,7 @@ export class ActiveRagdollController{
   if(!options.goal||grabbed||recovering)this.navigation.reset();
   const goal=route,detouring=!!goal&&!!options.goal&&goal!==options.goal,delta=goal?sub(goal,pelvis):v(0,0,0),distance=Math.hypot(delta.x,delta.z);
   const face=detouring?goal:options.combatTarget??goal;
-  const canWalk=!!goal&&!grabbed&&!this.bracing&&!recovering&&this.state==='balancing'&&hipHeight>(terrain?.70:.85)&&upright>(terrain?.64:.73)&&gravity>.1;
+  const canWalk=options.walkPace!==0&&!!goal&&!grabbed&&!this.bracing&&!recovering&&this.state==='balancing'&&hipHeight>(terrain?.70-plantedDuck*.35:.85)&&upright>(terrain?.64:.73)&&gravity>.1;
   this.walking=canWalk&&distance>(options.pickup?.28:detouring?.25:this.walking?.65:.85);
   const forward=rotate(v(0,0,1),this.pelvis.body.rotation());
   let yawError=0;
@@ -443,6 +477,8 @@ export class ActiveRagdollController{
   this.walkSpeed=moving?(detouring?Math.min(1.05,Math.max(.35,distance*.9)):rush?Math.min(1.90,Math.max(.55,(distance-.35)*1.48)):Math.min(1.15,Math.max(.12,(distance-.5)*.95))):0;
   // A loaded knight takes deliberately shorter, steadier steps on uneven ground.
   if(loadedTerrain)this.walkSpeed*=.90;
+  if(options.walkPace!==undefined&&options.walkPace<1)this.walkSpeed*=options.walkPace;
+  if(plantedDuck)this.walkSpeed*=1-plantedDuck*.20;
   this.walkWeight+=( (this.walking?1:0)-this.walkWeight)*.08;
   if(this.walking){
    const old=this.swingIndex;
@@ -470,7 +506,7 @@ export class ActiveRagdollController{
      const dir=v(Math.sin(travelHeading),0,Math.cos(travelHeading));
      const side=(this.swingIndex===0?-1:1)*(loadedTerrain?.20:.18);
      this.swingStart=foot.body.translation();
-     this.swingClearance=lowObstacleHeightAhead(this.lab,this.unit,pelvis,dir);
+     this.swingClearance=lowObstacleHeightAhead(this.lab,this.unit,pelvis,dir,terrain?floor:undefined);
      // World-space landing target: do not drag the target along with the torso.
      this.swingEnd=add(v(pelvis.x,.105,pelvis.z),add(v(Math.cos(this.heading)*side,0,-Math.sin(this.heading)*side),mul(dir,(rush?Math.min(.50,.10+this.walkSpeed*.28):.075+this.walkSpeed*.43)*(loadedTerrain?.95:1))));
      if(terrain){
@@ -515,7 +551,12 @@ export class ActiveRagdollController{
   this.reaching=!!options.pickup&&!grabbed&&!recovering&&!this.bracing&&this.state==='balancing'&&feet.length>0&&upright>.73;
   const crouching=recovering&&this.phaseTime<.85;
   const blend=recovering?clamp((this.phaseTime-1.6)/1.4,0,1):0;
-  this.pose(crouching||this.reaching?'tuck':recovering?'rise':'stand',strength*(crouching?.7:1),this.reaching?0:blend);
+  // A hard contact can send a fighter airborne with both legs
+  // swinging. Let the leg motors yield until a foot finds support; don't
+  // try to hold a standing pose against the fall. The joint limits stay on.
+  const airborneStagger=terrain&&!grabbed&&!recovering&&!this.footGroundMask&&this.brawlPose==='stagger';
+  const duckLean=.37*clamp((plantedDuck-.12)/.38,0,1);
+  this.pose(crouching||this.reaching?'tuck':recovering?'rise':'stand',strength*(crouching?.7:1),this.reaching?0:blend,airborneStagger,duckLean);
   if(this.bracing)this.braceFall(strength);
   else if(this.brawlPose==='ready'&&this.state==='balancing'&&!grabbed&&!recovering&&!this.reaching)this.readyArms(strength);
   if(!anyGround||gravity<.1||hop)return;
@@ -556,10 +597,21 @@ export class ActiveRagdollController{
    foot.body.applyTorqueImpulse(impulse,true);shin.body.applyTorqueImpulse(mul(impulse,-1),true);
   }
   const steep=!!surface&&surface.normal.y<.94;
-  const brace=(legHeld?.52:1)*(steep?1.32:1);
+  // A loaded walk-in is not a committed strike. Keep the armored rig from
+  // toppling during a planted approach without rescuing a hit or a fall.
+  const targetRange=options.combatTarget?Math.hypot(options.combatTarget.x-pelvis.x,options.combatTarget.z-pelvis.z):0;
+  // Latch only a genuine long walk-in. Short duels, the windup itself,
+  // and a new engagement after a stagger use the established rig response.
+  if(!loadedTerrain||grabbed||recovering||!options.combatTarget||targetRange<1.35||this.brawlPose==='stagger')this.longLoadedApproach=false;
+  else if(this.brawlPose==='ready'&&targetRange>5.0)this.longLoadedApproach=true;
+  const t=this.longLoadedApproach&&this.walking&&feet.length>0&&this.brawlPose==='ready'&&
+   !!surface?.walkable&&!steep&&!grabbed&&!recovering&&!this.reaching&&!detouring&&lowAhead===0&&upright>.52
+   ?clamp((targetRange-1.85)/.95,0,1):0;
+  const approachSupport=t*t*(3-2*t);
+  const brace=(legHeld?.52:1)*(steep?1.32:1+approachSupport*.24);
   this.align(this.pelvis,target,(this.walking?300:210)*brace*(loaded?1.18:1),15*brace*(loaded?1.20:1),145*strength*brace*(loaded?1.18:1));
   const reachDir=options.pickup?normalized(v(options.pickup.x-torso.x,0,options.pickup.z-torso.z)):v(0,0,1);
-  const torsoTarget=this.reaching?normalized(v(reachDir.x*.65,1,reachDir.z*.65)):target;
+  const torsoTarget=this.reaching?normalized(v(reachDir.x*.65,1,reachDir.z*.65)):duckLean?normalized(add(target,mul(direction,duckLean))):target;
   this.align(this.torso,torsoTarget,(this.reaching?340:lean?380:this.walking?340:240)*brace*(loaded?1.35:1),20*brace*(loaded?1.25:1),160*strength*brace*(loaded?1.25:1));
   if(feet.length){
    const p=this.pelvis.body.linvel(),dx=centre.x-pelvis.x,dz=centre.z-.05-pelvis.z;
@@ -568,7 +620,7 @@ export class ActiveRagdollController{
    // stance leg's old elevation. Limit reach so the legs can still flex.
    const groundDelta=terrain&&surface&&this.walking?clamp(surface.height-floor,-.18,.18):0;
    const verticalSpeed=terrain&&this.walking?clamp(incline*this.walkSpeed,-.65,.65):0;
-   const lift=clamp(com.mass*(gravity+(terrain?32:24)*(targetHeight+groundDelta-hipHeight)-(terrain?9:7)*(p.y-verticalSpeed)),0,com.mass*gravity*(terrain?1.95:1.65)*strength);
+   const lift=clamp(com.mass*(gravity+(terrain?32:24)*(targetHeight-(this.walking?plantedDuck:plantedDuck*.9)+groundDelta-hipHeight)-(terrain?9:7)*(p.y-verticalSpeed)),0,com.mass*gravity*(terrain?1.95:1.65)*strength);
    const ahead=(pelvis.x-centre.x)*direction.x+(pelvis.z-centre.z)*direction.z;
    const side=v(direction.z,0,-direction.x);
    const crossTrack=dx*side.x+dz*side.z,sideVel=p.x*side.x+p.z*side.z;
@@ -584,12 +636,16 @@ export class ActiveRagdollController{
    // With a deliberate ground walk, share a little more of the Knight's
    // carried weight before any slope or opponent-driven rush is involved.
    const steadyLoadedWalk=loadedTerrain&&!options.combatTarget&&!detouring&&lowAhead===0&&Math.abs(floor-this.lab.groundHeight(pelvis.x,pelvis.z))<.12;
-   const share=supportedAssist?(steep?(loadedTerrain?.48:.38):loadedTerrain&&this.walking&&moving&&this.walkSpeed>.08?(steadyLoadedWalk?.14:.12):0):0;
+   const share=supportedAssist?(steep?(loadedTerrain?.48:.38):loadedTerrain&&this.walking&&moving&&this.walkSpeed>.08?(steadyLoadedWalk?.14:.12+approachSupport*.1):0):0;
    // Only relieve rapid grounded pursuit toward a standing-height target.
    // Ground goals, pickup reaches and chasing a collapsed opponent keep
    // the original load vector applied directly at the shoe.
    const shareStanceLoad=terrain&&rush&&(options.combatTarget?.y??-Infinity)>floor+.75&&this.walking&&moving&&!grabbed&&!recovering&&!this.catchingStep&&!this.reaching&&!loadedTerrain&&!steep&&!detouring&&lowAhead===0&&Math.abs(floor-this.lab.groundHeight(pelvis.x,pelvis.z))<.12;
-   this.support(this.pelvis,feet,mul(v(lateral.x*(1-share),lift*(1-share),lateral.z*(1-share)),legHeld?.64:1),com.mass*gravity*(terrain?2.15:1.8)*strength,shareStanceLoad);
+   // A loaded walk-in can buckle vertically while the torso is still
+   // upright. Share excess planted-foot reaction along its original line.
+   const loadCatch=this.longLoadedApproach&&this.brawlPose==='ready'&&targetRange>1.55&&!!supportedAssist&&
+    !detouring&&lowAhead===0&&hipHeight>.69&&hipHeight<.96&&upright>.88&&p.y<-.32;
+   this.support(this.pelvis,feet,mul(v(lateral.x*(1-share),lift*(1-share),lateral.z*(1-share)),legHeld?.64:1),com.mass*gravity*(terrain?2.15:1.8)*strength,shareStanceLoad||loadCatch);
    if(supportedAssist&&surface&&(steep||this.walking&&moving&&this.walkSpeed>.08)){
     const loadDescent=loadedTerrain&&steep&&incline<-.33&&!options.combatTarget&&!options.pickup&&floor-this.lab.groundHeight(pelvis.x,pelvis.z)>.30;
     const targetSpeed=this.walking&&moving?this.walkSpeed*(loadDescent?1.18:1):0;

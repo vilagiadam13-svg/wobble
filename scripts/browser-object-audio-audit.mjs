@@ -16,6 +16,21 @@ try {
  await page.selectOption('#arena','timber');await page.selectOption('#render-quality','50');
  await page.locator('#audio-toggle').click();
  await page.waitForFunction(()=>window.__soundWorld?.audio.active&&window.__soundWorld.audio.loops.size>=3&&window.__soundWorld.audio.fixed.ready('timber-contacts')&&window.__soundWorld.audio.fixed.ready('log-blast'));
+ const logSync=await page.evaluate(async()=>{
+  const {fixed}=window.__soundWorld.audio,rate=48000;
+  return Promise.all(['log-05','log-07','log-08'].map(async id=>{
+   const clip=fixed.take(id);
+   if(!clip)throw Error('missing decoded log take '+id);
+   const context=new OfflineAudioContext(1,Math.ceil(rate*(clip.duration+.005)),rate),source=context.createBufferSource();
+   source.buffer=clip.buffer;source.connect(context.destination);source.start(0,clip.start,clip.duration);
+   const rendered=(await context.startRendering()).getChannelData(0);
+   let peak=0;for(let i=1;i<rendered.length;i++)if(Math.abs(rendered[i])>Math.abs(rendered[peak]))peak=i;
+   const edge=Math.max(Math.abs(rendered[0]),Math.abs(rendered[Math.floor(rate*clip.duration)-1]));
+   return {id,peakMs:1000*peak/rate,edge,peak:Math.abs(rendered[peak])};
+  }));
+ });
+ for(const {peakMs,edge,peak} of logSync)assert.ok(peakMs>5&&peakMs<42&&edge<.02&&peak>.35,JSON.stringify(logSync));
+ console.log('NATIVE_LOG_STRIKE_SYNC',JSON.stringify(logSync));
  await page.evaluate(()=>{
   const a=window.__soundWorld.audio, get=a.option.bind(a),play=a.play.bind(a);
   window.__played=[];
@@ -31,6 +46,13 @@ try {
   return {audible,m:audio.playing.at(-1)?.gain.gain.value,before:previous,after:audio.playing.length};
  });
  assert.ok(overview.audible&&overview.after>overview.before&&overview.m>.18,JSON.stringify(overview));
+ // The action listener follows the viewed play area in wide shots, so
+ // use an explicitly inland camera for a real far-water assertion.
+ await page.evaluate(()=>{
+  const {audio,view}=window.__soundWorld;
+  view.camera.position.set(0,4,-9);view.controls.target.set(0,1,-7);view.controls.update();
+  audio.listener(view.camera.position,view.controls.target);audio.updateMap();
+ });
  await page.waitForTimeout(700);
  const far=await page.evaluate(()=>{
   const a=window.__soundWorld.audio;return {wind:a.loops.get('wind').gain.gain.value,river:a.loops.get('stream').gain.gain.value};

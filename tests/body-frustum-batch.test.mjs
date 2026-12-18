@@ -12,7 +12,7 @@ test('close views compact bodies without changing the source matrices, color or 
   source[k]=new InstancedMesh(geometry,material,150);source[k].count=0;
   parts[k]=[];scene.add(source[k]);
  }
- source.box.count=150;const matrix=new Matrix4();
+ source.box.castShadow=true;source.box.receiveShadow=true;source.box.count=150;const matrix=new Matrix4();
  for(let i=0;i<150;i++){
   const x=i===0?0:i===1?2.16:(i%2===0?8:-8);
   source.box.setMatrixAt(i,matrix.makeTranslation(x,0,0));source.box.setColorAt(i,new Color(i===0?0x44aadd:0x778899));
@@ -32,7 +32,15 @@ test('close views compact bodies without changing the source matrices, color or 
  cull.sync(scene,camera,source,parts,1,true,false);
  assert.equal(packed.instanceMatrix.version,version,'unchanged view and poses do not reupload');
  cull.sync(scene,camera,source,parts,1,true,true);
- assert.equal(source.box.visible,true);assert.equal(packed.visible,false);assert.equal(cull.submitted,150);
+ assert.equal(source.box.visible,true);assert.equal(packed.visible,true);assert.equal(cull.submitted,2);
+ assert.equal(packed.castShadow,false);assert.equal(packed.receiveShadow,true);
+ assert.equal(source.box.count,150);
+ const args=[null,scene,camera,geometry,material,null];
+ source.box.onBeforeShadow();assert.equal(source.box.count,150);
+ source.box.onBeforeRender(...args);assert.equal(source.box.count,0);
+ source.box.onAfterRender(...args);assert.equal(source.box.count,150);
+ source.box.onBeforeRender(...args);cull.restoreColorCounts();assert.equal(source.box.count,150);
+ assert.equal(aim.intersectObject(source.box,false)[0].instanceId,0);
  cull.sync(scene,camera,source,parts,1,true,false);
  assert.equal(source.box.visible,false);assert.equal(packed.visible,true);
  cull.sync(scene,camera,source,parts,1,false,false);

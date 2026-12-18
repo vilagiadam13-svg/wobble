@@ -43,3 +43,25 @@ test('the only glow rides the shortening cord to the inert jar cap',()=>{
   assert.ok(powderFuseRemaining(t.fuse-10,t.fuse,0)>powderFuseRemaining(t.fuse-10,t.fuse,1));
  }finally{lab.dispose();}
 });
+
+test('the live Juggler hat, cheek silhouette and sleeve mounts are fitted per physical seed',()=>{
+ const lab=new RagdollLab(),visual=new PowderVisuals();
+ try{
+  lab.reset('standing',42,true,'grid');const combat=new PowderJugglerCombat(lab);
+  const sizes=[];
+  for(const [i,seed] of [[0,33],[1,87],[2,1042]]){
+   assert.equal(lab.addDummyAt(v(i*3-3,0,0),0,seed,i%2?'blue':'red'),i);
+   assert.ok(combat.equip(i));
+  }
+  visual.sync(lab,combat,.5);
+  for(const [i,kit] of visual.units){
+   const head=lab.get('head',i),mount=kit.root.getObjectByName('mount:head'),sleeve=kit.root.getObjectByName('mount:right upper arm');
+   assert.ok(mount&&mount.children.length===1&&sleeve);
+   assert.deepEqual(mount.scale.toArray(),[head.def.size.x/.5,head.def.size.y/.5,head.def.size.z/.5]);
+   assert.equal(sleeve.scale.x,lab.get('right upper arm',i).def.size.x/.18);
+   assert.ok(mount.position.distanceTo(new THREE.Vector3().copy(head.current.p))<.0001);
+   sizes.push(mount.scale.x);
+  }
+  assert.ok(Math.max(...sizes)-Math.min(...sizes)>.025,'test actually exercises different head diameters');
+ }finally{lab.dispose();}
+});

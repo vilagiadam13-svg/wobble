@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {BowArmTransition,BowTurnTransition} from '../src/bow-pose-transition.ts';
+import {BOW_REST_DEPTH,BowArmTransition,BowStringRecovery,BowTurnTransition} from '../src/bow-pose-transition.ts';
 
 test('arm fitting and release progress with simulation time in the moving torso frame',()=>{
  const transition=new BowArmTransition(),torso=new THREE.Object3D();
@@ -33,4 +33,20 @@ test('bow orientation uses shortest bounded turn and repeated render time does n
  t.apply(10,torso,yaw(0));
  t.apply(10,torso,yaw(Math.PI));assert.ok(world.angleTo(torso)<1e-8);
  t.apply(11,torso,yaw(Math.PI));assert.ok(Math.abs(world.angleTo(torso)-.39)<1e-8);
+});
+
+test('the released string eases over time without moving any fitted nock or replaying old state',()=>{
+ const string=new BowStringRecovery();
+ assert.equal(string.apply(10,null),BOW_REST_DEPTH);
+ assert.equal(string.apply(11,.45),.45,'held nock follows the fitted palm exactly');
+ const half=string.apply(11.5,null);
+ assert.ok(Math.abs(half-(BOW_REST_DEPTH+.26*5/6))<1e-10);
+ assert.equal(string.apply(11.5,null),half,'duplicate render does not advance the release');
+ assert.ok(Math.abs(string.apply(12,null)-(BOW_REST_DEPTH+.26*2/3))<1e-10);
+ assert.equal(string.apply(14,null),BOW_REST_DEPTH);
+ string.apply(15,.225);assert.ok(string.apply(16,null)>BOW_REST_DEPTH,'even a shallow draw eases instead of snapping');
+ assert.equal(string.apply(20,.44),.44);
+ assert.equal(string.apply(0,null),BOW_REST_DEPTH,'new battle does not show the old release');
+ string.apply(5,.45);string.clear();
+ assert.equal(string.apply(5,null),BOW_REST_DEPTH,'a dropped or repicked bow starts at rest');
 });

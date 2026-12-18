@@ -1,0 +1,118 @@
+{
+  "sha256": "0c6b1f7ba2dc5bd56c6a2156cabbab212da7b7100d3ff8fc41e647516abdd596",
+  "edits": "Mono downmix, 105 Hz high-pass, trim, short endpoint fades, and peak normalization. No synthesized or projected layers.",
+  "credits": {
+    "cube": {
+      "by": "AlfredHitch",
+      "title": "Freezer Ice Bucket",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/AlfredHitch/sounds/320722/",
+      "hqPreview": "https://cdn.freesound.org/previews/320/320722_575561-hq.mp3",
+      "hqPreviewSha256": "57eb9ce1d04dbfb4669a80d99f6df9898d91b599a4ab978ed0de492eb4c7efc4"
+    },
+    "tray": {
+      "by": "getwecked",
+      "title": "ice cracking",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/getwecked/sounds/764657/",
+      "hqPreview": "https://cdn.freesound.org/previews/764/764657_16538157-hq.mp3",
+      "hqPreviewSha256": "3d7e8948c1a4d550d9c178f68f6d3755648b599670c409c439822db4517b9cb0"
+    },
+    "break": {
+      "by": "Bram",
+      "title": "icebreak3.wav",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://freesound.org/people/Bram/sounds/18177/",
+      "hqPreview": "https://cdn.freesound.org/previews/18/18177_2-hq.mp3",
+      "hqPreviewSha256": "91f0731b67cb2de9a07f84c4c89e01562a152a415b7f75f1f85cc0a621899501"
+    },
+    "break-alt": {
+      "by": "Bram",
+      "title": "icebreak1.wav",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://freesound.org/people/Bram/sounds/18175/",
+      "hqPreview": "https://cdn.freesound.org/previews/18/18175_2-hq.mp3",
+      "hqPreviewSha256": "4139c1a338c4fc4924c91a7305e56b2d66b3c21bbaa83a6b418e709e4959ffa7"
+    }
+  },
+  "takes": {
+    "frost-hit-01": {
+      "source": "cube",
+      "sourceTrimSeconds": [
+        0.738,
+        0.89
+      ],
+      "normalizedPeak": 0.56
+    },
+    "frost-hit-02": {
+      "source": "cube",
+      "sourceTrimSeconds": [
+        0.909,
+        1.098
+      ],
+      "normalizedPeak": 0.56
+    },
+    "frost-freeze-01": {
+      "source": "tray",
+      "sourceTrimSeconds": [
+        0.506,
+        1.1
+      ],
+      "normalizedPeak": 0.61
+    },
+    "frost-thaw-01": {
+      "source": "break",
+      "sourceTrimSeconds": [
+        0.0,
+        0.349
+      ],
+      "normalizedPeak": 0.65
+    },
+    "frost-thaw-02": {
+      "source": "break-alt",
+      "sourceTrimSeconds": [
+        0.0,
+        0.33
+      ],
+      "normalizedPeak": 0.65
+    }
+  },
+  "index": {
+    "frost-hit": [
+      {
+        "id": "frost-hit-01",
+        "bank": "frost",
+        "start": 0.16666666666666666,
+        "duration": 0.1519954648526077
+      },
+      {
+        "id": "frost-hit-02",
+        "bank": "frost",
+        "start": 0.48532879818594105,
+        "duration": 0.18900226757369615
+      }
+    ],
+    "frost-freeze": [
+      {
+        "id": "frost-freeze-01",
+        "bank": "frost",
+        "start": 0.8409977324263038,
+        "duration": 0.5939909297052154
+      }
+    ],
+    "frost-thaw": [
+      {
+        "id": "frost-thaw-01",
+        "bank": "frost",
+        "start": 1.6016553287981858,
+        "duration": 0.3490022675736961
+      },
+      {
+        "id": "frost-thaw-02",
+        "bank": "frost",
+        "start": 2.1173242630385487,
+        "duration": 0.33
+      }
+    ]
+  }
+}

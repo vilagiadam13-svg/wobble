@@ -2,7 +2,6 @@
 // Read-only audit hook exposes deterministic stepping; it does not edit the fighters.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
-import {mkdir,writeFile} from 'node:fs/promises';
 const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:4173');
 assert.ok(base.protocol==='http:'&&['127.0.0.1','localhost'].includes(base.hostname)&&!base.username&&!base.password);
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
@@ -34,7 +33,7 @@ try{
   const a=window.__duelAudit;
   a.clock.advance=()=>0;a.clock.setPaused(true);
   const old=a.audio.play.bind(a.audio),get=a.audio.option.bind(a.audio);
-  let sample=null;window.knightShoveSounds=[];window.knightParrySounds=[];window.knightFlashProof=[];window.knightFlashPixels=null;
+  let sample=null;window.knightShoveSounds=[];window.knightParrySounds=[];window.knightParryVisual=[];
   a.audio.option=(...args)=>{const entry=get(...args);if(entry)sample=entry.take;return entry;};
   window.knightContactSounds=[];
   const oldImpacts=a.worldAudio.impacts.bind(a.worldAudio),oldImpact=a.audio.impact.bind(a.audio);
@@ -81,17 +80,8 @@ try{
      a.lab.collapse();a.view.sync(a.lab,1,null);
      const items=[...a.lab.footmanWeapons.entries()],winner=items.find(([,w])=>w.sword.lastParryFlashTick===a.lab.simulationTick);
      if(!winner)throw Error('real parry had no winning sword');
-     const [unit,w]=winner,glint=a.view.footmen.weapons.get(w.sword),material=glint.material;
-     const others=items.filter(([i])=>i!==unit).map(([,item])=>a.view.footmen.weapons.get(item.sword).material.emissive.getHex());
-     window.knightFlashProof.push({unit,parries:m.knightParries,color:material.emissive.getHex(),intensity:material.emissiveIntensity,others});
-     if(!window.knightFlashPixels){
-      const camera=a.view.camera,controls=a.view.controls,prior=camera.position.clone(),priorTarget=controls.target.clone(),s=w.sword.body.translation();
-      camera.position.set(s.x+1.55,s.y+.65,s.z+2.15);controls.target.set(s.x,s.y,s.z);controls.update();
-      const t=performance.now();a.view.render(t);const on=a.view.renderer.domElement.toDataURL(),draws=a.view.renderer.info.render.calls,i=material.emissiveIntensity;
-      material.emissiveIntensity=0;a.view.render(t);const off=a.view.renderer.domElement.toDataURL(),sameDraws=draws===a.view.renderer.info.render.calls;
-      material.emissiveIntensity=i;camera.position.copy(prior);controls.target.copy(priorTarget);controls.update();
-      window.knightFlashPixels={on,off,sameDraws};
-     }
+     const color=items.map(([,w])=>a.view.footmen.weapons.get(w.sword).material.emissive.getHex());
+     window.knightParryVisual.push({unit:winner[0],colors:color,particles:!!a.view.scene.getObjectByName('knight-parry-shards')});
     }
     for(const f of m.fighters){if(!f)continue;seen.add(f.action);if(f.striking&&f.knightMove)moves.add(f.knightMove);}
     for(const w of a.lab.footmanWeapons.values())for(const item of [w.sword,w.shield])if(item.joint){
@@ -118,18 +108,13 @@ try{
   assert.ok(result.parryAudio?.some(e=>e.verifiedParries>0&&['impacts','shield-foley'].includes(e.bank)&&e.id?.startsWith('shield-')),JSON.stringify(result));
  }else assert.ok(result.parryAudio?.some(e=>e.verifiedParries>0&&e.bank==='knight-parry'&&e.id?.startsWith('knight-parry-')),JSON.stringify(result));
  assert.ok(result.shoveAudio?.some(e=>e.verifiedShoves>0&&e.bank==='knight-shove'&&e.id?.startsWith('knight-shove-')),JSON.stringify(result));
- const {proof,pixels,contacts}=await page.evaluate(()=>({proof:window.knightFlashProof,pixels:window.knightFlashPixels,contacts:window.knightContactSounds}));
- assert.equal(proof.length,result.parries);
- assert.ok(proof.every(p=>p.color===0xffcb70&&p.intensity===.33&&p.others.every(c=>c===0)),JSON.stringify(proof));
- assert.ok(pixels.sameDraws&&pixels.on!==pixels.off,'one real solved parry produces visible gold in the same draws');
- if(process.env.KNIGHT_FLASH_IMAGES){
-  await mkdir('audit-results',{recursive:true});
-  for(const key of ['on','off'])await writeFile('audit-results/knight-parry-'+key+'.png',Buffer.from(pixels[key].split(',')[1],'base64'));
- }
+ const {visual,contacts}=await page.evaluate(()=>({visual:window.knightParryVisual,contacts:window.knightContactSounds}));
+ assert.equal(visual.length,result.parries);
+ assert.ok(visual.every(p=>p.colors.every(c=>c===0)&&!p.particles),JSON.stringify(visual));
  assert.ok(contacts.some(c=>c.kind==='shield'&&!c.matchedParry),'ordinary shield contacts still use their own recordings');
  assert.ok(!contacts.some(c=>c.kind==='shield'&&c.matchedParry),'a consumed sword contact must not request the generic shield layer again');
  console.log('KNIGHT_CONTACT_FOLEY',JSON.stringify(contacts));
- console.log('KNIGHT_REVAMP_BROWSER_OK',JSON.stringify({...result,actions:[...actions],moves:[...moves],bladeGlints:proof,sameDraws:pixels.sameDraws}));
+ console.log('KNIGHT_REVAMP_BROWSER_OK',JSON.stringify({...result,actions:[...actions],moves:[...moves],neutralParryFrames:visual}));
  await page.locator('#reset').click();await page.waitForFunction(()=>window.__duelAudit.lab.dummyCount===0&&window.__duelAudit.lab.footmanWeapons.size===0&&window.__duelAudit.view.footmen.root.children.length===0);
  assert.deepEqual(errors,[]);
 }finally{await browser.close();}

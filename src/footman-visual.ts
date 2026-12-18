@@ -178,7 +178,6 @@ export class FootmanVisuals{
  readonly root=new THREE.Group();
  private armor=new Map<ArmorPiece,ArmorVisual>();
  private weapons=new Map<FootmanItem,THREE.Mesh>();
- private parryGlints=new Map<FootmanItem,{base:THREE.MeshStandardMaterial;flash:THREE.MeshStandardMaterial}>();
  private tabards=new Map<Part,THREE.Mesh>();
  private pickables:Pickable[]=[];
  // Cached pristine geometry bundles same blueprint, team colors, and
@@ -191,22 +190,6 @@ export class FootmanVisuals{
    crest=ramCrestMaterial(metal);this.ramCrests.set(item,crest);mesh.material=crest.material;
   }
   crest.strength.value=progress>0?.29*Math.min(1,progress)**1.65:0;
- }
- private showParryGlint(item:FootmanItem,mesh:THREE.Mesh,tick:number){
-  const age=tick-item.lastParryFlashTick,ready=item.hasRiposte(tick);
-  let glint=this.parryGlints.get(item);
-  if(!item.joint||item.kind!=='sword'||item.ram||!ready&&(age<0||age>=36)){
-   if(glint)mesh.material=glint.base;
-   return;
-  }
-  if(!glint){
-   if(!(mesh.material instanceof THREE.MeshStandardMaterial))return;
-   const base=mesh.material,flash=base.clone();
-   // This is a material-only cue. Still the same blade, draw, and casts.
-   flash.emissive.setHex(0xffcb70);this.parryGlints.set(item,glint={base,flash});
-  }
-  glint.flash.emissiveIntensity=Math.max(ready?.16:0,age>=0&&age<36?.33*(1-age/36)**1.4:0);
-  mesh.material=glint.flash;
  }
  private gather(mesh:THREE.Mesh){
   let entry=this.pristine.get(mesh.geometry);
@@ -260,12 +243,11 @@ export class FootmanVisuals{
    // not double-apply the bind or freeze released items onto the hand.
    pose(mesh,item.previous,item.current,alpha);mesh.updateMatrixWorld(true);
    if(item.ram)this.showRamBrace(item,mesh,item.joint&&equipment.ramBraceTick===lab.simulationTick?equipment.ramBraceProgress:0);
-   else this.showParryGlint(item,mesh,lab.simulationTick);
    const name=item.kind==='sword'?'Footman Sword':item.ram?'Ram Shield':'Footman Shield';
    this.pickables.push({mesh,item,unit,previous:item.previous,current:item.current,label:name});
   }
   for(const [p,visual] of this.armor)if(!seen.has(p)){disposeArmor(visual);this.armor.delete(p);}
-  for(const [item,mesh] of this.weapons)if(!seenWeapons.has(item)){mesh.removeFromParent();this.weapons.delete(item);this.parryGlints.get(item)?.flash.dispose();this.parryGlints.delete(item);this.ramCrests.get(item)?.material.dispose();this.ramCrests.delete(item);}
+  for(const [item,mesh] of this.weapons)if(!seenWeapons.has(item)){mesh.removeFromParent();this.weapons.delete(item);this.ramCrests.get(item)?.material.dispose();this.ramCrests.delete(item);}
   for(const [part,mesh] of this.tabards)if(!seenTabards.has(part)){mesh.removeFromParent();this.tabards.delete(part);}
  }
  pick(ray:THREE.Raycaster):Pick|null{

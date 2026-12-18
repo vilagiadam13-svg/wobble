@@ -7,11 +7,12 @@ export const BLOOD_AIR_CAP=48;
 const cuts=[0x9e252b,0x78191f,0xaf3035,0x6e1921];
 const muted=[0x81232b,0x711f28,0x8d2830,0x69232a];
 const style={
- blade:{light:5,heavy:8,lowLight:3,lowHeavy:5,size:1.04,speed:1.05,spread:.75,stretch:1.84,life:1.00,tint:cuts},
- arrow:{light:3,heavy:5,lowLight:2,lowHeavy:3,size:.87,speed:.96,spread:.35,stretch:1.61,life:.84,tint:cuts},
+ blade:{light:5,heavy:8,lowLight:3,lowHeavy:5,size:1.16,speed:1.05,spread:.75,stretch:1.84,life:1.00,tint:cuts},
+ arrow:{light:3,heavy:5,lowLight:2,lowHeavy:3,size:.99,speed:.96,spread:.35,stretch:1.61,life:.84,tint:cuts},
  blunt:{light:2,heavy:4,lowLight:1,lowHeavy:2,size:.76,speed:.63,spread:.64,stretch:1.20,life:.73,tint:muted},
+ slam:{light:5,heavy:9,lowLight:3,lowHeavy:6,size:1.22,speed:1.18,spread:1.15,stretch:1.24,life:1.22,tint:cuts},
 } as const;
-function score(h:FleshHit){return h.damage+(h.kind==='blade'?8:h.kind==='arrow'?3:0);}
+function score(h:FleshHit){return h.damage+(h.kind==='blade'?8:h.kind==='arrow'?3:h.kind==='slam'?5:0);}
 export function impactAccent(h:Pick<FleshHit,'kind'|'damage'>,level:BloodLevel,reducedMotion=false){
  const profile=style[h.kind],heavy=h.damage>=20;
  const count=level==='off'?0:reducedMotion?h.kind==='blunt'?1:2:level==='standard'?(heavy?profile.heavy:profile.light):(heavy?profile.lowHeavy:profile.lowLight);
@@ -74,7 +75,8 @@ export class BloodImpactFX{
   if(changed)this.upload();
  }
  private emit(h:FleshHit,n:number,profile:(typeof style)[keyof typeof style],reducedMotion:boolean){
-  this.normal.set(h.outward.x,h.outward.y,h.outward.z).normalize();
+  const direction=h.surfaceNormal??h.outward;
+  this.normal.set(direction.x,direction.y,direction.z).normalize();
   this.tangent.crossVectors(this.normal,Math.abs(this.normal.y)<.8?this.up:this.right).normalize();
   this.bitangent.crossVectors(this.normal,this.tangent);
   const power=clamp(h.damage/27,.18,1);
@@ -86,7 +88,7 @@ export class BloodImpactFX{
    p.size=(.026+this.rand()*.017)*(1+.18*power)*profile.size;
    p.stretch=reducedMotion?1.12:profile.stretch;
    p.p.set(h.point.x,h.point.y,h.point.z).addScaledVector(this.normal,.028+this.rand()*.025);
-   p.velocity.copy(this.normal).addScaledVector(this.tangent,Math.cos(angle)*side).addScaledVector(this.bitangent,Math.sin(angle)*side).multiplyScalar(rate);
+   p.velocity.copy(this.normal).multiplyScalar(h.kind==='slam'?.33:1).addScaledVector(this.tangent,Math.cos(angle)*side).addScaledVector(this.bitangent,Math.sin(angle)*side).multiplyScalar(rate);
    p.velocity.y+=reducedMotion?.07:.23;
    p.color.setHex(profile.tint[Math.floor(this.rand()*profile.tint.length)]);
   }

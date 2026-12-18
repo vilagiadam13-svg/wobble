@@ -18,7 +18,7 @@ export class SandboxPreview{
   const existing=this.models.get(kind);if(existing)return existing;
   const g=new THREE.Group(),e=entry(kind);
   if(isFighter(kind)){
-   if(kind==='bowman')g.add(makeBowmanGhost());
+   if(kind==='bowman'||kind==='frost-bowman')g.add(makeBowmanGhost(kind==='frost-bowman'));
    else if(kind==='powder')g.add(powderGhost());
    else for(const p of parts){
     const s=p.size,geo=p.form==='ball'?new THREE.SphereGeometry(s.x/2,12,8):p.form==='capsule'?new THREE.CapsuleGeometry(s.x/2,s.y-s.x,4,8):new THREE.BoxGeometry(s.x,s.y,s.z);

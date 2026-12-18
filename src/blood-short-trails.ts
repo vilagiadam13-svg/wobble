@@ -55,7 +55,7 @@ export class BloodShortTrails{
   }
   for(const {flesh} of hits){
    if(this.active.size>=max)break;
-   if(!flesh||flesh.kind==='blunt'||flesh.damage<(restrained?17:13)||!owns(lab,flesh.part))continue;
+   if(!flesh||(flesh.kind==='blunt'||flesh.kind==='slam')||flesh.damage<(restrained?17:13)||!owns(lab,flesh.part))continue;
    const pelvis=lab.units[flesh.part.unit]?.get('pelvis');
    if(!pelvis||this.active.has(pelvis)||!owns(lab,pelvis))continue;
    const prior=this.recent.get(pelvis);

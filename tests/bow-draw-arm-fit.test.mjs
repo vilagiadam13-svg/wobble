@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {fitBowDrawArm,createBowDrawPose} from '../src/bow-draw-arm.ts';
+import {fitBowDrawArm,fitBowPresentedDrawArm,createBowDrawPose} from '../src/bow-draw-arm.ts';
 import {sphereEnvelopeClip,meshEnvelopeClips} from '../prototypes/equipment/pose-clearance.mjs';
 import {createBowman} from '../prototypes/equipment/bowman-geometry.mjs';
 
@@ -42,4 +42,26 @@ test('a folded bow hand routes the projectile to the same forward grip a visible
   assert.ok(routed.z>.52&&routed.y>-.09);
   assert.ok(fitBowDrawArm(pose,torso,new THREE.Vector3(routed.x,routed.y,routed.z),localShot,.39,.39,.469,.45));
  }
+});
+
+test('forward overreach can use a small shoulder roll without clipping or moving the nock axis',()=>{
+ const torso=new THREE.Group(),pose=createBowDrawPose(),rig=createBowman();
+ try{
+  const fixtures=[
+   [[-.33113,-.14860,.82392],[.08164,-.01967,.99647]],
+   [[-.32209,-.15083,.82308],[.14756,-.06091,.98718]],
+   [[-.32967,-.15595,.82391],[.14619,-.14244,.97895]],
+  ];
+  for(const [a,d] of fixtures){
+   const origin=new THREE.Vector3(...a),axis=new THREE.Vector3(...d).normalize();
+   assert.equal(fitBowDrawArm(pose,torso,origin,axis,.39,.45,.469,.45),false);
+   assert.ok(fitBowPresentedDrawArm(pose,torso,origin,axis,.45,.469,.45));
+   assert.ok(origin.clone().addScaledVector(axis,-pose.depth).distanceTo(pose.hand)<.036);
+   assert.equal(sphereEnvelopeClip(pose.hand,torso,{...chest,radius:.083}).inside,0);
+   const sleeve=rig.mounts.get('right forearm');
+   sleeve.position.copy(pose.forearm);sleeve.quaternion.copy(pose.qFore);
+   assert.equal(meshEnvelopeClips(sleeve,torso,chest).depth,0);
+  }
+  assert.equal(fitBowPresentedDrawArm(pose,torso,new THREE.Vector3(-.27,-.34,-.67),localShot,.40,.469,.45),false);
+ }finally{rig.dispose();}
 });

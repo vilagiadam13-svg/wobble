@@ -5,8 +5,9 @@ import {bankScrubGeometry} from '../src/bank-scrub.ts';
 import {HEAVY_STONE_FACETS,HEAVY_STONE_UNDERSIDE,isTimberStone,timberStoneColors} from '../src/stone-palette.ts';
 import {unitRockGeometry,unitConeGeometry} from '../src/reference-rock.ts';
 import {makeArenaProp} from '../src/arena-prop-models.ts';
+import {makeCampCanopy} from '../src/timber-camp-canopy.ts';
 import {makeTimberFort} from '../src/arena-map-model.ts';
-import {TIMBER,mineLanternSpill} from '../src/arena-layout.ts';
+import {TIMBER,LANDMARKS,mineLanternSpill} from '../src/arena-layout.ts';
 import {timberBoardFinish} from '../src/timber-board-finish.ts';
 import {coplanarBoxGeometry} from '../src/coplanar-boxes.ts';
 const palette=[0x87908a,0x929b95,0x737e79,0xa3a9a0,0x818b87,0x6c7774];
@@ -65,7 +66,10 @@ test('actual merged Timber geometry keeps its board finish and other non-stone m
   }else{assert.equal(isTimberStone(d),false);const c=new THREE.Color(d.color);checkColors(offset,Float32Array.from({length:end-offset},(_,i)=>i%3===0?c.r:i%3===1?c.g:c.b));other++;}
   offset=end;g.dispose();
  }
- assert.equal(offset,positions.length);assert.ok(stone>20&&other>0&&warmed>20);
+ const cloth=makeCampCanopy(LANDMARKS.camp);
+ for(const [attr,a] of [['position',positions],['normal',normals],['color',colors]])assert.deepEqual(a.slice(offset),cloth.getAttribute(attr).array);
+ assert.equal(offset+cloth.getAttribute('position').count*3,positions.length);
+ assert.ok(stone>20&&other>0&&warmed>20);cloth.dispose();
  console.log('STONE_FINISH',JSON.stringify({stone,other,vertices:positions.length/3,draws:1}));
  boxes.dispose();geometry.dispose();
 });

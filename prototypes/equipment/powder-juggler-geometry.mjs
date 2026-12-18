@@ -28,20 +28,43 @@ function body(p,team){
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(ps,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(cs,3));geo.computeVertexNormals();
  const m=new THREE.Mesh(geo,mat(0xffffff,{vertexColors:true,side:THREE.DoubleSide}));m.name=p.id;return m;
 }
+function mustacheWing(head,side){
+ // Curve the visible surface over the nominal spherical cheek rather than
+ // sinking a flat polygon into it. Battle scales this mount with the head.
+ const r=.25,profile=[[.0007,-.055],[.040,-.036],[.081,-.052],[.125,-.072],[.152,-.056],[.148,-.098],[.105,-.111],[.056,-.108],[.007,-.082]];
+ const shape=profile.map(([x,y])=>new THREE.Vector2(side*x,y));
+ const position=[],center=new THREE.Vector2();
+ for(const p of shape)center.add(p);center.divideScalar(shape.length);
+ const tip=(p,front)=>[p.x,p.y,Math.sqrt(Math.max(0,r*r-p.x*p.x-p.y*p.y))+(front?.010+.005*(1-Math.min(1,p.distanceTo(center)/.10)):-.0015)];
+ const face=(a,b,c,upper=true)=>position.push(...tip(a,upper),...tip(b,upper),...tip(c,upper));
+ const halfway=(a,b)=>a.clone().lerp(b,.5);
+ for(const [i,j,k] of THREE.ShapeUtils.triangulateShape(shape,[])){
+  const a=shape[i],b=shape[j],c=shape[k],ab=halfway(a,b),bc=halfway(b,c),ca=halfway(c,a);
+  // A coarse triangle is a chord; split the span so its middle also
+  // clears the sphere. Keep the two faceted wings, not a floating card.
+  face(a,ab,ca);face(ab,b,bc);face(ca,bc,c);face(ab,bc,ca);
+ }
+ for(let i=0;i<shape.length;i++){
+  const a=shape[i],b=shape[(i+1)%shape.length],m=halfway(a,b);
+  for(const [p,q] of [[a,m],[m,b]])position.push(...tip(p,true),...tip(q,true),...tip(p,false),...tip(q,true),...tip(q,false),...tip(p,false));
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(position,3));g.computeVertexNormals();
+ return solid(head,'mustache-'+(side<0?'left':'right'),g,0x161719,[0,0,0],[1,1,1],[0,0,0],{side:THREE.DoubleSide});
+}
 function cap(head,accent){
  // Full soft sculpted crown above the eyes, broad folded band, slumped point at rear.
  const geo=new THREE.LatheGeometry([[0,0],[.245,0],[.289,.055],[.277,.135],[.214,.215],[.11,.26],[0,.275]].map(([r,y])=>new THREE.Vector2(r,y)),12);
  const pos=geo.attributes.position;for(let i=0;i<pos.count;i++){const y=pos.getY(i);pos.setZ(i,pos.getZ(i)-.12*(y/.275)**2);pos.setX(i,pos.getX(i)+.055*(y/.275)**2);}geo.computeVertexNormals();
  solid(head,'soft-cap-crown',geo,0x837456,[0,.13,-.005],[1,1,1.04],[0,0,0],{side:THREE.DoubleSide});
- cuff(head,'soft-cap-band',[0,.144,-.006],.085,.282,.258,color.dark,[1,1,1.055]);
- solid(head,'cap-wrapped-binding',new THREE.TorusGeometry(.290,.007,4,12),color.edge,[0,.171,-.006],[1,1.045,1],[Math.PI/2,0,0]);
- patch(head,'cap-band-fold',[[-.244,.14,.112],[-.182,.103,.188],[-.124,.126,.242],[-.143,.174,.255],[-.23,.177,.155]],0x62523e);
- patch(head,'cap-team-tab',[[.245,.121,-.070],[.272,.142,-.052],[.270,.216,-.047],[.231,.213,-.064]],accent);
+ solid(head,'soft-cap-band',new THREE.CylinderGeometry(.282,.258,.085,12,1,true),color.dark,[0,.144,-.006],[1,1,1.055],[0,0,0],{side:THREE.DoubleSide});
+ solid(head,'cap-underturn',new THREE.RingGeometry(.219,.258,12),color.dark,[0,.102,-.006],[1,1.055,1],[Math.PI/2,0,0],{side:THREE.DoubleSide});
+ solid(head,'cap-wrapped-binding',new THREE.TorusGeometry(.280,.007,4,12),color.edge,[0,.171,-.006],[1,1.045,1],[Math.PI/2,0,0]);
+ const fold=[[-.237,.139],[-.182,.112],[-.128,.128],[-.143,.163],[-.224,.168]];
+ patch(head,'cap-band-fold',fold.map(([x,y])=>[x,y,1.055*Math.sqrt((.266+(y-.124)*.282)**2-x*x)+.004]),0x62523e);
+ patch(head,'cap-team-tab',[[.262,.124,-.070],[.281,.143,-.052],[.287,.216,-.047],[.275,.210,-.064]],accent);
  // A real faceted black mustache sits against the head surface; no
  // mouth or eyebrows. The eyes keep their original expressive rig.
- const shade=0x161719;
- const wing=[[-.004,-.055,.248],[.040,-.036,.249],[.081,-.052,.243],[.125,-.072,.226],[.152,-.056,.210],[.148,-.098,.213],[.105,-.111,.226],[.056,-.108,.239],[.007,-.082,.246]];
- for(const sign of [-1,1])patch(head,'mustache-'+(sign<0?'left':'right'),wing.map(([x,y,z])=>[x*sign,y,z]),shade);
+ for(const side of [-1,1])mustacheWing(head,side);
 }
 function workShirt(t,cloth){
  // Closed cloth silhouette. Rows bow out over the back/waist rather
@@ -78,14 +101,14 @@ function outfit(m,accent){
  patch(t,'neck-kerchief',[[-.21,.246,.182],[-.133,.293,.200],[.132,.293,.200],[.205,.245,.189],[.126,.202,.228],[-.059,.155,.245],[-.158,.187,.219]],0xd7c9ae);
  patch(t,'kerchief-fold',[[-.149,.186,.230],[-.060,.155,.250],[.056,.181,.239],[.114,.212,.231],[-.034,.201,.234]],0xb29f80);
  // Sculpted apron wraps the front and both sides of the existing block torso.
- patch(t,'apron-bib',[[-.20,.232,.17],[.20,.232,.17],[.255,-.125,.189],[.21,-.255,.204],[-.21,-.255,.204],[-.255,-.125,.189]],color.hide);
+ patch(t,'apron-bib',[[-.20,.232,.207],[.20,.232,.207],[.255,-.125,.213],[.21,-.255,.205],[-.21,-.255,.205],[-.255,-.125,.213]],color.hide);
  for(const s of [-1,1]){
-  box(t,'apron-strap-'+s,[s*.165,.224,.16],[.056,.13,.04],color.dark,[.48,0,s*.14]);
-  box(t,'apron-back-strap-'+s,[s*.145,.024,-.173],[.060,.51,.035],color.edge,[0,0,s*.58]);
-  box(t,'strap-button-'+s,[s*.165,.19,.201],[.038,.036,.016],color.brass);
-  patch(t,'apron-side-'+s,[[s*.21,.18,.174],[s*.288,.13,.09],[s*.29,-.21,.09],[s*.24,-.25,.19]],color.hide);
+  box(t,'apron-strap-'+s,[s*.165,.234,.215],[.056,.106,.023],color.dark,[.48,0,s*.14]);
+  box(t,'apron-back-strap-'+s,[s*.145,.024,-.190],[.060,.49,.027],color.edge,[0,0,s*.58]);
+  box(t,'strap-button-'+s,[s*.165,.196,.231],[.038,.036,.016],color.brass);
+  patch(t,'apron-side-'+s,[[s*.21,.18,.208],[s*.305,.13,.116],[s*.303,-.21,.115],[s*.24,-.25,.205]],color.hide);
   const arm=m.get((s<0?'left':'right')+' upper arm'),forearm=m.get((s<0?'left':'right')+' forearm');
-  const sleeve=new THREE.LatheGeometry([[0,-.17],[.082,-.17],[.100,-.135],[.111,-.053],[.103,.082],[.092,.157],[.069,.191],[0,.209]].map(([r,y])=>new THREE.Vector2(r,y)),10);
+  const sleeve=new THREE.LatheGeometry([[0,-.18],[.082,-.18],[.100,-.135],[.111,-.053],[.103,.082],[.099,.157],[.084,.199],[.050,.225],[0,.232]].map(([r,y])=>new THREE.Vector2(r,y)),10);
   solid(arm,'gathered-work-sleeve-'+s,sleeve,cloth,[0,0,0],[1,1,1.05],[0,0,0],{side:THREE.DoubleSide});
   cuff(forearm,'rolled-cuff-'+s,[0,-.038,0],.174,.105,.094,color.linen,[1,1,1.02]);
   cuff(forearm,'cuff-binding-'+s,[0,.026,0],.026,.108,.103,color.edge);
@@ -101,8 +124,8 @@ function outfit(m,accent){
  patch(p,'apron-repair-patch',[[-.19,-.10,.23],[-.065,-.105,.231],[-.05,-.21,.242],[-.18,-.21,.239]],accent);
  for(let i=0;i<3;i++)box(p,'repair-stitch-'+i,[-.177+i*.048,-.113,.244],[.022,.008,.01],color.linen,[0,0,-.3]);
  // Pocket top is thick enough to read past the strap and scarf at a distance.
- patch(t,'canvas-bib-pocket',[[-.143,.097,.225],[.105,.097,.226],[.144,-.013,.216],[.09,-.102,.216],[-.105,-.095,.217],[-.139,-.043,.219]],0x9a7a5a);
- box(t,'pocket-rolled-seam',[-.018,.083,.237],[.263,.030,.023],color.edge,[0,0,-.03]);
+ patch(t,'canvas-bib-pocket',[[-.143,.097,.238],[.105,.097,.239],[.144,-.013,.234],[.09,-.102,.233],[-.105,-.095,.234],[-.139,-.043,.236]],0x9a7a5a);
+ box(t,'pocket-rolled-seam',[-.018,.083,.248],[.263,.030,.023],color.edge,[0,0,-.03]);
  // Bulky padded storage satchel at hip, not a working mechanism.
  const satchel=new THREE.Group();satchel.name='cartoon-prop-pouch';satchel.position.set(-.31,-.02,-.075);satchel.rotation.z=-.13;p.add(satchel);
  solid(satchel,'pouch-bag',new THREE.IcosahedronGeometry(1,1),color.dark,[0,0,0],[.153,.183,.14]);

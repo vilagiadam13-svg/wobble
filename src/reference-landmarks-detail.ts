@@ -60,11 +60,6 @@ export function referenceSmallLandmarks():ArenaDecoration[]{
   rod(v(x-.23,y+.23,z),v(x+.23,y-.23,z),.075,cream);
   rod(v(x+.23,y+.23,z),v(x-.23,y-.23,z),.075,cream);
  }
- // Camp canopy emblem lies on the front roof plane rather than floating.
- const cx=CAMP.x,cz=CAMP.z;
- const roof=(x:number,z:number)=>v(cx+x,2.96-(z-.72)*Math.tan(.32)+.067,cz+z);
- rod(roof(-.55,.27),roof(.55,1.12),.11,cream);
- rod(roof(.55,.27),roof(-.55,1.12),.11,cream);
  // Stump footprints: cut surface, roots and the prominent camp-side axe.
  for(const [x,z,r,h] of REFERENCE_STUMPS){
   const ground=terrainHeight(x,z),y=stumpBase(x,z,r);

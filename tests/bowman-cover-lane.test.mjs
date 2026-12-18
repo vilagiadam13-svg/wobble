@@ -55,25 +55,28 @@ for(const arena of ['grid','timber'])test('Bowman clears actual stacked stone co
  }finally{lab.dispose();}
 });
 
-test('passing allies never trigger cover pursuit and still block a real shot',()=>{
- const lab=new RagdollLab();
- try{
-  lab.reset('standing',7,true,'grid');lab.setGravity(0);
-  lab.addDummyAt(v(0,0,-2.1),0,144,'red');
-  lab.addDummyAt(v(0,0,2.1),Math.PI,281,'blue');
-  const bow=new BowmanCombat(lab);bow.equip(0);
-  const target=lab.get('torso',1),origin=lab.get('left hand',0).body.translation();
-  const ally=lab.addDummyAt(v(origin.x*.55,0,0),0,281,'red');
-  lab.step();
-  lab.get('right hand',0).body.setTranslation(v(origin.x+.35,origin.y,origin.z-.35),true);
-  for(let n=0;n<100;n++)bow.step(0,target,true,1);
-  assert.equal(bow.units.get(0).shots,0);
-  assert.equal(bow.wantsClearLane(0,target),false);
-  lab.removeDummy(ally);lab.step();
-  lab.get('right hand',0).body.setTranslation(v(origin.x+.35,origin.y,origin.z-.35),true);
-  for(let n=0;n<100;n++)bow.step(0,target,true,1);
-  assert.ok(bow.units.get(0).shots>0);
- }finally{lab.dispose();}
+test('an ally on the straight line neither vetoes a draw nor conceals a true wall',()=>{
+ for(const wall of [false,true]){
+  const lab=new RagdollLab();
+  try{
+   lab.reset('standing',7,true,'grid');lab.setGravity(0);
+   lab.addDummyAt(v(0,0,-2.1),0,144,'red');
+   lab.addDummyAt(v(0,0,2.1),Math.PI,281,'blue');
+   const bow=new BowmanCombat(lab);bow.equip(0);
+   const target=lab.get('torso',1),origin=lab.get('left hand',0).body.translation();
+   lab.addDummyAt(v(origin.x*.55,0,0),0,281,'red');
+   if(wall)lab.world.createCollider(RAPIER.ColliderDesc.cuboid(.9,1.3,.06).setTranslation(0,1.3,1.1));
+   lab.step();
+   lab.get('right hand',0).body.setTranslation(v(origin.x+.35,origin.y,origin.z-.35),true);
+   for(let n=0;n<80&&!bow.units.get(0).shots;n++)bow.step(0,target,true,1);
+   assert.equal(bow.units.get(0).shots,wall?0:1);
+   if(!wall){
+    assert.equal(bow.wantsClearLane(0,target),false);
+    const hits=[];for(let n=0;n<20;n++)bow.advance((owner,part)=>hits.push([owner,part.unit]));
+    assert.deepEqual(hits,[[0,2]]);
+   }
+  }finally{lab.dispose();}
+ }
 });
 
 test('manual mode, lost bow and a replacement in the same slot cannot inherit a cover route',()=>{

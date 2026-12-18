@@ -83,10 +83,12 @@ try{
       frames.push([...digest].map(x=>x.toString(16).padStart(2,'0')).join(''));
      }
     }
-    return {frames,first,kinds,qualified,peak,groundPeak,blocked,unearned,offAllocated,repairs:lab.integrityRepairs,shot,groundShot};
+    let genericFlash=!!view.scene.getObjectByName('knight-parry-shards')||!!view.scene.getObjectByName('solved-sword-sweeps');
+    view.scene.traverse(o=>{if(o.geometry?.type==='RingGeometry'&&o.geometry.parameters.thetaSegments===10)genericFlash=true;});
+    return {frames,first,kinds,qualified,peak,groundPeak,blocked,unearned,offAllocated,genericFlash,repairs:lab.integrityRepairs,shot,groundShot};
    },detail);
    const {shot,groundShot,...metrics}=report;console.log('BLOOD_CONTACT_BROWSER',JSON.stringify({touch,arena,focused,detail,...metrics,visual:shot&&{changed:shot.on!==shot.off,extraCalls:shot.onDraws-shot.offDraws}}));
-   assert.ok(report.qualified>0&&(focused?report.kinds.blade>0:report.blocked>0),JSON.stringify(metrics));assert.equal(report.unearned,0);assert.equal(report.repairs,0);
+   assert.ok(report.qualified>0&&(focused?report.kinds.blade>0:report.blocked>0),JSON.stringify(metrics));assert.equal(report.unearned,0);assert.equal(report.repairs,0);assert.equal(report.genericFlash,false);
    if(detail==='off'){assert.equal(report.peak,0);assert.equal(report.groundPeak,0);assert.equal(report.offAllocated,false);}
    else{
     assert.ok(report.peak>=3&&report.peak<=48);

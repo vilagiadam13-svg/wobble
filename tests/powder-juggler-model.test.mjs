@@ -46,3 +46,25 @@ test('the tailored outfit bakes by rig mount with at most eleven live garment dr
  assert.ok(torso.geometry.attributes.color.count>40&&torso.material.vertexColors);
  assert.ok(!torso.material.transparent);
 });
+
+test('the mustache surface hugs but clears the spherical cheeks, including between its vertices',()=>{
+ const {root}=createPowderJuggler();
+ for(const side of ['left','right']){
+  const p=root.getObjectByName('mustache-'+side).geometry.getAttribute('position'),pts=Array.from({length:p.count},(_,i)=>new THREE.Vector3().fromBufferAttribute(p,i));
+  const frontTriangles=(9-2)*4;
+  assert.ok(p.count/3>=frontTriangles);
+  for(let i=0;i<frontTriangles*3;i+=3){
+   const [a,b,c]=pts.slice(i,i+3);
+   for(const pos of [a,b,c,a.clone().lerp(b,.5),b.clone().lerp(c,.5),c.clone().lerp(a,.5),a.clone().add(b).add(c).divideScalar(3)]){
+    const skin=Math.sqrt(.25**2-pos.x*pos.x-pos.y*pos.y);
+    assert.ok(pos.z-skin>.003&&pos.z-skin<.019,JSON.stringify(pos));
+   }
+  }
+ }
+ const band=root.getObjectByName('soft-cap-band');
+ assert.equal(band.geometry.parameters.openEnded,true,'no head-crossing cap discs on the hat band');
+ const shirt=root.getObjectByName('cut-workshirt'),shirtPositions=shirt.geometry.getAttribute('position');
+ const peakZ=Math.max(...Array.from({length:shirtPositions.count},(_,i)=>shirtPositions.getZ(i)));
+ const bib=root.getObjectByName('apron-bib').geometry.getAttribute('position');
+ assert.ok(Math.min(...Array.from({length:bib.count},(_,i)=>bib.getZ(i)))>peakZ,'apron face and lining clear the main shirt');
+});

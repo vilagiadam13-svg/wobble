@@ -8,14 +8,15 @@ import {createServer} from 'vite';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const matrix=['thunder-audio','spring-audio','knight-combat-revamp','playable-bowman','powder-juggler',
- 'object-audio','arrow-water','audio-crowd','audio-bank-recovery','ram'];
+ 'object-audio','arrow-water','audio-crowd','audio-bank-recovery','audio-loading-cancel','voice-foley','timber-audio-cover'];
+const optional=['mixed-kit-audio'];
 const supplied=process.argv.slice(2);
 if(supplied.includes('--help')){
- console.log('npm run test:audio-browser [-- '+matrix.join(' | ')+']');
+ console.log('npm run test:audio-browser [-- '+[...matrix,...optional].join(' | ')+']');
 } else {
  try{await import('playwright');}
  catch{throw Error('Install Playwright first: npm install --no-save playwright@1.66.1, then install its Chromium or set CHROMIUM_PATH.');}
- if(supplied.some(x=>!matrix.includes(x)))throw Error('Unknown browser audio audit. Run with --help for the list.');
+ if(supplied.some(x=>!matrix.includes(x)&&!optional.includes(x)))throw Error('Unknown browser audio audit. Run with --help for the list.');
  const names=supplied.length?[...new Set(supplied)]:matrix;
  const outRoot=resolve(process.env.AUDIO_QA_REPORT_DIR||tmpdir());
  await mkdir(outRoot,{recursive:true});

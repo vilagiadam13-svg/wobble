@@ -358,7 +358,6 @@ export function timberLayout(){
  for(const dx of [-1.85,1.85])for(const dz of [-1.35,1.35])supportPost(camp.x+dx,camp.z+dz,2.7,.18,.18,dark);
  for(const side of [-1,1]){
   solidBox(camp.x,2.68,camp.z+side*1.35,3.88,.18,.18,dark,'camp-eave',identity,true);
-  box(camp.x,2.96,camp.z+side*.72,4.15,.10,1.62,0xa54e3e,pitch(side*.32));
  }
  solidBox(camp.x,3.13,camp.z,3.88,.14,.14,dark,'camp-ridge',identity,true);
  for(const side of [-1,1])for(const x of [camp.x-1.85,camp.x+1.85]){
@@ -369,9 +368,15 @@ export function timberLayout(){
  // Reference mine: yaw the complete entrance, including its physical
  // side/back walls, roof, trim and markers. Local +Z faces the yard.
  const mineQ=yaw(MINE_YAW);
- const mineBox=(x:number,y:number,z:number,w:number,h:number,d:number,color:number,physical=false)=>{
+ const mineBox=(x:number,y:number,z:number,w:number,h:number,d:number,color:number,physical=false,overhead=false)=>{
   const p=minePoint(x,y,z),size=v(w,h,d);
-  if(physical)collider(p,size,false,mineQ);visual('box',p,size,color,mineQ);
+  if(physical){
+   collider(p,size,false,mineQ);
+   // The flat route planner shouldn't project a lifted beam onto the
+   // walking lane. Keep the actual beam solid for placement and contact.
+   if(overhead)blocks[blocks.length-1].navIgnore=true;
+  }
+  visual('box',p,size,color,mineQ);
  };
  for(const side of [-1,1]){
   const x=side*1.65;
@@ -380,9 +385,9 @@ export function timberLayout(){
   mineBox(side*1.28,1.48,1.9,.25,2.96,.32,dark,true);
  }
  mineBox(0,1.65,-1.85,3.1,3.3,.32,0x302a25,true);
- mineBox(0,3.24,0,4,.48,3.85,0x777e7a,true);
+ mineBox(0,3.24,0,4,.48,3.85,0x777e7a,true,true);
  for(const x of [-1.35,0,1.35]){visual('rock',minePoint(x,3.66,-.15),v(1.65,1.1,3.7),0x92908a,yaw(MINE_YAW+x*.12));decor[decor.length-1].solid={tag:'mine-roof-rock',shape:'rock',navIgnore:true};}
- mineBox(0,3.03,1.9,3.1,.28,.35,dark,true);
+ mineBox(0,3.03,1.9,3.1,.28,.35,dark,true,true);
  decor.push(...timberMineTrim(minePoint,MINE_YAW));
  // Cliff mass behind the recess, entirely outside the walk-in volume.
  const rearRock=minePoint(0,2.0,-3.0);rearRock.y=sceneryHeight(rearRock.x,rearRock.z)+1.88;

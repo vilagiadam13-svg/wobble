@@ -30,7 +30,13 @@ try{
  await page.locator('#audio-toggle').click();
  await page.waitForFunction(()=>window.__audit.audio.fixed.decoded.has('thunder'));
  await page.evaluate(()=>{
-  const a=window.__audit;window.events=[];window.recovery=[];
+  const a=window.__audit;window.events=[];window.recovery=[];window.arcReceipts=[];
+  const emit=a.view.thunderFX.emit.bind(a.view.thunderFX);
+  a.view.thunderFX.emit=(...args)=>{
+   const emitted=emit(...args);
+   if(emitted){a.view.thunderFX.sync(0);window.arcReceipts.push({tick:a.lab.simulationTick,visible:a.view.thunderFX.mesh.visible,vertices:a.view.thunderFX.mesh.geometry.drawRange.count});}
+   return emitted;
+  };
   const old=a.audio.play.bind(a.audio);
   a.audio.play=(cue,gain,rank,p,...tail)=>{
    let support;
@@ -68,7 +74,7 @@ try{
     if(w.remaining===1)window.recovery.push({tick:a.lab.simulationTick+1,held:!!w.joint,range:a.audio.nearby(w.body.translation(),25),distance:a.audio.spatial(w.body.translation()).dist,worldAudio:a.audio.active});
     a.clock.singleStep(a.step);
    }
-   return {events:window.events,recovery:window.recovery,bats:m.batHits,physical:m.electricHits,discharges:w.discharges,finished:m.finished,tick:a.lab.simulationTick};
+   return {events:window.events,arcs:window.arcReceipts,recovery:window.recovery,bats:m.batHits,physical:m.electricHits,discharges:w.discharges,finished:m.finished,tick:a.lab.simulationTick};
   },tickSize);
   if(result.events.some(e=>e.cue==='thunder-strike'&&e.delivered)&&result.events.some(e=>e.cue==='thunder-ready'&&e.delivered))break;
   // AudioContext uses wall time, so don't pack seconds of production Foley
@@ -79,6 +85,8 @@ try{
  const strikes=result.events.filter(e=>e.cue==='thunder-strike');
  const ready=result.events.filter(e=>e.cue==='thunder-ready');
  assert.equal(result.discharges,result.physical);
+ assert.equal(result.arcs.length,result.discharges);
+ assert.ok(result.arcs.every(a=>a.visible&&a.vertices>=36));
  assert.equal(strikes.length,result.discharges);
  assert.ok(strikes.some(e=>e.delivered),'charged hit should play in the arena');
  assert.ok(ready.some(e=>e.delivered),'recovery should play its own cue');

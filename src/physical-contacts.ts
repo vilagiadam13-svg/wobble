@@ -14,7 +14,8 @@ function inverseMassAt(body:RAPIER.RigidBody|null,offset:V,normal:V){
 }
 export type CapturedColliderGeometry=Readonly<Pick<ObjectInfo,'collider'|'pos'|'rot'>&Partial<Pick<ObjectInfo,'part'|'body'|'com'>>>;
 type ObjectInfo={collider:RAPIER.Collider;body:RAPIER.RigidBody|null;part?:Part;bat?:ThunderBat;fist?:SpringFist;barrel?:boolean;glove?:boolean;footmanItem?:FootmanItem;blade?:boolean;pos:V;com:V;vel:V;omega:V;rot:{x:number;y:number;z:number;w:number}};
-export type PhysicalImpact={part:Part;impulse:number;speed:number;direction:V;damage:number;bat?:ThunderBat;fist?:SpringFist;knightStrike?:FootmanItem;contactPoint?:V;floor?:boolean;key:string};
+type LandingContact={part:Part;point:V;outward:V;work:number};
+export type PhysicalImpact={part:Part;impulse:number;speed:number;direction:V;damage:number;bat?:ThunderBat;fist?:SpringFist;knightStrike?:FootmanItem;contactPoint?:V;floor?:boolean;landing?:LandingContact;key:string};
 // E = 1/2 mu v_n²; also cap by actual solver work J*v_n/2.
 // Limb contacts tolerate considerably more energy than head/torso contacts.
 // Values are arcade injury calibration, not medical injury thresholds.
@@ -96,7 +97,7 @@ export class PhysicalContacts{
  }
  read(lab:RagdollLab,recipients?:ReadonlySet<number>):PhysicalImpact[]{
   const results:PhysicalImpact[]=[];
-  const floorHits=new Map<number,{work:number;impulse:number;speed:number;part:Part;direction:V;key:string}>();
+  const floorHits=new Map<number,{work:number;impulse:number;speed:number;part:Part;direction:V;key:string;landing?:LandingContact}>();
   for(const a of this.entries.values()){
    // Filter only victims. Every captured body stays available as a
    // source, including a fast-moving defeated ragdoll or loose gear.
@@ -117,7 +118,7 @@ export class PhysicalContacts{
     if(b.footmanItem?.joint&&b.footmanItem.owner===a.part!.unit)return;
     const source=b.footmanItem?'footman:'+b.footmanItem.owner+':'+b.footmanItem.kind:b.part?'unit:'+b.part.unit:b.bat?'bat:'+b.bat.owner:b.fist?'fist:'+b.fist.owner:'object:'+b.collider.handle;
     const key=a.part!.unit+'/'+source;if(this.cooling.has(key))return;
-    let impulse=0,speed=0,sourceApproach=0,direction=v(0,1,0),bestA=zero,bestB=zero,bestNormal=zero,bestPoint=zero;
+    let impulse=0,speed=0,sourceApproach=0,direction=v(0,1,0),bestA=zero,bestB=zero,bestNormal=zero,bestPoint=zero,bestSurface:V|undefined;
     lab.world.contactPair(a.collider,b.collider,(m,flipped)=>{
      const n=m.normal(),normal=flipped?mul(n,-1):n;
      for(let k=0;k<m.numContacts();k++){
@@ -130,7 +131,7 @@ export class PhysicalContacts{
       const offsetA=sub(pointA,a.com),offsetB=sub(pointB,b.com);
       const va=add(a.vel,cross(a.omega,offsetA)),vb=add(b.vel,cross(b.omega,offsetB));
       const rel=sub(va,vb),closing=Math.max(0,dot(rel,normal));
-      if(closing>speed){speed=closing;sourceApproach=Math.max(0,-dot(vb,normal));direction=mul(normal,-1);bestA=offsetA;bestB=offsetB;bestNormal=normal;bestPoint=pointA;}
+      if(closing>speed){speed=closing;sourceApproach=Math.max(0,-dot(vb,normal));direction=mul(normal,-1);bestA=offsetA;bestB=offsetB;bestNormal=normal;bestPoint=pointA;bestSurface=lb?pointB:undefined;}
      }
     });
     // A low passive corpse is a movable stepping surface, not an
@@ -154,8 +155,13 @@ export class PhysicalContacts{
      // A landing loads the connected body through multiple contacts. Sum the
      // measured normal work instead of treating each foot as an isolated body.
      if(speed>=3.2&&impulse>=1){const i=a.part!.unit,work=.5*impulse*speed,old=floorHits.get(i);
-      if(old){old.work+=work;old.impulse+=impulse;if(speed>old.speed){old.speed=speed;old.part=a.part!;old.direction=direction;}}
-      else floorHits.set(i,{work,impulse,speed,part:a.part!,direction,key});
+      const part=a.part!;
+      // Keep total landing damage exactly as before. The separate visual
+      // receipt needs a hard head/torso contact, not a loaded shoe.
+      const landing=bestSurface&&direction.y>=.50&&speed>=4.6&&impulse>=4
+       &&(part.def.name==='head'||part.def.name==='torso')?{part,point:bestSurface,outward:direction,work}:undefined;
+      if(old){old.work+=work;old.impulse+=impulse;if(speed>old.speed){old.speed=speed;old.part=part;old.direction=direction;}if(landing&&landing.work>(old.landing?.work??0))old.landing=landing;}
+      else floorHits.set(i,{work,impulse,speed,part,direction,key,landing});
      }return;
     }
     // A linked rig has additional effective inertia at impact which the single
@@ -198,7 +204,7 @@ export class PhysicalContacts{
   for(const [i,h] of floorHits){const rig=lab.units[i],mass=[...rig.values()].reduce((sum,p)=>sum+p.body.mass(),0),motion=this.groundMotion.get(i)!;
    const down=Math.max(motion.down,motion.upright<.72?motion.torsoDown:0),energy=Math.min(h.work,.5*mass*down*down);
    const damage=Math.min(42,Math.pow(Math.max(0,energy-10),.85)*.65);
-   if(damage>0)results.push({part:h.part,impulse:h.impulse,speed:h.speed,direction:h.direction,damage,floor:true,key:h.key});
+   if(damage>0)results.push({part:h.part,impulse:h.impulse,speed:h.speed,direction:h.direction,damage,floor:true,landing:h.landing,key:h.key});
   }
   return results;
  }

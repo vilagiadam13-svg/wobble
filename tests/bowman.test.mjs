@@ -156,7 +156,7 @@ test('arrows lodged in immovable arena geometry reuse the solved world pose unti
  }finally{lab.dispose();}
 });
 
-test('the early solved arrow arc can veto an ally even when the ordinary straight line is clear',()=>{
+test('the aimed arc releases even when its real flight can hit a friendly',()=>{
  const l=new RagdollLab();try{
   l.reset('standing',42,true,'grid');
   for(const [i,[x,y,z,team]] of [[0,0,-5,'red'],[0,0,5.9,'blue'],[-.35,.48,-2.45,'red']].entries()){
@@ -168,41 +168,35 @@ test('the early solved arrow arc can veto an ally even when the ordinary straigh
   bow.cooldown=0;bow.draw=.999;bow.target=1;
   const hand=l.get('right hand',0).body,anchor=add(l.get('left hand',0).body.translation(),v(.35,0,-.35));
   hand.setTranslation(anchor,true);hand.setNextKinematicTranslation(anchor);
-  b.step(0,target,true,1);
-  assert.equal(bow.shots,0);assert.equal(bow.draw,.999);assert.ok(bow.allyRecheck>0);assert.deepEqual(b.takeEvents(),[]);
   const origin=add(l.get('left hand',0).body.translation(),v(0,.055,0));
   const straight=sub(add(target.body.translation(),v(0,.045,0)),origin);
   assert.equal(b.ray(bow.ownColliders,origin,bowDirection(straight),Math.hypot(straight.x,straight.y,straight.z)-.18),null);
-  for(const p of l.units[2].values()){
-   const at=p.body.translation(),next=v(at.x+3,at.y,at.z);
-   p.body.setTranslation(next,true);p.body.setNextKinematicTranslation(next);
-  }
-  init(l);
-  const loaded=add(l.get('left hand',0).body.translation(),v(.35,0,-.35));
-  hand.setTranslation(loaded,true);hand.setNextKinematicTranslation(loaded);
-  for(let n=0;n<22&&!bow.shots;n++)b.step(0,target,true,1);
-  assert.equal(bow.shots,1);
-  const hits=[];for(let n=0;n<36;n++)b.advance((owner,part)=>hits.push([owner,part.unit]));
-  assert.deepEqual(hits,[[0,1]]);
+  b.step(0,target,true,1);
+  assert.equal(bow.shots,1);assert.equal(bow.draw,0);
   assert.equal(b.takeEvents().filter(e=>e.cue==='release').length,1);
+  const hits=[];for(let n=0;n<36;n++)b.advance((owner,part)=>hits.push([owner,part.unit]));
+  assert.deepEqual(hits,[[0,2]],'the physical arrow can hit the ally it was not aiming at');
+  assert.equal(b.arrows[0].stuck,true);
  }finally{l.dispose();}
 });
 
-test('ally trajectory probing is not run during reload or partial draw',()=>{
+test('the Bowman never deliberately selects an ally and still completes ordinary draws after reload',()=>{
  const l=new RagdollLab();try{
-  l.reset('standing',42,true,'grid');l.addDummyAt(v(0,0,-3),0,42,'red');l.addDummyAt(v(0,0,3),0,561,'blue');l.step();
+  l.reset('standing',42,true,'grid');
+  l.addDummyAt(v(0,0,-3),0,42,'red');l.addDummyAt(v(0,0,3),0,561,'blue');l.addDummyAt(v(2,0,2),0,731,'red');l.step();
   const b=new BowmanCombat(l);assert.ok(b.equip(0));const bow=b.units.get(0),target=l.get('torso',1);
-  const probe=b.allyInLaunchArc.bind(b);let probes=0;
-  b.allyInLaunchArc=(...args)=>{probes++;return probe(...args);};
+  const hand=l.get('right hand',0).body;hand.setTranslation(add(l.get('left hand',0).body.translation(),v(.35,0,-.35)),true);
+  bow.cooldown=0;
+  for(let n=0;n<70;n++)b.step(0,l.get('torso',2),true,1);
+  assert.equal(bow.shots,0);assert.equal(bow.target,null);assert.equal(bow.draw,0);
   bow.cooldown=1;
   for(let n=0;n<40;n++)b.step(0,target,true,1);
-  assert.equal(probes,0);
+  assert.equal(bow.shots,0);assert.equal(bow.draw,0);
   bow.cooldown=0;
-  l.get('right hand',0).body.setTranslation(add(l.get('left hand',0).body.translation(),v(.35,0,-.35)),true);
   for(let n=0;n<20;n++)b.step(0,target,true,1);
-  assert.equal(probes,0);assert.ok(bow.draw>0&&bow.draw<1);
+  assert.ok(bow.draw>0&&bow.draw<1);
   for(let n=0;n<24;n++)b.step(0,target,true,1);
-  assert.equal(probes,1);assert.equal(bow.shots,1);
+  assert.equal(bow.shots,1);
  }finally{l.dispose();}
 });
 

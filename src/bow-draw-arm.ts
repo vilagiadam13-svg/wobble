@@ -60,6 +60,17 @@ export function fitBowDrawArm(out:BowDrawPose,torso:THREE.Object3D,origin:THREE.
  return false;
 }
 
+// If a forward, extended stance misses the ordinary shoulder pivot,
+// let the draw-side shoulder roll up to six centimetres inward. The
+// usual pose wins first, and all new solutions use the same clearance
+// checks. The bow, nock axis and Rapier parts don't move.
+export function fitBowPresentedDrawArm(out:BowDrawPose,torso:THREE.Object3D,origin:THREE.Vector3,axis:THREE.Vector3,preferredDepth:number,foreLength:number,upperLength:number){
+ if(fitBowDrawArm(out,torso,origin,axis,.39,preferredDepth,foreLength,upperLength))return true;
+ if(target.z<.70||target.x>-.15||target.y<-.31||target.y>.22)return false;
+ return fitBowDrawArm(out,torso,origin,axis,.36,preferredDepth,foreLength,upperLength)||
+  fitBowDrawArm(out,torso,origin,axis,.33,preferredDepth,foreLength,upperLength);
+}
+
 // The guided anchor is only used for a tangled bow hand. Match its visual
 // arm to the emitted arrow rather than leaving the bow floating off-palm.
 export function fitBowSupportArm(out:BowDrawPose,torso:THREE.Object3D,hand:THREE.Vector3,upperLength:number,foreLength:number){

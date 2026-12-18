@@ -1,0 +1,397 @@
+{
+  "method": "48 kHz FFmpeg PCM with the original mono or stereo topology. Use RMS across the registered slice. Move 72% toward the family median; cap at -3/+4.5 dB and aim below -5 dBFS decoded take peak. Preserve waveform dynamics, selection, and spatial/dynamic priorities.",
+  "rows": [
+    {
+      "id": "gate-01",
+      "cue": "gate",
+      "rmsDb": -23.73,
+      "peakDb": -5.31,
+      "trimDb": -2.19
+    },
+    {
+      "id": "gate-02",
+      "cue": "gate",
+      "rmsDb": -32.27,
+      "peakDb": -4.95,
+      "trimDb": -0.05
+    },
+    {
+      "id": "gate-03",
+      "cue": "gate",
+      "rmsDb": -22.59,
+      "peakDb": -7.64,
+      "trimDb": -3
+    },
+    {
+      "id": "gate-04",
+      "cue": "gate",
+      "rmsDb": -26.85,
+      "peakDb": -5.37,
+      "trimDb": 0.06
+    },
+    {
+      "id": "gate-05",
+      "cue": "gate",
+      "rmsDb": -22.65,
+      "peakDb": -5.34,
+      "trimDb": -2.97
+    },
+    {
+      "id": "gate-06",
+      "cue": "gate",
+      "rmsDb": -26.77,
+      "peakDb": -5.79,
+      "trimDb": 0
+    },
+    {
+      "id": "gate-07",
+      "cue": "gate",
+      "rmsDb": -22.6,
+      "peakDb": -9.91,
+      "trimDb": -3
+    },
+    {
+      "id": "timber-interface-gate-01",
+      "cue": "gate",
+      "rmsDb": -37.14,
+      "peakDb": -13.88,
+      "trimDb": 4.5
+    },
+    {
+      "id": "timber-interface-gate-02",
+      "cue": "gate",
+      "rmsDb": -31.79,
+      "peakDb": -13.95,
+      "trimDb": 3.61
+    },
+    {
+      "id": "gear-01",
+      "cue": "gear",
+      "rmsDb": -29.52,
+      "peakDb": -7.08,
+      "trimDb": -0.93
+    },
+    {
+      "id": "gear-02",
+      "cue": "gear",
+      "rmsDb": -27.24,
+      "peakDb": -5.94,
+      "trimDb": -2.57
+    },
+    {
+      "id": "gear-03",
+      "cue": "gear",
+      "rmsDb": -24.32,
+      "peakDb": -14.66,
+      "trimDb": -3
+    },
+    {
+      "id": "gear-04",
+      "cue": "gear",
+      "rmsDb": -27.9,
+      "peakDb": -6.62,
+      "trimDb": -2.1
+    },
+    {
+      "id": "gear-05",
+      "cue": "gear",
+      "rmsDb": -24.53,
+      "peakDb": -6.18,
+      "trimDb": -3
+    },
+    {
+      "id": "gear-06",
+      "cue": "gear",
+      "rmsDb": -24.32,
+      "peakDb": -13.27,
+      "trimDb": -3
+    },
+    {
+      "id": "gear-07",
+      "cue": "gear",
+      "rmsDb": -29.41,
+      "peakDb": -6.39,
+      "trimDb": -1.01
+    },
+    {
+      "id": "gear-08",
+      "cue": "gear",
+      "rmsDb": -31.27,
+      "peakDb": -6.37,
+      "trimDb": 0.33
+    },
+    {
+      "id": "gear-09",
+      "cue": "gear",
+      "rmsDb": -24.49,
+      "peakDb": -12.4,
+      "trimDb": -3
+    },
+    {
+      "id": "gear-10",
+      "cue": "gear",
+      "rmsDb": -38.74,
+      "peakDb": -15.33,
+      "trimDb": 4.5
+    },
+    {
+      "id": "gear-11",
+      "cue": "gear",
+      "rmsDb": -35.3,
+      "peakDb": -10.39,
+      "trimDb": 3.23
+    },
+    {
+      "id": "gear-12",
+      "cue": "gear",
+      "rmsDb": -31.19,
+      "peakDb": -11.74,
+      "trimDb": 0.27
+    },
+    {
+      "id": "gear-13",
+      "cue": "gear",
+      "rmsDb": -34.88,
+      "peakDb": -13.7,
+      "trimDb": 2.93
+    },
+    {
+      "id": "gear-14",
+      "cue": "gear",
+      "rmsDb": -36.53,
+      "peakDb": -12.42,
+      "trimDb": 4.12
+    },
+    {
+      "id": "gear-15",
+      "cue": "gear",
+      "rmsDb": -33.75,
+      "peakDb": -17.08,
+      "trimDb": 2.12
+    },
+    {
+      "id": "gear-16",
+      "cue": "gear",
+      "rmsDb": -30.8,
+      "peakDb": -10.89,
+      "trimDb": -0.01
+    },
+    {
+      "id": "gear-17",
+      "cue": "gear",
+      "rmsDb": -30.82,
+      "peakDb": -11.1,
+      "trimDb": 0.01
+    },
+    {
+      "id": "gear-18",
+      "cue": "gear",
+      "rmsDb": -31.48,
+      "peakDb": -9.35,
+      "trimDb": 0.48
+    },
+    {
+      "id": "footstep-grass-01",
+      "cue": "footstep-grass",
+      "rmsDb": -24.32,
+      "peakDb": -8.27,
+      "trimDb": -3
+    },
+    {
+      "id": "footstep-grass-02",
+      "cue": "footstep-grass",
+      "rmsDb": -31.86,
+      "peakDb": -5.39,
+      "trimDb": 0.39
+    },
+    {
+      "id": "footstep-grass-03",
+      "cue": "footstep-grass",
+      "rmsDb": -30.57,
+      "peakDb": -6.61,
+      "trimDb": 1.09
+    },
+    {
+      "id": "footstep-grass-04",
+      "cue": "footstep-grass",
+      "rmsDb": -24.33,
+      "peakDb": -8.9,
+      "trimDb": -3
+    },
+    {
+      "id": "footstep-grass-05",
+      "cue": "footstep-grass",
+      "rmsDb": -29.28,
+      "peakDb": -6.31,
+      "trimDb": 0.16
+    },
+    {
+      "id": "footstep-grass-06",
+      "cue": "footstep-grass",
+      "rmsDb": -27.88,
+      "peakDb": -6.32,
+      "trimDb": -0.85
+    },
+    {
+      "id": "footstep-grass-07",
+      "cue": "footstep-grass",
+      "rmsDb": -24.88,
+      "peakDb": -6.41,
+      "trimDb": -3
+    },
+    {
+      "id": "footstep-grass-08",
+      "cue": "footstep-grass",
+      "rmsDb": -29.48,
+      "peakDb": -6.61,
+      "trimDb": 0.3
+    },
+    {
+      "id": "footstep-grass-09",
+      "cue": "footstep-grass",
+      "rmsDb": -29.06,
+      "peakDb": -6.49,
+      "trimDb": 0
+    },
+    {
+      "id": "rock-01",
+      "cue": "rock",
+      "rmsDb": -34.83,
+      "peakDb": -6.46,
+      "trimDb": 1.46
+    },
+    {
+      "id": "rock-02",
+      "cue": "rock",
+      "rmsDb": -41.05,
+      "peakDb": -6.5,
+      "trimDb": 1.5
+    },
+    {
+      "id": "rock-03",
+      "cue": "rock",
+      "rmsDb": -34.56,
+      "peakDb": -6.14,
+      "trimDb": 1.14
+    },
+    {
+      "id": "rock-04",
+      "cue": "rock",
+      "rmsDb": -32.05,
+      "peakDb": -6.47,
+      "trimDb": 1.47
+    },
+    {
+      "id": "rock-05",
+      "cue": "rock",
+      "rmsDb": -32.96,
+      "peakDb": -6.56,
+      "trimDb": 1.56
+    },
+    {
+      "id": "rock-06",
+      "cue": "rock",
+      "rmsDb": -29.32,
+      "peakDb": -6.47,
+      "trimDb": -0.14
+    },
+    {
+      "id": "rock-07",
+      "cue": "rock",
+      "rmsDb": -34.6,
+      "peakDb": -6.11,
+      "trimDb": 1.11
+    },
+    {
+      "id": "rock-08",
+      "cue": "rock",
+      "rmsDb": -28.21,
+      "peakDb": -6.4,
+      "trimDb": -0.94
+    },
+    {
+      "id": "rock-09",
+      "cue": "rock",
+      "rmsDb": -29.47,
+      "peakDb": -6.53,
+      "trimDb": -0.04
+    },
+    {
+      "id": "rock-10",
+      "cue": "rock",
+      "rmsDb": -30.11,
+      "peakDb": -6.39,
+      "trimDb": 0.42
+    },
+    {
+      "id": "rock-11",
+      "cue": "rock",
+      "rmsDb": -24.22,
+      "peakDb": -6.5,
+      "trimDb": -3
+    },
+    {
+      "id": "rock-12",
+      "cue": "rock",
+      "rmsDb": -23.55,
+      "peakDb": -6.51,
+      "trimDb": -3
+    },
+    {
+      "id": "rock-13",
+      "cue": "rock",
+      "rmsDb": -24.16,
+      "peakDb": -5.5,
+      "trimDb": -3
+    },
+    {
+      "id": "rock-14",
+      "cue": "rock",
+      "rmsDb": -22.6,
+      "peakDb": -5.38,
+      "trimDb": -3
+    },
+    {
+      "id": "rock-15",
+      "cue": "rock",
+      "rmsDb": -25.84,
+      "peakDb": -5.38,
+      "trimDb": -2.65
+    },
+    {
+      "id": "rock-16",
+      "cue": "rock",
+      "rmsDb": -22.65,
+      "peakDb": -5.24,
+      "trimDb": -3
+    },
+    {
+      "id": "rock-17",
+      "cue": "rock",
+      "rmsDb": -26.42,
+      "peakDb": -5.36,
+      "trimDb": -2.23
+    },
+    {
+      "id": "rock-18",
+      "cue": "rock",
+      "rmsDb": -33.43,
+      "peakDb": -5.3,
+      "trimDb": 0.3
+    },
+    {
+      "id": "rock-19",
+      "cue": "rock",
+      "rmsDb": -32.84,
+      "peakDb": -5.38,
+      "trimDb": 0.38
+    },
+    {
+      "id": "rock-20",
+      "cue": "rock",
+      "rmsDb": -29.57,
+      "peakDb": -5.18,
+      "trimDb": 0.04
+    }
+  ]
+}

@@ -127,9 +127,10 @@ test('default Timber view brings attacks into hearing range, but suppresses wind
  assert.ok(acousticDistance(d(close.point,action),'voice').gain>current);
  assert.ok(windLevel(DEFAULT_AMBIENCE)<.15);
  const near=localWater(0,1.2),mid=localWater(6,1.2),far=localWater(13,1.2);
- assert.ok(creekLevel(DEFAULT_AMBIENCE,near.gain)>.15);
- assert.ok(creekLevel(DEFAULT_AMBIENCE,mid.gain)<.06);
+ assert.ok(creekLevel(DEFAULT_AMBIENCE,near.gain)>.49);
+ assert.ok(creekLevel(DEFAULT_AMBIENCE,mid.gain)<.21);
  assert.equal(creekLevel(DEFAULT_AMBIENCE,far.gain),0);
+ assert.ok(creekLevel(DEFAULT_AMBIENCE,localWater(2,4).gain)>.30);
  assert.ok(localWater(2,24).gain<.03&&near.lowpass>far.lowpass);
  assert.ok(environmentDucking(true)<.75*environmentDucking(false));
 });

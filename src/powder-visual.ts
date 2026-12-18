@@ -1,7 +1,7 @@
 import {mountClothingSurfaces} from './blood-clothing.ts';
 import * as THREE from 'three';
 import {createPowderJuggler,makeCartoonProp,makeCartoonStem,bakePowderGarments} from '../prototypes/equipment/powder-juggler-geometry.mjs';
-import {createKnight} from '../prototypes/equipment/knight-geometry.mjs';
+import {createKnight,RIG} from '../prototypes/equipment/knight-geometry.mjs';
 import {interpolateRotation} from './render-pose.ts';
 import type {Part,RagdollLab,Team,V} from './ragdoll.ts';
 import {TOY_CAP,type PowderJugglerCombat} from './powder-juggler.ts';
@@ -9,6 +9,7 @@ import {LogTrapBlastFX} from './log-trap-blast-fx.ts';
 import {markActiveInstances} from './active-instance-upload.ts';
 
 const bodyNames=new Set(createKnight().pieces.filter(p=>p.kind==='body').map(p=>p.id));
+const nominal=new Map(RIG.map(([name,,,size])=>[name,size] as const));
 const kits=new Map<Team,THREE.Group>(),toyTemplate=makeCartoonProp();
 const quat=new THREE.Quaternion();
 const stem=makeCartoonStem(),STEM_STEPS=7;
@@ -36,7 +37,7 @@ function makeFlightBatches(){
   return [{mesh,local:source.matrix.clone()}];
  });
 }
-function getKit(team:Team){
+function getKit(team:Team,rig:Map<string,Part>){
  let template=kits.get(team);
  if(!template){
   const {root,mounts,socket,prop}=createPowderJuggler(team);
@@ -45,7 +46,14 @@ function getKit(team:Team){
  }
  const root=template.clone(),toy=toyTemplate.clone();
  toy.visible=false;root.add(toy);
- return {root,toy,mounts:root.children.filter(o=>o.name.startsWith('mount:'))};
+ const mounts=root.children.filter(o=>o.name.startsWith('mount:'));
+ // Casts have fixed nominal garment meshes but the physical head, limbs
+ // and shoes vary per fighter. Fit once before the kit's first frame.
+ for(const mount of mounts){
+  const name=mount.name.slice(6),size=rig.get(name)?.def.size,base=nominal.get(name);
+  if(size&&base)mount.scale.set(size.x/base[0],size.y/base[1],size.z/base[2]);
+ }
+ return {root,toy,mounts,rig};
 }
 export function powderGhost(){return createPowderJuggler('red').root;}
 export class PowderVisuals{
@@ -92,7 +100,7 @@ export class PowderVisuals{
   if(!state)return;
   for(const [i,kit] of this.units)if(!state.units.has(i)){kit.root.removeFromParent();this.units.delete(i);}
   for(const [i,s] of state.units){
-   let kit=this.units.get(i);if(!kit){kit=getKit(lab.team(i)??'red');this.units.set(i,kit);this.characters.add(kit.root);}
+   let kit=this.units.get(i);if(!kit||kit.rig!==s.rig){kit?.root.removeFromParent();kit=getKit(lab.team(i)??'red',s.rig);this.units.set(i,kit);this.characters.add(kit.root);}
    for(const obj of kit.mounts){const part=s.rig.get(obj.name.slice(6));if(!part)continue;
     obj.position.copy(part.previous.p).lerp(part.current.p,alpha);
     interpolateRotation(obj.quaternion,part.previous.q,part.current.q,alpha,quat);

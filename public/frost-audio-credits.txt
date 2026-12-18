@@ -1,0 +1,19 @@
+Wobble Warfare - Frost Bowman audio credits
+
+Freezer Ice Bucket by AlfredHitch
+https://freesound.org/people/AlfredHitch/sounds/320722/
+License: https://creativecommons.org/publicdomain/zero/1.0/
+
+ice cracking by getwecked
+https://freesound.org/people/getwecked/sounds/764657/
+License: https://creativecommons.org/publicdomain/zero/1.0/
+
+icebreak3.wav by Bram
+https://freesound.org/people/Bram/sounds/18177/
+License: https://creativecommons.org/licenses/by/4.0/
+
+icebreak1.wav by Bram
+https://freesound.org/people/Bram/sounds/18175/
+License: https://creativecommons.org/licenses/by/4.0/
+
+Wobble edits: Mono downmix, 105 Hz high-pass, trim, short endpoint fades, and peak normalization. No synthesized or projected layers.

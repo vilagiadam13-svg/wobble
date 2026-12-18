@@ -61,18 +61,18 @@ try{
     }
    }
    reports.push({seed,grants:grants.length,parries:m.knightParries,ripostes:m.knightRiposteHits,armedMaterial,proof,repairs:a.lab.integrityRepairs});
-   if(proof&&armedMaterial?.visible&&proof.applied>proof.damage&&m.knightRiposteHits===1&&a.lab.integrityRepairs===0)break;
+   if(proof&&armedMaterial?.visible===false&&proof.applied>proof.damage&&m.knightRiposteHits===1&&a.lab.integrityRepairs===0)break;
   }
   return reports;
  });
- const found=data.find(x=>x.proof?.earned&&x.armedMaterial?.visible&&x.proof.applied>x.proof.damage&&x.ripostes===1&&!x.repairs);
+ const found=data.find(x=>x.proof?.earned&&x.armedMaterial?.visible===false&&x.proof.applied>x.proof.damage&&x.ripostes===1&&!x.repairs);
  assert.ok(found,JSON.stringify(data));
  const {proof,armedMaterial}=found;
  assert.ok(proof.tick-proof.earned.tick<150&&proof.tick>proof.earned.tick);
  assert.notEqual(proof.serial,proof.earned.serial);assert.ok(proof.bonus>0&&proof.bonus<=4);
  assert.ok(Math.abs(proof.applied-proof.damage-proof.bonus)<1e-8);
  assert.equal(proof.contacts,1);assert.equal(proof.stillArmed,false);
- assert.equal(armedMaterial.color,0xffcb70);assert.ok(armedMaterial.sameDraws);
+ assert.equal(armedMaterial.color,0);assert.ok(armedMaterial.sameDraws);
  assert.deepEqual(errors,[]);
  console.log('ROYAL_RIPOSTE_BROWSER_OK',JSON.stringify(found));
 }finally{await browser.close();}

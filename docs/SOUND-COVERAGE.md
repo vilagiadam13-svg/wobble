@@ -1,4 +1,34 @@
 # Wobble Warfare sound coverage
+
+### Loading and fallback
+
+The [browser cancellation audit](../scripts/browser-audio-loading-cancel-audit.mjs) deliberately holds an essential bank, cancels using the ordinary sound button, then allows the fetch to finish. Silence and the saved mute decision must survive, and a fresh gesture may enable all three Timber ambience beds. The [recovery audit](../scripts/browser-audio-bank-recovery-audit.mjs) blocks the current approved voice bank through both attempts and verifies that voice stays silent while physical sounds work, and that no legacy voice request is made. Neither test is a human listening sign-off.
+
+### Cue timing: dry log strikes
+
+The impact take should land on the solved collision, not after a quarter-second of separate recorded knocks. Three existing sprite entries were shortened in place to keep one principal attack; their original asset, cue IDs, attribution and peak levels remain. Roll, slide and the trap's separate blast are not affected. The [decoded-bank audit](../scripts/audit-log-strike-sync.mjs) verifies retained peaks and quiet cut edges, and the [browser audit](../scripts/browser-object-audio-audit.mjs) renders those slices with Chromium's actual Web Audio decoder and checks the physical arena cues independently.
+
+### Solid-wall occlusion
+
+The foreground mix now checks the direct path from the action listener to nearby voices, steel/body hits, loud bursts and prop contacts. Only substantial fixed architecture such as the gate, palisade or mine walls can muffle it; ordinary foley, ambience, tiny trim and props do not spend this budget. A near wall contact is not muffled by its own wall. The wall only reduces level and high frequencies: pan, recording, admission order, and all physics stay independent. The fixed budget is three queries per 33 ms of audio time; under unusual bursts, extra cues use the distance mix already in place.
+
+The [Timber cover audit](../scripts/browser-timber-audio-cover-audit.mjs) compares the same approved take at equal distance on an open line and across the actual Timber gate. It also checks a contact on the near face. This is direct obstruction, not simulated reflections, diffraction, or a hardware listening review.
+
+### Same-cue consistency pass
+
+The [waveform audit](../scripts/audit-recorded-waveforms.mjs) decodes the registered slices at 48 kHz, keeping each bank's native channel count. It measures peak and RMS, possible clipped plateaus, quiet spans and edge levels, loop jumps versus normal neighboring samples, and level spread across takes of the same cue. It found 469 takes in 23 banks, no clipped-plateau or loop-seam flags, and 27 files/regions worth reviewing for quiet levels or gaps. Quiet ready clicks, handling details and individual droplets are not considered defects solely because of that flag.
+
+The [take calibration](../audio/TAKE-MIX-CALIBRATION.json) applies small transparent gain trims to 56 takes across gate, gear, grass steps and rock contacts. It does not normalize all cues to one loudness, reprocess signature blasts or voices, or change event ranking. Variant RMS still varies, but selected outliers no longer jump so far for otherwise identical world events. Logs remain open for listening and possible re-editing; their uneven peaks limited a gain-only correction. Run [the calibration generator](../scripts/refresh-audio-take-calibration.mjs) after knowingly changing one of these source recordings, then inspect the diff and rerun full browser mix and limiter checks.
+
+These measures are not evidence that a sound is convincing or that the whole scene is balanced on speakers. Next: audible contact/foley/kit review at calibrated distance and volume, with voice shortness, exact throw/impact cues and consistent wet/wood/stone identity treated separately. Verify rights for any replacement recording before it enters the runtime index.
+
+
+### Timber spatial mix and empty arena
+
+The empty Timber arena previously played scheduled bird cuts over recordings with birdsong in the wind layer. Those sounds are retired from the runtime bank; they are not character vocals. That isolates the old periodic calls without claiming an identified phoneme from a player recording. The new [wind source and exact edit](../audio/TIMBER-WIND-CLEAN-SOURCE.json) is a continuous field recording. The existing actual small-river recording plays continuously along the creek instead of randomly selecting a distant forest alternative. The waterfall has a fixed world position.
+
+The game uses Web Audio's camera-oriented listener and world panners, the existing independent levels for voices, impacts, footsteps, props, bursts, and environment, and separate distance filtering and master headroom. Headphone filtering is bounded to two water loops and four admitted foreground transients; other positions still use the cheaper world panner. The [Timber ambience audit](../scripts/browser-timber-ambience-audit.mjs) measures actual rendered stereo output at the bank and inland and checks that turning reverses the waterfall. This measures the browser mix rather than how it sounds through a physical device.
+
 Sound follows real events and real terrain, not merely a model being visible. Add a row and a positive/negative runtime check for new interactive content. Don't add persistent loops to static decoration. All new sample sources need verified rights and reproducible edit metadata; retain foreground voices, distance falloff and mix limits.
 
 | In playtest | Trigger and negative check | Re-run |
@@ -17,11 +47,11 @@ Sound follows real events and real terrain, not merely a model being visible. Ad
 | Return the original Footman weapon | A real remount of the same sword/right hand or shield/left hand plays one pickup, not an extra manual release. Escape, touch cancel, wrong hand, and obstructed grips stay unmounted. | `browser-manual-footman-regrip-audit.mjs`, `footman-original-regrip.test.mjs` |
 | Muted equipment state | Pickup and detach events from muted/hidden time do not replay, including while paused. Newly audible physical mount and detach keep their original cues. | `browser-muted-equipment-foley-audit.mjs`, `object-audio.test.mjs` |
 | Grounded equipment pickup | One recorded gear cue after the physical grip attaches. The preliminary handle spring, near misses and blocked attempts are silent. | `browser-thunder-pickup-momentum-audit.mjs`, `thunder-pickup-momentum.test.mjs` |
-| Bowman | Grounded draw, release, travel and material-specific sticking on flesh/wood/stone/metal; a held allied lane does not emit release, and actual flight still allows late friendly contact; arrow pool bounded; real shielding blocks HP; standard arrows use their visible shaft, without an elemental-looking streak | `browser-playable-bowman-audit.mjs`, `browser-bowman-ally-arc-audit.mjs`, `bowman.test.mjs` |
+| Bowman | Grounded draw, release, travel and material-specific sticking on flesh/wood/stone/metal; teammates do not suppress release, but the actual arrow can strike a friendly; arrow pool bounded; real shielding blocks HP; standard arrows use their visible shaft, without an elemental-looking streak | `browser-playable-bowman-audit.mjs`, `browser-bowman-ally-arc-audit.mjs`, `bowman.test.mjs` |
 | Arrow enters creek | One small recorded splash on the actual swept tip segment, never through an earlier board/solid hit | `browser-arrow-water-audit.mjs`, `bowman.test.mjs` |
 | Loose bow | Solver contacts play light wood and string recordings; settled bows are silent. A successful handoff plays the short grip cue, not another drop. | `bow-drop.test.mjs`, `browser-playable-bowman-audit.mjs` |
 | The Ram | Launch, committed charge hit and a real shield catch have separate cues. A simultaneous generic impact cannot mute the catch, which still uses the original shield recording. Whiffs and disabled damage cannot score. | `browser-ram-audit.mjs`, `browser-ram-shield-block-audit.mjs` |
-| Powder Juggler | Distinct toy prep, lob, interrupted drop, actual bounce, warning and stronger close crack and a quieter recorded low blast layer; no extra detonation event. The muted amber countdown uses the same 22-tick warning. | `browser-powder-juggler-audit.mjs`, `browser-powder-warning-feedback-audit.mjs`, `powder-juggler.test.mjs` |
+| Powder Juggler | Distinct toy prep, lob, interrupted drop, actual bounce, warning and a single stronger close recorded blast; no stacked detonation layer. The muted amber countdown uses the same 22-tick warning. | `browser-powder-juggler-audit.mjs`, `browser-powder-warning-feedback-audit.mjs`, `powder-juggler.test.mjs` |
 | Knight parry | A committed enemy sword meets the front of the real shield during a sidestep; the short guard window and per-defender cooldown limit activation. That exact spent sword/plate pair cannot also request a generic shield clang; later strikes and the recorded fallback still can be heard. | `browser-knight-combat-revamp-audit.mjs`, `knight-revamp.test.mjs`, `knight-shield-contact.test.mjs` |
 | Real sword swish | One existing recorded swish follows a computed blade position during fast committed motion. Rest, slow movement and muted swings are quiet; no contact damage or extra impact is added. | `browser-sword-motion-foley-audit.mjs`, `sword-motion-audio.test.mjs` |
 | Sword, shield, armor | Contact strength/material, break, landing and scrape; a committed Knight shield shove has dedicated contact feedback from its existing physical gate | `browser-knight-combat-revamp-audit.mjs`, `knight-revamp.test.mjs`, and browser object tests |
@@ -33,7 +63,7 @@ A failed optional bank cannot mute the battlefield. One bounded retry and a rela
 Ten integrated audits passed on exact v0.9.68: missing-bank recovery, Thunder, Spring, Knight, Ram, the playable Bowman, Powder, arrow water, object/environment audio, and limiter stress. Thunder’s real discharge and recharge were 240 simulated ticks apart. The matching visual uses that same committed event, so muting sound or a later hit in the same tick cannot hide it. Spring played its actual launch, scored contact and separate ready click. A real Powder duel decoded preparation, lob, bounce, warning and pop. The deliberately dense limiter scenario held 18 active transient slots and a measured post-limiter peak below 0.71 on two runs. These are sound routing and decoded-output checks, not a listening review on speakers or a physical mobile device.
 
 ## Remaining checks
-- Record which distinctive cue was decoded in a real match for every catalog unit and weapon, not just for isolated prop drops.
+- The [mixed-kit audit](../scripts/browser-mixed-kit-audio-audit.mjs) now checks an actual fixed 20-fighter Timber battle on desktop and emulated touch. Bowman release, Spring launch/contact, Thunder discharge, Powder detonation, core body contact and the approved hurt take must each decode and play. The fixture checks the 18-source cap and then resets to prove no character voice is requested in an empty arena while all three environmental beds remain. The remaining situational cues and human listening are still open.
 - Every future unit needs its own phase/contact rows before playtest publication. Audit all announced states (held, fired, blocked, misses, drops, fall/settle, pool reuse).
 - `browser-audio-crowd-audit.mjs` stresses the real limiter with an extreme overlapping cue pile; the real-fight audits separately check authored cue timing.
 - Human listening on speakers, headphones and a real mobile device remains separate from browser event/level verification.
@@ -53,8 +83,7 @@ Set `CHROMIUM_PATH` to an existing compatible Chromium executable to use that in
 The runner starts a loopback-only Vite instance by default. To use an already
 running local dev instance, pass `AUDIT_URL=http://127.0.0.1:4173`. Set
 `AUDIO_QA_REPORT_DIR` to choose where to write the per-audit logs and JSON.
-The runner isolates the local dev cache and runs the browser tests one at a time by default. Set `AUDIO_QA_JOBS=2` to opt into two children if your machine can run both. It returns a nonzero exit status if any audit fails. Select named
-cases using, for example, `npm run test:audio-browser -- thunder-audio audio-crowd`.
+The runner isolates the local dev cache and runs the browser tests one at a time by default. Set `AUDIO_QA_JOBS=2` to opt into two children if your machine can run both. It returns a nonzero exit status if any audit fails. Select named cases with `npm run test:audio-browser -- thunder-audio audio-crowd`. Run the more demanding 20-fighter mix separately with `npm run test:audio-browser -- mixed-kit-audio`; it is not part of the default matrix.
 
 ### Latest checked candidate, separate from the hosted playtest
 

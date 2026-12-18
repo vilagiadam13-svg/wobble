@@ -3,7 +3,7 @@ import {chromium,devices} from 'playwright';
 const urls=[new URL(process.env.BASELINE_AUDIT_URL||'http://127.0.0.1:4648'),new URL(process.env.AUDIT_URL||'http://127.0.0.1:4649')];
 assert.ok(urls.every(u=>u.protocol==='http:'&&['127.0.0.1','localhost'].includes(u.hostname)&&!u.username&&!u.password));
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
-const rows=[];
+const rows=[],compareWorking=process.env.AUDIT_REQUIRE_BOTH==='1';
 try{
  for(const [touch,seed] of [[false,42],[true,167]])for(const [version,url] of urls.entries()){
   const page=await browser.newPage(touch?{...devices['iPhone 13'],deviceScaleFactor:1}:{viewport:{width:1366,height:900}}),errors=[];
@@ -73,11 +73,11 @@ try{
   });
   assert.equal(proof.a0,3.25);assert.equal(proof.b0,3.25);
   assert.equal(proof.repairs,0);
-  if(version){
+  if(version||compareWorking){
    assert.ok(proof.mounted&&proof.arm&&proof.pickups===1&&proof.body,JSON.stringify(proof));
    assert.ok(proof.claimed>0&&proof.under===0&&proof.falls===0,JSON.stringify(proof));
    assert.equal(proof.sound.length,1);assert.equal(proof.sound[0].bank,'contact-details');assert.ok(proof.sound[0].id?.startsWith('pickup-'));
-   const old=rows.at(-1);assert.deepEqual(proof.p0,old.p0);assert.deepEqual(proof.q0,old.q0);
+   if(version){const old=rows.at(-1);assert.deepEqual(proof.p0,old.p0);assert.deepEqual(proof.q0,old.q0);}
   }else assert.equal(proof.mounted,0,JSON.stringify(proof));
   assert.deepEqual(errors,[]);
   console.log('GALLERY_GEAR_PICKUP_BROWSER_OK',JSON.stringify({touch,version,seed,...proof}));rows.push(proof);await page.close();

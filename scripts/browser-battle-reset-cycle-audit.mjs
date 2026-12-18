@@ -27,7 +27,7 @@ try {
     let joints=0;lab.world.impulseJoints.forEach(()=>joints++);
     const m=match(),memory=view.renderer.info.memory;
     return {arena:lab.arena,tick:lab.simulationTick,paused:clock.paused,bodies:lab.world.bodies.len(),colliders:lab.world.colliders.len(),joints,props:lab.props.length,fighters:lab.dummyCount,
-     controllers:controllers.length,wear:view.footmen.root.children.length,bat:lab.weapons.size,glove:lab.fists.size,arrow:m.bows.arrows.length,toys:m.powder.toys.length,brace:view.knightParryFX.activeCount,sweep:view.swordSweeps.activeCount,
+     controllers:controllers.length,wear:view.footmen.root.children.length,bat:lab.weapons.size,glove:lab.fists.size,arrow:m.bows.arrows.length,toys:m.powder.toys.length,arcs:view.thunderFX.activeCount,
      render:{draws:view.renderer.info.render.calls,triangles:view.renderer.info.render.triangles,geometries:memory.geometries,textures:memory.textures},quality:document.querySelector('#render-quality').value,shadows:view.renderer.shadowMap.enabled};
    });
   }

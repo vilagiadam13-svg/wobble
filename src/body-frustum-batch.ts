@@ -25,9 +25,35 @@ export class BodyFrustumBatch{
  private revision=-1;
  private system:Camera['coordinateSystem']|null=null;
  private active=false;
+ private shadowPass=false;
+ private readonly activeColorCounts=new Map<InstancedMesh,number>();
+ private readonly colorHooks=new WeakSet<InstancedMesh>();
+ restoreColorCounts(){
+  if(!this.activeColorCounts.size)return;
+  for(const [m,count] of this.activeColorCounts)m.count=count;
+  this.activeColorCounts.clear();
+ }
+ private addColorHook(m:InstancedMesh){
+  if(this.colorHooks.has(m))return;
+  this.colorHooks.add(m);
+  const before=m.onBeforeRender,after=m.onAfterRender;
+  m.onBeforeRender=(...args)=>{
+   before.apply(m,args);
+   if(!this.active||!this.shadowPass||!m.castShadow)return;
+   // This hook runs only in the main pass. The original instances cast
+   // every shadow before the packed copy draws the visible color subset.
+   this.activeColorCounts.set(m,m.count);m.count=0;
+  };
+  m.onAfterRender=(...args)=>{
+   const count=this.activeColorCounts.get(m);
+   if(count!==undefined){m.count=count;this.activeColorCounts.delete(m);}
+   after.apply(m,args);
+  };
+ }
  private lastParts=0;
  get submitted(){return this.active?[...this.copied.values()].reduce((s,m)=>s+m.count,0):this.lastParts;}
  restore(source:BodyMeshes){
+  this.restoreColorCounts();
   if(this.active){
    for(const k of forms){source[k].visible=true;const m=this.copied.get(k);if(m)m.visible=false;}
    this.active=false;
@@ -37,10 +63,10 @@ export class BodyFrustumBatch{
  sync(scene:Scene,camera:Camera,source:BodyMeshes,parts:Record<Shape,Part[]>,revision:number,near:boolean,shadows:boolean){
   let total=0;for(const k of forms)total+=source[k].count;
   this.lastParts=total;
-  if(shadows||!near||total<8*15){this.restore(source);return;}
+  if(!near||total<8*15){this.restore(source);return;}
   this.cameraView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-  if(this.revision===revision&&this.system===camera.coordinateSystem&&this.previous.equals(this.cameraView))return;
-  this.revision=revision;this.system=camera.coordinateSystem;this.previous.copy(this.cameraView);
+  if(this.revision===revision&&this.shadowPass===shadows&&this.system===camera.coordinateSystem&&this.previous.equals(this.cameraView))return;
+  this.revision=revision;this.shadowPass=shadows;this.system=camera.coordinateSystem;this.previous.copy(this.cameraView);
   this.frustum.setFromProjectionMatrix(this.cameraView,camera.coordinateSystem);
   let kept=0;
   for(const k of forms){
@@ -60,7 +86,8 @@ export class BodyFrustumBatch{
   this.active=true;
   for(const k of forms){
    const selected=this.indices.get(k)!,from=source[k];
-   from.visible=false;
+   from.visible=shadows&&from.castShadow;
+   if(from.visible)this.addColorHook(from);
    let m=this.copied.get(k);
    if(!selected.length){if(m){m.visible=false;m.count=0;}continue;}
    if(!m){

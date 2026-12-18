@@ -118,14 +118,15 @@ export class BloodGroundMarks{
    const count=level==='standard'&&h.damage>=20&&!reducedMotion?2:1;
    for(let i=0;i<count&&budget>0;i++){
     budget--;
-    const sign=i===0?1:-1,r=clamp(.05+h.damage*.004,.075,.19);
-    const x=h.point.x+h.outward.x*.22+h.outward.z*.10*sign;
-    const z=h.point.z+h.outward.z*.22-h.outward.x*.10*sign;
-    const at=projectBloodMark(lab,v(x,h.point.y+.032,z));
+    const slam=h.kind==='slam',sign=i===0?1:-1;
+    const r=slam?clamp(.10+h.damage*.004,.155,.245):clamp(.056+h.damage*.0042,.08,.20);
+    const x=h.point.x+(slam?(i===0?0:.14):h.outward.x*.22+h.outward.z*.10*sign);
+    const z=h.point.z+(slam?(i===0?0:-.09):h.outward.z*.22-h.outward.x*.10*sign);
+    const at=projectBloodMark(lab,v(x,h.point.y+(slam?.07:.032),z));
     if(!at)continue;
     const fit=fitBloodMark(lab,at,r);if(!fit)continue;
     if(this.marks.length>=max)this.marks.shift();
-    this.marks.push({age:0,wait:clamp(Math.sqrt(2*at.fall/9.81),.09,.79),life:level==='standard'?12:8,
+    this.marks.push({age:0,wait:slam?.025:clamp(Math.sqrt(2*at.fall/9.81),.09,.79),life:level==='standard'?12:8,
      xScale:r*fit*(i===0?1:.62),zScale:r*fit*(i===0?.73:.97),turn:tick*.913+i*2.7,point:at.point,normal:at.normal});
    }
   }

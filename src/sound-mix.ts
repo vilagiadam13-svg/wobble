@@ -5,7 +5,7 @@ export const BUS_RULES:Record<SoundBus,{gain:number;limit:number;near:number;ran
  voice:{gain:1.20,limit:4,near:2.8,range:14.0,floor:2300},
  burst:{gain:1.04,limit:2,near:5.0,range:19.0,floor:3400},
  prop:{gain:.93,limit:5,near:2.1,range:14.0,floor:1800},
- ambience:{gain:.32,limit:2,near:3.3,range:10.4,floor:1750},
+ ambience:{gain:.40,limit:2,near:3.3,range:10.4,floor:1750},
 };
 export const MAX_TRANSIENTS=18;
 export const MAX_OUTPUT=.84;
@@ -34,13 +34,13 @@ export function localWater(distance:number,heightAbove:number){
  const t=clamp((d-7)/6,0,1),out=1-t*t*(3-2*t);
  // River must vanish as a point source when the camera is off the bank
  // or high above the map, never become a quiet always-on stereo bed.
- const gain=out/(1+(d/3.5)**2)/(1+(h/3.5)**2);
- return {gain,lowpass:780+5600/(1+(d/3.8)**2+(h/3.5)**2)};
+ const gain=out/(1+(d/4.5)**2)/(1+(h/5.5)**3);
+ return {gain,lowpass:1050+7100/(1+(d/4.7)**2+(h/5.5)**2)};
 }
 export const DEFAULT_AMBIENCE=.25;
 export const DEFAULT_VOLUME=.66;
 export const windLevel=(amount:number)=>clamp(amount,0,1)*.52;
-export const creekLevel=(amount:number,gain:number)=>clamp(amount,0,1)*.86*gain;
+export const creekLevel=(amount:number,gain:number)=>clamp(amount,0,1)*2.1*gain;
 export const environmentDucking=(foreground:boolean)=>foreground?.67:1;
 export type MixerVoice={bus:SoundBus;score:number};
 export function voiceAdmission(playing:readonly MixerVoice[],bus:SoundBus,score:number){

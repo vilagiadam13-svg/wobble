@@ -27,3 +27,5 @@ Code ba80fcd adds 13 convex hulls matching four tower roof meshes and nine expos
 Next: use this inventory to work through remaining safe alignment and physical checks. TF-08 proposal affects several foreground anchors; preserve both crossings until owner explicitly approves the alternative. No claim of 100% reference fidelity yet.
 
 4c1cc86: corrected waterfall shelf support depth, wheel axis/bearings, canopy framing and lamp/log attachments. Both bridges and landmark anchors retained; these are structural corrections rather than a new composition. Full physical and navigation tests passed.
+
+v0.9.256: the right lookout's mesh, roof hull, posts and deck match the previous layout exactly. The eave was pinning standing heads on the right stair approach. The accepted fix is grounded clearance in the fighter pose, not a landmark move or an invisible collision exemption. The alternate raised roof was rejected after it disturbed a real weapon pickup. Both original bridges remain.

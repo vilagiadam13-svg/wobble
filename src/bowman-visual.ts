@@ -3,16 +3,18 @@ import {mountClothingSurfaces} from './blood-clothing.ts';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createBowman,BOW_TIPS,BOW_RISER_X} from '../prototypes/equipment/bowman-geometry.mjs';
+import {createFrostBowman} from '../prototypes/equipment/frost-bowman-geometry.mjs';
 import {createKnight} from '../prototypes/equipment/knight-geometry.mjs';
 import {interpolateRotation} from './render-pose.ts';
 import type {Part,RagdollLab,Team} from './ragdoll.ts';
-import {MAX_BOW_ARROWS,bowReleaseProgress,type BowmanCombat} from './bowman.ts';
-import {BOW_ARM_NAMES,createBowDrawPose,fitBowDrawArm,fitBowSupportArm} from './bow-draw-arm.ts';
-import {BowArmTransition,BowTurnTransition} from './bow-pose-transition.ts';
+import {FROST_THAW_TICKS,MAX_BOW_ARROWS,bowReleaseProgress,type BowmanCombat} from './bowman.ts';
+import {BOW_ARM_NAMES,createBowDrawPose,fitBowPresentedDrawArm,fitBowSupportArm} from './bow-draw-arm.ts';
+import {BOW_REST_DEPTH,BowArmTransition,BowStringRecovery,BowTurnTransition} from './bow-pose-transition.ts';
+import {makeIceShell,makeFrostFlight,frostAnchors} from './frost-visual.ts';
 import {markActiveInstances} from './active-instance-upload.ts';
 
 const bodyNames=new Set(createKnight().pieces.filter(p=>p.kind==='body').map(p=>p.id));
-const cache=new Map<Team,ReturnType<typeof createBowman>>();
+const cache=new Map<string,ReturnType<typeof createBowman>>();
 const shaft=new THREE.CylinderGeometry(.010,.012,.82,6).rotateX(Math.PI/2).translate(0,0,-.50);
 const point=new THREE.ConeGeometry(.026,.11,4).rotateX(Math.PI/2).translate(0,0,-.055);
 const feather=new THREE.BoxGeometry(.061,.007,.13).translate(0,0,-.80);
@@ -27,8 +29,10 @@ function bowFrame(q:THREE.Quaternion,direction:THREE.Vector3,preferredUp:THREE.V
  bowRight.normalize();bowUp.crossVectors(bowAxis,bowRight);
  return q.setFromRotationMatrix(bowBasis.makeBasis(bowRight,bowUp,bowAxis));
 }
-function makeArrow(){
- const g=new THREE.Group();g.add(new THREE.Mesh(shaft,wood),new THREE.Mesh(point,metal),new THREE.Mesh(featherBatchGeometry,white));
+const frostTip=new THREE.MeshStandardMaterial({color:0x98efe4,roughness:.44,metalness:.20});
+const frostTint=new THREE.Color(0x84f6ef),plainTint=new THREE.Color(0xffffff);
+function makeArrow(frost=false){
+ const g=new THREE.Group();g.add(new THREE.Mesh(shaft,wood),new THREE.Mesh(point,frost?frostTip:metal),new THREE.Mesh(featherBatchGeometry,white));
  return g;
 }
 function flightBatch(name:string,g:THREE.BufferGeometry,m:THREE.Material){
@@ -84,24 +88,25 @@ function bakeGroup(group:THREE.Group,preserve:THREE.Object3D|null,name:string){
   const mesh=new THREE.Mesh(merged,baked);mesh.name=name;group.add(mesh);
  }
 }
-function makeKit(team:Team){
- let template=cache.get(team);
+function makeKit(team:Team,frost=false){
+ const key=team+':'+(frost?'frost':'classic');
+ let template=cache.get(key);
  if(!template){
-  template=createBowman(team);cache.set(team,template);
+  template=frost?createFrostBowman(team==='red'?'red':'blue'):createBowman(team);cache.set(key,template);
   for(const mount of template.mounts.values())for(const object of [...mount.children])if(bodyNames.has(object.name)){const mesh=object as THREE.Mesh<THREE.BufferGeometry,THREE.Material>;mount.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();}
   template.root.updateMatrixWorld(true);
   const old=template.weapon.getObjectByName('bow-string-and-nocked-arrow');if(old){old.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();o.material.dispose();}});old.removeFromParent();}
-  for(const [name,mount] of template.mounts)bakeGroup(mount,template.weapon,name==='head'?'hood-crown':'bowman-kit:'+name);
+  for(const [name,mount] of template.mounts)bakeGroup(mount,template.weapon,name==='head'?(frost?'frost-viking-helmet':'hood-crown'):'bowman-kit:'+name);
   bakeGroup(template.weapon,null,'bow-woodwork');
  }
  const root=template.root.clone(),mounts=new Map<string,THREE.Group>();
  for(const name of template.mounts.keys())mounts.set(name,root.getObjectByName('mount:'+name) as THREE.Group);
- const weapon=root.getObjectByName('bow') as THREE.Group,strings=[new THREE.Mesh(cord,white),new THREE.Mesh(cord,white)],arrow=makeArrow();
+ const weapon=root.getObjectByName('bow') as THREE.Group,strings=[new THREE.Mesh(cord,white),new THREE.Mesh(cord,white)],arrow=makeArrow(frost);
  weapon.add(...strings,arrow);root.traverse(o=>{if(o instanceof THREE.Mesh)o.receiveShadow=true;});
- return {root,mounts,weapon,strings,arrow,drawArm:createBowDrawPose(),supportArm:createBowDrawPose(),visibleDraw:false,supportDraw:false,renderDrawArm:false,drawTransition:new BowArmTransition(),supportTransition:new BowArmTransition(),turnTransition:new BowTurnTransition()};
+ return {root,mounts,weapon,strings,arrow,drawArm:createBowDrawPose(),supportArm:createBowDrawPose(),visibleDraw:false,supportDraw:false,renderDrawArm:false,drawTransition:new BowArmTransition(),supportTransition:new BowArmTransition(),turnTransition:new BowTurnTransition(),stringRecovery:new BowStringRecovery()};
 }
 function restString(string:THREE.Mesh,index:number){
- a.set(...BOW_TIPS[index]);const notch=b.set(0,0,-.19);
+ a.set(...BOW_TIPS[index]);const notch=b.set(0,0,-BOW_REST_DEPTH);
  delta.subVectors(notch,a);string.position.copy(a).lerp(notch,.5);string.scale.y=delta.length();
  string.quaternion.setFromUnitVectors(up,delta.normalize());
 }
@@ -110,7 +115,7 @@ function makeLooseBowModel(){
  for(const [i,string] of kit.strings.entries())restString(string,i);
  return kit.weapon;
 }
-export function makeBowmanGhost(){return createBowman('blue').root;}
+export function makeBowmanGhost(frost=false){return (frost?createFrostBowman('blue'):createBowman('blue')).root;}
 export class BowmanVisuals{
  readonly root=new THREE.Group();
  private units=new Map<number,ReturnType<typeof makeKit>>();
@@ -122,6 +127,9 @@ export class BowmanVisuals{
  private readonly drawAxis=new THREE.Vector3();
  private readonly drawWorld=new THREE.Quaternion();
  private readonly flightFrames=new Float64Array(MAX_BOW_ARROWS*6);
+ private readonly flightFrost=new Uint8Array(MAX_BOW_ARROWS);
+ private aura?:ReturnType<typeof makeFrostFlight>;
+ private readonly chillMarks=new Map<number,THREE.Group>();
  private lastFlightCount=0;
  constructor(){this.flight.add(...this.flightBatches);}
  private loose=new Map<number,{mesh:THREE.Group;part:Part}>();
@@ -137,18 +145,19 @@ export class BowmanVisuals{
   if(part.def.name.startsWith('left')?!kit.supportDraw:!kit.renderDrawArm)return undefined;
   return kit.mounts.get(part.def.name);
  }
- sync(lab:RagdollLab,state:BowmanCombat|null,alpha:number){
-  if(this.state!==state){this.state=state;this.root.clear();this.units.clear();this.loose.clear();this.lastFlightCount=0;for(const batch of this.flightBatches)batch.count=0;}
+ sync(lab:RagdollLab,state:BowmanCombat|null,alpha:number,reducedMotion=false){
+  if(this.state!==state){this.state=state;this.root.clear();this.units.clear();this.loose.clear();this.chillMarks.clear();this.aura?.removeFromParent();if(this.aura)this.aura.count=0;this.lastFlightCount=0;for(const batch of this.flightBatches)batch.count=0;}
   if(!state)return;
   for(const [i,kit] of this.units)if(!state.units.has(i)){kit.root.removeFromParent();this.units.delete(i);}
+  this.syncChill(lab,state,alpha,reducedMotion);
   for(const [i,bow] of state.units){
-   let kit=this.units.get(i);if(!kit){kit=makeKit(lab.team(i)??'blue');this.units.set(i,kit);this.root.add(kit.root);}
+   let kit=this.units.get(i);if(!kit){kit=makeKit(lab.team(i)??'blue',bow.kit==='frost');this.units.set(i,kit);this.root.add(kit.root);}
    for(const [name,mesh] of kit.mounts){const part=bow.rig.get(name);if(!part)continue;
     mesh.position.copy(part.previous.p).lerp(part.current.p,alpha);
     interpolateRotation(mesh.quaternion,part.previous.q,part.current.q,alpha,rev);
    }
    kit.visibleDraw=kit.supportDraw=kit.renderDrawArm=false;
-   kit.weapon.visible=bow.armed;if(!bow.armed){kit.supportTransition.clear();kit.drawTransition.clear();kit.turnTransition.clear();continue;}
+   kit.weapon.visible=bow.armed;if(!bow.armed){kit.supportTransition.clear();kit.drawTransition.clear();kit.turnTransition.clear();kit.stringRecovery.clear();continue;}
    const lhs=kit.mounts.get('left hand')!,rhs=kit.mounts.get('right hand')!;
    const now=lab.simulationTick-1+alpha,aiming=bow.draw>0,release=bowReleaseProgress(bow,now);
 
@@ -187,15 +196,15 @@ export class BowmanVisuals{
    kit.weapon.quaternion.premultiply(rev.copy(lhs.quaternion).invert());
    // These aiming helpers already refresh the hand and bow ancestor
    // paths. The renderer updates all other gear on its normal pass.
-   const notch=b.set(0,0,-.19);
+   const notch=b.set(0,0,-BOW_REST_DEPTH);
    const l=kit.mounts.get('right forearm')!,u=kit.mounts.get('right upper arm')!;
-   let fitted=false;
+   let fitted=false,heldDepth:number|null=null;
    if(aiming){
     const upPart=bow.rig.get('right upper arm')!,loPart=bow.rig.get('right forearm')!;
     const origin=kit.weapon.getWorldPosition(this.drawOrigin),axis=this.drawAxis.copy(forward).applyQuaternion(kit.weapon.getWorldQuaternion(this.drawWorld));
     const arm=kit.drawArm;
     const target=.19+.26*THREE.MathUtils.smoothstep(bow.draw,0,.95);
-    if(fitBowDrawArm(arm,torso,origin,axis,.39,target,loPart.def.size.y+.094,upPart.def.size.y)){
+    if(fitBowPresentedDrawArm(arm,torso,origin,axis,target,loPart.def.size.y+.094,upPart.def.size.y)){
      // Synchronize the rendered forearm, hand and their clothing together.
      // The Rapier parts remain the authoritative collision / launch path.
      rhs.position.copy(arm.hand);rhs.quaternion.copy(arm.qHand);
@@ -210,8 +219,9 @@ export class BowmanVisuals{
     kit.visibleDraw=gap<.052;
     const fitDepth=kit.drawArm.depth;
     const handDepth=-kit.weapon.worldToLocal(this.drawOrigin.copy(rhs.position)).z-.034;
-    notch.z=-(kit.visibleDraw?fitDepth:THREE.MathUtils.clamp(handDepth,.19,Math.max(.19,fitDepth)));
+    heldDepth=kit.visibleDraw?fitDepth:THREE.MathUtils.clamp(handDepth,BOW_REST_DEPTH,Math.max(BOW_REST_DEPTH,fitDepth));
    }
+   notch.z=-kit.stringRecovery.apply(now,heldDepth);
    for(let j=0;j<2;j++){a.set(...BOW_TIPS[j]);delta.subVectors(notch,a);const string=kit.strings[j];string.position.copy(a).lerp(notch,.5);string.scale.y=delta.length();string.quaternion.setFromUnitVectors(up,delta.normalize());}
    kit.arrow.visible=aiming&&kit.visibleDraw;
    if(kit.arrow.visible)kit.arrow.position.copy(notch).add(a.set(0,0,.91));
@@ -233,9 +243,28 @@ export class BowmanVisuals{
   if(count>MAX_BOW_ARROWS)throw Error('Arrow visual pool exceeds the physics cap');
   if(count===0)this.flight.removeFromParent();
   else if(this.flight.parent!==this.root)this.root.add(this.flight);
-  const frames=this.flightFrames;let changed=false;
+  const frames=this.flightFrames,tip=this.flightBatches[1];let changed=false,colorChanged=false;
+  if(!tip.instanceColor&&state.arrows.some(arrow=>!!arrow.frost)){
+   for(let i=0;i<MAX_BOW_ARROWS;i++)tip.setColorAt(i,plainTint);
+   colorChanged=true;
+  }
+  let auraCount=0;
   for(let i=0;i<count;i++){
-   const {point,direction}=state.arrows[i],j=i*6;
+   const {point,direction,frost,stuck,age}=state.arrows[i],j=i*6,frostBit=frost?1:0;
+   if(tip.instanceColor&&(i>=this.lastFlightCount||this.flightFrost[i]!==frostBit)){
+    tip.setColorAt(i,frost?frostTint:plainTint);colorChanged=true;
+   }
+   this.flightFrost[i]=frostBit;
+   if(frost&&!stuck){
+    this.aura??=makeFrostFlight(MAX_BOW_ARROWS);
+    this.flightPose.position.copy(point);
+    this.flightPose.quaternion.setFromUnitVectors(forward,a.copy(direction));
+    const spread=.92+(reducedMotion?0:Math.sin(age*20+i*.7)*.09);
+    this.flightPose.scale.set(spread,spread,.48+Math.min(.52,age*7));
+    this.flightPose.updateMatrix();
+    this.aura.setMatrixAt(auraCount++,this.flightPose.matrix);
+    this.flightPose.scale.setScalar(1);
+   }
    if(i<this.lastFlightCount&&frames[j]===point.x&&frames[j+1]===point.y&&frames[j+2]===point.z&&
     frames[j+3]===direction.x&&frames[j+4]===direction.y&&frames[j+5]===direction.z)continue;
    frames[j]=point.x;frames[j+1]=point.y;frames[j+2]=point.z;
@@ -246,12 +275,54 @@ export class BowmanVisuals{
    for(const batch of this.flightBatches)batch.setMatrixAt(i,this.flightPose.matrix);
    changed=true;
   }
+  if(this.aura){
+   this.aura.count=auraCount;
+   if(auraCount){
+    if(this.aura.parent!==this.flight)this.flight.add(this.aura);
+    markActiveInstances(this.aura.instanceMatrix,auraCount);
+   }else this.aura.removeFromParent();
+  }
+  if(colorChanged&&tip.instanceColor)markActiveInstances(tip.instanceColor,count);
   this.lastFlightCount=count;
   for(const batch of this.flightBatches){
    batch.count=count;
    // Re-upload the active prefix if anything changed, retaining previous
    // pending ranges across no-op syncs. A regrown tail always gets written.
    if(changed)markActiveInstances(batch.instanceMatrix,count);
+  }
+ }
+ private syncChill(lab:RagdollLab,state:BowmanCombat,alpha:number,reducedMotion:boolean){
+  for(const [i,mark] of this.chillMarks)if(!state.chillLeft(i)){mark.removeFromParent();this.chillMarks.delete(i);}
+  for(const i of state.frosted()){
+   const status=state.frostStatus(i);if(!status)continue;
+   let shell=this.chillMarks.get(i);
+   if(!shell){shell=makeIceShell();this.chillMarks.set(i,shell);this.root.add(shell);}
+   const {phase,from}=status,left=state.chillLeft(i);
+   const elapsed=Math.max(0,lab.simulationTick+alpha-from);
+   const smooth=(x:number)=>{const t=THREE.MathUtils.clamp(x,0,1);return t*t*(3-2*t);};
+   const thaw=phase===4?THREE.MathUtils.clamp(elapsed/FROST_THAW_TICKS,0,1):0;
+   for(let n=0;n<frostAnchors.length;n++){
+    const [part,x,y,z,size]=frostAnchors[n];
+    const bone=status.rig.get(part),cluster=shell.children[n*2],fragment=shell.children[n*2+1];
+    if(!bone){cluster.visible=fragment.visible=false;continue;}
+    const band=Math.floor(n/2)+1;
+    const growth=phase===4?1-smooth(thaw*2.85):band>phase?0:band===phase?smooth((elapsed-(n%2)*2)/11):1;
+    const expiry=phase<3?Math.min(1,left/12):1;
+    cluster.visible=growth>.002;
+    if(cluster.visible){
+     interpolateRotation(cluster.quaternion,bone.previous.q,bone.current.q,alpha,rev);
+     cluster.position.copy(bone.previous.p).lerp(bone.current.p,alpha).add(a.set(x,y,z).applyQuaternion(cluster.quaternion));
+     cluster.scale.setScalar(size*growth*expiry*(phase===1?.71:phase===2?.89:1));
+    }
+    fragment.visible=phase===4&&thaw>.022&&!reducedMotion;
+    if(fragment.visible){
+     const sign=n%2?1:-1;
+     fragment.position.copy(bone.previous.p).lerp(bone.current.p,alpha);
+     fragment.position.add(a.set(x+sign*thaw*(.54+n*.044),y+.24*thaw-.39*thaw*thaw,z+(n-2.5)*.135*thaw));
+     fragment.rotation.set(n+thaw*6,.4*n+thaw*4,sign*thaw*7);
+     fragment.scale.setScalar((1-thaw)*1.23);
+    }
+   }
   }
  }
  pick(rays:THREE.Raycaster){

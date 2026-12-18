@@ -1,3 +1,4 @@
+import {FROST_THAW_DAMAGE} from './bowman.ts';
 import {fleshHit,type FleshHit} from './flesh-impact.ts';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {PowderJugglerCombat,TOY_RANGE} from './powder-juggler.ts';
@@ -567,7 +568,7 @@ export class BoxingMatch{
   this.physical.capture(this.lab);
   if(this.enableKnightParry)for(const [defender,defense] of this.lab.footmanWeapons){
    const f=this.fighters[defender],guard=f?.knightGuard;
-   if(!guard||f.action!=='dodge'||guard.expires<this.lab.simulationTick||!defense.shield.joint||!this.alive(defender))continue;
+   if(!guard||(f.action!=='dodge'&&f.action!=='block')||guard.expires<this.lab.simulationTick||!defense.shield.joint||!this.alive(defender))continue;
    const {attacker,serial}=guard,offense=this.lab.footmanWeapons.get(attacker),opponent=this.fighters[attacker];
    if(!offense?.sword.joint||!offense.sword.committedEdge||!opponent?.striking||opponent.hit||opponent.serial!==serial||
      !this.alive(attacker)||!this.lab.enemies(defender,attacker))continue;
@@ -600,11 +601,26 @@ export class BoxingMatch{
   // Read a common snapshot before issuing commands: neither fighter gets a
   // one-tick advantage from array order. A defense reacts to an approaching fist.
   const snapshot=this.fighters.map(f=>({...f}));
+  // Read sword windups from the common pre-step snapshot. Index by the
+  // intended victim, not by nearest unit/fighter iteration order.
+  let incomingSwords:Map<number,number[]>|undefined;
+  if(this.enableKnightParry&&this.lab.footmanWeapons.size>1)for(const [attacker,k] of this.lab.footmanWeapons){
+   const f=snapshot[attacker],victim=f?.targetId;
+   if(k.ram||!k.sword.joint||victim==null||!this.alive(attacker)||!f.knightMove||f.knightMove==='shove'||f.hit||
+      !this.lab.enemies(victim,attacker)||!this.isVisibleKnightWindup(f))continue;
+   incomingSwords??=new Map();
+   const list=incomingSwords.get(victim);if(list)list.push(attacker);else incomingSwords.set(victim,[attacker]);
+  }
   const springThreat=new Map<number,number>();
   for(const [i,w] of this.lab.fists)if(w.joint&&w.aimTarget>=0&&(w.outgoing||w.ready&&w.aimTime>=AIM_TIME*.43))springThreat.set(i,w.aimTarget);
   for(let i=0;i<this.fighters.length;i++){
    const f=this.fighters[i];if(!f||!this.alive(i))continue;f.striking=false;f.cooldown=Math.max(0,f.cooldown-FIXED_DT);
    f.defenseCooldown=Math.max(0,f.defenseCooldown-FIXED_DT);f.counterWindow=Math.max(0,f.counterWindow-FIXED_DT);
+   if(this.bows.frozen(i)){
+    this.powder.cancelWind(i);if(this.bows.hasBow(i))this.bows.step(i,null,false,0,true);
+    const w=this.lab.fists.get(i);if(w)w.aimTime=0;
+    this.endBatGrasp(i);f.action='guard';f.defense=0;f.phase=0;f.knightGuard=undefined;f.knightMove=null;f.knightStep=null;f.bowDefense=undefined;f.launchDir=null;f.aim=null;f.countering=false;continue;
+   }
    const j=this.opponent(i),c=controllers[i];
    if(this.batGrasps.get(i)?.manual){f.action='guard';f.phase=0;continue;}
    const powder=this.powder.units.get(i);
@@ -649,7 +665,7 @@ export class BoxingMatch{
    const facing=flat(rotate(v(0,0,1),torso.body.rotation()));
    const bat=this.lab.weapons.get(i),fist=this.lab.fists.get(i),footman=this.lab.footmanWeapons.get(i);
    if(footman?.ram&&footman.shield.joint){this.fightRam(i,j,f,footman,q,dir,d,Math.abs(q.y-p.y),dot(dir,facing),strength,c);continue;}
-   if(footman?.sword.joint){this.fightKnight(i,j,f,snapshot[j],footman,q,dir,d,Math.abs(q.y-p.y),dot(dir,facing),strength,c,springThreat.get(j)===i);continue;}
+   if(footman?.sword.joint){this.fightKnight(i,j,f,snapshot[j],footman,q,dir,d,Math.abs(q.y-p.y),dot(dir,facing),strength,c,springThreat.get(j)===i,incomingSwords?.get(i),snapshot);continue;}
    f.knightMove=null;f.knightStep=null;
    // Finish a committed swing even if body yaw or distance briefly changes.
    if(bat?.joint&&f.launchDir&&f.phase>=.16&&f.phase<.48){this.swingBat(i,j,f,bat,torso,dir,d,strength);continue;}
@@ -768,7 +784,48 @@ export class BoxingMatch{
   weapon.driveCommitted(target,strength,'shove',phase,f.launchDir,false);
   f.phase+=FIXED_DT;
  }
- private fightKnight(i:number,j:number,f:Fighter,threat:Fighter,weapon:FootmanWeapons,target:V,dir:V,d:number,dy:number,facing:number,strength:number,controller:ActiveRagdollController,springAiming:boolean){
+ private isVisibleKnightWindup(f:Fighter){
+  return f.action==='strike'||f.action==='windup'&&f.phase>.10;
+ }
+ private plantedSecondaryGuard(i:number,j:number,f:Fighter,weapon:FootmanWeapons,strength:number,controller:ActiveRagdollController,candidates:readonly number[]|undefined,snapshot:readonly Fighter[]){
+  if(!this.enableKnightParry||!weapon.shield.joint||controller.supportCount===0||this.lab.gravity<.1||f.knightMove&&f.action!=='recover'&&!(f.action==='windup'&&f.phase<.09))return false;
+  if((!candidates?.length||candidates.length===1&&candidates[0]===j)&&!(f.action==='block'&&f.knightGuard))return false;
+  const tick=this.lab.simulationTick,torso=this.lab.get('torso',i).body,p=torso.translation(),facing=flat(rotate(v(0,0,1),torso.rotation()));
+  const visible=(id:number)=>{
+   const q=this.lab.get('torso',id).body.translation(),ahead=sub(q,p),range=Math.hypot(ahead.x,ahead.z);
+   return range>=.68&&range<=2.02&&Math.abs(ahead.y)<.64&&dot(flat(ahead),facing)>=.43?{q,range}:null;
+  };
+  if(f.action==='block'&&f.knightGuard){
+   const {attacker,serial,expires}=f.knightGuard,threat=snapshot[attacker],sword=this.lab.footmanWeapons.get(attacker)?.sword;
+   if(expires>=tick&&threat?.serial===serial&&threat.targetId===i&&!threat.hit&&sword?.joint&&
+      this.alive(attacker)&&this.lab.enemies(i,attacker)&&this.isVisibleKnightWindup(threat)){
+    const line=visible(attacker);
+    if(line){weapon.drive(line.q,strength,undefined,false,0,undefined,sword);return true;}
+   }
+   f.knightGuard=undefined;f.action='guard';
+  }
+  if(!candidates?.length||f.defenseCooldown>0||tick-(f.lastKnightParryTick??-1000)<330)return false;
+  // Preserve the usual primary duel sidestep when that blade is close
+  // and visible. A second sword cannot pull a Knight out of a committed swing.
+  if(candidates.includes(j)&&visible(j))return false;
+  let chosen:number|undefined,best=Infinity,line:V|undefined;
+  for(const k of candidates){
+   if(k===j)continue;
+   const telegraph=snapshot[k];
+   if(telegraph.action!=='windup'||f.seenThreat===telegraph.serial+k*100000)continue;
+   const seen=visible(k);
+   if(seen&&seen.range<best){chosen=k;best=seen.range;line=seen.q;}
+  }
+  if(chosen===undefined||!line)return false;
+  const serial=snapshot[chosen].serial,sword=this.lab.footmanWeapons.get(chosen)?.sword;
+  if(!sword?.joint)return false;
+  f.action='block';f.defenseCooldown=1.5;f.knightStep=null;f.knightMove=null;f.phase=0;f.launchDir=null;
+  f.seenThreat=serial+chosen*100000;
+  f.knightGuard={attacker:chosen,serial,expires:tick+24};
+  this.blockAttempts++;this.knightGuardAttempts++;this.defensiveReactions++;
+  weapon.drive(line,strength,undefined,false,0,undefined,sword);return true;
+ }
+ private fightKnight(i:number,j:number,f:Fighter,threat:Fighter,weapon:FootmanWeapons,target:V,dir:V,d:number,dy:number,facing:number,strength:number,controller:ActiveRagdollController,springAiming:boolean,candidates:readonly number[]|undefined,snapshot:readonly Fighter[]){
   if(f.targetId!==j){f.targetId=j;f.seenThreat=-1;}
   const raiseShield=()=>{
    const guard=f.knightGuard, incoming=guard?.attacker===j&&guard.serial===threat.serial&&guard.expires>=this.lab.simulationTick&&
@@ -804,6 +861,7 @@ export class BoxingMatch{
     raiseShield();return;
    }
   }
+  if(this.plantedSecondaryGuard(i,j,f,weapon,strength,controller,candidates,snapshot))return;
   if(!f.knightMove){
    let choice=knightCycle[f.knightCycle%knightCycle.length];
    if(choice==='shove'&&!weapon.shield.joint)choice='slash';
@@ -1146,6 +1204,7 @@ export class BoxingMatch{
   return blocked;
  }
  private readonly physicalRecipients=new Set<number>();
+ private readonly lastVisibleLanding=new WeakMap<Part,number>();
  private resolvePhysical(controllers?:ActiveRagdollController[]){
   if(!this.physicalEnabled)return;
   const best=new Map<number,PhysicalImpact>();
@@ -1182,8 +1241,18 @@ export class BoxingMatch{
    this.physical.consume(h.key);
    const victim=this.fighters[i];victim.hp=Math.max(0,victim.hp-damage);
    this.physicalHits++;this.hits++;this.impactSerial++;this.lastDamage=damage;this.lastImpulse=h.impulse;this.lastSpeed=h.speed;this.lastZone=h.part.def.name;
-   const point=h.part.body.translation(),flesh=h.knightStrike&&h.contactPoint&&!electric&&!spring
+   const point=h.part.body.translation();
+   let flesh=h.knightStrike&&h.contactPoint&&!electric&&!spring
     ?fleshHit(this.lab,h.part,h.contactPoint,h.direction,h.damage,'blade'):undefined;
+   if(!flesh&&h.landing&&!electric&&!spring){
+    const landing=h.landing,pelvis=this.lab.units[i]?.get('pelvis'),t=this.lab.simulationTick;
+    // Keep a hard body slam visible, but don't decorate repeated bounce
+    // contacts from the same crash. This gate never touches damage.
+    if(pelvis&&t-(this.lastVisibleLanding.get(pelvis)??-Infinity)>=36){
+     flesh=fleshHit(this.lab,landing.part,landing.point,mul(landing.outward,-1),h.damage,'slam');
+     if(flesh)this.lastVisibleLanding.set(pelvis,t);
+    }
+   }
    this.recordImpact({point,direction:h.direction,power:damage,electric,springFx:spring,sound:electric?'electric':spring?'spring':h.floor?'fall':'body',victim:i,flesh});
    if(electric||spring){
     if(electric){this.electricHits++;this.batHits++;this.thunderDischarges.push({point,power:damage,direction:h.direction});}
@@ -1212,20 +1281,27 @@ export class BoxingMatch{
   this.thunderDischarges.length=0;this.impactAudio.length=0;
   const powderHealth=[...this.powder.units.keys()].map(i=>[i,this.fighters[i]?.hp] as const);
   this.resolveCombat(controllers);this.resolveKnightGuard();this.resolveKnightSteel(controllers);this.resolvePhysical(controllers);
-  this.bows.advance((_owner,part,point,direction,speed)=>{
+  this.bows.advance((_owner,part,point,direction,speed,arrow)=>{
    // The sweep already excludes the exact shooter colliders, not a recycled unit slot.
    const i=part.unit;if(!this.physicalEnabled||!this.alive(i))return;
-   const f=this.fighters[i],damage=clamp(speed*(part.def.name==='head'?1.1:part.def.name==='torso'?.82:.55),5,24);
+   const f=this.fighters[i],damage=clamp(speed*(part.def.name==='head'?1.1:part.def.name==='torso'?.82:.55),5,24)*(arrow.frost?.team ? .80 : 1);
    f.hp=Math.max(0,f.hp-damage);this.arrowHits++;this.hits++;this.physicalHits++;this.impactSerial++;
    // Small visible jolt on actual flesh contact only. Use the solved
    // hit direction, keeping the local strike and the balance response separate.
    const local=clamp(speed*.10,.8,2.4),balance=clamp(speed*.115,.9,2.8);
    this.lastDamage=damage;this.lastImpulse=local+balance;this.lastSpeed=speed;this.lastZone=part.def.name;
+   if(f.hp>0&&this.bows.applyChill(arrow,part,point))this.lastZone='Frost arrow';
    this.recordImpact({point,direction,power:damage,sound:'arrow',victim:i,flesh:fleshHit(this.lab,part,point,direction,damage,'arrow')});
    part.body.applyImpulseAtPoint(mul(direction,local),point,true);
    const shove=mul(direction,balance);
    this.lab.get('torso',i).body.applyImpulse(mul(shove,.66),true);
    this.lab.get('pelvis',i).body.applyImpulse(mul(shove,.34),true);
+   if(f.hp===0){this.eliminations++;this.defeat(i,controllers);}
+  },(i)=>{
+   if(!this.physicalEnabled||!this.alive(i))return;
+   const f=this.fighters[i];f.hp=Math.max(0,f.hp-FROST_THAW_DAMAGE);
+   this.hits++;this.physicalHits++;this.impactSerial++;
+   this.lastDamage=FROST_THAW_DAMAGE;this.lastImpulse=0;this.lastSpeed=0;this.lastZone='Frost thaw';
    if(f.hp===0){this.eliminations++;this.defeat(i,controllers);}
   });
   for(const [i,hp] of powderHealth)if(hp!==undefined&&this.fighters[i]?.hp<=hp-12)this.powder.interrupt(i);

@@ -14,6 +14,12 @@ export class FortFrustumTiles {
  private readonly previous=new THREE.Matrix4();
  private readonly frustum=new THREE.Frustum();
  private previousSystem:THREE.CoordinateSystem|null=null;
+ private previousShadowPass=false;
+ private colorRangeSaved=false;
+ private rangeStart=0;
+ private rangeCount=Infinity;
+ private shadowOnly=false;
+ private readonly supportsColorOnly: boolean;
  private readonly visible:number[]=[];
  private readonly submitted:number[]=[];
  private readonly total:number;
@@ -22,7 +28,7 @@ export class FortFrustumTiles {
  private readonly minSaved:number;
  get activeTiles(){return this.active?this.submitted.length:0;}
  constructor(full:THREE.Mesh,meshName='timber-static-visible-triangles',minSaved=MIN_SAVED_TRIANGLES){
-  this.full=full;this.minSaved=minSaved;
+  this.full=full;this.minSaved=minSaved;this.supportsColorOnly=full.castShadow;
   const source=full.geometry,position=source.getAttribute('position');
   if(source.index||position.count%3)throw new Error('Timber tiles require the original triangle stream');
   this.total=position.count/3;
@@ -31,6 +37,19 @@ export class FortFrustumTiles {
   geometry.setDrawRange(0,0);
   this.mesh=new THREE.Mesh(geometry,full.material);
   this.mesh.name=meshName;this.mesh.receiveShadow=full.receiveShadow;this.mesh.castShadow=false;this.mesh.visible=false;this.mesh.frustumCulled=false;
+  if(this.supportsColorOnly){
+   const before=full.onBeforeRender,after=full.onAfterRender;
+   full.onBeforeRender=(...args)=>{
+    before.apply(full,args);
+    if(!this.shadowOnly)return;
+    const g=full.geometry;
+    this.rangeStart=g.drawRange.start;this.rangeCount=g.drawRange.count;this.colorRangeSaved=true;
+    // Three calls this on the color pass, separately from onBeforeShadow.
+    // The full caster is still visible and untouched during the depth pass.
+    g.setDrawRange(g.attributes.position.count+1,0);
+   };
+   full.onAfterRender=(...args)=>{this.restoreColorRange();after.apply(full,args);};
+  }
  }
  private prepare(){
   if(this.tiles&&this.index)return {tiles:this.tiles,index:this.index};
@@ -49,24 +68,29 @@ export class FortFrustumTiles {
   this.mesh.geometry.setIndex(index);
   this.tiles=tiles;this.index=index;return {tiles,index};
  }
+ restoreColorRange(){
+  if(!this.colorRangeSaved)return;
+  this.full.geometry.setDrawRange(this.rangeStart,this.rangeCount);this.colorRangeSaved=false;
+ }
  restore(){
+  this.restoreColorRange();this.shadowOnly=false;
   this.active=false;this.mesh.visible=false;this.mesh.removeFromParent();this.full.visible=true;this.previousSystem=null;
  }
  sync(camera:THREE.Camera,shadows:boolean){
   camera.updateMatrixWorld();
   const e=camera.matrixWorld.elements,far=e[12]**2+e[13]**2+e[14]**2>MAX_CLOSE_CAMERA_SQ;
-  if(shadows||far){
-   // Far overview and shadow users need neither the index nor its bins.
+  const keepCaster=shadows&&this.full.castShadow;
+  if(far||keepCaster&&!this.supportsColorOnly){
    // Force a fresh close-view choice without reallocating on return.
    this.restore();
    return;
   }
   this.pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-  if(this.previousSystem===camera.coordinateSystem&&this.previous.equals(this.pv))return;
-  this.previous.copy(this.pv);this.previousSystem=camera.coordinateSystem;
+  if(this.previousSystem===camera.coordinateSystem&&this.previousShadowPass===keepCaster&&this.previous.equals(this.pv))return;
+  this.previous.copy(this.pv);this.previousSystem=camera.coordinateSystem;this.previousShadowPass=keepCaster;
   this.frustum.setFromProjectionMatrix(this.pv,camera.coordinateSystem);
   if(!this.frustum.intersectsObject(this.full)){
-   this.active=false;this.mesh.visible=false;this.mesh.removeFromParent();this.full.visible=true;return;
+   this.active=false;this.shadowOnly=false;this.mesh.visible=false;this.mesh.removeFromParent();this.full.visible=true;return;
   }
   const {tiles,index}=this.prepare();
   const visible=this.visible;
@@ -78,7 +102,7 @@ export class FortFrustumTiles {
   }
   const saved=this.total-indices/3;
   const use=saved>=Math.max(this.minSaved,this.total*MIN_SAVED_FRACTION);
-  this.active=use;this.mesh.visible=use&&indices>0;this.full.visible=!use;
+  this.active=use;this.shadowOnly=use&&keepCaster;this.mesh.visible=use&&indices>0;this.full.visible=!use||keepCaster;
   if(this.mesh.visible){const parent=this.full.parent;if(parent&&this.mesh.parent!==parent)parent.add(this.mesh);}
   else this.mesh.removeFromParent();
   if(!use||visible.length===this.submitted.length&&visible.every((id,i)=>id===this.submitted[i]))return;

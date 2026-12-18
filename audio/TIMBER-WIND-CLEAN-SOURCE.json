@@ -1,0 +1,21 @@
+{
+  "file": "timber-wind-clean.mp3",
+  "id": "timber-wind-clean-01",
+  "title": "Wind in trees 1.mp3",
+  "author": "alppdcjr12",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://freesound.org/people/alppdcjr12/sounds/662575/",
+  "publicPreview": "https://cdn.freesound.org/previews/662/662575_14530623-hq.mp3",
+  "sourceSha256": "2c85fc702cdd0ff6c60a184766b6149d89063d2e60a6a426d5e28d8f6a1d00f6",
+  "trimSeconds": [
+    7,
+    31
+  ],
+  "edits": "105 Hz high-pass, 3.9 kHz low-pass, 1.6 s raised cosine circular crossfade, -29 dBFS RMS gain match, stereo MP3 (112 kb/s).",
+  "decodedSamplesPerChannel": 987840,
+  "sampleRate": 44100,
+  "loopStartSeconds": 0,
+  "loopEndSeconds": 22.4,
+  "sha256": "1ce626f6ca5198d88efb11e1effc196a4f63e8cbe886b272bd438ecb7642d3dd"
+}

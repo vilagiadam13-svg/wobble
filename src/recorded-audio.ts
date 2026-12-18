@@ -1,3 +1,4 @@
+import {FROST_RECORDINGS} from './recorded-frost-index.ts';
 import {CLEAN_POWDER_RECORDINGS} from './recorded-clean-powder-index.ts';
 import {VOICE_FOLEY_REPLACEMENTS} from './recorded-voice-foley-index.ts';
 import {GUARD_REPLACEMENTS,GUARD_FALLBACKS} from './recorded-guard-index.ts';
@@ -13,8 +14,9 @@ import {THUNDER_RECORDINGS} from './recorded-thunder-index.ts';
 import {POWDER_RECORDINGS} from './recorded-powder-index.ts';
 import {RAM_RECORDINGS} from './recorded-ram-index.ts';
 export type AudioTake={id:string;bank:AudioBankName;start:number;duration:number;performer?:string};
-export type AudioBankName='steps'|'impacts'|'birds'|'wind'|'stream'|'contact-props'|'contact-details'|'thunder'|'bowman'|'ram'|'waterfall'|'timber-contacts'|'powder'|'loose-bow'|'spring-ready'|'knight-shove'|'knight-parry'|'arrow-water'|'log-blast'|'shield-foley'|'voice-foley'|'powder-blast'|'powder-blast-backup'|'powder-fuse';
+export type AudioBankName='steps'|'impacts'|'stream'|'contact-props'|'contact-details'|'thunder'|'bowman'|'ram'|'waterfall'|'timber-contacts'|'powder'|'loose-bow'|'spring-ready'|'knight-shove'|'knight-parry'|'arrow-water'|'log-blast'|'shield-foley'|'voice-foley'|'powder-blast'|'powder-blast-backup'|'powder-fuse'|'timber-wind-clean'|'frost';
 const assets:Record<AudioBankName,URL>={
+ frost:new URL('../audio/frost.wav',import.meta.url),
  'powder-blast':new URL('../audio/powder-blast.wav',import.meta.url),
  'powder-blast-backup':new URL('../audio/powder-blast-backup.wav',import.meta.url),
  'powder-fuse':new URL('../audio/powder-fuse.wav',import.meta.url),
@@ -29,8 +31,7 @@ const assets:Record<AudioBankName,URL>={
  bowman:new URL('../audio/bowman.mp3',import.meta.url),
  steps:new URL('../audio/steps.mp3',import.meta.url),
  impacts:new URL('../audio/impacts.mp3',import.meta.url),
- birds:new URL('../audio/birds.mp3',import.meta.url),
- wind:new URL('../audio/wind.mp3',import.meta.url),
+ 'timber-wind-clean':new URL('../audio/timber-wind-clean.mp3',import.meta.url),
  waterfall:new URL('../audio/waterfall.mp3',import.meta.url),
  'timber-contacts':new URL('../audio/timber-contacts.mp3',import.meta.url),
  stream:new URL('../audio/stream.mp3',import.meta.url),
@@ -41,10 +42,21 @@ const assets:Record<AudioBankName,URL>={
  'contact-details':new URL('../audio/contact-details.mp3',import.meta.url),
 };
 // Do not ship or register legacy character voices; the approved bank is fail-closed.
-const {cry:_cry,idle:_idle,effort:_effort,hurt:_hurt,...baseRecordings}=RECORDINGS;
-const all:Record<string,readonly AudioTake[]>={...baseRecordings,...LOG_BLAST_RECORDINGS,...THUNDER_RECORDINGS,...BOWMAN_RECORDINGS,...LOOSE_BOW_RECORDINGS,...SPRING_READY_RECORDINGS,'knight-shove':Object.values(GUARD_REPLACEMENTS).filter(t=>t.bank==='knight-shove'),'knight-parry':Object.values(GUARD_REPLACEMENTS).filter(t=>t.bank==='knight-parry'),...ARROW_WATER_RECORDINGS,...RAM_RECORDINGS,...POWDER_RECORDINGS,...CLEAN_POWDER_RECORDINGS,fallwater:[{id:'mammoth-cave-falls-01',bank:'waterfall',start:0,duration:14.4}]};
+const {cry:_cry,idle:_idle,effort:_effort,hurt:_hurt,bird:_bird,wind:_wind,stream,...baseRecordings}=RECORDINGS;
+const all:Record<string,readonly AudioTake[]>={...baseRecordings,...LOG_BLAST_RECORDINGS,...THUNDER_RECORDINGS,...BOWMAN_RECORDINGS,...FROST_RECORDINGS,...LOOSE_BOW_RECORDINGS,...SPRING_READY_RECORDINGS,'knight-shove':Object.values(GUARD_REPLACEMENTS).filter(t=>t.bank==='knight-shove'),'knight-parry':Object.values(GUARD_REPLACEMENTS).filter(t=>t.bank==='knight-parry'),...ARROW_WATER_RECORDINGS,...RAM_RECORDINGS,...POWDER_RECORDINGS,...CLEAN_POWDER_RECORDINGS,stream:stream.filter(t=>t.id==='stream-01'),'timber-wind-clean':[{id:'timber-wind-clean-01',bank:'timber-wind-clean',start:0,duration:22.4}],fallwater:[{id:'mammoth-cave-falls-01',bank:'waterfall',start:0,duration:14.4}]};
 for(const [cue,takes] of Object.entries(CONTACT_RECORDINGS))all[cue]=[...(all[cue]??[]),...takes];
 for(const [cue,takes] of Object.entries(TIMBER_CONTACT_RECORDINGS))all[cue]=[...(all[cue]??[]),...takes];
+// Align the principal strike in these approved collision takes. Keep the
+// original bank and provenance, and leave the rolling/sliding takes intact.
+const logStrikes:Readonly<Record<string,readonly [number,number]>>={
+ 'log-05':[.430,.595],
+ 'log-07':[.202,.394036],
+ 'log-08':[.2264,.531655],
+};
+all.log=all.log.map(take=>{
+ const cut=logStrikes[take.id];
+ return cut?{...take,start:take.start+cut[0],duration:cut[1]-cut[0]}:take;
+});
 // Keep event/take IDs stable, but never schedule the original unverified
 // waveforms, including where those sources turned up in layered banks.
 const guard:Readonly<Record<string,AudioTake>>=GUARD_REPLACEMENTS;
@@ -75,9 +87,10 @@ export class RecordedAudio{
   })();
   this.inflight.set(name,work);return work;
  }
- async prime(ctx:AudioContext){
+ async prime(ctx:AudioContext, frostPrototype=false){
   const essentials=Promise.all(baseBanks.map(name=>this.load(ctx,name)));
-  if(!this.warming)this.warming=Promise.all(extraBanks.map(async name=>{
+  const banks:readonly AudioBankName[]=frostPrototype?[...extraBanks,'frost']:extraBanks;
+  if(!this.warming)this.warming=Promise.all(banks.map(async name=>{
    if(await this.load(ctx,name))return;
    await pause(450);
    await this.load(ctx,name);

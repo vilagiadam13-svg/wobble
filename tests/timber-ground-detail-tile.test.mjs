@@ -35,3 +35,15 @@ test('Timber earth and turf use one deterministic tile without changing the exis
  assert.equal(tile.minFilter,THREE.LinearMipmapLinearFilter);
  assert.equal(tile.wrapS,THREE.RepeatWrapping);assert.equal(tile.wrapT,THREE.RepeatWrapping);
 });
+
+test('the east camp trail changes only the bank material and reuses its detail sample',()=>{
+ const stage=()=>({uniforms:{},vertexShader:'#include <common>\n#include <begin_vertex>',fragmentShader:'#include <common>\n#include <color_fragment>'});
+ const plain=makeTimberGroundMaterial(THREE.DoubleSide,.98),bank=makeTimberGroundMaterial(THREE.DoubleSide,.98,true);
+ const a=stage(),b=stage();plain.onBeforeCompile(a);bank.onBeforeCompile(b);
+ assert.notEqual(plain.customProgramCacheKey(),bank.customProgramCacheKey());
+ assert.equal(a.vertexShader,b.vertexShader);
+ assert.equal(a.uniforms.timberGroundDetail.value,b.uniforms.timberGroundDetail.value);
+ assert.equal((b.fragmentShader.match(/texture2D\(/g)||[]).length,1);
+ assert.doesNotMatch(a.fragmentShader,/campWear/);
+ assert.match(b.fragmentShader,/diffuseColor\.rgb=mix\(diffuseColor\.rgb,campEarth,campWear/);
+});

@@ -1,16 +1,25 @@
 import {RecordedAudio,recordings} from './recorded-audio.ts';
+import {takeTrimGain} from './audio-take-trim.ts';
+import type {AudioCover} from './timber-audio-cover.ts';
 import {acousticDistance,actionListener,BUS_RULES,clamp,CONTACT_TONES,creekLevel,DEFAULT_AMBIENCE,DEFAULT_VOLUME,environmentDucking,limiterCurve,localWater,TakeBag,voiceAdmission,windLevel,type ContactTone,type SoundBus} from './sound-mix.ts';
 import {creekCenter,WATER_Y} from './timber-terrain.ts';
 import type {V} from './ragdoll.ts';
 import type {ArenaId} from './arena-layout.ts';
 
-type Voice={body:AudioBufferSourceNode;gain:GainNode;bus:SoundBus;score:number};
-type Run={body:AudioBufferSourceNode;gain:GainNode;pan:StereoPannerNode|null;filter:BiquadFilterNode|null};
+type Voice={body:AudioBufferSourceNode;gain:GainNode;bus:SoundBus;score:number;hrtf:boolean};
+type Run={body:AudioBufferSourceNode;gain:GainNode;position:PannerNode|null;pan:StereoPannerNode|null;filter:BiquadFilterNode|null};
 type FighterAudio={mask:number;air:[number,number];step:number;voice:number;serial:number;strike:number;idle:number;approachSince:number|null;nextApproach:number;performer?:string};
 export const AUDIO_PREFERENCE='wobble.sound.enabled.v1';
 export const AUDIO_VOLUME='wobble.sound.volume.v1';
 export const AUDIO_AMBIENCE='wobble.sound.ambience.v1';
 export type WobbleImpactSound='body'|'steel'|'shield'|'spring'|'electric'|'plate'|'fall'|'ram-hit'|'ram-block'|'knight-shove'|'knight-parry'|'arrow'|'powder';
+export type FrostSound='frost-hit'|'frost-freeze'|'frost-thaw';
+// Match the short tap and longer crack by their attacks, not peak alone.
+const FROST_MIX:Readonly<Record<FrostSound,{gain:number;rank:number}>>={
+ 'frost-hit':{gain:.31,rank:2},
+ 'frost-freeze':{gain:.64,rank:3},
+ 'frost-thaw':{gain:.68,rank:3},
+};
 type FrameImpact={point:V;power:number;sound:WobbleImpactSound;victim?:number};
 export type StepSurface='dirt'|'grass'|'gravel'|'stone'|'wood'|'water'|'body';
 const hash=(n:number)=>{let x=Math.imul(n^0x9e3779b9,0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);return (x^(x>>>16))>>>0;};
@@ -20,7 +29,7 @@ const busFor=(cue:string):SoundBus=>{
  if(cue.startsWith('footstep-')||/^(gear|gear-detail|foliage|whoosh|pickup|drop|grip|release|thunder-ready|spring-ready|ram-launch|arrow-draw|arrow-flyby|arrow-water|powder-prepare|powder-lob)$/.test(cue))return 'foley';
  if(/^(idle|effort|hurt)$/.test(cue))return 'voice';
  if(/^(bird|wind|stream|fallwater)$/.test(cue))return 'ambience';
- if(/^(steel|shield|plate|body|fall|electric|thunder-strike|ram-hit|knight-shove|knight-parry|spring|bodycontact|swing|springfire|arrow-release|arrow-flesh|arrow-metal)$/.test(cue))return 'steel';
+ if(Object.hasOwn(FROST_MIX,cue)||/^(steel|shield|plate|body|fall|electric|thunder-strike|ram-hit|knight-shove|knight-parry|spring|bodycontact|swing|springfire|arrow-release|arrow-flesh|arrow-metal)$/.test(cue))return 'steel';
  return 'prop';
 };
 const allVoices=['idle','effort','hurt'];
@@ -29,8 +38,8 @@ const coherentVoices=voices.filter(p=>allVoices.filter(k=>(recordings[k]??[]).so
 // Temporary stand-ins only when a dedicated bank hasn't decoded. The
 // usual mix uses the bespoke take, and never layers both for one strike.
 const essentialFallback:Readonly<Record<string,string>>={'thunder-strike':'electric','ram-hit':'shield','knight-shove':'shield','knight-parry':'shield','log-blast':'rock','powder-thump':'powder-backup'};
-const ambientBanks=['wind','stream','birds','waterfall','timber-contacts'] as const;
-const creekStations=Array.from({length:20},(_,i)=>{const x=-19+i*2;return {x,y:WATER_Y,z:creekCenter(x)};});
+const ambientBeds=[['wind','timber-wind-clean'],['stream','stream'],['fallwater','waterfall']] as const;
+const creekStations=Array.from({length:21},(_,i)=>{const x=-20+i*2;return {x,y:WATER_Y,z:creekCenter(x)};});
 const creekFallback={x:0,y:WATER_Y,z:creekCenter(0)};
 const waterfallStation={x:-18.95,y:1.10,z:creekCenter(-19.1)};
 
@@ -45,19 +54,19 @@ export class WobbleAudio{
  private bags=new Map<string,TakeBag>();
  private playing:Voice[]=[];
  private fighters=new Map<number,FighterAudio>();
- private camera:V={x:0,y:0,z:0};
  private right:V={x:1,y:0,z:0};
  private ear:V={x:0,y:0,z:0};
  private zoomGain=1;
  private arena:ArenaId='grid';
  private hidden=false;
  private enabled=false;
+ private enableAttempt=0;
  private volume=DEFAULT_VOLUME;
  private ambient=DEFAULT_AMBIENCE;
  private perPropCue=new Map<string,number>();
- private ambientLoading=false;
- private nextBird=0;
- private serial=0;
+ private readonly ambientLoading=new Set<string>();
+ private coverProbe:((listener:V,source:V)=>AudioCover|undefined)|null=null;
+ private coverWindow=-1;private coverQueries=0;
  private nextVocal=0;
  private nextIdle=0;
  private nextImpact=0;
@@ -80,7 +89,8 @@ export class WobbleAudio{
   const id=bag.pick(takes.map(t=>t.id));
   return id?this.fixed.take(id):null;
  }
- async enable(){
+ async enable(frostPrototype=false){
+  const attempt=++this.enableAttempt;
   try{
    if(!this.ctx){
     const C=globalThis.AudioContext??(globalThis as typeof globalThis&{webkitAudioContext?:typeof AudioContext}).webkitAudioContext;
@@ -95,17 +105,25 @@ export class WobbleAudio{
     this.master.connect(limit);limit.connect(ceiling);ceiling.connect(c.destination);
    }
    const c=this.ctx;
-   await c.resume();if(c.state!=='running')return false;
-   if(!await this.fixed.prime(c))return false;
+   await c.resume();if(attempt!==this.enableAttempt||c.state!=='running')return false;this.syncSpatialListener();
+   if(!await this.fixed.prime(c,frostPrototype)||attempt!==this.enableAttempt)return false;
    this.enabled=true;this.mix();this.startAmbience();return true;
   }catch{return false;}
+ }
+ setCoverProbe(probe:(listener:V,source:V)=>AudioCover|undefined){this.coverProbe=probe;}
+ private probeCover(point:V,distance:number,bus:SoundBus){
+  const c=this.ctx;if(!c||!this.coverProbe||this.arena!=='timber'||distance<1.8||distance>24||bus==='foley'||bus==='ambience')return;
+  const window=Math.floor(c.currentTime*30);
+  if(window!==this.coverWindow){this.coverWindow=window;this.coverQueries=0;}
+  if(this.coverQueries>=3)return;
+  this.coverQueries++;return this.coverProbe(this.ear,point);
  }
  setVolume(value:number){this.volume=Number.isFinite(value)?clamp(value,0,1):DEFAULT_VOLUME;this.mix();}
  setAmbience(value:number){this.ambient=Number.isFinite(value)?clamp(value,0,1):DEFAULT_AMBIENCE;this.ambienceGains();}
  get listenerPoint(){return this.ear;}
  nearby(point:V,range:number){return this.spatial(point).dist<range;}
 
- mute(){this.enabled=false;this.clearTransient();this.stopAmbience();this.mix();}
+ mute(){this.enableAttempt++;this.enabled=false;this.clearTransient();this.stopAmbience();this.mix();}
  visibility(hidden:boolean){
   this.hidden=hidden;
   if(hidden){this.clearTransient();this.stopAmbience();}
@@ -114,21 +132,48 @@ export class WobbleAudio{
  scene(arena:ArenaId){
   this.clearTransient();this.fighters.clear();
   if(arena!==this.arena)this.stopAmbience();
-  this.arena=arena;this.nextBird=0;this.perPropCue.clear();
+  this.arena=arena;this.perPropCue.clear();
   this.nextFeatureImpact.clear();this.nextVocal=this.nextIdle=this.nextImpact=this.nextBreak=this.nextSwing=0;this.mix();this.startAmbience();
  }
  forget(i:number){this.fighters.delete(i);}
- private spatial(point:V,actual=false){
-  const ear=actual?this.camera:this.ear;const x=point.x-ear.x,y=point.y-ear.y,z=point.z-ear.z,dist=Math.hypot(x,y,z);
+ private spatial(point:V){
+  const ear=this.ear;const x=point.x-ear.x,y=point.y-ear.y,z=point.z-ear.z,dist=Math.hypot(x,y,z);
   return {dist,pan:clamp((x*this.right.x+z*this.right.z)/Math.max(4,dist),-.85,.85)};
  }
+ private forward:V={x:0,y:0,z:-1};
  private readonly listenerFrame=new Float64Array(6).fill(NaN);
  listener(camera:V,focus:V){
-  this.camera=camera;const frame=this.listenerFrame;
+  const frame=this.listenerFrame;
   if(frame[0]===camera.x&&frame[1]===camera.y&&frame[2]===camera.z&&frame[3]===focus.x&&frame[4]===focus.y&&frame[5]===focus.z)return;
   frame[0]=camera.x;frame[1]=camera.y;frame[2]=camera.z;frame[3]=focus.x;frame[4]=focus.y;frame[5]=focus.z;
   const {point,zoomGain}=actionListener(camera,focus);this.ear=point;this.zoomGain=zoomGain;const x=focus.x-camera.x,z=focus.z-camera.z,n=Math.hypot(x,z);
   if(n>.01)this.right={x:-z/n,y:0,z:x/n};
+  const y=focus.y-camera.y,d=Math.hypot(n,y);
+  if(d>.001)this.forward={x:x/d,y:y/d,z:z/d};
+  this.syncSpatialListener();
+ }
+ private syncSpatialListener(){
+  const c=this.ctx,l=c?.listener;if(!c||!l)return;
+  const {x,y,z}=this.ear,f=this.forward,r=this.right,t=c.currentTime;
+  const up={x:r.y*f.z-r.z*f.y,y:r.z*f.x-r.x*f.z,z:r.x*f.y-r.y*f.x};
+  if(l.positionX&&l.forwardX){
+   this.mixTarget(l.positionX,x,t,.035);this.mixTarget(l.positionY,y,t,.035);this.mixTarget(l.positionZ,z,t,.035);
+   this.mixTarget(l.forwardX,f.x,t,.035);this.mixTarget(l.forwardY,f.y,t,.035);this.mixTarget(l.forwardZ,f.z,t,.035);
+   this.mixTarget(l.upX,up.x,t,.035);this.mixTarget(l.upY,up.y,t,.035);this.mixTarget(l.upZ,up.z,t,.035);
+  }else{
+   l.setPosition(x,y,z);l.setOrientation(f.x,f.y,f.z,up.x,up.y,up.z);
+  }
+ }
+ private worldPanner(point:V,precise:boolean){
+  const c=this.ctx;if(!c||typeof c.createPanner!=='function')return null;
+  const p=c.createPanner();p.panningModel=precise?'HRTF':'equalpower';
+  // The mixer owns range, low-pass and priority. Do not attenuate twice.
+  p.distanceModel='inverse';p.rolloffFactor=0;
+  p.positionX.value=point.x;p.positionY.value=point.y;p.positionZ.value=point.z;
+  return p;
+ }
+ private moveEmitter(node:PannerNode,p:V,t:number){
+  this.mixTarget(node.positionX,p.x,t,.12);this.mixTarget(node.positionY,p.y,t,.12);this.mixTarget(node.positionZ,p.z,t,.12);
  }
  private retire(v:Voice,t=.026){
   const now=this.ctx?.currentTime??0;
@@ -158,25 +203,30 @@ export class WobbleAudio{
   this.mixTarget(this.master.gain,this.active?Math.pow(this.volume,1.06)*.96:0,c.currentTime,.055);
  }
  private startAmbience(){
-  const c=this.ctx;if(!this.active||this.arena!=='timber'||!c||this.ambientLoading||this.loops.size>=3)return;
-  this.ambientLoading=true;
-  void Promise.all(ambientBanks.map(b=>this.fixed.load(c,b))).then(result=>{
-   if(!this.active||this.arena!=='timber')return;
-   if(result[0]&&!this.loops.has('wind'))this.loop('wind');
-   if(result[1]&&!this.loops.has('stream'))this.loop('stream');
-   if(result[3]&&!this.loops.has('fallwater'))this.loop('fallwater');
-  }).finally(()=>{this.ambientLoading=false;});
+  const c=this.ctx;if(!this.active||this.arena!=='timber'||!c)return;
+  // A slow wind or props download can't hold the flowing creek hostage.
+  void this.fixed.load(c,'timber-contacts');
+  for(const [cue,bank] of ambientBeds){
+   if(this.loops.has(cue)||this.ambientLoading.has(cue))continue;
+   this.ambientLoading.add(cue);
+   void this.fixed.load(c,bank).then(ok=>{
+    if(ok&&this.active&&this.arena==='timber'&&!this.loops.has(cue))this.loop(cue);
+   }).finally(()=>this.ambientLoading.delete(cue));
+  }
  }
  private loop(cue:'wind'|'stream'|'fallwater'){
-  const c=this.ctx!,clip=this.option(cue),bus=this.buses.get('ambience');
+  const c=this.ctx!,clip=cue==='wind'?this.option('timber-wind-clean'):cue==='stream'?this.fixed.take('stream-01'):this.option(cue),bus=this.buses.get('ambience');
   if(!clip||!bus)return;
-  const body=c.createBufferSource(),gain=c.createGain(),pan=cue!=='wind'&&typeof c.createStereoPanner==='function'?c.createStereoPanner():null,filter=cue!=='wind'?c.createBiquadFilter():null;
+  const body=c.createBufferSource(),gain=c.createGain(),q=cue==='fallwater'?waterfallStation:this.nearestCreek();
+  const position=cue!=='wind'?this.worldPanner(q,true):null;
+  const pan=cue!=='wind'&&!position&&typeof c.createStereoPanner==='function'?c.createStereoPanner():null,filter=cue!=='wind'?c.createBiquadFilter():null;
   body.buffer=clip.buffer;body.loop=true;body.loopStart=clip.start;body.loopEnd=clip.start+clip.duration;
   gain.gain.value=0;body.connect(gain);const tail=filter??gain;
   if(filter){filter.type='lowpass';filter.frequency.value=2400;filter.Q.value=.15;gain.connect(filter);}
-  if(pan){tail.connect(pan);pan.connect(bus);}else tail.connect(bus);
-  body.onended=()=>{body.disconnect();gain.disconnect();pan?.disconnect();filter?.disconnect();};
-  body.start(c.currentTime,clip.start);this.loops.set(cue,{body,gain,pan,filter});this.ambienceGains();
+  const emitter=position??pan;
+  if(emitter){tail.connect(emitter);emitter.connect(bus);}else tail.connect(bus);
+  body.onended=()=>{body.disconnect();gain.disconnect();emitter?.disconnect();filter?.disconnect();};
+  body.start(c.currentTime,clip.start);this.loops.set(cue,{body,gain,position,pan,filter});this.ambienceGains();
  }
  private rebalance(){
   if(!this.ctx)return;
@@ -192,7 +242,7 @@ export class WobbleAudio{
  private play(cue:string,gain:number,rank:number,point?:V,performer?:string,contact?:ContactTone){
   if(!this.active||!this.ctx)return false;
   const c=this.ctx,bus=busFor(cue),target=this.buses.get(bus);
-  const position=point?this.spatial(point,bus==='ambience'):{dist:0,pan:0};
+  const position=point?this.spatial(point):{dist:0,pan:0};
   const {gain:attenuation,lowpass}=acousticDistance(position.dist,bus);
   const tone=contact?CONTACT_TONES[contact]:null;
   const level=gain*attenuation*(tone?.gain??1)*(bus==='ambience'?this.ambient:bus==='burst'?Math.sqrt(this.zoomGain):this.zoomGain);
@@ -204,15 +254,25 @@ export class WobbleAudio{
   const clip=this.option(cue,performer)??(fallback?this.option(fallback):null);
   if(!clip)return false;
   if(replace>=0){const [old]=this.playing.splice(replace,1);this.retire(old);}
-  const body=c.createBufferSource(),g=c.createGain(),materialCutoff=tone?.lowpass??Infinity,far=position.dist>6||Number.isFinite(materialCutoff)?c.createBiquadFilter():null;
+  const cover=point?this.probeCover(point,position.dist,bus):undefined;
+  const body=c.createBufferSource(),g=c.createGain(),materialCutoff=tone?.lowpass??Infinity,far=cover||position.dist>6||Number.isFinite(materialCutoff)?c.createBiquadFilter():null;
   body.buffer=clip.buffer;
-  g.gain.value=level;
+  // Match takes within a cue without changing the solved impact's rank,
+  // acoustic distance, or the user's category and master settings.
+  g.gain.value=level*takeTrimGain(clip.take.id)*(cover?.gain??1);
   body.connect(g);
-  if(far){far.type='lowpass';far.frequency.value=Math.min(lowpass,materialCutoff);far.Q.value=.15;g.connect(far);}
+  if(far){far.type='lowpass';far.frequency.value=Math.min(lowpass,materialCutoff,cover?.lowpass??Infinity);far.Q.value=.15;g.connect(far);}
   const tail=far??g;
-  const panner=point&&typeof c.createStereoPanner==='function'?c.createStereoPanner():null;
-  if(panner){panner.pan.value=position.pan;tail.connect(panner);panner.connect(target);}else tail.connect(target);
-  const event={body,gain:g,bus,score};this.playing.push(event);this.rebalance();
+  // Keep the expensive headphone filter for foreground transients.
+  // The rest remain directional through the cheaper world panner.
+  const precise=!!point&&position.dist<15&&(bus==='burst'||bus==='voice'||bus==='steel'&&rank>=3)
+   &&this.playing.reduce((count,event)=>count+Number(event.hrtf),0)<4;
+  const world=point?this.worldPanner(point,precise):null;
+  const stereo=point&&!world&&typeof c.createStereoPanner==='function'?c.createStereoPanner():null;
+  if(stereo)stereo.pan.value=position.pan;
+  const panner=world??stereo;
+  if(panner){tail.connect(panner);panner.connect(target);}else tail.connect(target);
+  const event={body,gain:g,bus,score,hrtf:!!world&&precise};this.playing.push(event);this.rebalance();
   body.onended=()=>{
    const at=this.playing.indexOf(event);if(at>=0){this.playing.splice(at,1);this.rebalance();}
    body.disconnect();g.disconnect();far?.disconnect();panner?.disconnect();
@@ -231,40 +291,38 @@ export class WobbleAudio{
  }
  private creekX=NaN;private creekZ=NaN;private creekStation=creekFallback;
  private nearestCreek(){
-  const {x,z}=this.camera;
+  const {x,z}=this.ear;
   if(this.creekX===x&&this.creekZ===z)return this.creekStation;
-  let p=creekFallback,d=Infinity;
-  for(const q of creekStations){
-   const n=Math.hypot(q.x-x,q.z-z);
-   if(n<d){d=n;p=q;}
+  let p=creekFallback,closest=Infinity;
+  // Project onto the stretches, not the sample vertices: the loop does
+  // not jump to the next emitter as you cross a station boundary.
+  for(let i=1;i<creekStations.length;i++){
+   const a=creekStations[i-1],b=creekStations[i],dx=b.x-a.x,dz=b.z-a.z;
+   const t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz),0,1),px=a.x+t*dx,pz=a.z+t*dz;
+   const d=(px-x)**2+(pz-z)**2;
+   if(d<closest){closest=d;p={x:px,y:WATER_Y,z:pz};}
   }
   this.creekX=x;this.creekZ=z;this.creekStation=p;return p;
  }
  private ambienceGains(){
   const t=this.ctx?.currentTime??0;if(!this.active||this.arena!=='timber')return;
   const wind=this.loops.get('wind');if(wind)this.mixTarget(wind.gain.gain,windLevel(this.ambient),t,.20);
-  // Stations are static. Only the exact horizontal camera position
-  // selects one; height, heading and volume still update the mix.
   const p=this.nearestCreek();
-  for(const [name,q,scale] of [['stream',p,1],['fallwater',waterfallStation,.75]] as const){
+  for(const [name,q,scale] of [['stream',p,1],['fallwater',waterfallStation,1.3]] as const){
    const run=this.loops.get(name);if(!run)continue;
-   const distance=Math.hypot(q.x-this.camera.x,q.z-this.camera.z),water=localWater(distance,this.camera.y-q.y);
+   const distance=Math.hypot(q.x-this.ear.x,q.z-this.ear.z),water=localWater(distance,this.ear.y-q.y);
    this.mixTarget(run.gain.gain,scale*creekLevel(this.ambient,water.gain),t,.18);
-   if(run.pan)this.mixTarget(run.pan.pan,this.spatial(q,true).pan*.7,t,.26);
+   if(run.position)this.moveEmitter(run.position,q,t);
+   if(run.pan)this.mixTarget(run.pan.pan,this.spatial(q).pan*.7,t,.26);
    if(run.filter)this.mixTarget(run.filter.frequency,water.lowpass,t,.20);
   }
  }
  updateMap(){
-  const t=this.ctx?.currentTime??0;if(!this.active||this.arena!=='timber')return;
-  this.ambienceGains();
-  if(this.nextBird===0){this.nextBird=t+2.7;return;}
-  if(t>this.nextBird){
-   const s=++this.serial,side=hash(s)%2?1:-1;
-   this.play('bird',.42,0,{x:side*(9+hash(s+7)%7),y:2,z:-10+hash(s+8)%29});
-   this.nextBird=t+4.4+(hash(s)%910)/100;
-  }
-
+  // Retire the old random bird calls and bird-filled wind loop. The
+  // environmental bed is now continuous, with no scheduled cries.
+  if(this.active&&this.arena==='timber')this.ambienceGains();
  }
+
  gait(i:number,tick:number,mask:number,walking:boolean,surface:(foot:number)=>{point:V;kind:StepSurface;brush?:boolean},armored:boolean){
   if(!this.active)return;
   const s=this.getFighter(i,tick,mask);
@@ -361,9 +419,9 @@ export class WobbleAudio{
   const previous=this.perPropCue.get(nowKey)??-10;
   if(t-previous<((kind==='blast'||kind==='log-blast')?.14:kind.endsWith('roll')||kind.endsWith('slide')?.14:.042))return false;
   const cue=recordings[kind]?.length?kind:kind==='log'||kind==='logroll'||kind==='crateslide'||kind==='cratebreak'?'crate':kind==='blast'||kind==='rockslide'?'rock':kind==='barrelbreak'?'barrel':kind==='pickup'||kind==='drop'||kind==='metalcontact'?'gear':kind;
-  const powder=kind.startsWith('powder-');
-  const level=kind==='thunder-ready'?.36:kind==='spring-ready'?.28:kind==='arrow-water'?.25:kind==='bow-string'?.17:kind==='bow-wood'?clamp(.24+energy*.32,.24,.46):powder?(kind==='powder-thump'?1.12:kind==='powder-pop'?.91:kind==='powder-warning'?.39:.38):clamp(.34+energy*.50,.34,.92);
-  const rank=kind==='thunder-ready'||kind==='spring-ready'?0:kind==='powder-thump'?7:(kind==='blast'||kind==='log-blast')?5:kind==='powder-pop'||kind==='ram-launch'||kind.endsWith('break')?4:kind==='powder-warning'?3:powder?1:2;
+  const powder=kind.startsWith('powder-'),frost=Object.hasOwn(FROST_MIX,kind)?FROST_MIX[kind as FrostSound]:undefined;
+  const level=frost?frost.gain:kind==='thunder-ready'?.36:kind==='spring-ready'?.28:kind==='arrow-water'?.25:kind==='bow-string'?.17:kind==='bow-wood'?clamp(.24+energy*.32,.24,.46):powder?(kind==='powder-thump'?1.12:kind==='powder-pop'?.91:kind==='powder-warning'?.39:.38):clamp(.34+energy*.50,.34,.92);
+  const rank=frost?frost.rank:kind==='thunder-ready'||kind==='spring-ready'?0:kind==='powder-thump'?7:(kind==='blast'||kind==='log-blast')?5:kind==='powder-pop'||kind==='ram-launch'||kind.endsWith('break')?4:kind==='powder-warning'?3:powder?1:2;
   const delivered=this.play(cue,level,rank,point,undefined,contact);
   if(delivered){
    this.perPropCue.set(nowKey,t);

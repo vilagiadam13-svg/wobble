@@ -29,56 +29,29 @@ try {
   }
   await spawn('red',-2.5,0,1);await spawn('blue',2.5,12,2);
   const proof=await page.evaluate(()=>{
-   const {view,lab,clock,audio,step,match}=window.__audit,m=match(),fx=view.knightParryFX;
-   let events=0,otherImpacts=0,overwrite=false;
-   const emit=fx.emit.bind(fx);fx.emit=(...args)=>{events++;return emit(...args);};
-   const after=m.afterStep.bind(m);
-   m.afterStep=(...args)=>{
-    const value=after(...args);
-    // Simulate only the legacy single presentation slot being overwritten,
-    // without injecting a parry, solver hit, or any production event.
-    if(m.frameImpacts.some(h=>h.parry&&h.sound==='knight-parry')){
-     m.lastImpact={point:{x:0,y:0,z:0},direction:{x:0,y:1,z:0},power:1,sound:'body'};overwrite=true;
-    }
-    return value;
-   };
-   for(let i=0;i<1750&&!m.finished;i++){
+   const {view,lab,clock,step,match}=window.__audit,m=match();
+   const worn=[...lab.footmanWeapons.values()].map(({sword,shield})=>({
+    sword:sword.hand.def.name,shield:shield.hand.def.name,
+    swordHeld:!!sword.joint,shieldHeld:!!shield.joint,
+   }));
+   let receipts=0,tick=0;
+   for(let i=0;i<1750&&!m.finished&&!receipts;i++){
     clock.singleStep(step);
-    const parries=m.frameImpacts.filter(h=>h.parry&&h.sound==='knight-parry');
-    otherImpacts+=m.frameImpacts.length-parries.length;
-    if(!parries.length){if(events)throw Error('spark on a non-parry');continue;}
-    const {point:p,direction:n}=parries[0],committed={events,parries:m.knightParries,otherImpacts,overwrite,muted:!audio.active,tick:lab.simulationTick,physical:m.hits,active:fx.activeCount,repairs:lab.integrityRepairs};
-    lab.collapse();view.sync(lab,1,null);
-    view.camera.position.set(p.x+n.x*2.35+.44,p.y+n.y*2.35+.48,p.z+n.z*2.35);view.controls.target.set(p.x,p.y,p.z);view.controls.update();
-    const t=performance.now();view.render(t);const on=view.renderer.domElement.toDataURL(),draws=view.renderer.info.render.calls,tri=fx.mesh.geometry.drawRange.count/3;
-    view.scene.remove(fx.mesh);view.render(t);const off=view.renderer.domElement.toDataURL(),drawsOff=view.renderer.info.render.calls;view.scene.add(fx.mesh);
-    for(let i=1;i<=5;i++)view.render(t+i*50);
-    const expired=fx.activeCount===0&&!fx.mesh.visible;
-    fx.emit(p,n);fx.sync(0);const resetVisible=fx.mesh.visible;
-    view.clearImpacts();
-    const reset=resetVisible&&!fx.mesh.visible&&fx.activeCount===0;
-    for(let j=0;j<800&&!m.finished&&!otherImpacts;j++){
-     const n=events;clock.singleStep(step);
-     const parries=m.frameImpacts.filter(h=>h.parry&&h.sound==='knight-parry').length;
-     if(events-n!==parries)throw Error('spark count changed without a committed parry');
-     otherImpacts+=m.frameImpacts.length-parries;
-    }
-    return {...committed,otherImpacts,on,off,draws:draws-drawsOff,tri,expired,reset};
+    receipts+=m.frameImpacts.filter(h=>h.parry&&h.sound==='knight-parry'&&!h.flesh).length;
+    tick=lab.simulationTick;
    }
-   return {events,otherImpacts,winner:m.winner,repairs:lab.integrityRepairs,hits:m.hits};
+   view.sync(lab,1,null);view.render(performance.now());
+   const swordEmissive=[...lab.footmanWeapons.values()].map(({sword})=>view.footmen.weapons.get(sword).material.emissive.getHex());
+   return {worn,swordEmissive,receipts,tick,parries:m.knightParries,oldShards:!!view.scene.getObjectByName('knight-parry-shards'),oldSweep:!!view.scene.getObjectByName('solved-sword-sweeps'),repairs:lab.integrityRepairs};
   });
-  assert.equal(proof.events,1,JSON.stringify(proof));assert.equal(proof.parries,1);assert.equal(proof.active,1);
-  assert.ok(proof.muted&&proof.overwrite&&proof.expired&&proof.reset);
-  assert.ok(proof.otherImpacts>0);assert.equal(proof.repairs,0);assert.equal(proof.draws,1);assert.equal(proof.tri,6);
-  const diff=await page.evaluate(async ({on,off})=>{
-   const get=async s=>{const i=new Image();i.src=s;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(i,0,0);return g.getImageData(0,0,c.width,c.height).data;};
-   const a=await get(on),b=await get(off);let gold=0;
-   for(let i=0;i<a.length;i+=4)if(a[i]-b[i]>=10&&a[i]-a[i+2]>=20)gold++;
-   return gold;
-  },proof);
-  assert.ok(diff>=12,`muted gold contact must be legible (${diff} changed gold pixels)`);
-  const {on,off,...report}=proof;
-  console.log('KNIGHT_PARRY_CONTACT_BROWSER_OK',JSON.stringify({touch,...report,goldPixels:diff}));
+  assert.deepEqual(proof.worn,Array.from({length:2},()=>({
+   sword:'right hand',shield:'left hand',swordHeld:true,shieldHeld:true,
+  })), 'the gear must be on the physical hands for two opposing spawn headings');
+  assert.equal(proof.receipts,1,JSON.stringify(proof));
+  assert.equal(proof.parries,1);
+  assert.deepEqual(proof.swordEmissive,[0,0]);
+  assert.deepEqual([proof.oldShards,proof.oldSweep,proof.repairs],[false,false,0]);
+  console.log('KNIGHT_PARRY_CONTACT_BROWSER_OK',JSON.stringify({touch,...proof}));
   assert.deepEqual(errors,[]);await page.close();
  }
 }finally{await browser.close();}

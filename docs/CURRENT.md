@@ -1,10 +1,96 @@
 # Current checkpoint — start here
 
-Version: 0.9.235
+Version: 0.9.258
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-The existing [playtest](https://wobble-warfare-foundation.vercel.app/ragdoll.html) remains on test build [v0.9.232](https://github.com/vilagiadam13-svg/wobble/commit/f126a8ef21cd0f74534454c19cdf82516dc588cc). v0.9.235 is a staged candidate, not an alpha. The [Timber alpha roadmap](TIMBER-ALPHA-ROADMAP.md) governs release.
+Use the [Director feedback ledger](TIMBER-FEEDBACK-LEDGER.md) to trace every request to its evidence or remaining acceptance step.
+
+The existing [playtest](https://wobble-warfare-foundation.vercel.app/ragdoll.html) remains on test build [v0.9.235](https://github.com/vilagiadam13-svg/wobble/commit/f0e29e771a08c2f2b5524ff2501d9461d4478c7c). v0.9.258 is a staged candidate, not an alpha. The [Timber alpha roadmap](TIMBER-ALPHA-ROADMAP.md) governs release.
+
+## Make a full wipe legible and exercise post-KO recovery (v0.9.258 candidate)
+
+An actual round that ends with nobody alive now says “No survivors,” with its KO count, instead of asking the player to add the opposing team. This does not change hit scoring, physics, the winning team or reset. A separate mixed-battle browser fixture follows real KOs through visible retirement, the same surviving loose Bat, a native handoff to a new fighter in a vacated slot, and a clean repeated arena reset.
+
+## Keep Timber's ground and gallery paths on their own floors (v0.9.257 candidate)
+
+Timber's ground path search no longer treats a high flat gallery slab as an invisible wall or an elevated body as a ground obstacle. Local foot clearance compares the body's actual support level to the walker's. Fighters on the same floor still step over real low bodies and avoid piles, solid props and supports. The gallery graph, physical collision layout and art have not moved.
+
+## Duck physically under the right lookout eave (v0.9.256 candidate)
+
+The right stair reaches a landing under the lookout's eave. Head contact used to pin fighters there, even though their feet and route were sound. A raised-roof study passed the stair but disturbed a separate weapon pickup; it was rejected. The staged controller probes the original low eave and smoothly lowers or straightens a grounded rig using its existing leg support and torso motors. The roof, rails, grade, bridges, physical collisions and normal gait remain unchanged. No translation writes or collision exemptions.
+
+## Keep the arrow visibly nocked on an extended draw (v0.9.255 candidate)
+
+An extended pose that narrowly misses the ordinary shoulder pivot can roll the rendered draw shoulder inward by at most six centimetres. The fallback uses the same nock axis and cloth-clearance checks. Six launches that previously appeared without a visible nocked arrow now show it in the paired browser fixtures. No shot tick, arrow flight, contact or damage changes in those replays; the full draw still belongs to the physical grip.
+
+## Ease the Bowman string back after release (v0.9.254 candidate)
+
+The nock follows the fitted palm during draw, then the string returns to rest across three simulation ticks instead of snapping to its resting mesh in one frame. A dropped or re-equipped bow cannot inherit an old release. The in-hand arrow still disappears on the exact same launch tick, and the physics, arrow trajectory, hit and damage were unchanged in paired duels.
+
+## Keep real Knight parries without the last gold blade glow (v0.9.253 candidate)
+
+The earlier pass removed generic impact, sword trails and parry particles. The separate emissive material on the winning sword and its armed riposte now goes too, with no change to physical blocks, riposte damage, recordings or Thunder's electrical signature.
+
+## Keep sound off after a delayed load is cancelled (v0.9.253 candidate)
+
+The sound button is a real cancel control while the recording banks load. Finishing an older request cannot turn audio or the saved sound preference back on after a cancellation. A deliberate retry can use already decoded assets. Recovery tests also check that the retired mixed voice bank stays unused when the approved voice bank is unavailable.
+
+## Repeat the same 20-fighter hardware trial (v0.9.252 candidate)
+
+Debug play can load a fixed 10v10 lineup and start a fresh measurement at simulation tick zero. The result records build, renderer, drawing-buffer size, fight mode and whether the camera moved, alongside frame and simulation timings. It does not change standard play, graphics defaults or the existing 8v8 preset. Nothing is sent outside the game.
+
+## Keep the close color draw small with shadows on (v0.9.251 candidate)
+
+Close frames can skip off-camera core body instances and fort tiles from the color draw while the original full sources still cast shadows. The raster, native quality, physical picks and simulation are unchanged in the matched browser runs. Overview views and loose props keep their prior rules. This reduces unnecessary work when zoomed into part of a large battle, not a result on real laptop hardware or a fix for every 20-fighter view.
+
+## Put the main log thud on the collision (v0.9.250 candidate)
+
+Three existing log takes use shorter in-bank selections, so their main thud plays on contact instead of during the following roll. The rolling and dragging sounds, trap blast, original recordings, physical collision threshold and mix priority stay unchanged.
+
+## Hear the difference between open Timber and a real wall (v0.9.249 candidate)
+
+A nearby voice or foreground impact behind a solid Timber wall now plays through a modest material-specific muffle instead of sounding as if the wall were absent. An impact on the near face of the gate stays open. It preserves recordings, priority, panning and damage; thin posts, footfalls and ambience are excluded. At most three foreground probes run per 33 ms of audio time.
+
+## Match contact, gear and footstep recordings without flattening the mix (v0.9.248 candidate)
+
+Audit the 469 registered takes in their actual decoded sprite boundaries, including headroom, edge levels and ambience-loop seams. The first calibration uses bounded per-take gain in 56 variants across gate, gear, grass footsteps and rock impacts. It reduces random level swings without changing game-event dynamics, distance, voice admission, spatial positions, or the Powder and Thunder signature recordings. It is not a human listening sign-off.
+
+## Don’t draw hidden meadow just because shadows are on (v0.9.247 candidate)
+
+The grass receives shadows but never casts them. It can reuse the existing exact visible-tile submission with shadows enabled, while the full fort remains in the shadow pass. Same materials, vertices, scenery and physics; only triangles in tiles wholly outside the camera are skipped. This is a bounded render optimization, not a 20-fighter laptop FPS claim.
+
+## Let physical contact carry ordinary attacks (v0.9.246 candidate)
+
+Generic white/yellow impact rings, bare-knuckle flashes, sword light trails, shield-parry glints and the Spring Fist comic pop are removed. A scored, exposed hit can still produce a restrained blood accent; blocked, armored or glancing contact relies on actual movement and recorded sound. Blood Off remains entirely clean. The Thunder Bat keeps its charged arcs, and actual prop breaks, water interaction, and Powder blasts retain their own grounded cues. No changes to damage, attack timing or physics.
+
+## Give hard exposed landings a readable impact mark (v0.9.245 candidate)
+
+A resolved hard head or upper-body landing can now produce a short, low spray and an immediate irregular ground mark, including after player grabs and throws. The physical solver chooses the real contact, damage and location as before; weak trips, feet-only landings, armor, and water cannot create a dry mark. The existing render pools, Low, Blood Off and reduced motion remain in force. Weapon accents were enlarged slightly without raising pool limits. This is a stylized cosmetic layer and does not change hit points, physics, or ragdoll shapes.
+
+## Fit the Powder Juggler’s face and workwear to the moving rig (v0.9.244 candidate)
+
+The faceted mustache follows the curve of both cheeks instead of sinking through them. The cap band folds, shirt, sleeves, apron and straps clear their own underlying layers and use each fighter’s actual head and limb sizes. The kit still bakes into at most eleven gear draws; no gameplay, hitbox, fuse or throw changes. The live browser proof follows a standing actor, an actual windup and release, and a real combat knockdown on both profiles.
+
+## Give Timber a real spatial water mix (v0.9.243 candidate)
+
+The empty-arena trace showed the old bird scheduler firing even with zero actors, over a wind bank containing birdsong. The build retires both, replaces the bed with a documented recording of wind in trees, and selects the actual small-river recording rather than the mixed distant forest take. The creek follows its continuous shoreline; the waterfall stays fixed at the falls. World cues now use the browser’s 3D sound emitters, with headphone filtering for the water and up to four foreground transients; materials, group levels, limiting and speaker/headphone audition remain distinct concerns.
+
+## Let airborne legs yield after a real Timber stagger (v0.9.242 candidate)
+
+A reproducible Thunder hit let an airborne Bowman’s ankle separate far enough to trigger the emergency rig repair. Only during a combat stagger on Timber, while neither foot is supported, the leg motors yield to the physical fall. Grounded locomotion, joint limits, contact damage and launch forces are unchanged. The real seeded fight is a regression, not a posed animation. The native browser audit also checks once-only bow loss and clean resets for recoverable falls and armed knockouts.
+
+## Show the dry east approach to the supply camp (v0.9.241 candidate)
+
+A short worn-earth strip leads between the east canopy posts. It uses the existing bank shader and texture; the rock, table, all ground and bridges remain exactly where they were. The supported lane is along the dry east side, not straight past the rock or across the creek. Plain and armored walkers tested a round trip on the actual terrain. Discoverability still needs an uncoached player check.
+
+## Open the mine approach without changing physical cover (v0.9.240 candidate)
+
+The mine roof and lintel stay solid overhead; only their ground-level navigation projection was removed. Actual side walls and boulders still block placement. The mine is traversable in both directions without moving either creek bridge. The camp rock stays solid; experimental camp relocation is separate until its gallery and route regressions pass.
+
+## Staged Timber follow-up (v0.9.239)
+
+Bowmen still aim at enemies but do not hold their shot for allies. Actual flight and solid cover still determine what the arrow hits. Armor gets bounded grounded support on long walk-ins, and the camp canopy is fitted cloth without changing any blocks.
 
 ## Give the Bowman a close-range shove (v0.9.235 candidate)
 

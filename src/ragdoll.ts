@@ -89,6 +89,16 @@ export class RagdollLab{
   else{this.protectedBowColliders.add(c.handle);this.registerWeaponCollider(c,owner);}
  }
  rigOwnerOfCollider(handle:number){return this.rigOwners.get(handle)?.unit;}
+ mountedGearOwnerOfCollider(handle:number){
+  const owner=this.weaponOwners.get(handle);if(owner===undefined)return undefined;
+  const footman=this.footmanWeapons.get(owner);
+  if(footman&&(footman.sword.joint&&footman.sword.colliders.some(c=>c.handle===handle)||footman.shield.joint&&footman.shield.colliders.some(c=>c.handle===handle)))return owner;
+  const bat=this.weapons.get(owner);
+  if(bat?.joint&&(bat.collider.handle===handle||bat.handleCollider.handle===handle))return owner;
+  const fist=this.fists.get(owner);
+  if(fist?.joint&&(fist.collider.handle===handle||fist.housingCollider.handle===handle))return owner;
+  return undefined;
+ }
  rigPartOfCollider(handle:number){return this.rigOwners.get(handle);}
  rigPartOfBody(handle:number){return this.rigBodies.get(handle);}
  propOfBody(handle:number){return this.propBodies.get(handle);}

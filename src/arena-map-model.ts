@@ -7,6 +7,7 @@ import {unitRockGeometry,unitConeGeometry} from './reference-rock.ts';
 import {isTimberStone,timberStoneColors} from './stone-palette.ts';
 import {bankScrubGeometry} from './bank-scrub.ts';
 import {makeTimberFortMaterial,timberRoofCoordinates} from './timber-roof-finish.ts';
+import {makeCampCanopy} from './timber-camp-canopy.ts';
 import {FortFrustumTiles} from './fort-frustum-tiles.ts';
 export function makeTimberFort(){
  const group=new THREE.Group(),pieces:THREE.BufferGeometry[]=[coplanarBoxGeometry(TIMBER.decor,timberBoardFinish)];
@@ -26,6 +27,7 @@ export function makeTimberFort(){
   else for(let i=0;i<count;i++){const t=shades?.[i]??1;a[i*3]=c.r*t;a[i*3+1]=c.g*t;a[i*3+2]=c.b*t;}
   g.setAttribute('color',new THREE.BufferAttribute(a,3));pieces.push(g);
  }
+ const canopy=makeCampCanopy(LANDMARKS.camp);timberRoofCoordinates(canopy,false);pieces.push(canopy);
  const geometry=mergeGeometries(pieces);for(const g of pieces)g.dispose();if(!geometry)throw Error('Timber geometry merge failed');
  // Bake the light on the nearest stone facets and door timbers into
  // their existing vertex stream. No new meshes, lights, or shadow passes.

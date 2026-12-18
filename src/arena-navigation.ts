@@ -24,7 +24,7 @@ function corpseTop(p:RagdollLab['parts'][number],y:number,rotation?:Q,verticalAx
  const a=rotate(v(s.x/2,0,0),q),b=rotate(v(0,s.y/2,0),q),c=rotate(v(0,0,s.z/2),q);
  return y+Math.abs(a.y)+Math.abs(b.y)+Math.abs(c.y);
 }
-export function corpseObstacles(lab:RagdollLab,unit=-1,blockingOnly=false):Obstacle[]{
+export function corpseObstacles(lab:RagdollLab,unit=-1,blockingOnly=false,yardOnly=false):Obstacle[]{
  if(profileNavigation)navigationCounters.corpseBuilds++;
  const result:Obstacle[]=[];
  for(const i of lab.limpUnits){if(i===unit||lab.sinkingUnits.has(i))continue;const rig=lab.units[i];if(!rig)continue;
@@ -33,6 +33,7 @@ export function corpseObstacles(lab:RagdollLab,unit=-1,blockingOnly=false):Obsta
    const q=p.body.translation(),s=p.def.size;
    const floor=lab.supportHeight(q.x,q.z,q.y+.12);
    if(q.y-floor>1.3||q.y-floor<-.3)continue;
+   if(yardOnly&&lab.arena==='timber'&&floor-lab.groundHeight(q.x,q.z)>2.35)continue;
    // Read a non-spherical pose once; reuse it for height and radius in
    // this synchronous query only. Nothing is cached across solver steps.
    const rotation=p.def.form==='ball'?undefined:p.body.rotation();
@@ -44,7 +45,7 @@ export function corpseObstacles(lab:RagdollLab,unit=-1,blockingOnly=false):Obsta
  }return result;
 }
 type SteppingPart=RagdollLab['parts'][number];
-type SteppingPose={point:V;top?:number};
+type SteppingPose={point:V;top?:number;floor?:number};
 type SteppingPhase={world:RagdollLab['world'];tick:number;poses:Map<SteppingPart,SteppingPose>};
 const steppingPhases=new WeakMap<RagdollLab,SteppingPhase>();
 // Share only within the contiguous controller pass, before any body
@@ -56,7 +57,7 @@ export function withCorpseStepGeometry<T>(lab:RagdollLab,reads:()=>T):T{
  steppingPhases.set(lab,{world:lab.world,tick:lab.simulationTick,poses:new Map()});
  try{return reads();}finally{if(previous)steppingPhases.set(lab,previous);else steppingPhases.delete(lab);}
 }
-export function lowObstacleHeightAhead(lab:RagdollLab,unit:number,start:V,dir:V){
+export function lowObstacleHeightAhead(lab:RagdollLab,unit:number,start:V,dir:V,walkerFloor?:number){
  const phase=steppingPhases.get(lab),poses=phase?.world===lab.world&&phase.tick===lab.simulationTick?phase.poses:undefined;
  let height=0;
  for(const i of lab.limpUnits){if(i===unit||lab.sinkingUnits.has(i))continue;for(const p of lab.units[i]?.values()??[]){
@@ -67,22 +68,38 @@ export function lowObstacleHeightAhead(lab:RagdollLab,unit:number,start:V,dir:V)
   // Only locally reachable parts can affect this step. Test the original
   // strict corridor first; do not query distant terrain/shape geometry.
   if(!(along>-.12&&along<.95&&side<.46))continue;
-  let top=known?.top;
+  let top=known?.top,floor=known?.floor;
   if(top===undefined){
-   const floor=lab.supportHeight(q.x,q.z,q.y+.12);top=corpseTop(p,q.y)-floor;
-   if(known)known.top=top;
+   floor=lab.supportHeight(q.x,q.z,q.y+.12);top=corpseTop(p,q.y)-floor;
+   if(known){known.top=top;known.floor=floor;}
   }
   if(top<.10||top>.58)continue;
+  // XZ overlap is not an obstacle when the body is on another level.
+  // Leave over one metre for the steepest usable local slope within
+  // this short probe, and preserve the original same-floor shape test.
+  if(walkerFloor!==undefined&&floor!==undefined&&Math.abs(floor-walkerFloor)>1.10)continue;
   height=Math.max(height,top);
  }}return height;
 }
-export function lowObstacleAhead(lab:RagdollLab,unit:number,start:V,dir:V){
- return lowObstacleHeightAhead(lab,unit,start,dir)>0;
+export function lowObstacleAhead(lab:RagdollLab,unit:number,start:V,dir:V,walkerFloor?:number){
+ return lowObstacleHeightAhead(lab,unit,start,dir,walkerFloor)>0;
+}
+// The gallery graph handles walking on top. Ground A* should not turn
+// a roof-height floor into a wall; supports and steep deck/ramp transitions
+// still physically and navigationally block the yard.
+function highGalleryFloor(lab:RagdollLab,b:(typeof TIMBER.blocks)[number]){
+ if(!b.walkable||b.size.y>.32||Math.abs(b.q.x)+Math.abs(b.q.z)>.001||b.p.y-b.size.y/2<2.8)return false;
+ const bottom=b.p.y-b.size.y/2;
+ for(const x of [-.5,0,.5])for(const z of [-.5,0,.5]){
+  const o=rotate(v(b.size.x*x,0,b.size.z*z),b.q);
+  if(bottom-lab.groundHeight(b.p.x+o.x,b.p.z+o.z)<2.57)return false;
+ }
+ return true;
 }
 function buildStaticArenaObstacles(lab:RagdollLab):Obstacle[]{
  const result:Obstacle[]=[];
  if(lab.arena==='timber'&&lab.staticColliders.length)for(const b of TIMBER.blocks){
-  if(b.bridge||b.navIgnore)continue;
+  if(b.bridge||b.navIgnore||highGalleryFloor(lab,b))continue;
   if(b.shape==='cylinder'&&Math.abs(b.q.x)<.001&&Math.abs(b.q.z)<.001){result.push({x:b.p.x,z:b.p.z,r:b.size.x/2+.32});continue;}
   const longX=b.size.x>b.size.z,long=Math.max(b.size.x,b.size.z),short=Math.min(b.size.x,b.size.z),n=Math.max(1,Math.ceil(long/Math.max(short,.9)));
   for(let i=0;i<n;i++){const d=(i+.5)*long/n-long/2,o=rotate(v(longX?d:0,0,longX?0:d),b.q);result.push({x:b.p.x+o.x,z:b.p.z+o.z,r:Math.hypot(short/2,long/n/2)+.32});}
@@ -115,10 +132,10 @@ function navigationObstacles(lab:RagdollLab):Obstacle[]{
  const tick=lab.simulationTick;let cache=obstacleCaches.get(lab);
  if(!cache||cache.world!==lab.world||cache.arena!==lab.arena){
   if(profileNavigation)navigationCounters.arenaBuilds++;
-  const fixed=buildStaticArenaObstacles(lab),dynamic=[...buildPropObstacles(lab),...corpseObstacles(lab,-1,true)];
+  const fixed=buildStaticArenaObstacles(lab),dynamic=[...buildPropObstacles(lab),...corpseObstacles(lab,-1,true,true)];
   cache={world:lab.world,arena:lab.arena,tick,fixed,all:[...fixed,...dynamic]};obstacleCaches.set(lab,cache);
  }else if(tick-cache.tick>=6){
-  const dynamic=[...buildPropObstacles(lab),...corpseObstacles(lab,-1,true)];
+  const dynamic=[...buildPropObstacles(lab),...corpseObstacles(lab,-1,true,true)];
   cache.all=[...cache.fixed,...dynamic];cache.tick=tick;
  }
  return cache.all;

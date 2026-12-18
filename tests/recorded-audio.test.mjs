@@ -20,10 +20,10 @@ test('banks contain independent recorded variants with CC0 provenance and disjoi
  assert.ok(all.length>=425);
  assert.equal(new Set(all.map(t=>t.id)).size,all.length);
  for(const cue of ['grass','dirt','stone','gravel','wood','water'])assert.ok(recordings['footstep-'+cue].length>=9);
- for(const cue of ['steel','shield','plate','body','fall','break','gear','crate','barrel','rock','whoosh','bird'])assert.ok(recordings[cue]?.length>=5,cue);
+ for(const cue of ['steel','shield','plate','body','fall','break','gear','crate','barrel','rock','whoosh'])assert.ok(recordings[cue]?.length>=5,cue);
  assert.equal(recordings['thunder-ready'].length,5);assert.equal(recordings['thunder-strike'].length,5);
- assert.equal(recordings.wind.length,2);assert.equal(recordings.stream.length,2);
- for(const name of ['birds','wind','stream','steps','impacts','contact-props','contact-details','thunder','loose-bow','spring-ready','knight-shove','knight-parry','shield-foley','arrow-water']){
+ assert.equal(recordings.wind,undefined);assert.equal(recordings.bird,undefined);assert.deepEqual(recordings.stream.map(t=>t.id),['stream-01']);
+ for(const name of ['stream','steps','impacts','contact-props','contact-details','thunder','loose-bow','spring-ready','knight-shove','knight-parry','shield-foley','arrow-water']){
   const bank=all.filter(t=>t.bank===name).sort((a,b)=>a.start-b.start);
   const file=guard.banks[name]?'.wav':'.mp3';
   assert.ok(statSync(new URL('../audio/'+name+file,import.meta.url)).size>5000);
@@ -37,6 +37,15 @@ test('banks contain independent recorded variants with CC0 provenance and disjoi
 
   }
  }
+});
+
+test('Timber wind is a dedicated recorded loop with independent provenance',()=>{
+ const source=JSON.parse(readFileSync(new URL('../audio/TIMBER-WIND-CLEAN-SOURCE.json',import.meta.url)));
+ const [take]=recordings['timber-wind-clean'];
+ assert.equal(take.id,source.id);assert.equal(take.start,source.loopStartSeconds);
+ assert.equal(take.duration,source.loopEndSeconds);assert.equal(source.license,'CC0 1.0');
+ assert.match(source.source,/^https:\/\/freesound\.org\//);
+ assert.ok(statSync(new URL('../audio/'+source.file,import.meta.url)).size>50000);
 });
 
 test('softer contacted materials damp the attack without boosting the close prop bus',()=>{

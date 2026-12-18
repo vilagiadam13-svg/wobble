@@ -3,14 +3,15 @@ import {chromium,devices} from 'playwright';
 const urls=[new URL(process.env.BASELINE_AUDIT_URL||'http://127.0.0.1:4696'),new URL(process.env.AUDIT_URL||'http://127.0.0.1:4697')];
 assert.ok(urls.every(u=>u.protocol==='http:'&&['127.0.0.1','localhost'].includes(u.hostname)&&!u.username&&!u.password));
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
-const errors=[];
+const errors=[],quality=process.env.AUDIT_RENDER_QUALITY??'50';
+assert.ok(['50','75','100'].includes(quality));
 try{
  for(const touch of [false,true]){
   const pair=[];
   for(const [version,url] of urls.entries()){
    const page=await browser.newPage(touch?{...devices['iPhone 13'],deviceScaleFactor:1}:{viewport:{width:1366,height:900}});
    page.on('pageerror',e=>errors.push(String(e)));
-   await page.addInitScript(()=>localStorage.setItem('wobble.lab.preferences.v1',JSON.stringify({arena:'timber',randomize:false,seed:42,'render-quality':'50',ffa:false})));
+   await page.addInitScript(quality=>localStorage.setItem('wobble.lab.preferences.v1',JSON.stringify({arena:'timber',randomize:false,seed:42,'render-quality':quality,ffa:false})),quality);
    await page.route('**/src/ragdoll-main.ts*',async route=>{
     const response=await route.fetch(),source=await response.text(),anchor='function controls()';
     assert.ok(source.includes(anchor));
@@ -68,19 +69,20 @@ try{
    assert.equal(before.name,after.name);assert.deepEqual(before.size,after.size);assert.deepEqual(before.bodies,after.bodies);
    if(after.tiles){
     choices++;
-    assert.ok(after.fortTri<before.fortTri*.66&&before.tris-after.tris>=1400);
+    if(!before.tiles||before.shadow)assert.ok(after.fortTri<before.fortTri*.66&&before.tris-after.tris>=1400);
+    else assert.equal(after.fortTri,before.fortTri);
     assert.equal(after.calls,before.calls);
    }
    if(before.name==='overview')assert.equal(after.upload,0);
    if(before.name==='same-gallery-again')assert.equal(after.upload,pair[1][i-1].upload);
-   if(before.shadow){assert.equal(after.tiles,0);assert.equal(before.calls,after.calls);assert.equal(before.tris,after.tris);}
+   if(before.shadow){assert.ok(after.tiles>0&&after.full,'receive-only meadow culls; full fort shadow source stays');assert.equal(before.calls,after.calls);}
    const a=Buffer.from(before.data,'base64'),b=Buffer.from(after.data,'base64');
    let strong=0,sum=0;
    for(let j=0;j<a.length;j+=4){
     const d=Math.abs(a[j]-b[j])+Math.abs(a[j+1]-b[j+1])+Math.abs(a[j+2]-b[j+2]);sum+=d;if(d>12)strong++;
    }
    const pixels=a.length/4;
-   console.log('MEADOW_NEAR_FRUSTUM_BROWSER',JSON.stringify({touch,name:before.name,shadow:before.shadow,before:before.calls,after:after.calls,trisBefore:before.tris,trisAfter:after.tris,fortBefore:before.fortTri,fortAfter:after.fortTri,tiles:after.tiles,strong,pixels,mean:sum/pixels}));
+   console.log('MEADOW_NEAR_FRUSTUM_BROWSER',JSON.stringify({touch,quality,name:before.name,shadow:before.shadow,before:before.calls,after:after.calls,trisBefore:before.tris,trisAfter:after.tris,fortBefore:before.fortTri,fortAfter:after.fortTri,tiles:after.tiles,strong,pixels,mean:sum/pixels}));
    assert.ok(strong<pixels*.0005&&sum/pixels<.055,JSON.stringify({touch,name:before.name,strong,pixels,mean:sum/pixels}));
   }
   assert.ok(choices>1,'measurable localized reductions are required');

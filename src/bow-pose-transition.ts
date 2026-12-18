@@ -54,3 +54,21 @@ export class BowTurnTransition{
   this.tick=now;world.copy(torso).multiply(this.local);
  }
 }
+
+export const BOW_REST_DEPTH=.19;
+const STRING_RETURN_TICKS=3;
+// A released or aborted draw relaxes the visible string over a few
+// simulation ticks, never delaying the authoritative projectile launch.
+export class BowStringRecovery{
+ private heldDepth=BOW_REST_DEPTH;
+ private age=STRING_RETURN_TICKS;
+ private tick:number|null=null;
+ clear(){this.heldDepth=BOW_REST_DEPTH;this.age=STRING_RETURN_TICKS;this.tick=null;}
+ apply(now:number,heldDepth:number|null){
+  if(heldDepth!==null){this.heldDepth=heldDepth;this.age=0;}
+  else if(this.tick===null||now<this.tick)this.clear();
+  else this.age=Math.min(STRING_RETURN_TICKS,this.age+now-this.tick);
+  this.tick=now;
+  return BOW_REST_DEPTH+(this.heldDepth-BOW_REST_DEPTH)*(1-this.age/STRING_RETURN_TICKS);
+ }
+}

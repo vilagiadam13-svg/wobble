@@ -22,6 +22,9 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {parts as gameParts} from '../../src/ragdoll.ts';
 import {RIG,createKnight} from './knight-geometry.mjs';
 import {createBowman} from './bowman-geometry.mjs';
+import {createFrostBowman} from './frost-bowman-geometry.mjs';
+const frost=new URLSearchParams(location.search).get('kit')==='frost';
+if(frost){document.title='Wobble | Frost Bowman';document.querySelector('h1').textContent='Frost Bowman';document.querySelector('header small').textContent='Playable prototype · Winter kit';document.querySelector('.note').textContent='Wool mantle, winter leather and a blued bow. A clean enemy hit briefly slows their walk. Shield or hard cover stops the arrow. The ordinary Bowman keeps his original kit.';}
 const host=document.querySelector('#viewport'),scene=new THREE.Scene();scene.background=new THREE.Color(0xdce5de);
 const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;host.append(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xfff8eb,0x82968e,2.1));for(const [color,intensity,position] of [[0xffefd7,3,[-3,5,4]],[0xd0e6ff,1.6,[4,3,-3]]]){const light=new THREE.DirectionalLight(color,intensity);light.position.set(...position);scene.add(light);}
@@ -37,7 +40,7 @@ function reference(){
  }return root;
 }
 function dispose(root){scene.remove(root);root.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});}
-function rebuild(){if(model)dispose(model.root);if(knight)dispose(knight);model=createBowman(team,'natural');model.setPose(pose);scene.add(model.root);knight=reference();scene.add(knight);update();}
+function rebuild(){if(model)dispose(model.root);if(knight)dispose(knight);model=(frost?createFrostBowman:createBowman)(team,'natural');model.setPose(pose);scene.add(model.root);knight=reference();scene.add(knight);update();}
 function update(){
  model.root.position.x=compare?-1.30:0;knight.position.x=1.30;knight.visible=compare;
  for(const id of ['ready','draw'])document.getElementById(id).setAttribute('aria-pressed',String(id===pose));

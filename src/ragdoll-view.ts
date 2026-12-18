@@ -34,8 +34,6 @@ import {FortFrustumTiles} from './fort-frustum-tiles.ts';
 import {TimberEffects} from './timber-effects.ts';
 import {SpawnEffects} from './spawn-effects.ts';
 import {EyeVisibilityFrame} from './eye-visibility-frame.ts';
-import {SwordSweepEffects} from './sword-sweep-effects.ts';
-import {KnightParryEffects} from './knight-parry-effects.ts';
 import {ThunderStrikeEffects} from './thunder-strike-effects.ts';
 import type {TimberEffect} from './arena-destruction.ts';
 import {configureArenaSun,createOutdoorEnvironment} from './arena-lighting.ts';
@@ -49,7 +47,6 @@ import {makeTimberGroundMaterial} from './timber-ground-finish.ts';
 import {makeReferenceGround,paintGround} from './reference-ground.ts';
 import {StaticMeshOcclusion} from './static-mesh-occlusion.ts';
 import {SandboxPreview} from './sandbox-preview.ts';
-import {makePunchFlash} from './punch-flash.ts';
 import {BodyFrustumBatch} from './body-frustum-batch.ts';
 import {FragmentRenderBatch} from './fragment-render-batch.ts';
 import {cursorSurface,timberDragSupportDistance,evaluatePlacement,type CatalogKind} from './sandbox-catalog.ts';
@@ -118,7 +115,7 @@ export class RagdollView{
  markSpringTrickster(lab:RagdollLab,unit:number){const torso=lab.units[unit]?.get('torso');if(torso){this.springTricksters.add(torso);this.lastParts=null;}}
  private isSpringTrickster(p:Part){const torso=p.rig?.get('torso');return !!torso&&this.springTricksters.has(torso);}
  private partColor(lab:RagdollLab,p:Part,selected:boolean){if(selected)return this.color.setHex(0xf8dd95);const team=lab.team(p.unit);if(!team)return this.color.setHex(p.def.color);const suit=this.isThunderSuit(p)?thunderSuitColor(p.def.name,team):this.isSpringTrickster(p)?springTricksterColor(p.def.name,team):undefined;if(suit!==undefined)return this.color.setHex(suit);const skin=p.def.name==='head'||p.def.name.endsWith('hand'),shade=skin?(team==='red'?0xe6a28d:0x9abbe1):p.def.name==='pelvis'?(team==='red'?0x9b3735:0x315c9e):(team==='red'?0xc34e46:0x4d83cb);return this.color.setHex(shade);}
- private dots:THREE.InstancedMesh;private jointPicks:Pick[]=[];private floor:THREE.Mesh;private referenceGround=makeReferenceGround();private terrainSurface:THREE.Mesh;private grassTiles:FortFrustumTiles;private streamSurface:THREE.Mesh;private creekFinish:ReturnType<typeof makeCreekFinish>;private readonly creekRipples=new CreekRipples();private grid:THREE.GridHelper;private fort=makeTimberFort();private timberFX=new TimberEffects();private spawnFX=new SpawnEffects();readonly thunderFX=new ThunderStrikeEffects();readonly knightParryFX=new KnightParryEffects();readonly swordSweeps=new SwordSweepEffects();private shakeVector=new THREE.Vector3();private arena:ArenaId='grid';
+ private dots:THREE.InstancedMesh;private jointPicks:Pick[]=[];private floor:THREE.Mesh;private referenceGround=makeReferenceGround();private terrainSurface:THREE.Mesh;private grassTiles:FortFrustumTiles;private streamSurface:THREE.Mesh;private creekFinish:ReturnType<typeof makeCreekFinish>;private readonly creekRipples=new CreekRipples();private grid:THREE.GridHelper;private fort=makeTimberFort();private timberFX=new TimberEffects();private spawnFX=new SpawnEffects();readonly thunderFX=new ThunderStrikeEffects();private shakeVector=new THREE.Vector3();private arena:ArenaId='grid';
  private debug=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({vertexColors:true,depthTest:false,transparent:true,opacity:.8}));
  private rays=new THREE.Raycaster();private pointer=new THREE.Vector2();private plane=new THREE.Plane();private planeOrigin=new THREE.Vector3();private planeNormal=new THREE.Vector3();private client=new THREE.Vector2();private held:number|null=null;private heldClient=new THREE.Vector2();private selected:Part|null=null;private lab:RagdollLab|null=null;
  private lookPointer:number|null=null;private lookClient=new THREE.Vector2();private placementTouches=new Set<number>();private touchTap:{id:number;x:number;y:number}|null=null;private touchPlacement:V|null=null;
@@ -126,12 +123,6 @@ export class RagdollView{
  private keys=new Set<string>();private lastFrame=0;private eyes:WobblerEyes[]=[];private readonly eyeWhites=new WobblerEyeWhiteBatch(MAX_DUMMIES*2);private readonly eyePupils=new WobblerPupilBatch(MAX_DUMMIES*2);
  private placement=new SandboxPreview();private placing:CatalogKind|null=null;private placementYaw=0;private overArena=false;
  private mode:'grab'|'camera'|'goal'|'place'='grab';private goalMarker=new THREE.Mesh(new THREE.RingGeometry(.20,.29,32),new THREE.MeshBasicMaterial({color:0xf2bc37,side:THREE.DoubleSide,depthWrite:false}));
- private readonly burstRing=new THREE.RingGeometry(.20,.29,10);
- private readonly punchFlash=makePunchFlash();
- private readonly burstCameraQ=new THREE.Quaternion();
- private readonly screenStrike=new THREE.Vector3();
- private bursts:{mesh:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;age:number;power:number;direction:THREE.Vector3;directPunch:boolean}[]=[];
- private springComics:{sprite:THREE.Sprite;age:number}[]=[];
  private activeFists=new ActiveVisualSlots();private activeBats=new ActiveVisualSlots();
  private fists=Array.from({length:MAX_WEAPON_SLOTS},()=>makeSpringFist());
  private bats=Array.from({length:MAX_WEAPON_SLOTS},()=>makeThunderBat());private readonly batShells=new ThunderShellBatch(MAX_WEAPON_SLOTS);
@@ -150,7 +141,7 @@ export class RagdollView{
  this.scene.onBeforeRender=(_renderer,_scene,camera)=>{if(this.eyeVisibility.changed(camera,this.eyePoseRevision)){this.eyeWhites.sync(camera);this.eyePupils.sync(camera);}this.batShells.sync(camera,r.shadowMap.enabled);this.bodyFrustum.sync(this.scene,camera,this.batches,this.lookup,this.bodySyncStamp,this.controls.getDistance()<22,r.shadowMap.enabled);this.fragmentBatch.show(!r.shadowMap.enabled);if(r.shadowMap.enabled&&this.sunlight.castShadow&&!this.sunlight.shadow.autoUpdate&&this.shadowInvalidation.changed(this.scene,camera))this.sunlight.shadow.needsUpdate=true;};
  r.domElement.addEventListener('webglcontextrestored',()=>{this.eyeVisibility.invalidate();this.shadowInvalidation.invalidate();this.sunlight.shadow.needsUpdate=true;});
  this.scene.add(this.propBatches.root);
- this.floor=new THREE.Mesh(new THREE.BoxGeometry(24,1,24),new THREE.MeshStandardMaterial({color:0x9eb59a,roughness:.98}));this.floor.position.y=-.5;this.floor.receiveShadow=true;this.scene.add(this.floor);const td=terrainMeshData(),tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(td.vertices,3));tg.setIndex(new THREE.BufferAttribute(td.indices,1));tg.computeVertexNormals();paintGround(tg);this.terrainSurface=new THREE.Mesh(tg,makeTimberGroundMaterial(THREE.DoubleSide,.98));this.terrainSurface.receiveShadow=true;this.terrainSurface.castShadow=false;this.terrainSurface.visible=false;this.grassTiles=new FortFrustumTiles(this.referenceGround.getObjectByName('batched-grass') as THREE.Mesh,'timber-meadow-visible-triangles',1400);const wd=waterMeshData(),wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.BufferAttribute(wd.vertices,3));wg.setIndex(new THREE.BufferAttribute(wd.indices,1));wg.computeVertexNormals();this.creekFinish=makeCreekFinish(wg);this.streamSurface=new THREE.Mesh(wg,this.creekFinish.material);this.streamSurface.receiveShadow=true;this.streamSurface.visible=false;this.scene.add(this.terrainSurface,this.streamSurface,this.creekRipples.mesh,this.referenceGround);this.goalMarker.rotation.x=-Math.PI/2;this.goalMarker.visible=false;this.scene.add(this.goalMarker,this.placement.root);this.grid=new THREE.GridHelper(24,48,0x6f9587,0x88aa99);this.grid.position.y=.006;this.fort.group.visible=false;this.scene.add(this.grid,this.fort.group,this.timberFX.group,this.spawnFX.mesh,this.thunderFX.mesh,this.knightParryFX.mesh,this.swordSweeps.mesh,this.footmen.root,this.bowmen.root,this.powderVisuals.root);
+ this.floor=new THREE.Mesh(new THREE.BoxGeometry(24,1,24),new THREE.MeshStandardMaterial({color:0x9eb59a,roughness:.98}));this.floor.position.y=-.5;this.floor.receiveShadow=true;this.scene.add(this.floor);const td=terrainMeshData(),tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(td.vertices,3));tg.setIndex(new THREE.BufferAttribute(td.indices,1));tg.computeVertexNormals();paintGround(tg);this.terrainSurface=new THREE.Mesh(tg,makeTimberGroundMaterial(THREE.DoubleSide,.98,true));this.terrainSurface.receiveShadow=true;this.terrainSurface.castShadow=false;this.terrainSurface.visible=false;this.grassTiles=new FortFrustumTiles(this.referenceGround.getObjectByName('batched-grass') as THREE.Mesh,'timber-meadow-visible-triangles',1400);const wd=waterMeshData(),wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.BufferAttribute(wd.vertices,3));wg.setIndex(new THREE.BufferAttribute(wd.indices,1));wg.computeVertexNormals();this.creekFinish=makeCreekFinish(wg);this.streamSurface=new THREE.Mesh(wg,this.creekFinish.material);this.streamSurface.receiveShadow=true;this.streamSurface.visible=false;this.scene.add(this.terrainSurface,this.streamSurface,this.creekRipples.mesh,this.referenceGround);this.goalMarker.rotation.x=-Math.PI/2;this.goalMarker.visible=false;this.scene.add(this.goalMarker,this.placement.root);this.grid=new THREE.GridHelper(24,48,0x6f9587,0x88aa99);this.grid.position.y=.006;this.fort.group.visible=false;this.scene.add(this.grid,this.fort.group,this.timberFX.group,this.spawnFX.mesh,this.thunderFX.mesh,this.footmen.root,this.bowmen.root,this.powderVisuals.root);
  const mat=new THREE.MeshStandardMaterial({roughness:.72}),n=MAX_DUMMIES*15+MAX_PROPS;this.batches={box:new THREE.InstancedMesh(new RoundedBoxGeometry(1,1,1,2,.07),mat,n),ball:new THREE.InstancedMesh(new THREE.SphereGeometry(.5,24,16),mat,n),capsule:new THREE.InstancedMesh(new THREE.CapsuleGeometry(.5,1.5,6,12),mat,n),cylinder:new THREE.InstancedMesh(new THREE.CylinderGeometry(.5,.5,1,16),mat,n),shoe:new THREE.InstancedMesh(new RoundedBoxGeometry(1,1,1,3,.23),mat,MAX_DUMMIES*2)};
  this.scene.add(this.ninjaWardrobe.root,this.springWardrobe.root);
  for(const m of Object.values(this.batches)){m.count=0;m.castShadow=true;m.receiveShadow=true;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;this.scene.add(m);}
@@ -160,12 +151,7 @@ export class RagdollView{
  
  this.bars=new HealthBillboards(this.scene,MAX_DUMMIES);this.scene.add(this.eyeWhites.mesh,this.eyePupils.root);
  for(let i=0;i<MAX_DUMMIES;i++){const e=new WobblerEyes();this.eyes.push(e);this.eyeWhites.register(e);this.eyePupils.register(e);setPooledMatrixGuard(e.root);this.scene.add(e.root);}
- for(let i=0;i<8;i++){const mesh=new THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>(this.burstRing,new THREE.MeshBasicMaterial({color:0xffe6a3,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));mesh.visible=false;this.scene.add(mesh);this.bursts.push({mesh,age:1,power:0,direction:new THREE.Vector3(),directPunch:false});}
  this.scene.add(this.batShells.root);for(const b of this.bats){b.group.visible=false;this.batShells.register(b);setPooledMatrixGuard(b.group);this.scene.add(b.group);}
- const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;const ctx=canvas.getContext('2d')!;
- ctx.translate(256,128);ctx.beginPath();for(let i=0;i<24;i++){const a=i*Math.PI/12,r=i%2?.70:1,x=Math.cos(a)*235*r,y=Math.sin(a)*114*r;i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.closePath();ctx.fillStyle='#ffdc54';ctx.fill();ctx.lineJoin='round';ctx.lineWidth=9;ctx.strokeStyle='#302638';ctx.stroke();ctx.rotate(-.07);ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='italic 900 106px sans-serif';ctx.lineWidth=13;ctx.strokeText('BANG!',0,4);ctx.fillStyle='#fff9df';ctx.fillText('BANG!',0,4);const comicTexture=new THREE.CanvasTexture(canvas);comicTexture.colorSpace=THREE.SRGBColorSpace;
-
- for(let i=0;i<8;i++){const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:comicTexture,transparent:true,depthWrite:false,depthTest:false}));sprite.visible=false;sprite.renderOrder=12;this.scene.add(sprite);this.springComics.push({sprite,age:1});}
  for(const f of this.fists)for(const o of [f.housing,f.glove,f.spring]){o.visible=false;setPooledMatrixGuard(o);this.scene.add(o);}
  this.dots=new THREE.InstancedMesh(new THREE.SphereGeometry(.035,10,8),new THREE.MeshBasicMaterial({color:0xffe6a3,depthTest:false,transparent:true,opacity:.88}),MAX_DUMMIES*28);this.dots.frustumCulled=false;this.dots.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,3,0),100);this.dots.renderOrder=5;this.scene.add(this.dots);this.debug.visible=false;this.debug.frustumCulled=false;this.debug.renderOrder=4;this.scene.add(this.debug);this.tether.visible=false;this.tether.frustumCulled=false;this.tether.renderOrder=6;this.scene.add(this.tether);
  this.controls=new OrbitControls(this.camera,r.domElement);this.controls.enableDamping=false;this.controls.mouseButtons.LEFT=THREE.MOUSE.ROTATE;this.controls.mouseButtons.MIDDLE=THREE.MOUSE.PAN;this.controls.mouseButtons.RIGHT=THREE.MOUSE.ROTATE;this.controls.touches.ONE=THREE.TOUCH.ROTATE;this.controls.touches.TWO=THREE.TOUCH.DOLLY_PAN;this.controls.minDistance=1.1;this.controls.maxDistance=120;this.controls.maxPolarAngle=Math.PI/2-.025;this.controls.screenSpacePanning=true;this.resetCamera();new ResizeObserver(()=>this.resize()).observe(host);this.resize();
@@ -328,9 +314,8 @@ export class RagdollView{
  arrowSplash(point:V){if(this.arena==='timber')this.creekRipples.splash(point);}
  propSplash(point:V,scale:number){if(this.arena==='timber')this.creekRipples.splash(point,scale);}
  spawnEffect(point:V,radius:number,color:number){this.spawnFX.emit(point,radius,color);}
- thunderStrike(point:V,direction:V,power:number){if(this.thunderFX.emit(point,direction,power))this.impact(point,direction,power,true);}
- clearImpacts(){this.bloodFX?.clear();this.bloodGround?.clear();this.bloodClothing?.clear();this.bloodTrails?.clear();this.thunderFX.clear();this.knightParryFX.clear();this.swordSweeps.clear();this.creekRipples.clear();this.spawnFX.clear();this.timberFX.clear();for(const b of this.bursts){b.age=1;b.mesh.visible=false;}for(const c of this.springComics){c.age=1;c.sprite.visible=false;}}
- impact(p:V,d:V,power:number,electric=false,springFx=false,metal=false,directPunch=false){if(springFx){const c=this.springComics.find(c=>!c.sprite.visible)??this.springComics.reduce((a,b)=>a.age>b.age?a:b);c.age=0;c.sprite.visible=true;c.sprite.position.set(p.x,p.y+.32,p.z);c.sprite.scale.set(.5,.25,1);c.sprite.material.opacity=1;}const b=this.bursts.find(b=>!b.mesh.visible)??this.bursts.reduce((a,b)=>a.age>b.age?a:b);b.age=0;b.directPunch=directPunch&&power>=7;b.direction.set(d.x,d.y,d.z);b.mesh.geometry=this.burstRing;b.power=electric?Math.max(power,35):power;b.mesh.visible=true;b.mesh.position.set(p.x+d.x*.08,p.y+d.y*.08,p.z+d.z*.08);b.mesh.scale.setScalar(.3);b.mesh.material.color.setHex(metal?0xe1e1dc:electric?0x45dcff:power>=18?0xffad43:0xffebbd);b.mesh.material.opacity=.95;}
+ thunderStrike(point:V,direction:V,power:number){this.thunderFX.emit(point,direction,power);}
+ clearImpacts(){this.bloodFX?.clear();this.bloodGround?.clear();this.bloodClothing?.clear();this.bloodTrails?.clear();this.thunderFX.clear();this.creekRipples.clear();this.spawnFX.clear();this.timberFX.clear();}
  setHealth(h:number[]|null){this.bars.setHealth(h);}
  setGoal(p:V|null){this.goalMarker.visible=!!p;if(p)this.goalMarker.position.set(p.x,p.y+.025,p.z);}
  frameFighters(lab:RagdollLab,alive:(unit:number)=>boolean){
@@ -410,7 +395,7 @@ export class RagdollView{
   }
   this.fragmentBatch.configure(this.scene,fragments,this.renderer.extensions.has('WEBGL_multi_draw'));
  }
- this.bowmen.sync(lab,this.bowmanCombat,alpha);
+ this.bowmen.sync(lab,this.bowmanCombat,alpha,this.reducedMotion.matches);
  const socketsChanged=this.armSocketTopology(lab.joints),poseFrame=++this.armPoseFrame;
  this.bars.begin();this.ninjaWardrobe.begin();this.springWardrobe.begin();
  const stamp=++this.bodySyncStamp,dirtyMatrices=this.bodyMatricesDirty,hasPassive=lab.limpUnits.size>0;dirtyMatrices.clear();
@@ -498,21 +483,12 @@ export class RagdollView{
  this.tether.visible=points!==null;if(points){const a=this.tether.geometry.getAttribute('position');a.setXYZ(0,points[0].x,points[0].y,points[0].z);a.setXYZ(1,points[1].x,points[1].y,points[1].z);a.needsUpdate=true;}
  if(this.debug.visible){const {vertices,colors}=lab.world.debugRender(),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(vertices,3));const rgb=new Float32Array(colors.length/4*3);for(let i=0,j=0;i<colors.length;i+=4,j+=3){rgb[j]=colors[i];rgb[j+1]=colors[i+1];rgb[j+2]=colors[i+2];}g.setAttribute('color',new THREE.BufferAttribute(rgb,3));this.debug.geometry.dispose();this.debug.geometry=g;}
  }
- render(now:number){this.refreshPixelRatio();if(this.streamSurface.visible)this.creekFinish.atTime(now);const dt=this.lastFrame?Math.min(.05,(now-this.lastFrame)/1000):0;this.lastFrame=now;this.fort.updateRopes(!!this.lab?.destruction.logsReleased,dt);if(this.held===null&&this.keys.size){const m=cameraMove(this.camera,this.controls.target,this.keys,dt);this.camera.position.add(m);this.controls.target.add(m);}if(this.held!==null)this.updateTarget();this.controls.update();this.refreshPlacement();for(const b of this.bursts)if(b.mesh.visible){b.age+=dt;const t=b.age/.24;b.mesh.visible=t<1;b.mesh.quaternion.copy(this.camera.quaternion);
-  if(b.directPunch){
-   const f=this.screenStrike.copy(b.direction).applyQuaternion(this.burstCameraQ.copy(this.camera.quaternion).invert());
-   // Camera-aligned strikes have no reliable screen direction. Reduced
-   // motion keeps the familiar, non-directional short impact instead.
-   const directional=!this.reducedMotion.matches&&f.x*f.x+f.y*f.y>.12**2;
-   b.mesh.geometry=directional?this.punchFlash:this.burstRing;
-   if(directional)b.mesh.rotateZ(Math.atan2(f.y,f.x));
-  }
-  b.mesh.scale.setScalar(.35+t*(b.power>=18?2.5:1.5));b.mesh.material.opacity=Math.max(0,1-t);}
- for(const c of this.springComics)if(c.sprite.visible){c.age+=dt;const t=c.age/.56;c.sprite.visible=t<1;const pop=1.65*(.4+.6*Math.min(1,t*8))*(1+.10*Math.sin(t*Math.PI));c.sprite.scale.set(pop,pop*.50,1);c.sprite.position.y+=dt*.32;c.sprite.material.opacity=Math.min(1,Math.max(0,(1-t)*4));}
- this.bars.sync(this.camera.quaternion);this.thunderFX.sync(dt);this.knightParryFX.sync(dt);this.swordSweeps.sync(dt);this.spawnFX.update(dt);this.timberFX.update(dt);this.creekRipples.update(dt);const offset=this.reducedMotion.matches?this.shakeVector.set(0,0,0):this.timberFX.shakeOffset(this.shakeVector).applyQuaternion(this.camera.quaternion);if(this.held===null)this.camera.position.add(offset);
- // Off-camera props can still cast an on-camera shadow. Cull individual
- // instance submissions only for the normal no-shadow render path.
+ render(now:number){this.refreshPixelRatio();if(this.streamSurface.visible)this.creekFinish.atTime(now);const dt=this.lastFrame?Math.min(.05,(now-this.lastFrame)/1000):0;this.lastFrame=now;this.fort.updateRopes(!!this.lab?.destruction.logsReleased,dt);if(this.held===null&&this.keys.size){const m=cameraMove(this.camera,this.controls.target,this.keys,dt);this.camera.position.add(m);this.controls.target.add(m);}if(this.held!==null)this.updateTarget();this.controls.update();this.refreshPlacement();
+ this.bars.sync(this.camera.quaternion);this.thunderFX.sync(dt);this.spawnFX.update(dt);this.timberFX.update(dt);this.creekRipples.update(dt);const offset=this.reducedMotion.matches?this.shakeVector.set(0,0,0):this.timberFX.shakeOffset(this.shakeVector).applyQuaternion(this.camera.quaternion);if(this.held===null)this.camera.position.add(offset);
+ // The fort and core body batches can split their color and depth
+ // submissions. Loose prop batching still uses its full shadow source.
  if(this.arena==='timber'){this.fort.tiles.sync(this.camera,this.renderer.shadowMap.enabled);this.grassTiles.sync(this.camera,this.renderer.shadowMap.enabled);}
  this.propBatches.finish(this.renderer.shadowMap.enabled?undefined:this.camera);
- this.rigTier.render(this.renderer,this.scene,this.camera,this.renderQuality==='50');if(this.held===null){this.camera.position.sub(offset);this.camera.updateMatrixWorld(true);}}
+ try{this.rigTier.render(this.renderer,this.scene,this.camera,this.renderQuality==='50');}
+ finally{this.fort.tiles.restoreColorRange();this.bodyFrustum.restoreColorCounts();if(this.held===null){this.camera.position.sub(offset);this.camera.updateMatrixWorld(true);}}}
 }

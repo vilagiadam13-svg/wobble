@@ -37,6 +37,13 @@ try{
      if(!m.bows.equip(0))throw Error('real bow setup failed');
      const bow=m.bows.units.get(0);bow.cooldown=0;bow.draw=.999;bow.target=1;
      const origin=lab.get('left hand',0).body.translation();
+     // Release still requires physical draw separation in the controlled lane.
+     const right=lab.get('right hand',0).body,need=Math.min(0,origin.z-.31-right.translation().z);
+     for(const [name,weight] of [['right hand',1],['right forearm',.67],['right upper arm',.31]]){
+      const body=lab.get(name,0).body,p=body.translation(),at={x:p.x,y:p.y,z:p.z+need*weight};
+      body.setTranslation(at,true);body.setNextKinematicTranslation(at);
+     }
+
      audio.listener({x:origin.x+1,y:origin.y+2,z:origin.z+2},origin);audio.clearTransient();audio.perPropCue.clear();
      const heard=[];watch=heard;
      m.bows.step(0,lab.get('torso',1),true,1);
@@ -62,9 +69,10 @@ try{
    pair.push(results);await page.close();
   }
   const [base,next]=pair;
-  assert.ok(base[0].shots===1&&base[0].hp[2]<100&&base[0].heard.length===1,'original straight ray misses a genuine ally hit');
-  assert.equal(next[0].shots,0);assert.equal(next[0].initial.draw,.999);assert.equal(next[0].hp[2],100);assert.deepEqual(next[0].heard,[]);
-  assert.equal(next[1].initial.shots,0);assert.equal(next[1].shots,1);assert.equal(next[1].hp[2],100);assert.equal(next[1].heard.length,1);
+  assert.equal(base[0].shots,0);assert.equal(base[0].hp[2],100);assert.deepEqual(base[0].heard,[]);
+  assert.equal(next[0].initial.shots,1);assert.equal(next[0].initial.draw,0);
+  assert.ok(next[0].hp[2]<100&&next[0].hp[1]===100&&next[0].heard.length===1,'real flight physically hits the teammate on the enemy aim line');
+  assert.equal(next[1].initial.shots,1);assert.equal(next[1].hp[2],100);assert.ok(next[1].hp[1]<100);assert.equal(next[1].heard.length,1);
   assert.ok(base[2].shots===1&&base[2].hp[2]<100,'teammate enters after a real arrow was already loose');
   assert.deepEqual(next[2],base[2]);assert.deepEqual(next[3],base[3]);
  }

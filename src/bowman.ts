@@ -1,7 +1,7 @@
 import {bowFiringAnchor} from './bow-firing-anchor.ts';
 import {BowDrops,type LooseBow} from './bow-drop.ts';
 import RAPIER from '@dimforge/rapier3d-compat';
-import {add,sub,mul,rotate,inv,v,type V,type RagdollLab,type Part} from './ragdoll.ts';
+import {add,sub,mul,rotate,inv,v,type V,type RagdollLab,type Part,type Team} from './ragdoll.ts';
 import {FIXED_DT} from './clock.ts';
 import {footmanArmor} from './footman-armor.ts';
 import {TIMBER} from './arena-layout.ts';
@@ -11,9 +11,12 @@ const len=(a:V)=>Math.hypot(a.x,a.y,a.z);
 const SPEED=22;
 const COVER_PATIENCE=.40;
 const COVER_GRACE=.55;
-const ALLY_CLEARANCE_TICKS=11,ALLY_RECHECK=.09;
 export const MAX_BOW_ARROWS=96;
 export const BOW_RANGE=12;
+export type BowKit='classic'|'frost';
+export const FROST_CHILL_TICKS=180,FROST_FREEZE_TICKS=48,FROST_THAW_TICKS=24,FROST_RECOVERY_TICKS=60,FROST_THAW_DAMAGE=8,FROST_PACE=.63;
+type FrostPhase=1|2|3|4; // chill, deep chill, frozen, thawing
+type FrostStatus={rig:Map<string,Part>;phase:FrostPhase;from:number;until:number;ready:number};
 const RELEASE_TICKS=11;
 // After a genuine launch, keep the shot line for a short visible
 // follow-through instead of snapping both arms straight to idle.
@@ -28,10 +31,10 @@ export function bowLaunchWobble(axis:V,drift:V){
  const lateral=sub(drift,mul(axis,forward)),n=len(lateral);
  return n>.4?bowDirection(add(axis,mul(lateral,Math.min(.075,(n-.4)*.048)/n))):axis;
 }
-export type BowState={release:{tick:number;aim:V}|null;allyRecheck:number;rig:Map<string,Part>;ownColliders:ReadonlySet<number>;draw:number;cooldown:number;shots:number;aim:V;target:number|null;armed:boolean;down:number;blockedTarget:Part|null;blockedTime:number;laneUntil:number};
-export type Arrow={id:number;owner:number;ownColliders:ReadonlySet<number>;point:V;flightFrom?:V;direction:V;velocity:V;age:number;wet:boolean;stuck:boolean;anchor:RAPIER.Collider|null;arenaAnchor:boolean;settledOnArena:boolean;local:V;localDir:V};
+export type BowState={kit:BowKit;release:{tick:number;aim:V}|null;rig:Map<string,Part>;ownColliders:ReadonlySet<number>;draw:number;cooldown:number;shots:number;aim:V;target:number|null;armed:boolean;down:number;blockedTarget:Part|null;blockedTime:number;laneUntil:number};
+export type Arrow={id:number;owner:number;frost?:{team:Team};ownColliders:ReadonlySet<number>;point:V;flightFrom?:V;direction:V;velocity:V;age:number;wet:boolean;stuck:boolean;anchor:RAPIER.Collider|null;arenaAnchor:boolean;settledOnArena:boolean;local:V;localDir:V};
 export type BowSurfaceEvent={cue:'metal'|'wood'|'stone';point:V;id:number;normal:V};
-export type BowEvent=BowSurfaceEvent|{cue:'draw'|'release'|'fly'|'flesh'|'water';point:V;id:number};
+export type BowEvent=BowSurfaceEvent|{cue:'draw'|'release'|'fly'|'flesh'|'water'|'frost-hit'|'frost-freeze'|'frost-thaw';point:V;id:number};
 export class BowmanCombat{
  units=new Map<number,BowState>();
  arrows:Arrow[]=[];
@@ -42,16 +45,52 @@ export class BowmanCombat{
  readonly drops:BowDrops;
  // A numeric slot can be reused after a corpse retires. Authorize the exact
  // drop from the equipped rig, not another bow near the same index.
+ private chilled?:Map<number,FrostStatus>;
  private readonly origins=new WeakMap<LooseBow,{unit:number;rig:Map<string,Part>}>();
  constructor(lab:RagdollLab){this.lab=lab;this.drops=new BowDrops(lab);}
  private handles(rig:Map<string,Part>|undefined):ReadonlySet<number>{
   if(!rig?.size)return BowmanCombat.EMPTY;
   return new Set([...rig.values()].filter(p=>p.collider.isValid()).map(p=>p.collider.handle));
  }
- equip(i:number){
+ equip(i:number,kit:BowKit='classic'){
   const rig=this.lab.units[i];if(!rig?.size||this.units.get(i)?.rig===rig)return false;
-  this.units.set(i,{release:null,allyRecheck:0,rig,ownColliders:this.handles(rig),draw:0,cooldown:.37+(i%5)*.11,shots:0,aim:v(0,0,1),target:null,armed:true,down:0,blockedTarget:null,blockedTime:0,laneUntil:0});
+  this.units.set(i,{kit,release:null,rig,ownColliders:this.handles(rig),draw:0,cooldown:.37+(i%5)*.11,shots:0,aim:v(0,0,1),target:null,armed:true,down:0,blockedTarget:null,blockedTime:0,laneUntil:0});
   return true;
+ }
+ applyChill(arrow:Arrow,part:Part,point=part.body.translation()){
+  const i=part.unit,rig=this.lab.units[i],team=this.lab.team(i),tick=this.lab.simulationTick;
+  if(!arrow.frost||!team||team===arrow.frost.team||rig!==part.rig||!rig?.size||this.lab.limpUnits.has(i))return false;
+  const old=this.frostStatus(i);
+  if(old&&old.phase>=3&&tick<old.ready)return false;
+  const phase:FrostPhase=old&&tick<old.until&&old.phase<3?(old.phase===1?2:3):1;
+  const until=tick+(phase===3?FROST_FREEZE_TICKS:FROST_CHILL_TICKS);
+  (this.chilled??=new Map()).set(i,{rig,phase,from:tick,until,ready:until+(phase===3?FROST_RECOVERY_TICKS:0)});
+  this.events.push({cue:phase===3?'frost-freeze':'frost-hit',point,id:arrow.id});
+  return true;
+ }
+ frostStatus(i:number){
+  const c=this.chilled?.get(i);
+  return c&&this.lab.units[i]===c.rig&&c.rig.size&&!this.lab.limpUnits.has(i)?c:undefined;
+ }
+ chillLeft(i:number){const c=this.frostStatus(i);return c?Math.max(0,c.until-this.lab.simulationTick):0;}
+ frozen(i:number){const c=this.frostStatus(i);return !!c&&c.phase===3&&this.lab.simulationTick<c.until;}
+ walkPace(i:number){
+  const c=this.frostStatus(i),left=this.chillLeft(i);
+  if(!left||!c)return 1;
+  return c.phase===1?FROST_PACE:c.phase===2?.32:c.phase===3?0:1-left/FROST_THAW_TICKS*.52;
+ }
+ *frosted(){if(this.chilled)for(const i of this.chilled.keys())if(this.chillLeft(i)>0)yield i;}
+ private tickChill(onThaw?:(i:number,point:V)=>void){
+  if(!this.chilled)return;
+  const tick=this.lab.simulationTick;
+  for(const [i,c] of this.chilled){
+   if(!this.frostStatus(i)||c.ready<=tick){this.chilled.delete(i);continue;}
+   if(c.phase!==3||c.until>tick)continue;
+   c.phase=4;c.from=tick;c.until=tick+FROST_THAW_TICKS;
+   const point=c.rig.get('torso')!.body.translation();
+   this.events.push({cue:'frost-thaw',point,id:i});
+   onThaw?.(i,point);
+  }
  }
  hasBow(i:number){return this.units.get(i)?.armed===true;}
  drop(i:number,held?:Part|null){
@@ -86,8 +125,8 @@ export class BowmanCombat{
   b.down=down?b.down+FIXED_DT:0;
   if(b.down>=.72)this.drop(i,held);
  }
- private ray(ownColliders:ReadonlySet<number>,origin:V,direction:V,range:number){
-  return this.lab.world.castRayAndGetNormal(new RAPIER.Ray(origin,direction),range,true,undefined,undefined,undefined,undefined,c=>!c.isSensor()&&!ownColliders.has(c.handle));
+ private ray(ownColliders:ReadonlySet<number>,origin:V,direction:V,range:number,accept?:(c:RAPIER.Collider)=>boolean){
+  return this.lab.world.castRayAndGetNormal(new RAPIER.Ray(origin,direction),range,true,undefined,undefined,undefined,undefined,c=>!c.isSensor()&&!ownColliders.has(c.handle)&&(!accept||accept(c)));
  }
  private bodyTarget(c:RAPIER.Collider){ return this.lab.rigPartOfCollider(c.handle); }
  private cue(c:RAPIER.Collider,part:Part|undefined):BowSurfaceEvent['cue']|'flesh'{
@@ -101,30 +140,12 @@ export class BowmanCombat{
   const at=this.lab.staticColliders.findIndex(k=>k.handle===c.handle),block=this.lab.arena==='timber'&&at>=0?TIMBER.blocks[at]:null;
   return block&&['wood','scrub'].includes(mapMaterial(block))?'wood':'stone';
  }
- private allyInLaunchArc(owner:number,bow:BowState,origin:V){
-  const team=this.lab.team(owner);if(!team)return false;
-  const friendly=(i:number)=>i!==owner&&this.lab.team(i)===team&&!this.lab.limpUnits.has(i);
-  // Only release-ready bows with a teammate potentially near the first
-  // .18 seconds of flight pay for the exact segmented probe.
-  if(!this.lab.units.some((rig,i)=>{
-   if(!friendly(i))return false;
-   const body=rig.get('pelvis');if(!body)return false;
-   const p=body.body.translation();return Math.hypot(p.x-origin.x,p.z-origin.z)<7;
-  }))return false;
-  const accel=v(0,-this.lab.gravity*FIXED_DT,0);
-  let point=origin,velocity=mul(bow.aim,SPEED);
-  for(let i=0;i<ALLY_CLEARANCE_TICKS;i++){
-   // Same half-acceleration step as advance(). Stop at the first
-   // solid: no imaginary team intersection through a real wall.
-   const delta=mul(add(velocity,mul(accel,.5)),FIXED_DT);
-   const h=this.ray(bow.ownColliders,point,bowDirection(delta),len(delta));
-   if(h){
-    const c=h.collider,parent=c.parent(),part=this.bodyTarget(c)??(parent&&this.lab.rigPartOfBody(parent.handle));
-    return !!part&&friendly(part.unit);
-   }
-   point=add(point,delta);velocity=add(velocity,accel);
-  }
-  return false;
+ private aimingObstruction(shooter:number,c:RAPIER.Collider){
+  // Allies do not stop the decision to shoot. The actual flight ray
+  // intentionally has no such filter, so they and their gear can still be hit.
+  const body=c.parent();
+  const owner=this.lab.rigOwnerOfCollider(c.handle)??(body&&this.lab.rigPartOfBody(body.handle)?.unit)??this.lab.mountedGearOwnerOfCollider(c.handle);
+  return owner==null||owner===shooter||this.lab.enemies(shooter,owner);
  }
  private clearLane(bow:BowState){
   bow.blockedTarget=null;bow.blockedTime=0;bow.laneUntil=0;
@@ -140,7 +161,7 @@ export class BowmanCombat{
   const bow=this.units.get(i);if(!bow?.armed)return;
   if(!enabled)bow.release=null;
   bow.cooldown=Math.max(0,bow.cooldown-FIXED_DT);
-  bow.allyRecheck=Math.max(0,bow.allyRecheck-FIXED_DT);
+  if(target&&!this.lab.enemies(i,target.unit))target=null;
   const torso=this.lab.get('torso',i).body,grip=this.lab.get('left hand',i).body.translation();
   if(bow.blockedTarget&&bow.blockedTarget!==target)this.clearLane(bow);
   bow.laneUntil=Math.max(0,bow.laneUntil-FIXED_DT);
@@ -152,11 +173,11 @@ export class BowmanCombat{
   const rawOrigin=add(grip,v(0,.055,0)),origin=armAssist&&bow.draw>.12?bowFiringAnchor(rawOrigin,p,torso.rotation()):rawOrigin;
   const lead=mul(target.body.linvel(),Math.min(.48,range/SPEED)*.72);
   const dest=add(q,v(Math.max(-.55,Math.min(.55,lead.x)),.045+Math.max(-.22,Math.min(.22,lead.y)),Math.max(-.55,Math.min(.55,lead.z))));
-  const line=sub(dest,origin),los=this.ray(bow.ownColliders,origin,bowDirection(line),len(line)-.18);
+  const line=sub(dest,origin),los=this.ray(bow.ownColliders,origin,bowDirection(line),len(line)-.18,c=>this.aimingObstruction(i,c));
   if(los){const part=this.bodyTarget(los.collider);const w=this.lab.footmanWeapons.get(target.unit);const armor=!!w&&[w.shield,w.sword].some(item=>item.available&&item.colliders.some(k=>k.handle===los.collider.handle))||footmanArmor(this.lab).attached(target.unit).some(p=>p.colliders.some(k=>k.handle===los.collider.handle));
    if(!armor&&(!part||part.unit!==target.unit)){
-    // Only actual cover makes an anchored Bowman change position. Allies
-    // and ground under a low target still cancel the shot, without pursuit.
+    // Only actual cover makes an anchored Bowman change position.
+    // Ground under a low target can still cancel the shot without pursuit.
     const collider=los.collider,parent=collider.parent();
     if(!part&&collider.handle!==this.lab.ground?.handle&&
      (this.lab.staticColliders.some(c=>c.handle===collider.handle)||parent&&this.lab.propOfBody(parent.handle))){
@@ -174,30 +195,28 @@ export class BowmanCombat{
   bow.draw=Math.min(1,bow.draw+FIXED_DT/.68);
   if(bow.draw<1)return;
   // A full timer asks for release; actual separation down the shot
-  // line earns it. A crowded or pinned draw can remain visibly held.
+  // line still earns it. A physically pinned draw is not a fake shot.
   const held=sub(rawOrigin,this.lab.get('right hand',i).body.translation());
   const pull=held.x*bow.aim.x+held.y*bow.aim.y+held.z*bow.aim.z;
   if(pull<.23){bow.draw=.999;return;}
   const handVelocity=this.lab.get('left hand',i).body.linvel(),drift=sub(handVelocity,torso.linvel());
   // An unsteady aiming arm can push the shot slightly wide. The same
-  // final launch line is used for friendly clearance and actual flight.
+  // final launch line is used by actual flight.
   // A settled hand keeps the intended line; no random hit/miss roll.
   bow.aim=bowLaunchWobble(bow.aim,drift);
-  if(bow.allyRecheck>0||this.allyInLaunchArc(i,bow,origin)){
-   if(bow.allyRecheck===0)bow.allyRecheck=ALLY_RECHECK;
-   bow.draw=.999;return;
-  }
   const id=this.launch(i,origin,bow.aim);
   this.events.push({cue:'release',point:origin,id});
-  bow.release={tick:this.lab.simulationTick,aim:bow.aim};bow.shots++;bow.draw=0;bow.cooldown=.91+(i%6)*.07;bow.target=null;
+  bow.release={tick:this.lab.simulationTick,aim:bow.aim};bow.shots++;bow.draw=0;bow.cooldown=(bow.kit==='frost'?1.65:.91)+(i%6)*.07;bow.target=null;
  }
  launch(owner:number,point:V,aim:V){
   if(this.arrows.length>=MAX_BOW_ARROWS)this.arrows.shift();
   const id=++this.next;
-  this.arrows.push({id,owner,ownColliders:this.units.get(owner)?.ownColliders??this.handles(this.lab.units[owner]),point,direction:aim,velocity:mul(aim,SPEED),age:0,wet:false,stuck:false,anchor:null,arenaAnchor:false,settledOnArena:false,local:v(0,0,0),localDir:v(0,0,0)});
+  const bow=this.units.get(owner),team=bow?.kit==='frost'?this.lab.team(owner):null;
+  this.arrows.push({id,owner,...(team?{frost:{team}}:{}),ownColliders:this.units.get(owner)?.ownColliders??this.handles(this.lab.units[owner]),point,direction:aim,velocity:mul(aim,SPEED),age:0,wet:false,stuck:false,anchor:null,arenaAnchor:false,settledOnArena:false,local:v(0,0,0),localDir:v(0,0,0)});
   return id;
  }
- advance(apply:(owner:number,part:Part,point:V,direction:V,speed:number)=>void){
+ advance(apply:(owner:number,part:Part,point:V,direction:V,speed:number,arrow:Arrow)=>void,onThaw?:(i:number,point:V)=>void){
+  this.tickChill(onThaw);
   for(const [i,b] of this.units)if(this.lab.units[i]!==b.rig||!b.rig.size)this.units.delete(i);
   for(let i=this.arrows.length-1;i>=0;i--){
    const a=this.arrows[i];a.age+=FIXED_DT;
@@ -233,7 +252,7 @@ export class BowmanCombat{
    const inverse=inv(c.rotation());a.local=rotate(sub(a.point,c.translation()),inverse);a.localDir=rotate(a.direction,inverse);
    const cue=this.cue(c,part);
    this.events.push(cue==='flesh'?{cue,point,id:a.id}:{cue,point,id:a.id,normal:v(h.normal.x,h.normal.y,h.normal.z)});
-   if(part)apply(a.owner,part,point,a.direction,len(a.velocity));
+   if(part)apply(a.owner,part,point,a.direction,len(a.velocity),a);
   }
  }
  takeEvents(){return this.events.splice(0);}

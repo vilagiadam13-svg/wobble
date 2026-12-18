@@ -76,9 +76,8 @@ try{
   for(const [i,x] of a.views.entries()){
    const y=b.views[i];
    assert.equal(y.png,x.png,x.name+' real WebGL frame');
-   if(x.name==='wide'||x.name==='shadow'){assert.equal(y.tris,x.tris);assert.equal(y.bodies,x.bodies);}
-   else if(x.name==='other'){assert.ok(y.tris<=x.tris);if(y.bodies===x.bodies)assert.equal(y.tris,x.tris);}
-   else {assert.ok(y.bodies<.66*x.bodies);assert.ok(y.tris<.80*x.tris);}
+   if(x.name==='shadow'){assert.ok(y.bodies<.66*x.bodies);assert.ok(y.tris<.80*x.tris);}
+   else{assert.equal(y.tris,x.tris);assert.equal(y.bodies,x.bodies);}
    assert.ok(y.draws<=x.draws);
   }
  }
