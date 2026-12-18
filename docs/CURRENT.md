@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.198
+Version: 0.9.199
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Restore the actual Spring Fist Jester (v0.9.199 candidate)
+
+Original trickster workshop art supplies the bell cap, split tunic, ruff, cuffs and boots on the live solved rig. Each fighter has one skinned clothing draw; each patch follows its original solved mount and retains the authored facet colors. The workshop preview weapon is not used as a wardrobe mesh; active launcher physics and materials remain unchanged.
 
 ## Dress Thunder in futuristic streetwear (v0.9.198 candidate)
 
