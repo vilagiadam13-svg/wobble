@@ -24,7 +24,7 @@ export type FootmanItemKind='sword'|'shield';
 export class FootmanItem{
  readonly body:RAPIER.RigidBody;readonly collider:RAPIER.Collider;readonly colliders:RAPIER.Collider[];
  readonly hand:Part;readonly kind:FootmanItemKind;readonly owner:number;readonly lab:RagdollLab;readonly ram:boolean;
- joint:RAPIER.ImpulseJoint|null;previous:Pose;current:Pose;committedEdge=false;
+ joint:RAPIER.ImpulseJoint|null;previous:Pose;current:Pose;committedEdge=false;lastAudibleMove=-1;
  // Cosmetic only; match sets this after resolving a genuine shield parry.
  lastParryFlashTick=-Infinity;
  private riposte:{target:Part;attackSerial:number;expires:number}|null=null;

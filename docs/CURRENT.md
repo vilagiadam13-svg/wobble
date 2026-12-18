@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.192
+Version: 0.9.193
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Let the moving sword make the swish (v0.9.193 candidate)
+
+A fast committed sword earns one positional swish from its solved blade position; rest and muted swings do not queue sounds. Armor, shield and flesh use their existing real-contact cues.
 
 ## Keep browser QA runs from interfering with one another (v0.9.192 candidate)
 

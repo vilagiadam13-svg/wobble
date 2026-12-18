@@ -1,4 +1,5 @@
 import {PerformanceSample} from './performance-sample.ts';
+import {solvedSwordMotion} from './sword-motion-audio.ts';
 import {planCrowdTrial,planDemoBattle,type DemoPlacement} from './demo-battle.ts';
 import {POWDER_FOLEY} from './powder-juggler.ts';
 import {forEachImpactRing} from './combat-impact-visuals.ts';
@@ -205,7 +206,17 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
   const postStart=performance.now();match?.afterStep(controllers,held);releaseMissingArmorGrab();
   if(ai)for(const [unit,gear] of lab.footmanWeapons){
    const sword=gear.sword;
-   if(sword.joint&&sword.committedEdge&&!lab.limpUnits.has(unit))view.swordSweeps.emit(sword.previous,sword.current);
+   if(sword.joint&&sword.committedEdge&&!lab.limpUnits.has(unit)){
+    view.swordSweeps.emit(sword.previous,sword.current);
+    const serial=match?.fighters[unit]?.serial;
+    if(serial!==undefined&&serial!==sword.lastAudibleMove){
+     if(!audio.active)sword.lastAudibleMove=serial;
+     else{
+      const motion=solvedSwordMotion(sword.previous,sword.current);
+      if(motion){sword.lastAudibleMove=serial;audio.swordMotion(motion.point,motion.speed);}
+     }
+    }
+   }
   }
   const broken=lab.destruction.cratesBroken,barrels=lab.destruction.barrelsBroken,released=lab.destruction.logsReleased,propCount=lab.props.length;lab.resolveDestruction(held,audio.active);
   for(const fx of lab.destruction.drainEffects()){
@@ -254,7 +265,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
    for(const c of controllers)if(c&&match.alive(c.unit)){
     const kit=lab.footmanWeapons.get(c.unit),armored=!!(kit?.sword.joint||kit?.shield.joint),ram=!!(kit?.ram&&kit.shield.joint);
     audio.gait(c.unit,tick,c.footGroundMask,c.walking,foot=>worldAudio.foot(lab,lab.get(foot===0?'left foot':'right foot',c.unit)),armored);
-    if((tick+c.unit)%3===0){const f=match.fighters[c.unit];audio.fighter(c.unit,tick,engaged,f.action==='windup',f.serial,lab.get('torso',c.unit).body.translation(),f.striking&&!match.bows.hasBow(c.unit)&&!match.powder.units.has(c.unit),!ram&&(armored||!!lab.weapons.get(c.unit)?.joint));}
+    if((tick+c.unit)%3===0){const f=match.fighters[c.unit];audio.fighter(c.unit,tick,engaged,f.action==='windup',f.serial,lab.get('torso',c.unit).body.translation(),f.striking&&!match.bows.hasBow(c.unit)&&!match.powder.units.has(c.unit),!ram&&(armored||!!lab.weapons.get(c.unit)?.joint)&&(!kit?.sword.joint||f.knightMove==='shove'));}
 
    }
   }

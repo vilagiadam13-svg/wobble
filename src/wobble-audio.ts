@@ -328,6 +328,13 @@ export class WobbleAudio{
    if(s.voice<=t&&this.play('hurt',clamp(.56+power*.007,.57,.88),2,point,s.performer)){s.voice=t+.82;this.nextVocal=t+.15;}
   }
  }
+ swordMotion(point:V,speed:number){
+  if(!this.active)return false;const t=this.ctx!.currentTime;
+  if(t<this.nextSwing)return false;
+  const played=this.play('whoosh',clamp(.24+speed*.038,.34,.60),1,point);
+  if(played)this.nextSwing=t+.095;
+  return played;
+ }
  thunderDischarge(point:V,power:number){
   // Dedicated priority: an ordinary blade impact must not gate a charged shot.
   return this.play('thunder-strike',clamp(.78+power*.004,.78,.92),5,point);
