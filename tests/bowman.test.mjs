@@ -130,3 +130,23 @@ test('the actual arrow segment splashes once in Timber water but never through t
   assert.ok(recordings['arrow-water'].length>=4&&recordings['arrow-water'].every(t=>t.bank==='arrow-water'));
  }finally{lab.dispose();}
 });
+
+test('arrows lodged in immovable arena geometry reuse the solved world pose until expiry or removal',()=>{
+ const lab=labFixture(),bow=new BowmanCombat(lab);
+ try{
+  init(lab);
+  const a=shoot(bow,v(0,3,0),v(0,0,0)).a;
+  assert.ok(a?.stuck&&a.settledOnArena,'shot actually lodged in the production ground');
+  assert.equal(a.anchor.handle,lab.ground.handle);
+  const p=a.point,d=a.direction;
+  const trans=a.anchor.translation.bind(a.anchor),rot=a.anchor.rotation.bind(a.anchor);
+  let queries=0;
+  a.anchor.translation=()=>{queries++;return trans();};
+  a.anchor.rotation=()=>{queries++;return rot();};
+  for(let i=0;i<60;i++)bow.advance(()=>{});
+  assert.equal(queries,0);
+  assert.equal(a.point,p);assert.equal(a.direction,d);
+  lab.world.removeCollider(a.anchor,false);
+  bow.advance(()=>{});assert.equal(bow.arrows.length,0);
+ }finally{lab.dispose();}
+});

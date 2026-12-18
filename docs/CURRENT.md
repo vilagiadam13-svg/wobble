@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.91
+Version: 0.9.92
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Keep arena-lodged arrows at their solved pose (v0.9.92 candidate)
+
+After the original post-impact pose reconstruction, arrows in immutable arena ground or scenery keep a stable world pose rather than reading the same Rapier transform on every simulation step. Moving bodies, breakable props, armor, first-hit damage/audio and arrow removal keep the original paths.
 
 ## Reuse exact edges in crowded route searches (v0.9.91 candidate)
 - Nearby Timber fighters can reuse the same direction-specific obstruction checks inside an unchanged navigation snapshot. Reversed segments, changed obstacles, sparse arenas, and public mutable calls keep their original decisions. No path, target, or collider change.

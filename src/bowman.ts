@@ -12,7 +12,7 @@ export const MAX_BOW_ARROWS=96;
 export const BOW_RANGE=12;
 export const bowDirection=(d:V)=>mul(d,1/Math.max(.00001,len(d)));
 export type BowState={rig:Map<string,Part>;ownColliders:ReadonlySet<number>;draw:number;cooldown:number;shots:number;aim:V;target:number|null;armed:boolean;down:number};
-export type Arrow={id:number;owner:number;ownColliders:ReadonlySet<number>;point:V;direction:V;velocity:V;age:number;wet:boolean;stuck:boolean;anchor:RAPIER.Collider|null;local:V;localDir:V};
+export type Arrow={id:number;owner:number;ownColliders:ReadonlySet<number>;point:V;direction:V;velocity:V;age:number;wet:boolean;stuck:boolean;anchor:RAPIER.Collider|null;arenaAnchor:boolean;settledOnArena:boolean;local:V;localDir:V};
 export type BowSurfaceEvent={cue:'metal'|'wood'|'stone';point:V;id:number;normal:V};
 export type BowEvent=BowSurfaceEvent|{cue:'draw'|'release'|'fly'|'flesh'|'water';point:V;id:number};
 export class BowmanCombat{
@@ -112,7 +112,7 @@ export class BowmanCombat{
  launch(owner:number,point:V,aim:V){
   if(this.arrows.length>=MAX_BOW_ARROWS)this.arrows.shift();
   const id=++this.next;
-  this.arrows.push({id,owner,ownColliders:this.units.get(owner)?.ownColliders??this.handles(this.lab.units[owner]),point,direction:aim,velocity:mul(aim,SPEED),age:0,wet:false,stuck:false,anchor:null,local:v(0,0,0),localDir:v(0,0,0)});
+  this.arrows.push({id,owner,ownColliders:this.units.get(owner)?.ownColliders??this.handles(this.lab.units[owner]),point,direction:aim,velocity:mul(aim,SPEED),age:0,wet:false,stuck:false,anchor:null,arenaAnchor:false,settledOnArena:false,local:v(0,0,0),localDir:v(0,0,0)});
   return id;
  }
  advance(apply:(owner:number,part:Part,point:V,direction:V,speed:number)=>void){
@@ -121,7 +121,13 @@ export class BowmanCombat{
    const a=this.arrows[i];a.age+=FIXED_DT;
    if(a.stuck){
     if(a.age>12||!a.anchor?.isValid()){this.arrows.splice(i,1);continue;}
-    const p=a.anchor.translation(),q=a.anchor.rotation();a.point=add(p,rotate(a.local,q));a.direction=rotate(a.localDir,q);continue;
+    if(!a.settledOnArena){
+     const p=a.anchor.translation(),q=a.anchor.rotation();a.point=add(p,rotate(a.local,q));a.direction=rotate(a.localDir,q);
+     // Keep the first post-impact reconstruction bit-for-bit unchanged.
+     // Arena solids do not move; authored/pushable props and fighters can.
+     a.settledOnArena=a.arenaAnchor;
+    }
+    continue;
    }
    if(a.age>2.7){this.arrows.splice(i,1);continue;}
    if(a.age>=.16&&a.age<.16+FIXED_DT)this.events.push({cue:'fly',point:a.point,id:a.id});
@@ -140,6 +146,7 @@ export class BowmanCombat{
    const c=h.collider,part=this.bodyTarget(c);
    a.point=add(point,mul(a.direction,part ? .16 : .085));
    a.age=0;a.stuck=true;a.anchor=c;
+   a.arenaAnchor=c.handle===this.lab.ground?.handle||this.lab.staticColliders.some(s=>s.handle===c.handle);
    const inverse=inv(c.rotation());a.local=rotate(sub(a.point,c.translation()),inverse);a.localDir=rotate(a.direction,inverse);
    const cue=this.cue(c,part);
    this.events.push(cue==='flesh'?{cue,point,id:a.id}:{cue,point,id:a.id,normal:v(h.normal.x,h.normal.y,h.normal.z)});
