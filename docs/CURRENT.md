@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.161
+Version: 0.9.162
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Verify healthy walking on Timber’s bridges (v0.9.162 candidate)
+
+The regression tests cross both intact wooden bridges with plain and armored fighters without losing health. A deliberate free drop above the same bridge must still produce a real damaging floor impact. No damage or terrain rules are changed.
 
 ## Draw different pupil sizes together (v0.9.161 candidate)
 
