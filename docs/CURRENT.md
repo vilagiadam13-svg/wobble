@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.180
+Version: 0.9.181
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Give real heavy punches a directional flash (v0.9.181 candidate)
+
+Only an already scored bare-fist contact can turn the usual ring into a brief, directional knockout-style accent. Head-on views, reduced motion and other impacts keep their original ring; all forces, sounds and damage stay unchanged.
 
 ## Reuse navigation buffers without changing routes (v0.9.180 candidate)
 

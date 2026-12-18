@@ -40,6 +40,7 @@ import {makeTimberGroundMaterial} from './timber-ground-finish.ts';
 import {makeReferenceGround,paintGround} from './reference-ground.ts';
 import {StaticMeshOcclusion} from './static-mesh-occlusion.ts';
 import {SandboxPreview} from './sandbox-preview.ts';
+import {makePunchFlash} from './punch-flash.ts';
 import {cursorSurface,timberDragSupportDistance,evaluatePlacement,type CatalogKind} from './sandbox-catalog.ts';
 import {renderPixelRatio,type RenderQuality} from './sandbox-config.ts';
 import {MAX_DUMMIES,MAX_PROPS,MAX_WEAPON_SLOTS,TEAM_COLORS,v,snapshot,type RagdollLab,type Part,type Form,type V,type Connection,type Team} from './ragdoll.ts';
@@ -77,7 +78,11 @@ export class RagdollView{
  private keys=new Set<string>();private lastFrame=0;private eyes:WobblerEyes[]=[];private readonly eyeWhites=new WobblerEyeWhiteBatch(MAX_DUMMIES*2);private readonly eyePupils=new WobblerPupilBatch(MAX_DUMMIES*2);
  private placement=new SandboxPreview();private placing:CatalogKind|null=null;private placementYaw=0;private overArena=false;
  private mode:'grab'|'camera'|'goal'|'place'='grab';private goalMarker=new THREE.Mesh(new THREE.RingGeometry(.20,.29,32),new THREE.MeshBasicMaterial({color:0xf2bc37,side:THREE.DoubleSide,depthWrite:false}));
- private bursts:{mesh:THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>;age:number;power:number}[]=[];
+ private readonly burstRing=new THREE.RingGeometry(.20,.29,10);
+ private readonly punchFlash=makePunchFlash();
+ private readonly burstCameraQ=new THREE.Quaternion();
+ private readonly screenStrike=new THREE.Vector3();
+ private bursts:{mesh:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;age:number;power:number;direction:THREE.Vector3;directPunch:boolean}[]=[];
  private springComics:{sprite:THREE.Sprite;age:number}[]=[];
  private activeFists=new ActiveVisualSlots();private activeBats=new ActiveVisualSlots();
  private fists=Array.from({length:MAX_WEAPON_SLOTS},()=>makeSpringFist());
@@ -106,7 +111,7 @@ export class RagdollView{
  
  this.bars=new HealthBillboards(this.scene,MAX_DUMMIES);this.scene.add(this.eyeWhites.mesh,this.eyePupils.root);
  for(let i=0;i<MAX_DUMMIES;i++){const e=new WobblerEyes();this.eyes.push(e);this.eyeWhites.register(e);this.eyePupils.register(e);setPooledMatrixGuard(e.root);this.scene.add(e.root);}
- for(let i=0;i<8;i++){const mesh=new THREE.Mesh(new THREE.RingGeometry(.20,.29,10),new THREE.MeshBasicMaterial({color:0xffe6a3,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));mesh.visible=false;this.scene.add(mesh);this.bursts.push({mesh,age:1,power:0});}
+ for(let i=0;i<8;i++){const mesh=new THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>(this.burstRing,new THREE.MeshBasicMaterial({color:0xffe6a3,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));mesh.visible=false;this.scene.add(mesh);this.bursts.push({mesh,age:1,power:0,direction:new THREE.Vector3(),directPunch:false});}
  this.scene.add(this.batShells.root);for(const b of this.bats){b.group.visible=false;this.batShells.register(b);setPooledMatrixGuard(b.group);this.scene.add(b.group);}
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;const ctx=canvas.getContext('2d')!;
  ctx.translate(256,128);ctx.beginPath();for(let i=0;i<24;i++){const a=i*Math.PI/12,r=i%2?.70:1,x=Math.cos(a)*235*r,y=Math.sin(a)*114*r;i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.closePath();ctx.fillStyle='#ffdc54';ctx.fill();ctx.lineJoin='round';ctx.lineWidth=9;ctx.strokeStyle='#302638';ctx.stroke();ctx.rotate(-.07);ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='italic 900 106px sans-serif';ctx.lineWidth=13;ctx.strokeText('BANG!',0,4);ctx.fillStyle='#fff9df';ctx.fillText('BANG!',0,4);const comicTexture=new THREE.CanvasTexture(canvas);comicTexture.colorSpace=THREE.SRGBColorSpace;
@@ -276,7 +281,7 @@ export class RagdollView{
  spawnEffect(point:V,radius:number,color:number){this.spawnFX.emit(point,radius,color);}
  thunderStrike(point:V,direction:V,power:number){if(this.thunderFX.emit(point,direction,power))this.impact(point,direction,power,true);}
  clearImpacts(){this.thunderFX.clear();this.knightParryFX.clear();this.swordSweeps.clear();this.creekRipples.clear();this.spawnFX.clear();this.timberFX.clear();for(const b of this.bursts){b.age=1;b.mesh.visible=false;}for(const c of this.springComics){c.age=1;c.sprite.visible=false;}}
- impact(p:V,d:V,power:number,electric=false,springFx=false,metal=false){if(springFx){const c=this.springComics.find(c=>!c.sprite.visible)??this.springComics.reduce((a,b)=>a.age>b.age?a:b);c.age=0;c.sprite.visible=true;c.sprite.position.set(p.x,p.y+.32,p.z);c.sprite.scale.set(.5,.25,1);c.sprite.material.opacity=1;}const b=this.bursts.find(b=>!b.mesh.visible)??this.bursts.reduce((a,b)=>a.age>b.age?a:b);b.age=0;b.power=electric?Math.max(power,35):power;b.mesh.visible=true;b.mesh.position.set(p.x+d.x*.08,p.y+d.y*.08,p.z+d.z*.08);b.mesh.scale.setScalar(.3);b.mesh.material.color.setHex(metal?0xe1e1dc:electric?0x45dcff:power>=18?0xffad43:0xffebbd);b.mesh.material.opacity=.95;}
+ impact(p:V,d:V,power:number,electric=false,springFx=false,metal=false,directPunch=false){if(springFx){const c=this.springComics.find(c=>!c.sprite.visible)??this.springComics.reduce((a,b)=>a.age>b.age?a:b);c.age=0;c.sprite.visible=true;c.sprite.position.set(p.x,p.y+.32,p.z);c.sprite.scale.set(.5,.25,1);c.sprite.material.opacity=1;}const b=this.bursts.find(b=>!b.mesh.visible)??this.bursts.reduce((a,b)=>a.age>b.age?a:b);b.age=0;b.directPunch=directPunch&&power>=7;b.direction.set(d.x,d.y,d.z);b.mesh.geometry=this.burstRing;b.power=electric?Math.max(power,35):power;b.mesh.visible=true;b.mesh.position.set(p.x+d.x*.08,p.y+d.y*.08,p.z+d.z*.08);b.mesh.scale.setScalar(.3);b.mesh.material.color.setHex(metal?0xe1e1dc:electric?0x45dcff:power>=18?0xffad43:0xffebbd);b.mesh.material.opacity=.95;}
  setHealth(h:number[]|null){this.bars.setHealth(h);}
  setGoal(p:V|null){this.goalMarker.visible=!!p;if(p)this.goalMarker.position.set(p.x,p.y+.025,p.z);}
  frameFighters(lab:RagdollLab,alive:(unit:number)=>boolean){
@@ -427,7 +432,16 @@ export class RagdollView{
  this.tether.visible=points!==null;if(points){const a=this.tether.geometry.getAttribute('position');a.setXYZ(0,points[0].x,points[0].y,points[0].z);a.setXYZ(1,points[1].x,points[1].y,points[1].z);a.needsUpdate=true;}
  if(this.debug.visible){const {vertices,colors}=lab.world.debugRender(),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(vertices,3));const rgb=new Float32Array(colors.length/4*3);for(let i=0,j=0;i<colors.length;i+=4,j+=3){rgb[j]=colors[i];rgb[j+1]=colors[i+1];rgb[j+2]=colors[i+2];}g.setAttribute('color',new THREE.BufferAttribute(rgb,3));this.debug.geometry.dispose();this.debug.geometry=g;}
  }
- render(now:number){this.refreshPixelRatio();if(this.streamSurface.visible)this.creekFinish.atTime(now);const dt=this.lastFrame?Math.min(.05,(now-this.lastFrame)/1000):0;this.lastFrame=now;this.fort.updateRopes(!!this.lab?.destruction.logsReleased,dt);if(this.held===null&&this.keys.size){const m=cameraMove(this.camera,this.controls.target,this.keys,dt);this.camera.position.add(m);this.controls.target.add(m);}if(this.held!==null)this.updateTarget();this.controls.update();this.refreshPlacement();for(const b of this.bursts)if(b.mesh.visible){b.age+=dt;const t=b.age/.24;b.mesh.visible=t<1;b.mesh.quaternion.copy(this.camera.quaternion);b.mesh.scale.setScalar(.35+t*(b.power>=18?2.5:1.5));b.mesh.material.opacity=Math.max(0,1-t);}
+ render(now:number){this.refreshPixelRatio();if(this.streamSurface.visible)this.creekFinish.atTime(now);const dt=this.lastFrame?Math.min(.05,(now-this.lastFrame)/1000):0;this.lastFrame=now;this.fort.updateRopes(!!this.lab?.destruction.logsReleased,dt);if(this.held===null&&this.keys.size){const m=cameraMove(this.camera,this.controls.target,this.keys,dt);this.camera.position.add(m);this.controls.target.add(m);}if(this.held!==null)this.updateTarget();this.controls.update();this.refreshPlacement();for(const b of this.bursts)if(b.mesh.visible){b.age+=dt;const t=b.age/.24;b.mesh.visible=t<1;b.mesh.quaternion.copy(this.camera.quaternion);
+  if(b.directPunch){
+   const f=this.screenStrike.copy(b.direction).applyQuaternion(this.burstCameraQ.copy(this.camera.quaternion).invert());
+   // Camera-aligned strikes have no reliable screen direction. Reduced
+   // motion keeps the familiar, non-directional short impact instead.
+   const directional=!this.reducedMotion.matches&&f.x*f.x+f.y*f.y>.12**2;
+   b.mesh.geometry=directional?this.punchFlash:this.burstRing;
+   if(directional)b.mesh.rotateZ(Math.atan2(f.y,f.x));
+  }
+  b.mesh.scale.setScalar(.35+t*(b.power>=18?2.5:1.5));b.mesh.material.opacity=Math.max(0,1-t);}
  for(const c of this.springComics)if(c.sprite.visible){c.age+=dt;const t=c.age/.56;c.sprite.visible=t<1;const pop=1.65*(.4+.6*Math.min(1,t*8))*(1+.10*Math.sin(t*Math.PI));c.sprite.scale.set(pop,pop*.50,1);c.sprite.position.y+=dt*.32;c.sprite.material.opacity=Math.min(1,Math.max(0,(1-t)*4));}
  this.bars.sync(this.camera.quaternion);this.thunderFX.sync(dt);this.knightParryFX.sync(dt);this.swordSweeps.sync(dt);this.spawnFX.update(dt);this.timberFX.update(dt);this.creekRipples.update(dt);const offset=this.reducedMotion.matches?this.shakeVector.set(0,0,0):this.timberFX.shakeOffset(this.shakeVector).applyQuaternion(this.camera.quaternion);if(this.held===null)this.camera.position.add(offset);
  // Off-camera props can still cast an on-camera shadow. Cull individual
