@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.102
+Version: 0.9.103
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Stop rebuilding matrices for settled defeated bodies (v0.9.103 candidate)
+
+Unchanged, consecutive defeated body slots reuse their exact rendered pose. Moving or grabbed bodies, sinking corpses, selection, and packed slots affected by removal or respawn keep updating. Physics and draw quality stay unchanged.
 
 ## Keep the physics engine cache across game updates (v0.9.102 candidate)
 
