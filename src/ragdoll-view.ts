@@ -395,6 +395,7 @@ export class RagdollView{
  this.bars.sync(this.camera.quaternion);this.thunderFX.sync(dt);this.knightParryFX.sync(dt);this.swordSweeps.sync(dt);this.spawnFX.update(dt);this.timberFX.update(dt);this.creekRipples.update(dt);const offset=this.reducedMotion.matches?this.shakeVector.set(0,0,0):this.timberFX.shakeOffset(this.shakeVector).applyQuaternion(this.camera.quaternion);if(this.held===null)this.camera.position.add(offset);
  // Off-camera props can still cast an on-camera shadow. Cull individual
  // instance submissions only for the normal no-shadow render path.
+ if(this.arena==='timber')this.fort.tiles.sync(this.camera,this.renderer.shadowMap.enabled);
  this.propBatches.finish(this.renderer.shadowMap.enabled?undefined:this.camera);
  this.renderer.render(this.scene,this.camera);if(this.held===null){this.camera.position.sub(offset);this.camera.updateMatrixWorld(true);}}
 }

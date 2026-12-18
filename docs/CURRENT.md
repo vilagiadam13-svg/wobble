@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.162
+Version: 0.9.163
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Keep offscreen fort triangles out of close Timber views (v0.9.163 candidate)
+
+Near views with shadows off can draw only the visible portion of the fort in one submission, reusing its original vertex buffers and materials. The wide view and shadow pass still use the full fort, and no collision geometry changes.
 
 ## Verify healthy walking on Timber’s bridges (v0.9.162 candidate)
 

@@ -6,6 +6,7 @@ import {coplanarBoxGeometry} from './coplanar-boxes.ts';
 import {unitRockGeometry,unitConeGeometry} from './reference-rock.ts';
 import {isTimberStone,timberStoneColors} from './stone-palette.ts';
 import {bankScrubGeometry} from './bank-scrub.ts';
+import {FortFrustumTiles} from './fort-frustum-tiles.ts';
 export function makeTimberFort(){
  const group=new THREE.Group(),pieces:THREE.BufferGeometry[]=[coplanarBoxGeometry(TIMBER.decor,timberBoardFinish)];
  let stoneIndex=0;
@@ -24,6 +25,7 @@ export function makeTimberFort(){
  }
  const geometry=mergeGeometries(pieces);for(const g of pieces)g.dispose();if(!geometry)throw Error('Timber geometry merge failed');
  geometry.computeBoundingSphere();const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.92}));mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
+ const tiles=new FortFrustumTiles(mesh);
  const lashings=new THREE.Group(),rope=new THREE.MeshStandardMaterial({color:0xc2a06c,roughness:1});
  // The convex envelope of the five-log stack in ramp coordinates.
  // Walk the outward arcs of its four corner logs, joining tangent points.
@@ -59,5 +61,5 @@ export function makeTimberFort(){
   const recoil=1-Math.exp(-age*12);snapMaterial.opacity=Math.min(1,Math.max(0,(.85-age)/.23));
   for(const {mesh,side} of piecesRope)mesh.position.set(side*(.16*Math.cos(LOG_TRAP.yaw)+.48*Math.sin(LOG_TRAP.yaw))*recoil,-3.6*age*age,side*(.48*Math.cos(LOG_TRAP.yaw)-.16*Math.sin(LOG_TRAP.yaw))*recoil);
  }
- return {group,mesh,lashings,updateRopes};
+ return {group,mesh,tiles,lashings,updateRopes};
 }
