@@ -7,7 +7,7 @@ import {rockIvy} from './reference-rock.ts';
 import {CROSSINGS,BRIDGE_WIDTH,creekCenter,terrainHeight,sceneryHeight} from './timber-terrain.ts';
 export type ArenaId='grid'|'timber';
 export type ArenaBlock={p:V;size:V;q:Q;walkable:boolean;bridge?:boolean;shape?:'cylinder'|'rock'|'cone';tag?:string;navIgnore?:boolean;footMaterial?:'wood'|'stone'};
-export type ArenaDecoration={shape:'box'|'cylinder'|'cone'|'rock';p:V;size:V;q:Q;color:number;solid?:{shape?:'cylinder'|'rock'|'cone';tag:string;navIgnore?:boolean;bridge?:boolean}};
+export type ArenaDecoration={shape:'box'|'cylinder'|'cone'|'rock'|'scrub';p:V;size:V;q:Q;color:number;solid?:{shape?:'cylinder'|'rock'|'cone';tag:string;navIgnore?:boolean;bridge?:boolean}};
 const v=(x:number,y:number,z:number):V=>({x,y,z});
 const identity={x:0,y:0,z:0,w:1};
 const pitch=(a:number):Q=>({x:Math.sin(a/2),y:0,z:0,w:Math.cos(a/2)});
@@ -402,13 +402,13 @@ export function timberLayout(){
   visual('cylinder',v(x,y+h*.23,z),v(.54,h*.46,.54),dark);
   for(let k=0;k<3;k++)visual('cone',v(x,y+h*(.43+k*.23),z),v(r*(1-k*.19),h*.58,r*(1-k*.19)),[0x4d713e,0x658449,0x7e9856][k],yaw(rand()*6.28));
  }
- // Low vegetation footprint markers, not final foliage. Keep them on dry
+ // Low broadleaf bank scrub. Keep it on dry
  // bank terrain, away from bridge decks and their approaches.
  for(let i=0;i<48;i++){
   const x=-19+rand()*38,z=creekCenter(x)+(rand()<.5?-1:1)*(2.65+rand()*1.1);
   if(z>19.65||z<8||CROSSINGS.some(c=>Math.abs(x-c)<2.4))continue;
   const y=terrainHeight(x,z);if(y<-.1)continue;
-  visual('rock',v(x,y+.16,z),v(.35+rand()*.45,.32,.38+rand()*.4),0x718747,yaw(rand()*6.28));
+  visual('scrub',v(x,y+.16,z),v(.35+rand()*.45,.32,.38+rand()*.4),0x718747,yaw(rand()*6.28));
  }
  decor.push(...referenceSmallLandmarks());
  // One source of truth for newly physical decoration: collider uses the same pose and size.

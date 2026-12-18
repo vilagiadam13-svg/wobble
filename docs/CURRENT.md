@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.111
+Version: 0.9.112
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Give the Timber creek bank real leaf silhouettes (v0.9.112 candidate)
+
+Thirty former green rock markers now read as small broadleaf plants. Their roots stay on the same banks, the foliage sound map still covers the same spots, and the merged landscape has thirty fewer triangles with no new draws or physics shapes.
 
 ## Reuse opponents’ torso positions within one AI step (v0.9.111 candidate)
 

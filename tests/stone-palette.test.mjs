@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import {bankScrubGeometry} from '../src/bank-scrub.ts';
 import {HEAVY_STONE_FACETS,HEAVY_STONE_UNDERSIDE,isTimberStone,timberStoneColors} from '../src/stone-palette.ts';
 import {unitRockGeometry,unitConeGeometry} from '../src/reference-rock.ts';
 import {makeArenaProp} from '../src/arena-prop-models.ts';
@@ -32,7 +33,8 @@ test('actual merged Timber geometry keeps its board finish and other non-stone m
  for(const [attr,a] of [['position',positions],['normal',normals],['color',colors]])assert.deepEqual(a.slice(0,offset),boxes.getAttribute(attr).array);
  for(const d of TIMBER.decor){
   if(d.shape==='box')continue;
-  let g=d.shape==='rock'?unitRockGeometry():d.shape==='cone'?unitConeGeometry(d.size.x):new THREE.CylinderGeometry(.5,.5,1,7);
+  const scrub=d.shape==='scrub'?bankScrubGeometry():null;
+  let g=scrub?.g??(d.shape==='rock'?unitRockGeometry():d.shape==='cone'?unitConeGeometry(d.size.x):new THREE.CylinderGeometry(.5,.5,1,7));
   if(g.index){const n=g.toNonIndexed();g.dispose();g=n;}
   g.scale(d.size.x,d.size.y,d.size.z);g.applyQuaternion(new THREE.Quaternion(d.q.x,d.q.y,d.q.z,d.q.w));g.translate(d.p.x,d.p.y,d.p.z);
   const end=offset+g.getAttribute('position').array.length;
@@ -40,6 +42,11 @@ test('actual merged Timber geometry keeps its board finish and other non-stone m
   assert.deepEqual(normals.slice(offset,end),g.getAttribute('normal').array);
   if(d.shape==='rock'&&[0x92908a,0x858680].includes(d.color)){
    assert.equal(isTimberStone(d),true);assert.deepEqual(colors.slice(offset,end),timberStoneColors(g,stone++));
+  }else if(scrub){
+   assert.equal(isTimberStone(d),false);
+   const c=new THREE.Color(d.color);
+   assert.deepEqual(colors.slice(offset,end),Float32Array.from(scrub.shades.flatMap(t=>[c.r*t,c.g*t,c.b*t])));
+   assert.equal(scrub.shades.length,35*3);
   }else{assert.equal(isTimberStone(d),false);assert.deepEqual(unique(colors.slice(offset,end)),new Set([rgb(d.color)]));other++;}
   offset=end;g.dispose();
  }

@@ -5,19 +5,21 @@ import {timberBoardFinish} from './timber-board-finish.ts';
 import {coplanarBoxGeometry} from './coplanar-boxes.ts';
 import {unitRockGeometry,unitConeGeometry} from './reference-rock.ts';
 import {isTimberStone,timberStoneColors} from './stone-palette.ts';
+import {bankScrubGeometry} from './bank-scrub.ts';
 export function makeTimberFort(){
  const group=new THREE.Group(),pieces:THREE.BufferGeometry[]=[coplanarBoxGeometry(TIMBER.decor,timberBoardFinish)];
  let stoneIndex=0;
  for(const d of TIMBER.decor){
-  let g:THREE.BufferGeometry;
+  let g:THREE.BufferGeometry,shades:number[]|undefined;
   if(d.shape==='box')continue;
-  if(d.shape==='cone')g=unitConeGeometry(d.size.x);
+  if(d.shape==='scrub')({g,shades}=bankScrubGeometry());
+  else if(d.shape==='cone')g=unitConeGeometry(d.size.x);
   else if(d.shape==='rock'){g=unitRockGeometry();}else g=new THREE.CylinderGeometry(.5,.5,1,7);
   if(g.index){const n=g.toNonIndexed();g.dispose();g=n;}
   g.scale(d.size.x,d.size.y,d.size.z);g.applyQuaternion(new THREE.Quaternion(d.q.x,d.q.y,d.q.z,d.q.w));g.translate(d.p.x,d.p.y,d.p.z);
   g.deleteAttribute('uv');const c=new THREE.Color(d.color),count=g.getAttribute('position').count,a=new Float32Array(count*3);
   if(isTimberStone(d))a.set(timberStoneColors(g,stoneIndex++));
-  else for(let i=0;i<count;i++){a[i*3]=c.r;a[i*3+1]=c.g;a[i*3+2]=c.b;}
+  else for(let i=0;i<count;i++){const t=shades?.[i]??1;a[i*3]=c.r*t;a[i*3+1]=c.g*t;a[i*3+2]=c.b*t;}
   g.setAttribute('color',new THREE.BufferAttribute(a,3));pieces.push(g);
  }
  const geometry=mergeGeometries(pieces);for(const g of pieces)g.dispose();if(!geometry)throw Error('Timber geometry merge failed');

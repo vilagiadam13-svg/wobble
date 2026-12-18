@@ -15,7 +15,7 @@ export function terrainStep(arena:ArenaId,point:V,supportY:number,material?:'woo
  const path=pathDistance(x,z);
  return path<1.17?'dirt':path<1.77?'gravel':'grass';
 }
-const foliage=TIMBER.decor.filter(d=>d.shape==='rock'&&d.color===0x718747);
+const foliage=TIMBER.decor.filter(d=>d.shape==='scrub'||d.shape==='rock'&&d.color===0x718747);
 export class WorldAudio{
  private world:RagdollLab['world']|null=null;
  private solids=new Map<number,'wood'|'stone'>();
