@@ -5,7 +5,7 @@ assert.ok(origin.protocol==='http:'&&['127.0.0.1','localhost'].includes(origin.h
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
 const errors=[];
 try{
- for(const touch of [false,true]){
+ for(const touch of [false,true])for(const swap of [false,true]){
   const page=await browser.newPage(touch?{viewport:{width:414,height:896},isMobile:true,hasTouch:true}:{viewport:{width:1160,height:800}});
   page.on('pageerror',e=>errors.push(String(e)));
   await page.route('**/src/ragdoll-main.ts*',async route=>{
@@ -16,7 +16,7 @@ try{
   await page.goto(new URL('/ragdoll.html',origin).href);
   await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
   await page.locator('#viewport canvas').scrollIntoViewIfNeeded();
-  const pick=await page.evaluate(async touch=>{
+  const pick=await page.evaluate(async ({touch,swap})=>{
    const a=window.__passSpring,{lab,view,match,clock,reset}=a;
    const {ActiveRagdollController}=await import('/src/active-ragdoll.ts');
    const {add,rotate,v}=await import('/src/ragdoll.ts');
@@ -26,6 +26,13 @@ try{
    const id=lab.addDummyAt({x:0,y:0,z:0},0,42,'red'),m=match();
    m.addFighter(id);a.controllers[id]=new ActiveRagdollController(lab,id);
    for(let n=0;n<115;n++)a.step();
+   if(swap){
+    const old=m.equipThunder(id);old.drop();
+    const d={x:3,y:0,z:1},far=p=>({x:p.x+d.x,y:p.y+d.y,z:p.z+d.z});
+    old.body.setTranslation(far(old.body.translation()),true);
+    if(old.glove)old.glove.setTranslation(far(old.glove.translation()),true);
+    window.__oldGear=old;
+   }
    const h=lab.get('right hand',id).body,at=h.translation(),q=h.rotation();
    const p={x:at.x+.155,y:at.y,z:at.z+.025};
    const spring=m.spawnLoose('fist',p,0);spring.body.setRotation(q,true);spring.body.setLinvel(h.linvel(),true);
@@ -49,7 +56,7 @@ try{
     }
    }
    return null;
-  },touch);
+  },{touch,swap});
   assert.ok(pick);
   const cdp=touch?await page.context().newCDPSession(page):null;
   const gesture=(type,p)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:p?[{...p,id:1}]:[]});
@@ -61,9 +68,15 @@ try{
    return {held:grab.part?.body===body,mounted:!!w.joint,owner:w.owner,pickups:m.pickups,
     gap:Math.hypot(pos.x-hand.x,pos.y-hand.y,pos.z-hand.z),extension:w.extension,rail:w.rail.isValid(),ready:w.ready,repairs:lab.integrityRepairs};
   });
+  const oldGear=()=>page.evaluate(()=>{
+   const w=window.__oldGear;if(!w)return null;
+   return {owner:w.owner,valid:w.body.isValid(),p:w.body.translation(),mounted:!!w.joint,rail:w.rail?.isValid()??null};
+  });
+  const oldBefore=await oldGear();
   await start(pick);
   assert.equal((await state()).held,true);
   await cancel();
+  await page.waitForFunction(()=>!window.__passSpring.grab.part,{},{timeout:4000});
   const cancelled=await state();
   assert.deepEqual([cancelled.held,cancelled.mounted],[false,false]);
   await start(pick);
@@ -72,11 +85,12 @@ try{
   await release();
   const done=await state();
   assert.deepEqual([done.held,done.mounted,done.owner,done.pickups,done.rail,done.ready,done.repairs],[false,true,0,1,true,true,0]);
+  if(swap){const old=await oldGear();assert.ok(old.valid&&!old.mounted&&old.owner>=32);assert.deepEqual(old.p,oldBefore.p);}
   assert.equal(near.gap,done.gap,'a player release does not teleport the grip');
   await page.evaluate(()=>{const a=window.__passSpring;for(let i=0;i<18;i++)a.step();});
   const solved=await state();
   assert.ok(solved.mounted&&solved.ready&&solved.gap<.08,JSON.stringify(solved));
-  console.log('MANUAL_SPRING_HANDOFF_BROWSER',JSON.stringify({touch,cancelled,near,done,solved}));
+  console.log('MANUAL_SPRING_HANDOFF_BROWSER',JSON.stringify({touch,swap,cancelled,near,done,solved}));
   await page.close();
  }
  assert.deepEqual(errors,[]);

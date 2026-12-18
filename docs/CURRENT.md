@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.116
+Version: 0.9.117
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Replace detached gear by hand (v0.9.117 candidate)
+
+Move the detached weapon clear of the Wobbler, then gently release a replacement by their empty right hand. The old weapon stays where it was dropped, including its body, charge and spring state. Automatic pickup is unchanged.
 
 ## Pass a ready Spring Fist to a free right hand (v0.9.116 candidate)
 

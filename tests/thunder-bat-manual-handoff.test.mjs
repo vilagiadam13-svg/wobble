@@ -65,3 +65,26 @@ test('a grabbed or cancelled tentative handoff releases its joint without arming
   assert.equal(m.advanceManualBatHandoffs([controller],null,false,1),0);assert.equal(m.batGrasps.size,0);
  }finally{lab.dispose();}
 });
+
+test('a passed bat replaces a remote, detached Spring Fist while preserving its housing, glove and rail',()=>{
+ const {lab,id,m,bat,controller}=fixture(false);
+ try{
+  const old=m.equipFist(id);assert.ok(old?.joint);old.drop();
+  const d=v(3,0,1);old.body.setTranslation(add(old.body.translation(),d),true);
+  old.glove.setTranslation(add(old.glove.translation(),d),true);
+  lab.world.propagateModifiedBodyPositionsToColliders();
+  const slot=bat.owner,rail=old.rail,housing=old.body,glove=old.glove;
+  const accepted=m.returnReleasedThunder(bat.hand,[controller]);assert.ok(accepted);
+  if(accepted==='taking'){
+   assert.equal(lab.fists.get(id),old);
+   for(let n=0;n<83&&!bat.joint;n++){
+    const position=housing.translation(),g=glove.translation();
+    controller.step();m.advanceManualBatHandoffs([controller],null,true,1);m.manualStep();
+    if(bat.joint){assert.deepEqual(housing.translation(),position);assert.deepEqual(glove.translation(),g);break;}
+    lab.step();
+   }
+  }
+  assert.ok(bat.joint?.isValid());assert.equal(lab.weapons.get(id),bat);assert.equal(lab.fists.get(slot),old);
+  assert.equal(old.owner,slot);assert.ok(rail.isValid());assert.equal(old.rail,rail);assert.equal(old.body,housing);assert.equal(old.glove,glove);
+ }finally{lab.dispose();}
+});

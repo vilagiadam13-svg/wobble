@@ -5,7 +5,7 @@ assert.ok(origin.protocol==='http:'&&['127.0.0.1','localhost'].includes(origin.h
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
 const errors=[];
 try{
- for(const touch of [false,true]){
+ for(const touch of [false,true])for(const swap of [false,true]){
   const page=await browser.newPage(touch?{viewport:{width:414,height:896},isMobile:true,hasTouch:true}:{viewport:{width:1160,height:800}});
   page.on('pageerror',e=>errors.push(String(e)));
   await page.route('**/src/ragdoll-main.ts*',async route=>{
@@ -16,7 +16,7 @@ try{
   await page.goto(new URL('/ragdoll.html',origin).href);
   await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
   await page.locator('#viewport canvas').scrollIntoViewIfNeeded();
-  const pick=await page.evaluate(async()=>{
+  const pick=await page.evaluate(async({swap})=>{
    const a=window.__passBat,{lab,view,match,clock,reset}=a;
    const {ActiveRagdollController}=await import('/src/active-ragdoll.ts');
    const {mulQ}=await import('/src/ragdoll.ts');
@@ -26,6 +26,13 @@ try{
    const id=lab.addDummyAt({x:0,y:0,z:0},0,42,'red'),m=match();
    m.addFighter(id);a.controllers[id]=new ActiveRagdollController(lab,id);
    for(let n=0;n<115;n++)a.step();
+   if(swap){
+    const old=m.equipFist(id);old.drop();
+    const d={x:3,y:0,z:1},far=p=>({x:p.x+d.x,y:p.y+d.y,z:p.z+d.z});
+    old.body.setTranslation(far(old.body.translation()),true);
+    if(old.glove)old.glove.setTranslation(far(old.glove.translation()),true);
+    window.__oldGear=old;
+   }
    const h=lab.get('right hand',id).body,at=h.translation(),q=mulQ(h.rotation(),GRIP_ROTATION);
    const p={x:at.x+.155,y:at.y,z:at.z+.025};
    const bat=m.spawnLoose('thunder',p,0);bat.body.setRotation(q,true);bat.body.setLinvel(h.linvel(),true);
@@ -42,7 +49,7 @@ try{
     if(view.pick(x,y)?.part.body===bat.body)return {x,y};
    }
    return null;
-  });
+  },{swap});
   assert.ok(pick);
   const cdp=touch?await page.context().newCDPSession(page):null;
   const gesture=(type,p)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:p?[{...p,id:1}]:[]});
@@ -55,9 +62,15 @@ try{
    return {held:grab.part?.body===w.body,mounted:!!w.joint,taking:m.batGrasps.get(0)?.manual===true,owner:w.owner,pickups:m.pickups,
     gap:Math.hypot(pos.x-hand.x,pos.y-hand.y,pos.z-hand.z),y:pos.y,repairs:lab.integrityRepairs};
   });
+  const oldGear=()=>page.evaluate(()=>{
+   const w=window.__oldGear;if(!w)return null;
+   return {owner:w.owner,valid:w.body.isValid(),p:w.body.translation(),mounted:!!w.joint,rail:w.rail?.isValid()??null};
+  });
+  const oldBefore=await oldGear();
   await start(pick);
   assert.equal((await state()).held,true);
   await cancel();
+  await page.waitForFunction(()=>!window.__passBat.grab.part,{},{timeout:4000});
   const cancelled=await state();
   assert.deepEqual([cancelled.held,cancelled.taking,cancelled.mounted],[false,false,false]);
   await start(pick);
@@ -76,8 +89,9 @@ try{
   });
   const done=await state();
   assert.deepEqual([done.mounted,done.owner,done.pickups,done.taking,done.repairs],[true,0,1,false,0]);
+  if(swap){const old=await oldGear();assert.ok(old.valid&&!old.mounted&&old.owner>=32&&old.rail);assert.ok(Math.hypot(old.p.x-oldBefore.p.x,old.p.z-oldBefore.p.z)<.25);}
   assert.ok(!accepted.taking||physical.peak>accepted.y+.08);
-  console.log('MANUAL_THUNDER_HANDOFF_BROWSER',JSON.stringify({touch,cancelled,near,accepted,physical,done}));
+  console.log('MANUAL_THUNDER_HANDOFF_BROWSER',JSON.stringify({touch,swap,cancelled,near,accepted,physical,done}));
   await page.close();
  }
  assert.deepEqual(errors,[]);

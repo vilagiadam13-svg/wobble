@@ -84,7 +84,7 @@ export class BoxingMatch{
   }
   for(const [owner,item] of this.pickupClaims)if(item===w)this.pickupClaims.delete(owner);
   if(Math.abs(mulQ(goal,inv(q)).w)>=.94&&this.clearBatGrip(i,w,point,at,goal,[.25,.5,.75,1]))
-   return this.commitPickup(i,w)?'mounted':false;
+   return this.commitPickup(i,w,true)?'mounted':false;
   if(this.lab.gravity<=1||this.batGrasps.has(i))return false;
   const floor=this.lab.supportHeight(at.x,at.z,at.y+.12);
   const joint=this.lab.world.createImpulseJoint(RAPIER.JointData.spring(.025,295,18,v(0,0,0),v(0,0,0)),arm.body,w.body,true);
@@ -108,7 +108,7 @@ export class BoxingMatch{
   }
   matches.sort((a,b)=>a.gap-b.gap||a.i-b.i);
   const a=matches[0],b=matches[1];
-  if(!a||b&&b.gap-a.gap<.035||!this.commitPickup(a.i,w))return false;
+  if(!a||b&&b.gap-a.gap<.035||!this.commitPickup(a.i,w,true))return false;
   for(const [owner,item] of this.pickupClaims)if(item===w)this.pickupClaims.delete(owner);
   return true;
  }
@@ -128,9 +128,9 @@ export class BoxingMatch{
   return true;
  }
  private canReceiveLooseGear(c:ActiveRagdollController,w:LooseWeapon){
-  const i=c.unit,f=this.fighters[i],bat=this.lab.weapons.get(i),fist=this.lab.fists.get(i);
+  const i=c.unit,f=this.fighters[i];
   return this.alive(i)&&f.stun<=0&&!f.striking&&f.action!=='windup'&&c.state==='balancing'&&c.footGroundMask!==0&&
-   c.tiltDegrees<38&&(!bat||bat===w)&&(!fist||fist===w)&&!this.lab.footmanWeapons.has(i)&&!this.bows.hasBow(i)&&!this.powder.units.has(i);
+   c.tiltDegrees<38&&this.displacedGear(i,w,true)!==false&&!this.lab.footmanWeapons.has(i)&&!this.bows.hasBow(i)&&!this.powder.units.has(i);
  }
  advanceManualBatHandoffs(controllers:readonly ActiveRagdollController[],held:Part|null,enabled:boolean,strength:number){
   if(!this.batGrasps.size)return 0;
@@ -286,11 +286,32 @@ export class BoxingMatch{
   w.body.applyTorqueImpulse(impulse,true);torso.body.applyTorqueImpulse(mul(impulse,-1),true);
   if(Math.abs(error.w)<.94||relativeSpeed>2.5||grasp&&(q.y<grasp.floor+.32||grasp.along!==0||gap>.18||Math.abs(error.w)<.96||!(w instanceof ThunderBat)||!this.clearBatGrip(i,w,q,handPoint,goal)))return false;
   this.endBatGrasp(i);
-  return this.commitPickup(i,w);
+  return this.commitPickup(i,w,grasp?.manual===true);
  }
- private commitPickup(i:number,w:LooseWeapon){
-  const old=w.owner;if(!w.attach(i))return false;
-  if(w instanceof ThunderBat){this.lab.weapons.delete(old);this.lab.weapons.set(i,w);}else{this.lab.fists.delete(old);this.lab.fists.set(i,w);}
+ // A deliberate pass may replace a detached item, never a mounted grip.
+ // Reuse the incoming item's loot slot when possible, keeping both bodies.
+ private displacedGear(i:number,w:LooseWeapon,manual:boolean):{weapon:LooseWeapon;slot:number}|null|false{
+  const a=this.lab.weapons.get(i),b=this.lab.fists.get(i);
+  if(a&&b)return false;
+  const equipped=a??b;if(!equipped||equipped===w)return null;
+  if(!manual||equipped.joint||!equipped.body.isValid()||
+     equipped instanceof SpringFist&&(!equipped.glove.isValid()||equipped.age>0||equipped.extension>=.12))return false;
+  // The old piece must already be clear of the Wobbler before its
+  // former-owner collision exclusion is removed.
+  const torso=this.lab.get('torso',i).body.translation();
+  if(len(sub(equipped.body.translation(),torso))<1.6||
+     equipped instanceof SpringFist&&len(sub(equipped.glove.translation(),torso))<1.6)return false;
+  const slot=w.owner>=MAX_DUMMIES&&w.owner<MAX_WEAPON_SLOTS?w.owner:this.freeLootSlot();
+  return slot>=MAX_WEAPON_SLOTS?false:{weapon:equipped,slot};
+ }
+ private commitPickup(i:number,w:LooseWeapon,manual=false){
+  const old=w.owner,home=w instanceof ThunderBat?this.lab.weapons:this.lab.fists;
+  if(home.get(old)!==w)return false;
+  const displaced=this.displacedGear(i,w,manual);
+  if(displaced===false||!w.attach(i))return false;
+  home.delete(old);
+  if(displaced)this.rehomeLooseWeapon(i,displaced.weapon,displaced.slot);
+  if(w instanceof ThunderBat)this.lab.weapons.set(i,w);else this.lab.fists.set(i,w);
   this.pickupClaims.delete(i);this.pickups++;const f=this.fighters[i];f.phase=0;f.hit=false;f.launchDir=null;f.aim=null;f.action='guard';return true;
  }
  power(i:number){const f=this.fighters[i];return this.continuous&&f&&f.stun>0?clamp(.24+(1-f.stun/.65)*.32,.24,.56):1;}
@@ -332,7 +353,18 @@ export class BoxingMatch{
  }
  // Rehome the same rigid weapon, keeping velocity, charge and spring state.
  // If the loose-item pool is full, defer this corpse rather than delete loot.
- private preserveDropped(i:number){const w=this.lab.weapons.get(i)??this.lab.fists.get(i);if(!w)return true;if(w.joint)return false;let slot=MAX_DUMMIES;while(slot<MAX_WEAPON_SLOTS&&(this.lab.weapons.has(slot)||this.lab.fists.has(slot)))slot++;if(slot===MAX_WEAPON_SLOTS)return false;const colliders=w instanceof ThunderBat?[w.collider,w.handleCollider]:[w.collider,w.housingCollider];for(const c of colliders){this.lab.unregisterWeaponCollider(c);c.setCollisionGroups((0x4000<<16)|0xffff);}w.owner=slot;if(w instanceof ThunderBat){this.lab.weapons.delete(i);this.lab.weapons.set(slot,w);}else{this.lab.fists.delete(i);this.lab.fists.set(slot,w);}return true;}
+ private freeLootSlot(){let slot=MAX_DUMMIES;while(slot<MAX_WEAPON_SLOTS&&(this.lab.weapons.has(slot)||this.lab.fists.has(slot)))slot++;return slot;}
+ private rehomeLooseWeapon(i:number,w:LooseWeapon,slot:number){
+  const colliders=w instanceof ThunderBat?[w.collider,w.handleCollider]:[w.collider,w.housingCollider];
+  for(const c of colliders){this.lab.unregisterWeaponCollider(c);c.setCollisionGroups((0x4000<<16)|0xffff);}
+  w.owner=slot;
+  if(w instanceof ThunderBat){this.lab.weapons.delete(i);this.lab.weapons.set(slot,w);}
+  else{this.lab.fists.delete(i);this.lab.fists.set(slot,w);}
+ }
+ private preserveDropped(i:number){
+  const w=this.lab.weapons.get(i)??this.lab.fists.get(i);if(!w)return true;if(w.joint)return false;
+  const slot=this.freeLootSlot();if(slot===MAX_WEAPON_SLOTS)return false;this.rehomeLooseWeapon(i,w,slot);return true;
+ }
  get actions(){return this.fighters.filter((f,i)=>f&&this.alive(i)).map(f=>f.action);}
  lean(i:number):V|null{const f=this.fighters[i],t=this.target(i);if(!f||!t||f.action!=='dodge'||f.defense<=0)return null;const dir=flat(sub(t,this.lab.get('torso',i).body.translation()));return v(dir.z*f.dodgeSign*.30,0,-dir.x*f.dodgeSign*.30);}
  get health(){return Array.from({length:this.lab.units.length},(_,i)=>this.lab.units[i]?.size?(this.fighters[i]?.hp??100):-1);}
