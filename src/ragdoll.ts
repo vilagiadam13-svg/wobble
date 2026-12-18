@@ -50,6 +50,9 @@ export type Connection={def:JointDef;a:Part;b:Part;la:V;lb:V;joint:RAPIER.Impuls
 export const adjacentContacts=(name:string)=>name==='neck'||name.endsWith('shoulder');
 export function headTorsoGap(head:Part,torso:Part){const p=rotate(sub(head.body.translation(),torso.body.translation()),inv(torso.body.rotation())),s=torso.def.size,x=Math.abs(p.x)-s.x/2,y=Math.abs(p.y)-s.y/2,z=Math.abs(p.z)-s.z/2;return Math.hypot(Math.max(x,0),Math.max(y,0),Math.max(z,0))+Math.min(Math.max(x,y,z),0)-head.def.size.x/2;}
 export function relativeHeadAngle(h:Part,t:Part){return 2*Math.acos(Math.min(1,Math.abs(mulQ(inv(t.body.rotation()),h.body.rotation()).w)));}
+// The cube's farthest corner is still below the corresponding spherical
+// limit. Non-finite components fail these comparisons and take the old path.
+const insideVelocityCube=(r:V,extent:number)=>Math.abs(r.x)<=extent&&Math.abs(r.y)<=extent&&Math.abs(r.z)<=extent;
 function neckElasticity(h:Part,t:Part){if(h.body.isSleeping()&&t.body.isSleeping())return;const q=mulQ(inv(t.body.rotation()),h.body.rotation()),n=Math.hypot(q.x,q.y,q.z),sign=q.w<0?-1:1,angle=2*Math.atan2(n,Math.abs(q.w));const error=rotate(n>1e-8?v(q.x*sign*angle/n,q.y*sign*angle/n,q.z*sign*angle/n):v(0,0,0),t.body.rotation()),speed=sub(h.body.angvel(),t.body.angvel());const torque=add(mul(error,-5),mul(speed,-.9));const k=FIXED_DT*Math.min(1,12/Math.max(1e-8,Math.hypot(torque.x,torque.y,torque.z)));h.body.applyTorqueImpulse(mul(torque,k),false);t.body.applyTorqueImpulse(mul(torque,-k),false);}
 export function variedPart(def:PartDef,p:Personality):PartDef{
  const k=def.name.startsWith('left')?0:1;
@@ -258,10 +261,17 @@ export class RagdollLab{
  private capRigVelocity(){
   for(const p of this.parts){
    if(this.sinkingUnits.has(p.unit)||p.body.isSleeping())continue;
-   const lin=p.body.linvel(),ang=p.body.angvel(),speed=Math.hypot(lin.x,lin.y,lin.z),spin=Math.hypot(ang.x,ang.y,ang.z);
-   // Leave normal physics entirely untouched, including fast weapon swings.
-   if(!Number.isFinite(speed)||speed>60)p.body.setLinvel(Number.isFinite(speed)?mul(lin,30/speed):v(0,0,0),false);
-   if(!Number.isFinite(spin)||spin>180)p.body.setAngvel(Number.isFinite(spin)?mul(ang,75/spin):v(0,0,0),false);
+   const lin=p.body.linvel(),ang=p.body.angvel();
+   // Only the obvious interior skips hypot. Near or beyond a limit keep
+   // the original rounded Euclidean measurement and its exact response.
+   if(!insideVelocityCube(lin,32)){
+    const speed=Math.hypot(lin.x,lin.y,lin.z);
+    if(!Number.isFinite(speed)||speed>60)p.body.setLinvel(Number.isFinite(speed)?mul(lin,30/speed):v(0,0,0),false);
+   }
+   if(!insideVelocityCube(ang,100)){
+    const spin=Math.hypot(ang.x,ang.y,ang.z);
+    if(!Number.isFinite(spin)||spin>180)p.body.setAngvel(Number.isFinite(spin)?mul(ang,75/spin):v(0,0,0),false);
+   }
   }
  }
  private repairSeparatedRigs(){

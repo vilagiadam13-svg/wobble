@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.77
+Version: 0.9.78
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Less repeated work inside each balance pose (v0.9.77 candidate)
+## Keep the divergence guard without measuring every ordinary velocity (v0.9.78 candidate)
+- Ordinary linear and angular velocities definitively inside the existing limits no longer run the exact length calculation. Near the threshold and for exceptional values, preserve the original measurement and scaling. Resting and sinking cleanup are untouched.
+- Four matched 16-fighter replays preserve body state and real hits exactly. One Timber case uses 116 instead of 403,200 full length calculations in this guard. This doesn't measure whole-frame FPS.
+
+## Less repeated work inside each balance pose (v0.9.77)
 - The joint motors share one per-rig sample of held equipment and gait waves, plus fixed joint classifications. Each moving weapon wrist still notices the change from hinge to spherical joint or back.
 - Five matched solver replays, including mixed 16-fighter Timber and actual equipment changes, preserve poses, hits, and wrist reconfiguration. In one crowd the measured pose calculations used 103,439 sine evaluations instead of 697,274. This isn't a device FPS measurement.
 
