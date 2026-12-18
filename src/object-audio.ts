@@ -23,7 +23,7 @@ export const modelAudioProfiles:Readonly<Record<string,CueProfile>>={
  torso:{hit:'bodycontact',slide:'foliage',threshold:1.55},
 };
 type Model=keyof typeof modelAudioProfiles;
-type Motion={model:Model;body:Body;colliders:readonly Collider[];p:V;vel:V;omega:V;waterProbe?:V};
+type Motion={body:Body;colliders:readonly Collider[];p:V;vel:V;omega:V;waterProbe?:V}&({model:Model;waterOnly?:never}|{model?:never;waterOnly:true});
 type GameEvent={cue:string;point:V;strength:number;object:number;surface:Material};
 type Status={hit:number;move:number;ground:number;splash:number};
 const CREEK_AUDIO_REACH=2.1;
@@ -123,6 +123,17 @@ export class ObjectAudio{
    if(torso&&magnitude(torso.body.linvel())>1.8)sample('torso',torso.body,[torso.collider]);
   }
  }
+ // Bows and toy projectiles own their impact cues already. Only add the
+ // shared wet entry here; a splash must not become a second ground hit.
+ captureWaterOnly(lab:RagdollLab,body:Body,cols:readonly Collider[],audible:(point:V,range:number)=>boolean){
+  if(lab.arena!=='timber'||!body.isValid()||body.isSleeping()||this.before.has(body.handle))return;
+  const vel=body.linvel(),omega=body.angvel();
+  if(Math.abs(vel.y)<.25&&magnitude(omega)<.62)return;
+  const p=body.worldCom();if(!audible(p,30))return;
+  const probe=waterProbe(lab,body,cols);
+  if(!probe||probe.y<=WATER_Y)return;
+  this.before.set(body.handle,{body,colliders:cols,p,vel,omega,waterProbe:probe,waterOnly:true});
+ }
  collect(lab:RagdollLab,emit:(event:GameEvent)=>void){
   if(this.world!==lab.world)return;
   for(const e of this.pendingEquipment)emit(e);
@@ -130,7 +141,6 @@ export class ObjectAudio{
   const tick=lab.simulationTick;
   for(const m of this.before.values()){
    if(!m.body.isValid())continue;
-   const p=m.body.translation(),profile=modelAudioProfiles[m.model];
    let state=this.status.get(m.body);
    if(!state){state={hit:-100,move:-100,ground:-100,splash:-100};this.status.set(m.body,state);}
    if(m.waterProbe&&tick-state.splash>=19){
@@ -144,13 +154,15 @@ export class ObjectAudio{
      emit({cue:'footstep-water',point,strength:energy,object:m.body.handle,surface:'earth'});
     }
    }
+   if(m.waterOnly)continue;
+   const p=m.body.translation(),profile=modelAudioProfiles[m.model];
    const hit={energy:0,point:p,surface:'earth' as Material,tag:''};
    let grounded=false, floor:'stone'|'wood'|'scrub'|'earth'='earth';
    for(const c of m.colliders)if(c.isValid())lab.world.contactPairsWith(c,other=>{
     const b=other.parent();if(b?.handle===m.body.handle)return;
     const om=b?this.before.get(b.handle):undefined;
     const fixed=this.terrain.get(other.handle);
-    const surface:Material=fixed??(om&&/crate|barrel|log|woodDebris/i.test(om.model)?'wood':'stone');
+    const surface:Material=fixed??(om?.model&&/crate|barrel|log|woodDebris/i.test(om.model)?'wood':'stone');
     const at=other.translation(), rot=other.rotation();
     lab.world.contactPair(c,other,(man,flip)=>{
      const n=flip?mul(man.normal(),-1):man.normal();

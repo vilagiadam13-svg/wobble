@@ -1,10 +1,16 @@
 # Current checkpoint — start here
 
-Version: 0.9.42
+Version: 0.9.43
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Loose Bowman bows and crowd rendering (v0.9.42 candidate)
+## Wet gear and lighter Powder targeting (v0.9.43 candidate)
+- The loose bow and Powder toy play spatial recorded splashes when physically entering Timber's creek. A toy landing on the bridge stays dry, and submersion does not repeat the splash or suppress the existing bounce and landing sounds.
+- Reloading Powder Jugglers skip hand-pose reads and cover queries until a throw is possible. Teammates and cover still cancel a windup; a replacement fighter in a reused slot gets a fresh kit.
+- Four seeded mixed-team runs produced identical damage, hit, throw and pop results. In the six-Juggler case, hand-pose reads fell from 8,257 to 1,008 and path checks from 8,281 to 1,032. This is measured work avoided, not an FPS estimate.
+- Browser audit verifies one audible splash each for the loose bow and toy, none for a toy onto the bridge.
+
+## Loose Bowman bows and crowd rendering (v0.9.42)
 - The Bowman holds onto the bow through brief stumbles, but releases it after a sustained fall or knockout. The bow keeps hand momentum, has six lightweight colliders, and can be grabbed and rotated like a loose prop. It remains after corpse removal. The unarmed Bowman switches to ordinary melee; weapon pickup is not required for recovery.
 - Contact plays recorded wood and restrained string cues; a stationary bow remains silent. Brief owner-only collision grace prevents snagging the bow in the releasing hand, while other contacts still resolve. One bounded loose pool with expiry preserves active mouse grabs.
 - Batched existing health bars into two draws without changing their size, contrast, or visibility. In a 16-unit Timber browser frame, bars cost 2 draws instead of 32; triangles and physics counts stayed the same.

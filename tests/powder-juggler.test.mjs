@@ -105,3 +105,35 @@ test('a solid wall and a teammate in the landing zone both suppress the initial 
   lab.dispose();
  }
 });
+
+test('reload skips hand and cover queries, but a ready toy still checks the real route',()=>{
+ const [lab,powder]=fixture();
+ try{
+  const owner=lab.addDummyAt(v(0,0,-2.5),0,99,'red'),target=lab.addDummyAt(v(0,0,2.5),Math.PI,77,'blue');
+  lab.step();assert.ok(powder.equip(owner));
+  let poses=0,rays=0;
+  const hand=powder.handPoint.bind(powder),ray=lab.world.castRay.bind(lab.world);
+  powder.handPoint=(...args)=>{poses++;return hand(...args);};
+  lab.world.castRay=(...args)=>{rays++;return ray(...args);};
+  const state=powder.units.get(owner);state.cooldown=4.65;
+  for(let i=0;i<200;i++)powder.step(owner,target,true,1);
+  assert.equal(poses,0);assert.equal(rays,0);assert.equal(state.wind,0);
+  state.cooldown=0;powder.step(owner,target,true,1);
+  assert.equal(poses,1);assert.equal(rays,1);assert.ok(state.wind>0);
+ }finally{lab.dispose();}
+});
+
+test('a replacement Juggler in a recycled fighter slot gets a fresh kit',()=>{
+ const [lab,powder]=fixture();
+ try{
+  const owner=lab.addDummyAt(v(0,0,0),0,99,'red');
+  assert.ok(powder.equip(owner));
+  const previous=powder.units.get(owner);previous.shots=8;
+  lab.removeDummy(owner);
+  const newcomer=lab.addDummyAt(v(3,0,0),0,77,'blue');
+  assert.equal(newcomer,owner);assert.ok(powder.equip(newcomer));
+  const next=powder.units.get(newcomer);
+  assert.notEqual(next.rig,previous.rig);assert.equal(next.shots,0);
+  assert.equal(powder.equip(newcomer),false);
+ }finally{lab.dispose();}
+});

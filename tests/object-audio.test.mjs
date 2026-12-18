@@ -150,3 +150,28 @@ test('actual creek entry splashes once; dry impacts, bridges and settled props d
   assert.ok(tick(lab,sound,60).every(e=>e.cue!=='footstep-water'));
  }finally{lab.dispose();}
 });
+
+test('actual loose bow and toy creek entry is quiet after one splash, with no duplicate impact',()=>{
+ const lab=new RagdollLab(),sound=new ObjectAudio();
+ try{
+  lab.reset('standing',42,true,'timber');
+  const match=new BoxingMatch(lab,true),unit=lab.addDummyAt(v(-3,0,9),0,42);
+  assert.ok(match.bows.equip(unit));
+  const bow=match.bows.drop(unit).part;
+  bow.body.setTranslation(v(-4,1.42,15.7),true);
+  bow.body.setLinvel(v(0,-2.5,0),true);
+  const toy=match.powder.launch(unit,v(-3,1.42,15.7),v(0,-2.5,0));
+  const bridge=match.powder.launch(-1,v(-10,1.42,15),v(0,-2.5,0));
+  assert.ok(toy&&bridge);
+  const handleB=bow.body.handle,handleT=toy.body.handle,handleBridge=bridge.body.handle,foley=[];
+  for(let i=0;i<80;i++){
+   sound.capture(lab,()=>true);
+   for(const {body,collider} of match.powder.toys)sound.captureWaterOnly(lab,body,[collider],()=>true);
+   sound.captureWaterOnly(lab,bow.body,bow.colliders,()=>true);
+   lab.step();match.powder.advance(()=>{});match.bows.drops.step();
+   sound.collect(lab,e=>foley.push(e));
+  }
+  for(const handle of [handleB,handleT])assert.deepEqual(foley.filter(e=>e.object===handle).map(e=>e.cue),['footstep-water']);
+  assert.ok(foley.every(e=>e.object!==handleBridge));
+ }finally{lab.dispose();}
+});

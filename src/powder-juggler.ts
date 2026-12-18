@@ -21,7 +21,7 @@ export class PowderJugglerCombat{
  private readonly lab:RagdollLab;
  constructor(lab:RagdollLab){this.lab=lab;}
  equip(i:number){
-  const rig=this.lab.units[i];if(!rig?.size||this.units.has(i))return false;
+  const rig=this.lab.units[i];if(!rig?.size||this.units.get(i)?.rig===rig)return false;
   this.units.set(i,{rig,wind:0,cooldown:.5+i%4*.19,shots:0,drops:0});return true;
  }
  private clearPath(a:V,b:V,occlude:(c:RAPIER.Collider)=>boolean){
@@ -39,10 +39,17 @@ export class PowderJugglerCombat{
   state.cooldown=Math.max(0,state.cooldown-FIXED_DT);
   if(!enabled){this.interrupt(i);return;}
   if(target===null||facing<.64){state.wind=0;return;}
-  const from=this.handPoint(i),to=this.zone(target),own=this.zone(i),gap=Math.hypot(own.x-to.x,own.z-to.z);
+  const ready=state.cooldown===0&&this.toys.length<TOY_CAP&&!this.toys.some(t=>t.owner===i);
+  // A reloading unit with no held toy cannot wind up. Skip pose reads,
+  // teammate scans, and cover raycasts until it has a throw to decide on.
+  if(!ready&&state.wind===0)return;
+  const to=this.zone(target),own=this.zone(i),gap=Math.hypot(own.x-to.x,own.z-to.z);
+  if(gap<TOY_MIN||gap>TOY_RANGE||Math.abs(own.y-to.y)>1.1){state.wind=0;return;}
   const clustered=this.lab.units.some((rig,j)=>j!==i&&j!==target&&rig.size&&!this.lab.limpUnits.has(j)&&!this.lab.enemies(i,j)&&length(sub(this.zone(j),to))<1.26);
-  if(gap<TOY_MIN||gap>TOY_RANGE||Math.abs(own.y-to.y)>1.1||clustered||!this.clearPath(from,to,c=>this.fixed(c))){state.wind=0;return;}
-  if(state.cooldown>0||this.toys.length>=TOY_CAP||this.toys.some(t=>t.owner===i))return;
+  if(clustered){state.wind=0;return;}
+  const from=this.handPoint(i);
+  if(!this.clearPath(from,to,c=>this.fixed(c))){state.wind=0;return;}
+  if(!ready)return;
   if(state.wind===0)this.emit('prepare',from,-1-i);
   state.wind=Math.min(1,state.wind+FIXED_DT/WINDUP);
   if(state.wind<1)return;

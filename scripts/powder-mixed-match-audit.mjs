@@ -32,6 +32,10 @@ for(const trial of cases){
    };
   }
   const controllers=[],match=new BoxingMatch(lab,true),actions=new Map(),lobs=new Map();
+  let aimReads=0,pathTests=0;
+  const handPoint=match.powder.handPoint.bind(match.powder),clearPath=match.powder.clearPath.bind(match.powder);
+  match.powder.handPoint=(...args)=>{aimReads++;return handPoint(...args);};
+  match.powder.clearPath=(...args)=>{pathTests++;return clearPath(...args);};
   for(const [team,side,z] of [['red',trial.red,-2.65],['blue',trial.blue,2.65]])for(let slot=0;slot<side.length;slot++){
    const x=(slot-1)*2.1,kind=side[slot],unit=lab.addDummyAt(v(x,lab.groundHeight(x,z),z),team==='red'?0:Math.PI,trial.seed+slot*137+(team==='red'?0:977),team);
    assert.ok(unit!=null);
@@ -61,7 +65,8 @@ for(const trial of cases){
    if(finished()){winAt=t;break;}
   }
   const one={...trial,health:match.health,hits:match.hits,powderHits:match.powderHits,arrowHits:match.arrowHits,actions:Object.fromEntries(actions),lobs:[...lobs.values()].reduce((a,b)=>a+b,0),peak,winAt,firstRepair,pops,repairs:lab.integrityRepairs};
-  console.log('POWDER_BALANCE',JSON.stringify(one));results.push(one);
+  console.log('POWDER_BALANCE',JSON.stringify(one));
+  console.log('POWDER_AIM_WORK',JSON.stringify({seed:trial.seed,aimReads,pathTests}));results.push(one);
   assert.ok(one.health.every(Number.isFinite)&&one.peak<=TOY_CAP);
   if(one.repairs>2)console.warn('POWDER_BALANCE_REPAIR_REVIEW',trial.seed,one.repairs,one.firstRepair);
   if(process.env.STRICT_REPAIRS==='1')assert.ok(one.repairs<=2,'small fights should not trigger cascading repairs');

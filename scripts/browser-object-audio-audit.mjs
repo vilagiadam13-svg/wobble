@@ -131,7 +131,29 @@ try {
   return hits;
  });
  for(const cue of ['gate','wheel'])assert.ok(timberParts.some(x=>x.cue===cue&&x.bank==='timber-contacts'),JSON.stringify(timberParts));
+ const newWater=await page.evaluate(async()=>{
+  const {lab,clock,step,view,audio,match}=window.__soundWorld;
+  clock.advance=()=>0;clock.setPaused(true);
+  view.camera.position.set(-4,3.8,20);view.controls.target.set(-4,0,15.7);view.controls.update();
+  audio.listener(view.camera.position,view.controls.target);
+  const m=match(),unit=lab.addDummyAt({x:-3,y:0,z:9},0,42);
+  if(!m.bows.equip(unit))throw Error('bow fixture missing');
+  const bow=m.bows.drop(unit).part,velocity={x:0,y:-2.5,z:0};
+  bow.body.setTranslation({x:-4,y:1.42,z:15.7},true);bow.body.setLinvel(velocity,true);
+  const toy=m.powder.launch(unit,{x:-3,y:1.42,z:15.7},velocity);
+  const bridge=m.powder.launch(-1,{x:-10,y:1.42,z:15},velocity);
+  const handles=new Map([[bow.body.handle,'bow'],[toy.body.handle,'toy'],[bridge.body.handle,'bridge']]);
+  const answers=[];
+  const old=audio.prop.bind(audio);audio.prop=(cue,point,strength,id)=>{
+   const played=old(cue,point,strength,id);
+   if(played&&cue==='footstep-water'&&handles.has(id))answers.push(handles.get(id));
+   return played;
+  };
+  for(let i=0;i<80;i++){step();if(i%10===9)await new Promise(r=>setTimeout(r,45));}
+  return answers.sort();
+ });
+ assert.deepEqual(newWater,['bow','toy']);
  const errorsFound=[...errors];
  assert.deepEqual(errorsFound,[]);
- console.log('FIGHTER_FIRST_OBJECT_AUDIO_OK',JSON.stringify({overview,far,close,waterfall:{...identity,near:fallsNear,away:fallsAway},timberParts,cues:result.cues,blast,splash,actualBlasts:result.actualBlasts}));
+ console.log('FIGHTER_FIRST_OBJECT_AUDIO_OK',JSON.stringify({overview,far,close,waterfall:{...identity,near:fallsNear,away:fallsAway},timberParts,newWater,cues:result.cues,blast,splash,actualBlasts:result.actualBlasts}));
 } finally {await browser.close();}

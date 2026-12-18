@@ -64,7 +64,14 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
   if(ai&&inp('active-balance').checked)match?.beforeStep(controllers,Number(inp('muscle-strength').value),heldPart?.unit??null);else match?.manualStep();
   sample(aiCosts,performance.now()-aiStart);
   const contactStart=performance.now();match?.capturePhysics(inp('physical-damage').checked);sample(contactCosts,performance.now()-contactStart);
-  const worldStart=performance.now();if(audio.active)objectAudio.capture(lab,(point,range)=>audio.nearby(point,range));lab.step();releaseMissingArmorGrab();sample(worldCosts,performance.now()-worldStart);
+  const worldStart=performance.now();if(audio.active){
+   const audible=(point:V,range:number)=>audio.nearby(point,range);
+   objectAudio.capture(lab,audible);
+   if(lab.arena==='timber'&&match){
+    for(const {part} of match.bows.drops.loose)objectAudio.captureWaterOnly(lab,part.body,part.colliders??[part.collider],audible);
+    for(const t of match.powder.toys)objectAudio.captureWaterOnly(lab,t.body,[t.collider],audible);
+   }
+  }lab.step();releaseMissingArmorGrab();sample(worldCosts,performance.now()-worldStart);
   const postStart=performance.now();match?.afterStep(controllers,held);releaseMissingArmorGrab();
   const broken=lab.destruction.cratesBroken,barrels=lab.destruction.barrelsBroken,released=lab.destruction.logsReleased,propCount=lab.props.length;lab.resolveDestruction(held,audio.active);
   for(const fx of lab.destruction.drainEffects()){
