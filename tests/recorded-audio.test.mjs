@@ -94,3 +94,21 @@ test('actual bridge support keeps a footstep wooden above real creek terrain',as
   assert.equal(lab.integrityRepairs,0);
  }finally{lab.dispose();}
 });
+
+test('soft wooden contacts make a knock without breaking, and hard hits use dedicated shatter cues',async()=>{
+ const {default:RAPIER}=await import('@dimforge/rapier3d-compat');await RAPIER.init();
+ const {RagdollLab,v}=await import('../src/ragdoll.ts');
+ for(const name of ['crate','barrel']){
+  const lab=new RagdollLab();
+  try{
+   lab.reset('standing',42,true,'grid');
+   const sounds=new Set();
+   function step(count){for(let i=0;i<count;i++){lab.step();lab.resolveDestruction(null,true);for(const h of lab.destruction.drainPropAudio())sounds.add(h.kind);}}
+   const gentle=lab.spawnProp(name,v(-3,.77,0));assert.ok(gentle);step(65);
+   assert.ok(sounds.has(name),name+' contacts must be audible below fracture threshold');
+   assert.ok(lab.props.includes(gentle)&&!sounds.has(name+'break'),'a quiet knock must not weaken structural damage gates');
+   const thrown=lab.spawnProp(name,v(3,3,0));assert.ok(thrown);thrown.body.setLinvel(v(0,-17,0),true);step(100);
+   assert.ok(sounds.has(name+'break'),JSON.stringify([...sounds]));
+  }finally{lab.dispose();}
+ }
+});

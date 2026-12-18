@@ -56,7 +56,7 @@ export class ArenaDestruction{
   });
  }
  private velocity(b:RAPIER.RigidBody|null,point:V){const m=b?this.motion.get(b.handle):null;return m?add(m.vel,cross(m.omega,sub(point,m.com))):v(0,0,0);}
- private work(lab:RagdollLab,p:Part,ignore:Part[]=[]){
+ private work(lab:RagdollLab,p:Part,ignore:Part[]=[],hear?:(energy:number,point:V)=>void){
   let total=0;if(!this.motion.has(p.body.handle))return 0;
   for(const col of p.colliders??[p.collider])lab.world.contactPairsWith(col,b=>{
    if(ignore.some(x=>x.body.handle===b.parent()?.handle))return;
@@ -66,11 +66,12 @@ export class ArenaDestruction{
     for(let i=0;i<m.numContacts();i++){
      // impactWork returns zero below 2 N·s. Avoid computing two
      // world-space points and relative velocity for resting contacts.
-     const impulse=Math.max(0,m.contactImpulse(i));if(impulse<2)continue;
+     const impulse=Math.max(0,m.contactImpulse(i));if(impulse<(hear?.65:2))continue;
      const pa=flip?m.localContactPoint2(i):m.localContactPoint1(i),pb=flip?m.localContactPoint1(i):m.localContactPoint2(i);
      const point=pa?add(a.p,rotate(pa,a.q)):a.p,otherPoint=m2&&pb?add(m2.p,rotate(pb,m2.q)):point;
      const closing=Math.max(0,dot(sub(this.velocity(p.body,point),this.velocity(other,otherPoint)),normal));
      total+=impactWork(impulse,closing);
+    if(hear&&closing>.85)hear(.5*impulse*closing,point);
     }
    });
   });return total;
@@ -251,12 +252,15 @@ export class ArenaDestruction{
   this.retireEscapedFragments(lab,held);
   for(const p of [...lab.props]){
    const barrel=p.def.name==='Barrel';if(!barrel&&(p.def.name!=='Crate'||!p.shell))continue;
-   const work=this.work(lab,p),stress=(this.stress.get(p)??0)+Math.max(0,work-(barrel?12:7));
+   const soundReady=recordAudio&&this.effectTick-(this.lastPropAudio.get(p)??-100)>=11;
+   let heardEnergy=0,heardPoint:V|null=null;
+   const work=this.work(lab,p,[],soundReady?(energy,point)=>{if(energy>heardEnergy){heardEnergy=energy;heardPoint=point;}}:undefined);
+   const stress=(this.stress.get(p)??0)+Math.max(0,work-(barrel?12:7));
    this.stress.set(p,stress);
    const mayBreak=stress>=(barrel?55:30)&&held!==p;
-   if(recordAudio&&!mayBreak&&work>4&&this.effectTick-(this.lastPropAudio.get(p)??-100)>=11){
+   if(soundReady&&!mayBreak&&heardEnergy>.9){
     this.lastPropAudio.set(p,this.effectTick);
-    if(this.propAudio.length<12)this.propAudio.push({kind:barrel?'barrel':'crate',point:p.body.translation(),energy:Math.min(1,work/48)});
+    if(this.propAudio.length<12)this.propAudio.push({kind:barrel?'barrel':'crate',point:heardPoint??p.body.translation(),energy:Math.min(.78,Math.sqrt(heardEnergy/48))});
    }
    if(!mayBreak){
     if(recordAudio&&barrel&&this.propAudio.length<12&&this.effectTick-(this.lastPropAudio.get(p)??-100)>=24){
