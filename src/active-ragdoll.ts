@@ -533,7 +533,9 @@ export class ActiveRagdollController{
    const shareStanceLoad=terrain&&rush&&(options.combatTarget?.y??-Infinity)>floor+.75&&this.walking&&moving&&!grabbed&&!recovering&&!this.catchingStep&&!this.reaching&&!loadedTerrain&&!steep&&!detouring&&lowAhead===0&&Math.abs(floor-this.lab.groundHeight(pelvis.x,pelvis.z))<.12;
    this.support(this.pelvis,feet,mul(v(lateral.x*(1-share),lift*(1-share),lateral.z*(1-share)),legHeld?.64:1),com.mass*gravity*(terrain?2.15:1.8)*strength,shareStanceLoad);
    if(supportedAssist&&surface&&(steep||this.walking&&moving&&this.walkSpeed>.08)){
-    const traction=terrainDrive(surface.normal,direction,com.velocity,this.walking&&moving?this.walkSpeed:0,gravity,strength);
+    const loadDescent=loadedTerrain&&steep&&incline<-.33&&!options.combatTarget&&!options.pickup&&floor-this.lab.groundHeight(pelvis.x,pelvis.z)>.30;
+    const targetSpeed=this.walking&&moving?this.walkSpeed*(loadDescent?1.18:1):0;
+    const traction=terrainDrive(surface.normal,direction,com.velocity,targetSpeed,gravity,strength);
     const impulse=mul(v(traction.x,traction.y,traction.z),com.mass*FIXED_DT*(steep?1:.75));
     this.pelvis.body.applyImpulse(add(mul(impulse,.65),v(0,lift*share*FIXED_DT*.65,0)),true);
     this.torso.body.applyImpulse(add(mul(impulse,.35),v(0,lift*share*FIXED_DT*.35,0)),true);

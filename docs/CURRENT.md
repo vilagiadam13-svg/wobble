@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.130
+Version: 0.9.131
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Help loaded Knights descend steep galleries (v0.9.131 candidate)
+
+During an already grounded, noncombat step down a steep elevated walkway, allow a little more of the Knight’s existing bounded downhill traction. Keep regular ground walks, ascending, other fighters, pickup and airborne behavior unchanged. This helps the verified right-stair routes without changing stairs or equipment.
 
 ## Reuse settled-body poses during each walking step (v0.9.130 candidate)
 
