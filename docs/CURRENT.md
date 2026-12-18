@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.154
+Version: 0.9.155
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Reuse physical contact records during battles (v0.9.155 candidate)
+
+Every tick still samples fresh collider and body data. The temporary per-collider records are reused within the current world, with unused entries released, instead of allocating another full set every tick. Contacts, damage, and trap effects remain unchanged.
 
 ## Reuse same-tick collider poses before Timber impacts (v0.9.154 candidate)
 

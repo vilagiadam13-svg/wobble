@@ -37,6 +37,9 @@ export function heavyImpactDamage(impulse:number,speed:number,zone:string,source
 }
 export class PhysicalContacts{
  private entries=new Map<number,ObjectInfo>();
+ // One reusable record per active collider. Nothing outside a capture
+ // keeps these wrappers across steps; snapshots of the vectors are fresh.
+ private entryRecords:ObjectInfo[]=[];private recordWorld:RagdollLab['world']|null=null;
  private geometryWorld:RagdollLab['world']|null=null;private geometryTick=-1;
  colliderGeometry(lab:RagdollLab):ReadonlyMap<number,CapturedColliderGeometry>|undefined{
   return this.geometryWorld===lab.world&&this.geometryTick===lab.simulationTick?this.entries:undefined;
@@ -47,20 +50,24 @@ export class PhysicalContacts{
  capture(lab:RagdollLab){
   this.geometryWorld=lab.world;this.geometryTick=lab.simulationTick;
   this.tick++;for(const [k,t] of this.cooling)if(t<=this.tick)this.cooling.delete(k);
-  this.entries.clear();this.groundMotion.clear();
+  this.entries.clear();this.groundMotion.clear();let recordIndex=0;
+  if(this.recordWorld!==lab.world){this.recordWorld=lab.world;this.entryRecords.length=0;}
   for(const [i,parts] of lab.units.entries()){
    const pelvis=parts.get('pelvis'),torso=parts.get('torso');if(!pelvis||!torso)continue;
    const velocity=pelvis.body.linvel(),torsoVelocity=torso.body.linvel();
    this.groundMotion.set(i,{down:-velocity.y,torsoDown:-torsoVelocity.y,upright:rotate(v(0,1,0),torso.body.rotation()).y,velocity,torsoVelocity});
   }
   const motion=(body:RAPIER.RigidBody)=>({com:body.worldCom(),vel:body.linvel(),omega:body.angvel()});
-  const addEntry=(collider:RAPIER.Collider,body:RAPIER.RigidBody|null,extra:Partial<ObjectInfo>={},target=this.entries,shared?:ReturnType<typeof motion>)=>{
-   const pos=collider.translation();
-   target.set(collider.handle,{
-    collider,body,pos,com:shared?.com??body?.worldCom()??pos,
-    vel:shared?.vel??body?.linvel()??v(0,0,0),omega:shared?.omega??body?.angvel()??v(0,0,0),
-    rot:collider.rotation(),...extra,
-   });
+  const addEntry=(collider:RAPIER.Collider,body:RAPIER.RigidBody|null,extra?:Partial<ObjectInfo>,target=this.entries,shared?:ReturnType<typeof motion>)=>{
+   const pos=collider.translation(),com=shared?.com??body?.worldCom()??pos,
+    vel=shared?.vel??body?.linvel()??v(0,0,0),omega=shared?.omega??body?.angvel()??v(0,0,0),rot=collider.rotation();
+   let record=target===this.entries?this.entryRecords[recordIndex]:undefined;
+   if(record){record.collider=collider;record.body=body;record.pos=pos;record.com=com;record.vel=vel;record.omega=omega;record.rot=rot;}
+   else record={collider,body,pos,com,vel,omega,rot};
+   record.part=extra?.part;record.bat=extra?.bat;record.fist=extra?.fist;record.barrel=extra?.barrel;
+   record.glove=extra?.glove;record.footmanItem=extra?.footmanItem;record.blade=extra?.blade;
+   if(target===this.entries)this.entryRecords[recordIndex++]=record;
+   target.set(collider.handle,record);
   };
   // Fixed terrain and landmark transforms cannot change during a world lifetime.
   // Avoid thousands of repeated JS/WASM snapshots as the map gains colliders.
@@ -80,6 +87,7 @@ export class PhysicalContacts{
    const state=motion(item.body);
    for(const c of item.colliders)addEntry(c,item.body,{footmanItem:item,blade:item.kind==='sword'&&c===item.collider},undefined,state);
   }
+  this.entryRecords.length=recordIndex;
  }
  read(lab:RagdollLab):PhysicalImpact[]{
   const results:PhysicalImpact[]=[];
