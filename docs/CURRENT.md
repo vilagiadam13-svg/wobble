@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.201
+Version: 0.9.202
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Require a physical Bowman draw and add a real hit jolt (v0.9.202 candidate)
+
+A full draw timer is not enough: a shot waits for solved separation between the actual grip and draw hand. A still bow arm keeps its intended aim; significant lateral hand motion can nudge the simulated arrow off line. The final aim is also used for ally clearance. A real flesh hit nudges the struck part and its connected rig without raising damage or ignoring shields.
 
 ## Give Timber’s four tower roofs readable shingle courses (v0.9.201 candidate)
 

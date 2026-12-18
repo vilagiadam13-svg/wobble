@@ -1157,9 +1157,15 @@ export class BoxingMatch{
    const i=part.unit;if(!this.physicalEnabled||!this.alive(i))return;
    const f=this.fighters[i],damage=clamp(speed*(part.def.name==='head'?1.1:part.def.name==='torso'?.82:.55),5,24);
    f.hp=Math.max(0,f.hp-damage);this.arrowHits++;this.hits++;this.physicalHits++;this.impactSerial++;
-   this.lastDamage=damage;this.lastImpulse=.8;this.lastSpeed=speed;this.lastZone=part.def.name;
+   // Small visible jolt on actual flesh contact only. Use the solved
+   // hit direction, keeping the local strike and the balance response separate.
+   const local=clamp(speed*.10,.8,2.4),balance=clamp(speed*.115,.9,2.8);
+   this.lastDamage=damage;this.lastImpulse=local+balance;this.lastSpeed=speed;this.lastZone=part.def.name;
    this.recordImpact({point,direction,power:damage,sound:'arrow',victim:i});
-   part.body.applyImpulseAtPoint(mul(direction,.8),point,true);
+   part.body.applyImpulseAtPoint(mul(direction,local),point,true);
+   const shove=mul(direction,balance);
+   this.lab.get('torso',i).body.applyImpulse(mul(shove,.66),true);
+   this.lab.get('pelvis',i).body.applyImpulse(mul(shove,.34),true);
    if(f.hp===0){this.eliminations++;this.defeat(i,controllers);}
   });
   for(const [i,hp] of powderHealth)if(hp!==undefined&&this.fighters[i]?.hp<hp-.5)this.powder.interrupt(i);

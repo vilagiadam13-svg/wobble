@@ -65,10 +65,12 @@ test('passing allies never trigger cover pursuit and still block a real shot',()
   const target=lab.get('torso',1),origin=lab.get('left hand',0).body.translation();
   const ally=lab.addDummyAt(v(origin.x*.55,0,0),0,281,'red');
   lab.step();
+  lab.get('right hand',0).body.setTranslation(v(origin.x+.35,origin.y,origin.z-.35),true);
   for(let n=0;n<100;n++)bow.step(0,target,true,1);
   assert.equal(bow.units.get(0).shots,0);
   assert.equal(bow.wantsClearLane(0,target),false);
   lab.removeDummy(ally);lab.step();
+  lab.get('right hand',0).body.setTranslation(v(origin.x+.35,origin.y,origin.z-.35),true);
   for(let n=0;n<100;n++)bow.step(0,target,true,1);
   assert.ok(bow.units.get(0).shots>0);
  }finally{lab.dispose();}

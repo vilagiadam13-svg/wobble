@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,statSync} from 'node:fs';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,v,add,sub} from '../src/ragdoll.ts';
-import {BowmanCombat,bowDirection,bowReleaseProgress} from '../src/bowman.ts';
+import {BowmanCombat,bowDirection,bowReleaseProgress,bowLaunchWobble} from '../src/bowman.ts';
 import {BoxingMatch} from '../src/boxing.ts';
 import {footmanArmor} from '../src/footman-armor.ts';
 import {recordings} from '../src/recorded-audio.ts';
@@ -34,10 +34,12 @@ test('first actual collider catches the arrow; a lodged arrow follows a moving p
 test('direct arrow embeds in unarmored target, awards one hit, and physical-damage toggle suppresses HP only',()=>{
  for(const damage of [true,false]){
   const lab=labFixture();lab.addDummyAt(v(0,0,4),0,241,'blue');lab.addDummyAt(v(0,0,0),0,151,'red');init(lab);
-  const match=new BoxingMatch(lab,true),p=lab.get('torso',1).body.translation();
+  const match=new BoxingMatch(lab,true),body=lab.get('torso',1).body,p=body.translation(),pelvis=lab.get('pelvis',1).body,pre=body.linvel(),prePelvis=pelvis.linvel();
   match.bows.equip(0);match.bows.launch(0,add(p,v(0,0,-4)),v(0,0,1));
   for(let i=0;i<60;i++){match.capturePhysics(damage);match.afterStep();}
   assert.equal(match.arrowHits,damage?1:0);assert.equal(match.health[1]===100,!damage);
+  if(damage){assert.ok(body.linvel().z-pre.z>.09);assert.ok(pelvis.linvel().z-prePelvis.z>.01);}
+  else{assert.deepEqual(body.linvel(),pre);assert.deepEqual(pelvis.linvel(),prePelvis);}
   assert.equal(match.bows.arrows[0].stuck,true);assert.equal(match.bows.arrows[0].anchor.handle,lab.get('torso',1).collider.handle);
  }
 });
@@ -161,6 +163,8 @@ test('the early solved arrow arc can veto an ally even when the ordinary straigh
   init(l);const b=new BowmanCombat(l);assert.ok(b.equip(0));
   const bow=b.units.get(0),target=l.get('torso',1);
   bow.cooldown=0;bow.draw=.999;bow.target=1;
+  const hand=l.get('right hand',0).body,anchor=add(l.get('left hand',0).body.translation(),v(.35,0,-.35));
+  hand.setTranslation(anchor,true);hand.setNextKinematicTranslation(anchor);
   b.step(0,target,true,1);
   assert.equal(bow.shots,0);assert.equal(bow.draw,.999);assert.ok(bow.allyRecheck>0);assert.deepEqual(b.takeEvents(),[]);
   const origin=add(l.get('left hand',0).body.translation(),v(0,.055,0));
@@ -170,7 +174,10 @@ test('the early solved arrow arc can veto an ally even when the ordinary straigh
    const at=p.body.translation(),next=v(at.x+3,at.y,at.z);
    p.body.setTranslation(next,true);p.body.setNextKinematicTranslation(next);
   }
-  init(l);for(let n=0;n<20&&!bow.shots;n++)b.step(0,target,true,1);
+  init(l);
+  const loaded=add(l.get('left hand',0).body.translation(),v(.35,0,-.35));
+  hand.setTranslation(loaded,true);hand.setNextKinematicTranslation(loaded);
+  for(let n=0;n<22&&!bow.shots;n++)b.step(0,target,true,1);
   assert.equal(bow.shots,1);
   const hits=[];for(let n=0;n<36;n++)b.advance((owner,part)=>hits.push([owner,part.unit]));
   assert.deepEqual(hits,[[0,1]]);
@@ -188,6 +195,7 @@ test('ally trajectory probing is not run during reload or partial draw',()=>{
   for(let n=0;n<40;n++)b.step(0,target,true,1);
   assert.equal(probes,0);
   bow.cooldown=0;
+  l.get('right hand',0).body.setTranslation(add(l.get('left hand',0).body.translation(),v(.35,0,-.35)),true);
   for(let n=0;n<20;n++)b.step(0,target,true,1);
   assert.equal(probes,0);assert.ok(bow.draw>0&&bow.draw<1);
   for(let n=0;n<24;n++)b.step(0,target,true,1);
@@ -207,7 +215,18 @@ test('only a real aimed release starts the short follow-through, never an aborte
   for(let n=0;n<20;n++){bow.step(owner,target,true,1);lab.step();}
   assert.ok(state.draw>0);assert.equal(state.shots,0);
   bow.cancel();assert.equal(bowReleaseProgress(state,lab.simulationTick),null);
-  for(let n=0;n<65&&state.shots===0;n++){bow.step(owner,target,true,1);lab.step();}
+  // The hand is held next to the grip: a charged timer alone cannot fire.
+  const right=lab.get('right hand',owner).body,left=lab.get('left hand',owner).body;
+  for(let n=0;n<65;n++){
+   right.setTranslation(add(left.translation(),v(.22,0,0)),true);
+   bow.step(owner,target,true,1);
+  }
+  assert.equal(state.shots,0);
+  assert.equal(state.draw,.999);
+  assert.ok(!bow.takeEvents().some(e=>e.cue==='release'));
+  // An actual physical change in hand position is now able to release.
+  right.setTranslation(add(left.translation(),v(.30,0,-.35)),true);
+  bow.step(owner,target,true,1);
   assert.equal(state.shots,1);
   const event=bow.takeEvents().find(e=>e.cue==='release');
   assert.ok(event&&state.release&&event.id===bow.arrows.at(-1).id);
@@ -218,4 +237,13 @@ test('only a real aimed release starts the short follow-through, never an aborte
   assert.equal(bowReleaseProgress(state,tick+11),null);
   bow.step(owner,target,false,1);assert.equal(bowReleaseProgress(state,tick+1),null);
  }finally{lab.dispose();}
+});
+
+test('steady and axial grip motion preserve aim while lateral wobble bends the real launch line only slightly',()=>{
+ const line=v(0,0,1);
+ for(const d of [v(0,0,0),v(.39,0,0),v(0,0,9)])assert.equal(bowLaunchWobble(line,d),line);
+ assert.ok(bowLaunchWobble(line,v(1,0,0)).x>.025);
+ const wild=bowLaunchWobble(line,v(-6,4,0));
+ assert.ok(wild.x<0&&wild.y>0);
+ assert.ok(Math.hypot(wild.x,wild.y)<.076);
 });

@@ -100,6 +100,8 @@ test('returning the exact slow bow at the left hand removes one physical body, t
   assert.equal(lab.world.bodies.len(),count-1);assert.equal(lab.world.colliders.len(),colliders-6);
   assert.equal(bow.returnReleasedBow(dropped.part,()=>true),false);
   assert.ok(bow.hasBow(i));
+  const grip=lab.get('left hand',i).body.translation();
+  lab.get('right hand',i).body.setTranslation(v(grip.x+.35,grip.y,grip.z-.35),true);
   for(let n=0;n<90&&!bow.units.get(i).shots;n++)bow.step(i,lab.get('torso',j),true,1);
   assert.equal(bow.units.get(i).shots,1);
  }finally{lab.dispose();}

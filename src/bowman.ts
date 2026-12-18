@@ -21,6 +21,12 @@ export function bowReleaseProgress(bow:BowState,tick:number){
  return bow.armed&&bow.release&&bow.draw===0&&elapsed>=0&&elapsed<RELEASE_TICKS?elapsed/RELEASE_TICKS:null;
 }
 export const bowDirection=(d:V)=>mul(d,1/Math.max(.00001,len(d)));
+export function bowLaunchWobble(axis:V,drift:V){
+ if(len(drift)<=.44)return axis;
+ const forward=axis.x*drift.x+axis.y*drift.y+axis.z*drift.z;
+ const lateral=sub(drift,mul(axis,forward)),n=len(lateral);
+ return n>.4?bowDirection(add(axis,mul(lateral,Math.min(.075,(n-.4)*.048)/n))):axis;
+}
 export type BowState={release:{tick:number;aim:V}|null;allyRecheck:number;rig:Map<string,Part>;ownColliders:ReadonlySet<number>;draw:number;cooldown:number;shots:number;aim:V;target:number|null;armed:boolean;down:number;blockedTarget:Part|null;blockedTime:number;laneUntil:number};
 export type Arrow={id:number;owner:number;ownColliders:ReadonlySet<number>;point:V;flightFrom?:V;direction:V;velocity:V;age:number;wet:boolean;stuck:boolean;anchor:RAPIER.Collider|null;arenaAnchor:boolean;settledOnArena:boolean;local:V;localDir:V};
 export type BowSurfaceEvent={cue:'metal'|'wood'|'stone';point:V;id:number;normal:V};
@@ -166,6 +172,16 @@ export class BowmanCombat{
   if(bow.draw===0)this.events.push({cue:'draw',point:origin,id:-1-i});
   bow.draw=Math.min(1,bow.draw+FIXED_DT/.68);
   if(bow.draw<1)return;
+  // A full timer asks for release; actual separation down the shot
+  // line earns it. A crowded or pinned draw can remain visibly held.
+  const held=sub(origin,this.lab.get('right hand',i).body.translation());
+  const pull=held.x*bow.aim.x+held.y*bow.aim.y+held.z*bow.aim.z;
+  if(pull<.23){bow.draw=.999;return;}
+  const handVelocity=this.lab.get('left hand',i).body.linvel(),drift=sub(handVelocity,torso.linvel());
+  // An unsteady aiming arm can push the shot slightly wide. The same
+  // final launch line is used for friendly clearance and actual flight.
+  // A settled hand keeps the intended line; no random hit/miss roll.
+  bow.aim=bowLaunchWobble(bow.aim,drift);
   if(bow.allyRecheck>0||this.allyInLaunchArc(i,bow,origin)){
    if(bow.allyRecheck===0)bow.allyRecheck=ALLY_RECHECK;
    bow.draw=.999;return;
