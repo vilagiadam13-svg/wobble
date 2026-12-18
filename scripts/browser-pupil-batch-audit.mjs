@@ -42,14 +42,15 @@ try{
      const data=view.renderer.info.render,pupils=view.eyePupils?.batches;
      const pv=new THREE.Matrix4().multiplyMatrices(view.camera.projectionMatrix,view.camera.matrixWorldInverse),f=new THREE.Frustum().setFromProjectionMatrix(pv,view.camera.coordinateSystem),actual=[],submitted=[];
      for(const w of view.eyes)if(w.root.visible)for(const e of w.eyes)if(f.intersectsObject(e.pupil)){
-      actual.push({shape:e.pupil.geometry.parameters.thetaLength,matrix:e.pupil.matrixWorld.elements.map(Math.fround),normal:new THREE.Matrix3().getNormalMatrix(e.pupil.matrixWorld).elements.map(Math.fround)});
+      actual.push({shape:Math.fround(e.pupil.geometry.parameters.thetaLength),matrix:e.pupil.matrixWorld.elements.map(Math.fround),normal:new THREE.Matrix3().getNormalMatrix(e.pupil.matrixWorld).elements.map(Math.fround)});
       if(index===0&&!e.pupil.visible)throw Error('reference pupil is hidden');
       if(index===1&&e.pupil.visible)throw Error('pupil submitted twice');
      }
      let groups=0;
      if(pupils)for(const [geometry,batch] of pupils)if(batch.mesh.count){
-      const shape=geometry.parameters.thetaLength;groups++;
+      groups++;
       for(let i=0;i<batch.mesh.count;i++){
+       const shape=batch.apertures?.getX(i)??Math.fround(geometry.parameters.thetaLength);
        const m=new THREE.Matrix4(),normal=batch.normal.flatMap(n=>[n.getX(i),n.getY(i),n.getZ(i)]);
        batch.mesh.getMatrixAt(i,m);submitted.push({shape,matrix:m.elements,normal});
       }

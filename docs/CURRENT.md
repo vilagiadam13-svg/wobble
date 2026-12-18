@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.160
+Version: 0.9.161
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Draw different pupil sizes together (v0.9.161 candidate)
+
+Pupils share one draw without changing the original curved vertex positions, gaze, exact lighting normals or camera culling. A small immutable texture holds the original surface data for each size.
 
 ## Avoid recomputing a still audio listener and creek location (v0.9.160 candidate)
 

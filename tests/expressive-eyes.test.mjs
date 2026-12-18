@@ -59,7 +59,7 @@ test('batched pupils retain true normals under the nonuniform eyeball scale and 
  const versions=batch.root.children.map(m=>m.instanceMatrix.version);
  batch.sync(camera);assert.deepEqual(batch.root.children.map(m=>m.instanceMatrix.version),versions);
  a.root.visible=false;batch.sync(camera);assert.ok(batch.root.children.every(m=>!m.visible&&m.count===0));
- const program={vertexShader:'#include <defaultnormal_vertex>'};
+ const program={uniforms:{},vertexShader:'#include <defaultnormal_vertex>'};
  batch.root.children[0].material.onBeforeCompile(program);
  assert.ok(program.vertexShader.includes('mat3( pupilNormalX, pupilNormalY, pupilNormalZ ) * transformedNormal'));
 });
@@ -91,4 +91,32 @@ test('heavy stone produces real impact effects on both maps and can cause lethal
   console.log('STONE_IMPACT',m.health[0]);assert.equal(m.health[0],0);
   assert.ok(l.faces.get(0).death);
  }finally{l.dispose();}
+});
+
+test('one pupil draw can change an individual aperture without altering poses or other aperture values',()=>{
+ const batch=new WobblerPupilBatch(4),a=new WobblerEyes(),b=new WobblerEyes(),camera=new THREE.PerspectiveCamera(42,1,.05,30);
+ camera.position.z=3;camera.updateMatrixWorld(true);
+ a.root.visible=b.root.visible=true;b.root.position.x=.38;batch.register(a);batch.register(b);
+ const face={style:personality(18),age:4,x:.0,y:.0},other={style:personality(77),age:4,x:.0,y:.0},skin=new THREE.Color(0xe6a28d);
+ a.update(face,skin);b.update(other,skin);a.root.updateMatrixWorld(true);b.root.updateMatrixWorld(true);batch.sync(camera);
+ const [m]=batch.root.children,attr=m.geometry.getAttribute('pupilAperture');
+ assert.equal(batch.root.children.length,1);assert.equal(m.count,4);
+ const original=Array.from(attr.array.slice(0,4)),matrixVersion=m.instanceMatrix.version,apertureVersion=attr.version;
+ assert.deepEqual(original,[...a.eyes,...b.eyes].map(e=>Math.fround(e.pupil.geometry.parameters.thetaLength)));
+ assert.ok(new Set(original).size>1);
+ face.style={...face.style,pupils:[.7,face.style.pupils[1]]};a.update(face,skin);a.root.updateMatrixWorld(true);batch.sync(camera);
+ assert.equal(m.instanceMatrix.version,matrixVersion);assert.ok(attr.version>apertureVersion);
+ assert.equal(attr.getX(0),Math.fround(.445*.7));assert.deepEqual(Array.from(attr.array.slice(1,4)),original.slice(1));
+ const program={uniforms:{},vertexShader:'#include <beginnormal_vertex>\n#include <begin_vertex>'};
+ m.material.onBeforeCompile(program);
+ const image=program.uniforms.pupilPatchTable.value.image,src=a.eyes[0].pupil.geometry;
+ const shapeRow=Math.round(src.parameters.thetaLength*20/.445)*2;
+ assert.equal(image.width,src.getAttribute('position').count);
+ for(const [offset,key] of ['position','normal'].entries()){
+  const verts=src.getAttribute(key);
+  for(let i=0;i<verts.count;i++){
+   const j=((shapeRow+offset)*image.width+i)*4;
+   assert.deepEqual(Array.from(image.data.slice(j,j+3)),[verts.getX(i),verts.getY(i),verts.getZ(i)]);
+  }
+ }
 });
