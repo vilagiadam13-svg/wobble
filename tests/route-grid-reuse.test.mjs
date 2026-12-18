@@ -56,6 +56,10 @@ for(const arena of ['grid','timber'])test(arena+' reuses exact route grids only 
    setNavigationProfiling(true);
    for(const [a,b,path] of queries)assert.deepEqual(routeAround(a,b,obstacles,half,false),path);
    const fullScan=readNavigationProfiling();setNavigationProfiling(false);
+   assert.equal(fullScan.routeEdgeHits,0);
+   assert.equal(direct.routeEdgeChecks+direct.routeEdgeHits,fullScan.routeEdgeChecks);
+   if(arena==='timber')assert.ok(direct.routeEdgeHits>0,'overlapping searches use earlier exact edge results');
+   else assert.equal(direct.routeEdgeHits,0,'sparse Grid allocates no edge memo');
    if(arena==='timber')assert.ok(direct.obstacleTests<fullScan.obstacleTests*.5,
     'entry, exit and path smoothing prune circles while preserving every waypoint');
    else assert.equal(direct.obstacleTests,fullScan.obstacleTests,'sparse Grid still scans directly');

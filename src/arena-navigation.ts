@@ -4,8 +4,8 @@ import {clearSnapshotSegment} from './obstacle-segment-index.ts';
 import {TIMBER,arenaHalf} from './arena-layout.ts';
 import {CROSSINGS,BRIDGE_WIDTH,creekCenter,creekWidthScale} from './timber-terrain.ts';
 export type Obstacle={x:number;z:number;r:number;unit?:number};
-type NavigationCounters={steerCalls:number;arenaBuilds:number;corpseBuilds:number;pathSearches:number;obstacleTests:number;routeGridBuilds:number;routeGridHits:number};
-const navigationCounters:NavigationCounters={steerCalls:0,arenaBuilds:0,corpseBuilds:0,pathSearches:0,obstacleTests:0,routeGridBuilds:0,routeGridHits:0};
+type NavigationCounters={steerCalls:number;arenaBuilds:number;corpseBuilds:number;pathSearches:number;obstacleTests:number;routeGridBuilds:number;routeGridHits:number;routeEdgeChecks:number;routeEdgeHits:number};
+const navigationCounters:NavigationCounters={steerCalls:0,arenaBuilds:0,corpseBuilds:0,pathSearches:0,obstacleTests:0,routeGridBuilds:0,routeGridHits:0,routeEdgeChecks:0,routeEdgeHits:0};
 let profileNavigation=false;
 export function setNavigationProfiling(enabled:boolean){profileNavigation=enabled;for(const k of Object.keys(navigationCounters) as (keyof NavigationCounters)[])navigationCounters[k]=0;}
 export function readNavigationProfiling(){return {...navigationCounters};}
@@ -151,7 +151,8 @@ function heapPop(heap:HeapNode[]):HeapNode|undefined{
  if(heap.length){let i=0;while(true){const l=i*2+1,r=l+1;if(l>=heap.length)break;const c=r<heap.length&&heap[r].f<heap[l].f?r:l;if(heap[c].f>=last.f)break;heap[i]=heap[c];i=c;}heap[i]=last;}
  return first;
 }
-type RouteGrid={free:Uint8Array;clearIndexed:(a:V,b:V)=>boolean};
+const routeDirections=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]].map(([x,z])=>({x,z,length:Math.hypot(x,z)}));
+type RouteGrid={free:Uint8Array;clearIndexed:(a:V,b:V)=>boolean;edges?:Uint8Array};
 const routeGrids=new WeakMap<Obstacle[],Map<number,RouteGrid>>();
 function buildRouteGrid(obstacles:Obstacle[],step:number,side:number,lo:number):RouteGrid{
  if(profileNavigation)navigationCounters.routeGridBuilds++;
@@ -174,7 +175,11 @@ function getRouteGrid(obstacles:Obstacle[],half:number,step:number,side:number,l
  if(!grids){grids=new Map();routeGrids.set(obstacles,grids);}
  const previous=grids.get(half);
  if(previous){if(profileNavigation)navigationCounters.routeGridHits++;return previous;}
- const grid=buildRouteGrid(obstacles,step,side,lo);grids.set(half,grid);return grid;
+ const grid=buildRouteGrid(obstacles,step,side,lo);
+ // Keep each direction independent: a segment may leave an obstacle
+ // which it couldn't enter, even if its other endpoint is identical.
+ if(obstacles.length>=96&&side<=80)grid.edges=new Uint8Array(side*side*routeDirections.length);
+ grids.set(half,grid);return grid;
 }
 // Public callers get a fresh grid by default; opt in only with an immutable snapshot.
 export function routeAround(start:V,goal:V,obstacles:Obstacle[],half=12,reuseSnapshot=false):V[]{
@@ -186,7 +191,7 @@ export function routeAround(start:V,goal:V,obstacles:Obstacle[],half=12,reuseSna
  const step=half===12?.65:.60,side=half===12?33:Math.floor((half-1.2)*2/step)+1,lo=-(side-1)*step/2,N=side*side;
  const pos=(i:number)=>v(lo+(i%side)*step,0,lo+Math.floor(i/side)*step);
  const nearest=(p:V)=>({x:clamp(Math.round((p.x-lo)/step),0,side-1),z:clamp(Math.round((p.z-lo)/step),0,side-1)});
- const {free,clearIndexed}=getRouteGrid(obstacles,half,step,side,lo,reuseSnapshot);
+ const {free,clearIndexed,edges}=getRouteGrid(obstacles,half,step,side,lo,reuseSnapshot);
  const choose=(p:V,fromStart=false)=>{
   const c=nearest(p);let best=-1,bestD=Infinity;
   for(let radius=0;radius<side;radius++){
@@ -207,16 +212,26 @@ export function routeAround(start:V,goal:V,obstacles:Obstacle[],half=12,reuseSna
  const heuristic=(i:number)=>{const dx=Math.abs(i%side-toX),dz=Math.abs(Math.floor(i/side)-toZ),lo=Math.min(dx,dz),hi=Math.max(dx,dz);return step*(hi+(Math.SQRT2-1)*lo);};
  const cost=new Float64Array(N).fill(Infinity),prev=new Int32Array(N).fill(-1),closed=new Uint8Array(N),open:HeapNode[]=[];
  cost[from]=0;heapPush(open,{node:from,g:0,f:heuristic(from)});
- const directions=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
  while(open.length){
   const entry=heapPop(open)!;const node=entry.node;if(closed[node]||entry.g>cost[node]+1e-9)continue;
   if(node===to)break;closed[node]=1;const x=node%side,z=Math.floor(node/side);
-  for(const [dx,dz] of directions){
+  for(let dir=0;dir<routeDirections.length;dir++){
+   const {x:dx,z:dz,length}=routeDirections[dir];
    const X=x+dx,Z=z+dz;if(X<0||X>=side||Z<0||Z>=side)continue;
    const i=X+side*Z;if(!free[i]||closed[i])continue;
    if(dx&&dz&&(!free[x+dx+side*z]||!free[x+side*(z+dz)]))continue;
-   if(!clearIndexed(pos(node),pos(i)))continue;
-   const g=cost[node]+step*Math.hypot(dx,dz);
+   const key=node*routeDirections.length+dir,remembered=edges?.[key]??0;
+   let clear:boolean;
+   if(remembered){
+    if(profileNavigation)navigationCounters.routeEdgeHits++;
+    clear=remembered===1;
+   }else{
+    if(profileNavigation)navigationCounters.routeEdgeChecks++;
+    clear=clearIndexed(pos(node),pos(i));
+    if(edges)edges[key]=clear?1:2;
+   }
+   if(!clear)continue;
+   const g=cost[node]+step*length;
    if(g<cost[i]){cost[i]=g;prev[i]=node;heapPush(open,{node:i,g,f:g+heuristic(i)});}
   }
  }

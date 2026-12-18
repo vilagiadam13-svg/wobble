@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.90
+Version: 0.9.91
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Make the Ram’s shield handle like a prop (v0.9.90 candidate)
+## Reuse exact edges in crowded route searches (v0.9.91 candidate)
+- Nearby Timber fighters can reuse the same direction-specific obstruction checks inside an unchanged navigation snapshot. Reversed segments, changed obstacles, sparse arenas, and public mutable calls keep their original decisions. No path, target, or collider change.
+- Real 16-fighter replays preserve contact and pose traces. In one Timber replay the route profiler saw 2,589 reused edges and 77,507 obstacle candidates rather than 88,403. These are query counts, not measured FPS.
+
+## Make the Ram’s shield handle like a prop (v0.9.90)
 - The round shield now uses object-weight dragging and the existing Q/E orientation lock, rather than the heavier force used to move a whole ragdoll by its limb. No change to its shield collision, charge, or damage.
 - In the same Chromium off-center grip and rotation test, the held anchor settled about 1.1 cm from the cursor target instead of 4.5–6.5 cm. All other grab types use their existing paths.
 
