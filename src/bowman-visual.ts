@@ -1,3 +1,4 @@
+import {mountClothingSurfaces} from './blood-clothing.ts';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createBowman,BOW_TIPS} from '../prototypes/equipment/bowman-geometry.mjs';
@@ -108,6 +109,11 @@ export class BowmanVisuals{
  constructor(){this.flight.add(...this.flightBatches);}
  private loose=new Map<number,{mesh:THREE.Group;part:Part}>();
  private state:BowmanCombat|null=null;
+ clothingSurfaces(part:Part){
+  const kit=this.units.get(part.unit);
+  if(!kit||this.state?.units.get(part.unit)?.rig.get(part.def.name)!==part)return [];
+  return mountClothingSurfaces(kit.mounts.get(part.def.name),kit.weapon);
+ }
  sync(lab:RagdollLab,state:BowmanCombat|null,alpha:number){
   if(this.state!==state){this.state=state;this.root.clear();this.units.clear();this.loose.clear();this.lastFlightCount=0;this.streaks.clear();for(const batch of this.flightBatches)batch.count=0;}
   if(!state)return;

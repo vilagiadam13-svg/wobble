@@ -8,6 +8,7 @@ const teams=['red','blue'] as const;
 type WardrobeStyle={prefix:string;bone:string;create:(team:Team)=>Map<string,THREE.Group>};
 const jester:WardrobeStyle={prefix:'spring-jester',bone:'jester',create:createTricksterWardrobe};
 const geometry=new Map<string,THREE.BufferGeometry>();
+const mountGeometry=new Map<string,THREE.BufferGeometry|null>();
 const names=['head','torso','pelvis','left upper arm','right upper arm','left forearm','right forearm','left shin','right shin','left foot','right foot','left thigh','right thigh'];
 const mounts=new Map(names.map((name,i)=>[name,i]));
 function wardrobe(team:Team,style:WardrobeStyle){
@@ -44,6 +45,16 @@ export class SpringWardrobe{
  private readonly style:WardrobeStyle;
  constructor(cap:number,style=jester){this.cap=cap;this.style=style;this.root.name=style.prefix+'-wardrobe';}
  uses(name:string){return mounts.has(name)&&(this.style!==jester||!name.endsWith('thigh'));}
+ clothingGeometry(team:Team,name:string){
+  const mount=mounts.get(name);if(mount===undefined||!this.uses(name))return null;
+  const key=this.style.prefix+':'+team+':'+name;
+  if(mountGeometry.has(key))return mountGeometry.get(key)??null;
+  const source=wardrobe(team,this.style),positions=source.getAttribute('position'),indices=source.getAttribute('skinIndex'),verts:number[]=[];
+  for(let i=0;i<positions.count;i+=3)if(indices.getX(i)===mount)
+   for(let j=i;j<i+3;j++)verts.push(positions.getX(j),positions.getY(j),positions.getZ(j));
+  const result=verts.length?new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(verts,3)):null;
+  result?.computeVertexNormals();mountGeometry.set(key,result);return result;
+ }
  begin(){this.frame++;}
  push(team:Team,unit:number,name:string,p:THREE.Vector3,q:THREE.Quaternion,scale?:{x:number;y:number;z:number}){
   const mount=mounts.get(name);if(mount===undefined)return;

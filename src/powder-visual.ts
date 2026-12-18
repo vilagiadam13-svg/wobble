@@ -1,8 +1,9 @@
+import {mountClothingSurfaces} from './blood-clothing.ts';
 import * as THREE from 'three';
 import {createPowderJuggler,makeCartoonProp} from '../prototypes/equipment/powder-juggler-geometry.mjs';
 import {createKnight} from '../prototypes/equipment/knight-geometry.mjs';
 import {interpolateRotation} from './render-pose.ts';
-import type {RagdollLab,Team,V} from './ragdoll.ts';
+import type {Part,RagdollLab,Team,V} from './ragdoll.ts';
 import {TOY_CAP,type PowderJugglerCombat} from './powder-juggler.ts';
 import {LogTrapBlastFX} from './log-trap-blast-fx.ts';
 import {markActiveInstances} from './active-instance-upload.ts';
@@ -75,6 +76,11 @@ export class PowderVisuals{
   if(this.blast.emit({kind:'blast',point:p,strength:.90,velocity}))this.blast.update(1/120);
  }
  stepEffects(dt:number){this.blast.update(dt);}
+ clothingSurfaces(part:Part){
+  const kit=this.units.get(part.unit);
+  if(!kit||this.state?.units.get(part.unit)?.rig.get(part.def.name)!==part)return [];
+  return mountClothingSurfaces(kit.mounts.find(o=>o.name==='mount:'+part.def.name));
+ }
  sync(lab:RagdollLab,state:PowderJugglerCombat|null,alpha:number){
   if(this.state!==state){
    this.state=state;this.units.clear();this.toys.clear();this.characters.clear();this.projectiles.clear();

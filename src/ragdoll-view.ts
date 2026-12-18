@@ -1,3 +1,4 @@
+import {BloodClothing,type ClothingSurface} from './blood-clothing.ts';
 import {BloodGroundMarks} from './blood-ground-marks.ts';
 import {BloodImpactFX} from './blood-impact-fx.ts';
 import type {FleshHit} from './flesh-impact.ts';
@@ -63,21 +64,38 @@ export class RagdollView{
  private readonly bodyFrustum=new BodyFrustumBatch();private readonly fragmentBatch=new FragmentRenderBatch();
  private readonly eyeVisibility=new EyeVisibilityFrame();private eyePoseRevision=0;
  private readonly reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
- private bloodLevel:BloodLevel='low';private bloodFX:BloodImpactFX|null=null;private bloodGround:BloodGroundMarks|null=null;
+ private bloodLevel:BloodLevel='low';private bloodFX:BloodImpactFX|null=null;private bloodGround:BloodGroundMarks|null=null;private bloodClothing:BloodClothing|null=null;
  setBloodLevel(level:BloodLevel){
   if(this.bloodLevel===level)return;this.bloodLevel=level;
-  this.bloodFX?.clear();this.bloodGround?.clear();
+  this.bloodFX?.clear();this.bloodGround?.clear();this.bloodClothing?.clear();
  }
  stepBlood(lab:RagdollLab,tick:number,hits:readonly {flesh?:FleshHit}[]){
   if(this.bloodLevel==='off')return;
   if(!this.bloodFX&&hits.some(h=>h.flesh)){
-   this.bloodFX=new BloodImpactFX();this.bloodGround=new BloodGroundMarks();this.scene.add(this.bloodFX.mesh,this.bloodGround.mesh);
+   this.bloodFX=new BloodImpactFX();this.bloodGround=new BloodGroundMarks();this.bloodClothing=new BloodClothing();this.scene.add(this.bloodFX.mesh,this.bloodGround.mesh,this.bloodClothing.mesh);
   }
   this.bloodFX?.advance(1/60);
   const level=this.renderQuality==='50'?'low':this.bloodLevel;
   this.bloodFX?.emitFrame(tick,hits,level,this.reducedMotion.matches);
   this.bloodGround?.advance(1/60);
   this.bloodGround?.emitFrame(lab,tick,hits,level,this.reducedMotion.matches);
+  this.bloodClothing?.advance(lab,1/60);
+  this.bloodClothing?.emitFrame(lab,tick,hits,level,p=>this.clothingSurfaces(lab,p),this.reducedMotion.matches);
+ }
+ private clothingSurfaces(lab:RagdollLab,p:Part):ClothingSurface[]{
+  const d=p.def,s=d.size,shoe=d.name.endsWith('foot');
+  const base=this.batches[shoe?'shoe':d.form].geometry;
+  const result=[{geometry:base,matrix:new THREE.Matrix4().makeScale(s.x,d.form==='capsule'?s.y/2.5:s.y,s.z)}];
+  const team=lab.team(p.unit);
+  if(team&&this.isThunderSuit(p)){
+   const cloth=this.ninjaWardrobe.clothingGeometry(team,d.name),size=this.ninjaDimensions.get(d.name);
+   if(cloth&&size)result.push({geometry:cloth,matrix:new THREE.Matrix4().makeScale(s.x/size.x,s.y/size.y,s.z/size.z)});
+  }else if(team&&this.isSpringTrickster(p)){
+   const cloth=this.springWardrobe.clothingGeometry(team,d.name);
+   if(cloth)result.push({geometry:cloth,matrix:new THREE.Matrix4()});
+  }else if(this.bowmanCombat?.units.has(p.unit))result.push(...this.bowmen.clothingSurfaces(p));
+  else if(this.powderCombat?.units.has(p.unit))result.push(...this.powderVisuals.clothingSurfaces(p));
+  return result;
  }
  private sunlight=new THREE.DirectionalLight(0xffefd7,2.5);private shadowInvalidation=new ShadowInvalidation();
  private batches:Record<Form|'shoe',THREE.InstancedMesh>;private armJoints:THREE.InstancedMesh;
@@ -306,7 +324,7 @@ export class RagdollView{
  propSplash(point:V,scale:number){if(this.arena==='timber')this.creekRipples.splash(point,scale);}
  spawnEffect(point:V,radius:number,color:number){this.spawnFX.emit(point,radius,color);}
  thunderStrike(point:V,direction:V,power:number){if(this.thunderFX.emit(point,direction,power))this.impact(point,direction,power,true);}
- clearImpacts(){this.bloodFX?.clear();this.bloodGround?.clear();this.thunderFX.clear();this.knightParryFX.clear();this.swordSweeps.clear();this.creekRipples.clear();this.spawnFX.clear();this.timberFX.clear();for(const b of this.bursts){b.age=1;b.mesh.visible=false;}for(const c of this.springComics){c.age=1;c.sprite.visible=false;}}
+ clearImpacts(){this.bloodFX?.clear();this.bloodGround?.clear();this.bloodClothing?.clear();this.thunderFX.clear();this.knightParryFX.clear();this.swordSweeps.clear();this.creekRipples.clear();this.spawnFX.clear();this.timberFX.clear();for(const b of this.bursts){b.age=1;b.mesh.visible=false;}for(const c of this.springComics){c.age=1;c.sprite.visible=false;}}
  impact(p:V,d:V,power:number,electric=false,springFx=false,metal=false,directPunch=false){if(springFx){const c=this.springComics.find(c=>!c.sprite.visible)??this.springComics.reduce((a,b)=>a.age>b.age?a:b);c.age=0;c.sprite.visible=true;c.sprite.position.set(p.x,p.y+.32,p.z);c.sprite.scale.set(.5,.25,1);c.sprite.material.opacity=1;}const b=this.bursts.find(b=>!b.mesh.visible)??this.bursts.reduce((a,b)=>a.age>b.age?a:b);b.age=0;b.directPunch=directPunch&&power>=7;b.direction.set(d.x,d.y,d.z);b.mesh.geometry=this.burstRing;b.power=electric?Math.max(power,35):power;b.mesh.visible=true;b.mesh.position.set(p.x+d.x*.08,p.y+d.y*.08,p.z+d.z*.08);b.mesh.scale.setScalar(.3);b.mesh.material.color.setHex(metal?0xe1e1dc:electric?0x45dcff:power>=18?0xffad43:0xffebbd);b.mesh.material.opacity=.95;}
  setHealth(h:number[]|null){this.bars.setHealth(h);}
  setGoal(p:V|null){this.goalMarker.visible=!!p;if(p)this.goalMarker.position.set(p.x,p.y+.025,p.z);}
@@ -454,6 +472,7 @@ export class RagdollView{
  }
  this.armJoints.count=jointCount;if(jointMatricesChanged)markActiveInstances(this.armJoints.instanceMatrix,jointCount);if(tintDirty&&this.armJoints.instanceColor)markActiveInstances(this.armJoints.instanceColor,jointCount);
  this.footmen.sync(lab,alpha);this.bowmen.sync(lab,this.bowmanCombat,alpha);this.powderVisuals.sync(lab,this.powderCombat,alpha);
+ this.bloodClothing?.sync(lab,alpha);
  this.lastParts=lab.parts;this.lastCount=lab.parts.length;this.lastSelected=this.selected;
  if(this.dots.visible){let i=0;this.tmp.scale.setScalar(1);this.tmp.quaternion.identity();for(const j of lab.joints)if(!lab.sinkingUnits.has(j.a.unit))for(const p of lab.endpoints(j)){this.tmp.position.copy(p);this.tmp.updateMatrix();this.dots.setMatrixAt(i,this.tmp.matrix);const old=this.jointPicks[i]??{part:j.b,point:new THREE.Vector3(),label:''};old.part=j.b;old.point.set(p.x,p.y,p.z);old.label='Dummy '+(j.b.unit+1)+' '+j.def.name+' joint';this.jointPicks[i++]=old;}this.jointPicks.length=i;this.dots.count=i;markActiveInstances(this.dots.instanceMatrix,i);}
  this.tether.visible=points!==null;if(points){const a=this.tether.geometry.getAttribute('position');a.setXYZ(0,points[0].x,points[0].y,points[0].z);a.setXYZ(1,points[1].x,points[1].y,points[1].z);a.needsUpdate=true;}
