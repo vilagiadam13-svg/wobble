@@ -126,3 +126,5 @@
 /* Audio lives next to the reset-camera control, reachable before scrolling. */
 .stage-actions{display:flex;align-items:center;gap:5px}
 .playable .stage-actions button{white-space:nowrap}
+
+#quick-battle-note:empty{display:none}

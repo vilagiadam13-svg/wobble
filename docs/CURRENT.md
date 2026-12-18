@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.53
+Version: 0.9.54
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Quiet arrow splashes (v0.9.53 candidate)
+## Ready-made mixed 3v3 (v0.9.54 candidate)
+- The Battlefield panel can load a six-fighter mixed demonstration with one action: two Footmen, a Bowman, a Spring Wobbler, a Powder Juggler, and a Thunder Wobbler. It is only available when no Wobblers are already present, and if an intended spot is blocked it adds none. Existing props, selected team, graphics and audio preferences, camera, and simulation state are untouched.
+- The playable browser test verified the exact roster, live hits, toys and arrows in Grid on desktop and Timber on touch, with no integrity repairs. This is a setup shortcut, not a separate mode or a simulation start button.
+
+## Quiet arrow splashes (v0.9.53)
 - The tip of an arrow entering Timber's actual creek plays one small recorded splash. The existing swept segment stops at any earlier solid surface, so an arrow into bridge boards never plays the creek cue. Dry impacts and arrows lodging under the surface never repeat the splash. Arrow damage, trajectory, and lodging are unchanged.
 - Four short edits from credited real water recordings, with a separate compact bank. Actual browser hits verified one decoded splash for the creek and none on a bridge or dry yard.
 
