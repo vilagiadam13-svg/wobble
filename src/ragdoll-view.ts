@@ -39,6 +39,7 @@ import {renderPixelRatio,type RenderQuality} from './sandbox-config.ts';
 import {MAX_DUMMIES,MAX_PROPS,MAX_WEAPON_SLOTS,TEAM_COLORS,v,snapshot,type RagdollLab,type Part,type Form,type V,type Connection,type Team} from './ragdoll.ts';
 type Pick={part:Part;point:THREE.Vector3;label:string};
 type Events={begin:(h:Pick)=>boolean;move:(p:V,n:V|null)=>void;end:(intentional:boolean)=>void;goal:(p:V)=>void;rotate:(axis:V,angle:number)=>void;activate:()=>void;detach:()=>void;releaseTrap:()=>boolean;place:(point:V,yaw:number)=>void;cancelPlacement:()=>void;placementHint:(reason:string|null)=>void};
+type ArmRenderPose={position:THREE.Vector3;quaternion:THREE.Quaternion;frame:number};
 export class RagdollView{
  renderer=new THREE.WebGLRenderer({antialias:!matchMedia('(pointer:coarse)').matches,powerPreference:'high-performance'});
  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(42,1,.05,100);controls:OrbitControls;
@@ -46,7 +47,8 @@ export class RagdollView{
  private sunlight=new THREE.DirectionalLight(0xffefd7,2.5);private shadowInvalidation=new ShadowInvalidation();
  private batches:Record<Form|'shoe',THREE.InstancedMesh>;private armJoints:THREE.InstancedMesh;
  private armSource:Connection[]|null=null;private armSourceCount=-1;
- private armSockets:{j:Connection;radius:number;shoulderOffset:number}[]=[];
+ private armSockets:{j:Connection;radius:number;shoulderOffset:number;a:ArmRenderPose;b:ArmRenderPose}[]=[];
+ private readonly armPoses=new Map<Part,ArmRenderPose>();private armPoseFrame=0;
  private armTint=new Map<number,Team|null>();private armUnits:number[]=[];
  private anchorA=new THREE.Vector3();private anchorB=new THREE.Vector3();private anchorQ=new THREE.Quaternion();private anchorQ2=new THREE.Quaternion();private lookup:Record<Form|'shoe',Part[]>={box:[],ball:[],capsule:[],cylinder:[],shoe:[]};
  private tmp=new THREE.Object3D();private q=new THREE.Quaternion();private color=new THREE.Color();
@@ -113,13 +115,18 @@ export class RagdollView{
  }
  private armSocketTopology(joints:Connection[]){
   if(joints===this.armSource&&joints.length===this.armSourceCount)return false;
-  this.armSource=joints;this.armSourceCount=joints.length;this.armSockets.length=0;this.armTint.clear();
+  this.armSource=joints;this.armSourceCount=joints.length;this.armSockets.length=0;this.armTint.clear();this.armPoses.clear();
+  const pose=(part:Part)=>{
+   let entry=this.armPoses.get(part);
+   if(!entry){entry={position:new THREE.Vector3(),quaternion:new THREE.Quaternion(),frame:-1};this.armPoses.set(part,entry);}
+   return entry;
+  };
   const units=new Set<number>();
   for(const j of joints){
    const name=j.def.name;if(!/^(left|right) (shoulder|elbow|wrist)$/.test(name))continue;
    const shoulder=name.endsWith('shoulder'),elbow=name.endsWith('elbow');
    const radius=shoulder?Math.max(.102,j.b.def.size.x*.55):elbow?Math.min(j.a.def.size.x,j.b.def.size.x)*.50:Math.min(j.a.def.size.x,j.b.def.size.x)*.43;
-   this.armSockets.push({j,radius,shoulderOffset:shoulder?(name.startsWith('right')?-.027:.027):0});units.add(j.b.unit);
+   this.armSockets.push({j,radius,a:pose(j.a),b:pose(j.b),shoulderOffset:shoulder?(name.startsWith('right')?-.027:.027):0});units.add(j.b.unit);
   }
   this.armUnits=[...units];return true;
  }
@@ -128,7 +135,10 @@ export class RagdollView{
   for(const i of this.armUnits){const next=lab.team(i);if(this.armTint.get(i)!==next){this.armTint.set(i,next);dirty=true;}}
   return dirty;
  }
- private interpolateSocket(part:Part,anchor:V,out:THREE.Vector3,alpha:number){
+ private interpolateSocket(part:Part,anchor:V,out:THREE.Vector3,alpha:number,rendered:ArmRenderPose){
+  if(rendered.frame===this.armPoseFrame){
+   out.set(anchor.x,anchor.y,anchor.z).applyQuaternion(rendered.quaternion).add(rendered.position);return;
+  }
   const a=part.previous,b=part.current;
   interpolateRotation(this.anchorQ,a.q,b.q,alpha,this.anchorQ2);
   out.set(anchor.x,anchor.y,anchor.z).applyQuaternion(this.anchorQ);
@@ -247,22 +257,23 @@ export class RagdollView{
   this.propBatches.begin();
   for(const [part,mesh] of this.propMeshes)if(part.def.name!=='Wood fragment'&&part.def.name!=='Barrel fragment')this.propBatches.instance(mesh);
  }else if(batchedPropMoved)this.propBatches.moved();
+ const socketsChanged=this.armSocketTopology(lab.joints),poseFrame=++this.armPoseFrame;
  this.bars.begin();let suitCount=0,springCount=0;
- for(const p of lab.parts){const a=p.previous,b=p.current,d=p.def;this.tmp.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);interpolateRotation(this.tmp.quaternion,a.q,b.q,alpha,this.q);if(d.name==='head'){const e=this.eyes[p.unit];e.root.visible=true;e.root.position.copy(this.tmp.position);e.root.quaternion.copy(this.tmp.quaternion);e.root.scale.setScalar(d.size.x/.5);const face=lab.faces.get(p.unit);if(face)e.update(face,this.partColor(lab,p,p===this.selected));const team=lab.team(p.unit);this.bars.anchor(p.unit,this.tmp.position,d.size.y*.5+.20,team?TEAM_COLORS[team]:p.unit%2?0xd55444:0x367dd5);}if(d.form==='capsule')this.tmp.scale.set(d.size.x,d.size.y/2.5,d.size.z);else this.tmp.scale.copy(d.size);this.tmp.updateMatrix();const shape=d.name.endsWith('foot')?'shoe':d.form,list=this.lookup[shape],m=this.batches[shape],i=list.length;list.push(p);m.setMatrixAt(i,this.tmp.matrix);if(d.name==='torso'&&this.isThunderSuit(p)){this.suitDetail.setMatrixAt(suitCount,this.tmp.matrix);if(colorDirty)this.suitDetail.setColorAt(suitCount,this.color.setHex(lab.team(p.unit)==='red'?0xffdfa8:0xb3d6ff));suitCount++;}else if(d.name==='torso'&&this.isSpringTrickster(p)){this.springDetail.setMatrixAt(springCount,this.tmp.matrix);if(colorDirty)this.springDetail.setColorAt(springCount,this.color.setHex(lab.team(p.unit)==='red'?0xffd0a6:0xbce9df));springCount++;}if(colorDirty)m.setColorAt(i,this.partColor(lab,p,p===this.selected));}
+ for(const p of lab.parts){const a=p.previous,b=p.current,d=p.def;this.tmp.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);interpolateRotation(this.tmp.quaternion,a.q,b.q,alpha,this.q);const socketPose=this.armPoses.get(p);if(socketPose){socketPose.position.copy(this.tmp.position);socketPose.quaternion.copy(this.tmp.quaternion);socketPose.frame=poseFrame;}if(d.name==='head'){const e=this.eyes[p.unit];e.root.visible=true;e.root.position.copy(this.tmp.position);e.root.quaternion.copy(this.tmp.quaternion);e.root.scale.setScalar(d.size.x/.5);const face=lab.faces.get(p.unit);if(face)e.update(face,this.partColor(lab,p,p===this.selected));const team=lab.team(p.unit);this.bars.anchor(p.unit,this.tmp.position,d.size.y*.5+.20,team?TEAM_COLORS[team]:p.unit%2?0xd55444:0x367dd5);}if(d.form==='capsule')this.tmp.scale.set(d.size.x,d.size.y/2.5,d.size.z);else this.tmp.scale.copy(d.size);this.tmp.updateMatrix();const shape=d.name.endsWith('foot')?'shoe':d.form,list=this.lookup[shape],m=this.batches[shape],i=list.length;list.push(p);m.setMatrixAt(i,this.tmp.matrix);if(d.name==='torso'&&this.isThunderSuit(p)){this.suitDetail.setMatrixAt(suitCount,this.tmp.matrix);if(colorDirty)this.suitDetail.setColorAt(suitCount,this.color.setHex(lab.team(p.unit)==='red'?0xffdfa8:0xb3d6ff));suitCount++;}else if(d.name==='torso'&&this.isSpringTrickster(p)){this.springDetail.setMatrixAt(springCount,this.tmp.matrix);if(colorDirty)this.springDetail.setColorAt(springCount,this.color.setHex(lab.team(p.unit)==='red'?0xffd0a6:0xbce9df));springCount++;}if(colorDirty)m.setColorAt(i,this.partColor(lab,p,p===this.selected));}
  for(const k of Object.keys(this.batches) as (Form|'shoe')[]){const m=this.batches[k];m.count=this.lookup[k].length;markActiveInstances(m.instanceMatrix,m.count);if(colorDirty&&m.instanceColor)markActiveInstances(m.instanceColor,m.count);}
  this.suitDetail.count=suitCount;this.suitDetail.visible=suitCount>0;if(suitCount){markActiveInstances(this.suitDetail.instanceMatrix,suitCount);if(colorDirty&&this.suitDetail.instanceColor)markActiveInstances(this.suitDetail.instanceColor,suitCount);}
  this.springDetail.count=springCount;this.springDetail.visible=springCount>0;if(springCount){markActiveInstances(this.springDetail.instanceMatrix,springCount);if(colorDirty&&this.springDetail.instanceColor)markActiveInstances(this.springDetail.instanceColor,springCount);}
  // Interpolate every active socket, but keep invariant topology, sizes,
  // and colors out of the hot path unless an actual rig or tint changed.
- const socketsChanged=this.armSocketTopology(lab.joints),teamsChanged=this.armSocketTeams(lab),tintDirty=colorDirty||socketsChanged||teamsChanged;
+ const teamsChanged=this.armSocketTeams(lab),tintDirty=colorDirty||socketsChanged||teamsChanged;
  let jointCount=0;
- for(const {j,radius,shoulderOffset} of this.armSockets){
-  this.interpolateSocket(j.a,j.la,this.anchorA,alpha);
-  this.interpolateSocket(j.b,j.lb,this.anchorB,alpha);
+ for(const {j,radius,shoulderOffset,a,b} of this.armSockets){
+  this.interpolateSocket(j.a,j.la,this.anchorA,alpha,a);
+  this.interpolateSocket(j.b,j.lb,this.anchorB,alpha,b);
   this.tmp.position.copy(this.anchorA).lerp(this.anchorB,.5);
   if(shoulderOffset){
-   interpolateRotation(this.anchorQ,j.a.previous.q,j.a.current.q,alpha,this.anchorQ2);
-   this.anchorA.set(shoulderOffset,0,0).applyQuaternion(this.anchorQ);
+   const q=a.frame===poseFrame?a.quaternion:interpolateRotation(this.anchorQ,j.a.previous.q,j.a.current.q,alpha,this.anchorQ2);
+   this.anchorA.set(shoulderOffset,0,0).applyQuaternion(q);
    this.tmp.position.add(this.anchorA);
   }
   this.tmp.scale.setScalar(radius);this.tmp.quaternion.identity();this.tmp.updateMatrix();this.armJoints.setMatrixAt(jointCount,this.tmp.matrix);

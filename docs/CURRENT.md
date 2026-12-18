@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.94
+Version: 0.9.95
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Reuse the limb render pose for arm joint sockets (v0.9.95 candidate)
+
+Shoulder, elbow and wrist markers now use the same interpolated position and rotation already drawn for the attached limb during the current render sync. Missing poses still fall back to the original interpolation; tint, topology, selection and the physical rig stay unchanged.
 
 ## Bowmen walk around solid cover (v0.9.94 candidate)
 
