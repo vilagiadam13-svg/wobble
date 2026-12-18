@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.174
+Version: 0.9.175
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Stop the Ram wasting charges into the closed Timber gate (v0.9.175 candidate)
+
+Two short lane checks confirm the gate actually blocks the approach before windup and before launch. The Ram can take a clear opening again. Movable props and enemy shields still resolve through the same actual charge physics.
 
 ## Hear a shield catch the Ram even in a crowd (v0.9.174 candidate)
 

@@ -3,7 +3,7 @@ import {PowderJugglerCombat,TOY_RANGE,TOY_MIN} from './powder-juggler.ts';
 import {BowmanCombat,BOW_RANGE} from './bowman.ts';
 import {CorpseCleanup} from './corpse-cleanup.ts';
 import {FIXED_DT} from './clock.ts';
-import {arenaHalf} from './arena-layout.ts';
+import {arenaHalf,TIMBER} from './arena-layout.ts';
 import {add,sub,mul,v,rotate,inv,mulQ,MAX_DUMMIES,MAX_WEAPON_SLOTS,type V,type Part,type RagdollLab,type Team} from './ragdoll.ts';
 import {SpringFist,AIM_TIME,fistKnockback,SPLASH_RADIUS,splashStrength} from './spring-fist.ts';
 import {ThunderBat,GRIP_ROTATION,electricKnockback,BAT_RETREAT_DISTANCE,BAT_APPROACH_DISTANCE} from './thunder-bat.ts';
@@ -689,10 +689,30 @@ export class BoxingMatch{
    }
   }
  }
+ private ramLaneOpen(weapon:FootmanWeapons,target:V){
+  const origin=weapon.shield.body.translation(),delta=sub(target,origin),distance=len(delta);
+  if(distance<=.28)return true;
+  // A crate, a shield or a raised floor is still a physical opponent
+  // to the charge. Veto only broad fixed cover across both sides of the
+  // approach; a lone thin rail or the corner of a post is not enough.
+  const forward=mul(delta,1/distance),right=flat(v(delta.z,0,-delta.x));
+  const solid=(c:RAPIER.Collider)=>{
+   if(c===this.lab.ground||c===this.lab.terrain||!c.isEnabled()||c.isSensor())return false;
+   const body=c.parent();if(body&&!body.isFixed())return false;
+   if(this.lab.arena!=='timber')return true;
+   // On the authored map the closed gate is a known full-width barrier.
+   // Preserve the established charge on uneven yards, rails and props.
+   const tag=TIMBER.blocks[this.lab.staticColliders.indexOf(c)]?.tag;
+   return tag==='main-gate'||tag==='gate-brace';
+  };
+  const covered=(side:number)=>this.lab.world.castRay(new RAPIER.Ray(add(origin,mul(right,side)),forward),distance-.09,true,
+   undefined,undefined,undefined,weapon.shield.body,solid);
+  return !covered(-.19)||!covered(.19);
+ }
  private fightRam(i:number,j:number,f:Fighter,weapon:FootmanWeapons,target:V,dir:V,d:number,dy:number,facing:number,strength:number,c:ActiveRagdollController){
   const wind=.34,active=.44,recovery=.62;
   if(f.knightMove!=='shove'){
-   if(f.cooldown>0||d>2.42||dy>.70||facing<.65||c.supportCount===0||this.lab.gravity<.1){
+   if(f.cooldown>0||d>2.42||dy>.70||facing<.65||c.supportCount===0||this.lab.gravity<.1||!this.ramLaneOpen(weapon,target)){
     f.action=f.cooldown>0?'recover':'approach';weapon.drive(target,strength);return;
    }
    f.knightMove='shove';f.action='windup';f.targetId=j;f.serial++;f.phase=0;f.hit=false;f.launchDir=null;
@@ -707,7 +727,7 @@ export class BoxingMatch{
   }
   else if(f.phase<wind+active&&!f.hit){
    if(!f.launchDir){
-    if(c.supportCount===0||d>3.0||dy>.85||facing<.60){f.phase=wind+active;return;}
+    if(c.supportCount===0||d>3.0||dy>.85||facing<.60||!this.ramLaneOpen(weapon,target)){f.phase=wind+active;return;}
     f.launchDir=dir;weapon.ramLaunchTick=this.lab.simulationTick+1;this.ramCharges++;
     this.knightWeightShift(i,dir,2.85*strength);
    }
