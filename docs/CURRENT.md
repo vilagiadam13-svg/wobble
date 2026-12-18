@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.155
+Version: 0.9.156
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Refresh only the changed prop batch in a still view (v0.9.156 candidate)
+
+Moving an intact stone, barrel, or crate refreshes its own geometry batch rather than re-uploading nearby static batches. Camera and shadow changes still recalculate all relevant groups; picking and physical poses are unchanged.
 
 ## Reuse physical contact records during battles (v0.9.155 candidate)
 

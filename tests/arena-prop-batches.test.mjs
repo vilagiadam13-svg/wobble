@@ -35,3 +35,23 @@ test('no-shadow prop batches cull exact off-camera instances and refresh as the 
  assert.equal(groups.root.children.length,0);assert.ok(sources.every(p=>p.visible));
  groups.finish();assert.equal(groups.root.children[0].count,3);assert.ok(sources.every(p=>!p.visible));
 });
+
+test('moving an intact prop only uploads its own batch until the view changes',()=>{
+ const groups=new ArenaPropBatches(),sources=[
+  ...Array.from({length:3},()=>makeArenaProp('crate')),
+  ...Array.from({length:3},()=>makeArenaProp('block'))
+ ];
+ const camera=new THREE.PerspectiveCamera(42,1,.05,30);
+ camera.position.set(0,0,9);camera.lookAt(0,0,0);
+ groups.begin();for(const [i,p] of sources.entries()){p.position.x=(i-2.5)*.8;p.updateMatrixWorld(true);groups.instance(p);}
+ groups.finish(camera);
+ const [crates,blocks]=groups.root.children,counts=()=>[crates.instanceMatrix.version,blocks.instanceMatrix.version];
+ const before=counts();
+ sources[4].position.y+=.16;sources[4].updateMatrixWorld(true);groups.moved(sources[4]);groups.finish(camera);
+ assert.deepEqual(counts(),[before[0],before[1]+1]);
+ const m=new THREE.Matrix4();blocks.getMatrixAt(1,m);assert.ok(Math.abs(m.elements[13]-.16)<1e-6);
+ camera.position.y=.2;camera.lookAt(0,0,0);groups.finish(camera);
+ assert.deepEqual(counts(),[before[0]+1,before[1]+2]);
+ groups.finish();assert.deepEqual(counts(),[before[0]+2,before[1]+3]);
+ groups.begin();groups.finish();assert.equal(groups.root.children.length,0);
+});

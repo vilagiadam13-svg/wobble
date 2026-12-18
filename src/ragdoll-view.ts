@@ -283,7 +283,7 @@ export class RagdollView{
  if(w.joint){const h=w.hand.previous,H=w.hand.current;model.group.position.set(h.p.x+(H.p.x-h.p.x)*alpha,h.p.y+(H.p.y-h.p.y)*alpha,h.p.z+(H.p.z-h.p.z)*alpha);}
  model.update(w.charge);},model=>{model.group.visible=false;});
  const colorDirty=this.lastParts!==lab.parts||this.lastCount!==lab.parts.length||this.lastSelected!==this.selected;for(const arr of Object.values(this.lookup))arr.length=0;for(const e of this.eyes)e.root.visible=false;
- let propsChanged=false,batchedPropMoved=false;
+ let propsChanged=false;
  for(const [part,mesh] of this.propMeshes)if(lab.propOfBody(part.body.handle)!==part){
   this.scene.remove(mesh);
   if(part.def.name==='Wood fragment'||part.def.name==='Barrel fragment')mesh.geometry.dispose();
@@ -303,12 +303,12 @@ export class RagdollView{
   if(fragment&&part.shell)mesh.scale.setScalar(1);else mesh.scale.copy(part.def.size);
   mesh.updateMatrixWorld(true);
   if(frame){frame.a=a;frame.b=b;frame.alpha=alpha;}else this.propFrames.set(part,{a,b,alpha});
-  if(!fragment)batchedPropMoved=true;
+  if(!fragment)this.propBatches.moved(mesh);
  }
  if(propsChanged){
   this.propBatches.begin();
   for(const [part,mesh] of this.propMeshes)if(part.def.name!=='Wood fragment'&&part.def.name!=='Barrel fragment')this.propBatches.instance(mesh);
- }else if(batchedPropMoved)this.propBatches.moved();
+ }
  const socketsChanged=this.armSocketTopology(lab.joints),poseFrame=++this.armPoseFrame;
  this.bars.begin();let suitCount=0,springCount=0;
  const stamp=++this.bodySyncStamp,dirtyMatrices=this.bodyMatricesDirty,hasPassive=lab.limpUnits.size>0;dirtyMatrices.clear();
