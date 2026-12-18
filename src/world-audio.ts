@@ -31,11 +31,11 @@ export class WorldAudio{
  foot(lab:RagdollLab,part:Part){
   const point=part.body.translation();let best=0;
   let kind:'wood'|'stone'|'body'|undefined;
-  const floor=lab.groundHeight(point.x,point.z);
   lab.world.contactPairsWith(part.collider,other=>{
    const scenery=this.solids.get(other.handle),body=other.parent();
-   const prop=body?.isDynamic()?lab.props.find(p=>p.body.handle===body.handle):undefined;
-   const loose=body?.isDynamic()&&!prop?lab.parts.find(p=>p.body.handle===body.handle&&lab.limpUnits.has(p.unit)):undefined;
+   const prop=body?.isDynamic()?lab.propOfBody(body.handle):undefined;
+   const unit=body?.isDynamic()&&!prop&&lab.limpUnits.size?lab.rigPartOfBody(body.handle)?.unit:undefined;
+   const loose=unit!==undefined&&lab.limpUnits.has(unit);
    const material=scenery??(prop?(/Crate|Barrel|fragment|Log/.test(prop.def.name)?'wood':'stone'):loose?'body':undefined);
    if(other.handle!==lab.ground?.handle&&other.handle!==lab.terrain?.handle&&!material)return;
    lab.world.contactPair(part.collider,other,(man,flip)=>{
@@ -47,7 +47,7 @@ export class WorldAudio{
     }
    });
   });
-  const surface=terrainStep(lab.arena,point,floor,kind);
+  const surface=terrainStep(lab.arena,point,kind||lab.arena==='grid'?0:lab.groundHeight(point.x,point.z),kind);
   const brush=lab.arena==='timber'&&surface==='grass'&&foliage.some(d=>Math.abs(d.p.y-point.y)<.6&&Math.hypot(d.p.x-point.x,d.p.z-point.z)<.55+Math.max(d.size.x,d.size.z)*.35);
   return {point,kind:surface,brush};
  }

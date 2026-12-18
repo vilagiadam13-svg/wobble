@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.62
+Version: 0.9.63
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## A clean single sound for a timed parry (v0.9.62 candidate)
+## Exact contact lookup for footsteps and arrows (v0.9.63 candidate)
+- The resolved shoe or arrow contact looks up its exact live physical part or prop instead of scanning the arena. The registration follows compound props and rig replacement, preserves material precedence, and clears on removal or reset. Grid footsteps and already classified contacts skip redundant terrain reads.
+- In two matched 16-fighter, 450-tick Grid and Timber scenarios, footsteps and arrows eliminated 1,725,070 linear membership checks. Combat and cue traces, including first-hit materials, body contact, and lodging, matched exactly; this is a lookup count, not a device FPS claim.
+
+## A clean single sound for a timed parry (v0.9.62)
 - The dedicated Knight parry now owns its exact sword-to-shield sound for the already-spent attack. It no longer stacks a generic shield clang on top of the same impact. Ordinary shield blocks, sword-on-sword steel, later strikes, and optional-bank fallback stay as before.
 - In the same browser duel, three recorded parries and ten genuine normal shield requests remained. The obsolete duplicate at solver tick 758 disappeared. Health, physical hits, and parry timing matched the original run. With both optional-bank downloads deliberately failed, three different core shield recordings played once each as the fallback.
 

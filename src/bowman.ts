@@ -72,15 +72,15 @@ export class BowmanCombat{
  private ray(ownColliders:ReadonlySet<number>,origin:V,direction:V,range:number){
   return this.lab.world.castRayAndGetNormal(new RAPIER.Ray(origin,direction),range,true,undefined,undefined,undefined,undefined,c=>!c.isSensor()&&!ownColliders.has(c.handle));
  }
- private bodyTarget(c:RAPIER.Collider){ return this.lab.parts.find(p=>p.collider.handle===c.handle); }
+ private bodyTarget(c:RAPIER.Collider){ return this.lab.rigPartOfCollider(c.handle); }
  private cue(c:RAPIER.Collider,part:Part|undefined):BowSurfaceEvent['cue']|'flesh'{
   if(part)return 'flesh';
   if(this.drops.loose.some(w=>w.part.colliders?.some(k=>k.handle===c.handle)))return 'wood';
   for(const w of this.lab.footmanWeapons.values())if(w.shield.colliders.some(k=>k.handle===c.handle)||w.sword.colliders.some(k=>k.handle===c.handle))return 'metal';
   const armor=footmanArmor(this.lab);
   if(armor.debris.some(d=>d.colliders.some(k=>k.handle===c.handle))||[...this.lab.footmanWeapons.keys()].some(i=>armor.attached(i).some(p=>p.colliders.some(k=>k.handle===c.handle))))return 'metal';
-  const prop=this.lab.props.find(p=>p.collider.handle===c.handle||p.colliders?.some(k=>k.handle===c.handle));
-  if(prop)return /crate|barrel|wood|log/i.test(prop.def.name)?'wood':'stone';
+  const parent=c.parent(),prop=parent?this.lab.propOfBody(parent.handle):undefined;
+  if(prop&&(prop.collider.handle===c.handle||prop.colliders?.some(k=>k.handle===c.handle)))return /crate|barrel|wood|log/i.test(prop.def.name)?'wood':'stone';
   const at=this.lab.staticColliders.findIndex(k=>k.handle===c.handle),block=this.lab.arena==='timber'&&at>=0?TIMBER.blocks[at]:null;
   return block&&['wood','scrub'].includes(mapMaterial(block))?'wood':'stone';
  }
