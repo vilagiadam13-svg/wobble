@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.146
+Version: 0.9.147
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Keep a dragged prop with its owning finger (v0.9.147 candidate)
+
+Moving or losing capture on a second finger no longer pulls the held prop away or releases it. The original drag still follows its finger, a genuine release still drops the prop, and cancellation never acts as a deliberate release.
 
 ## Skip repeated eye visibility checks on a still view (v0.9.146 candidate)
 
