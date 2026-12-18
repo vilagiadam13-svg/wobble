@@ -28,6 +28,7 @@ export function impactDamage(impulse:number,closingSpeed:number,zone:string){
 export type CombatAction='approach'|'guard'|'windup'|'strike'|'recover'|'block'|'dodge'|'counter'|'down';
 export type Punch='jab'|'hook'|'uppercut'|'haymaker';
 const punches:Punch[]=['jab','hook','uppercut','jab','haymaker'];
+const GRID_BAT_REACH_RETRY_AGE=210; // 3.5 simulated seconds loose
 const timing:Record<Punch,[number,number,number]>={jab:[.16,.19,.53],hook:[.25,.25,.72],uppercut:[.23,.23,.70],haymaker:[.34,.27,.91]};
 type Fighter={hp:number;phase:number;side:number;striking:boolean;hit:boolean;cooldown:number;action:CombatAction;defense:number;defenseCooldown:number;counterWindow:number;countering:boolean;dodgeSign:number;seenThreat:number;serial:number;deadAge:number;targetId:number|null;move:Punch;aim:V|null;launchDir:V|null;launchAt:number;lunge:boolean;stun:number;knightMove:KnightMove|null;knightStep:V|null;knightCycle:number;lastKnightParryTick?:number;knightGuard?:{attacker:number;serial:number;expires:number};}
 type KnightShoveFrame={i:number;j:number;serial:number;weapon:FootmanWeapons;target:Part;contact:ShieldContactFrame};
@@ -261,9 +262,11 @@ export class BoxingMatch{
     grasp.along=Math.sign(grasp.along)*Math.max(0,Math.abs(grasp.along)-.014);
     grasp.joint.setAnchor2(v(0,grasp.along,0));
    }
-  }else this.pullHand(hand,torso,q,330*strength,560,26);
-  const handPoint=hand.body.translation(),gap=len(sub(q,handPoint)),relativeSpeed=len(sub(w.body.linvel(),hand.body.linvel()));
-  if(!grasp&&w instanceof ThunderBat&&supported&&gap<=.50&&relativeSpeed<2.1&&this.lab.gravity>1){
+  }
+  const sampleIncoming=this.lab.arena==='grid'&&!grasp&&w instanceof ThunderBat&&w.looseAgeTicks>=GRID_BAT_REACH_RETRY_AGE;
+  if(!grasp&&!sampleIncoming)this.pullHand(hand,torso,q,330*strength,560,26);
+  const handPoint=hand.body.translation(),gap=len(sub(q,handPoint));
+  if(!grasp&&w instanceof ThunderBat&&supported&&gap<=.50&&len(sub(w.body.linvel(),hand.body.linvel()))<2.1&&this.lab.gravity>1){
    const axis=w.axis,along=clamp(dot(sub(handPoint,q),axis),-.12,.30);
    const closest=add(q,mul(axis,along)),floor=this.lab.supportHeight(q.x,q.z,q.y+.12);
    const alignment=Math.abs(mulQ(mulQ(hand.body.rotation(),GRIP_ROTATION),inv(w.body.rotation())).w);
@@ -276,7 +279,12 @@ export class BoxingMatch{
     return false;
    }
   }
+  // On level Grid ground the closer, measured pickup samples incoming
+  // motion before the reach impulse. Sloped Timber retains its proven
+  // timing, and the final seated grip always checks post-impulse speed.
+  if(sampleIncoming)this.pullHand(hand,torso,q,330*strength,560,26);
   if(gap>.22)return false;
+  const relativeSpeed=len(sub(w.body.linvel(),hand.body.linvel()));
   // Align the actual grip using a bounded angular impulse before attaching.
   const goal=w instanceof ThunderBat?mulQ(hand.body.rotation(),GRIP_ROTATION):hand.body.rotation();
   const error=mulQ(goal,inv(w.body.rotation())),sign=error.w<0?-1:1;

@@ -46,6 +46,7 @@ export class ThunderBat{
   this.joint=this.lab.world.createImpulseJoint(RAPIER.JointData.fixed(v(0,0,0),GRIP_ROTATION,v(0,0,0),{x:0,y:0,z:0,w:1}),hand.body,this.body,true);
   this.joint.setContactsEnabled(false);this.releasedTicks=0;return true;
  }
+ get looseAgeTicks(){return this.releasedTicks;}
  get charged(){return this.remaining===0;}
  get charge(){return 1-this.remaining/RECHARGE_TICKS;}
  tick(){if(this.remaining>0)this.remaining--;if(!this.joint)this.releasedTicks++;}
