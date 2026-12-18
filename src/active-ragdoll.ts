@@ -417,7 +417,12 @@ export class ActiveRagdollController{
     }
     this.lastGridLowHop={point:pelvis,goal:{...rawGoal},tick};
    }
-   const velocity=add(mul(direct,blockedLow?(farther?1.61:1.35):.85),v(0,Math.sqrt(2*gravity*(blockedLow?.34:.30)),0));
+   // On a manual Grid crossing, the held gear makes very high passive
+   // obstacles harder to clear. Add only a little vertical clearance to
+   // the existing planted hop, without pushing farther or changing combat.
+   const armorClearance=!!options.manualGoal&&loaded&&!terrain&&!options.combatTarget&&!options.pickup&&blockedLow
+    ?Math.min(.065,Math.max(0,lowAhead-.49)*.95):0;
+   const velocity=add(mul(direct,blockedLow?(farther?1.61:1.35):.85),v(0,Math.sqrt(2*gravity*((blockedLow?.34:.30)+armorClearance)),0));
    for(const p of this.members)p.body.applyImpulse(mul(velocity,p.body.mass()),true);
    this.hops++;this.hopCooldown=1.25;
   }

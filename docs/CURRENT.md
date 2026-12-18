@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.209
+Version: 0.9.210
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Give a loaded Knight more clearance over the highest settled ragdolls (v0.9.210 candidate)
+
+When manually crossing the flat Physics Grid, a fully planted Knight with gear can take a slightly higher hop over a tall, reachable body pile. Open ground, lower bodies, Timber slopes and autonomous fighting keep the original gait.
 
 ## Rebuild Neo Ninja as real fitted cloth (v0.9.209 candidate)
 
