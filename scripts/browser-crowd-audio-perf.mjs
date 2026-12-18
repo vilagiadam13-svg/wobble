@@ -48,9 +48,20 @@ try {
  },count);
  assert.equal(initial.count,count,'all positions must spawn through the actual editor placement validation');
  assert.equal(initial.arena,'timber');assert.equal(initial.active,true);
+ await page.evaluate(on=>{window.__countCaptureRecords=on;},process.env.CROWD_CAPTURE_RECORDS==='1');
  await page.evaluate(()=>{
   const a=window.__crowd,m=a.match();
   window.__samples={};window.__cues={};
+  if(window.__countCaptureRecords){
+   const d=a.lab.destruction,call=d.capture,cold=new WeakSet();
+   window.__captureRecords={snapshots:0,bodySamples:0,colliderSamples:0,newRecords:0};
+   d.capture=function(...args){
+    const value=call.apply(this,args),counts=window.__captureRecords;
+    counts.snapshots++;counts.bodySamples+=d.motion.size;counts.colliderSamples+=d.colliderPose.size;
+    for(const entries of [d.motion,d.colliderPose])for(const x of entries.values())if(!cold.has(x)){cold.add(x);counts.newRecords++;}
+    return value;
+   };
+  }
   const wrap=(o,k,label)=>{
    const old=o[k];o[k]=function(...args){const t=performance.now();try{return old.apply(this,args);}finally{window.__samples[label]=(window.__samples[label]??0)+performance.now()-t;}};
   };
@@ -68,7 +79,7 @@ try {
    for(let j=0;j<n;j++){const t=performance.now();a.clock.singleStep(a.step);steps.push(performance.now()-t);}
    let t=performance.now();a.view.setHealth(m.health);a.view.sync(a.lab,1,null);sync.push(performance.now()-t);
    t=performance.now();a.view.render(t);draw.push(performance.now()-t);
-   return {timing:window.__samples,steps,draw,sync,hash:[a.lab.simulationTick,m.health,m.hits,m.electricHits,m.blocks,m.physicalHits,a.lab.limpUnits.size,a.lab.props.length,a.lab.parts.map(p=>{const t=p.body.translation();return [t.x,t.y,t.z]})],stats:{alive:m.living,parts:a.lab.parts.length,joints:a.lab.joints.length,props:a.lab.props.length,awake:a.lab.parts.filter(p=>!p.body.isSleeping()).length,repairs:a.lab.integrityRepairs,transients:a.audio.playing.length,cues:window.__cues}};
+   return {timing:window.__samples,steps,draw,sync,hash:[a.lab.simulationTick,m.health,m.hits,m.electricHits,m.blocks,m.physicalHits,a.lab.limpUnits.size,a.lab.props.length,a.lab.parts.map(p=>{const t=p.body.translation();return [t.x,t.y,t.z]})],stats:{alive:m.living,parts:a.lab.parts.length,joints:a.lab.joints.length,props:a.lab.props.length,awake:a.lab.parts.filter(p=>!p.body.isSleeping()).length,repairs:a.lab.integrityRepairs,transients:a.audio.playing.length,cues:window.__cues,captureRecords:window.__captureRecords??undefined}};
   },Math.min(12,sampleTicks-i));
   trace.push(out.hash);results.push(out);
  }

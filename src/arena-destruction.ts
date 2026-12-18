@@ -24,6 +24,7 @@ export function impactLogEligible(impulse:number,closing:number){
 }
 export class ArenaDestruction{
  private motion=new Map<number,Motion>();private colliderPose=new Map<number,{p:V;q:Q}>();private stress=new Map<Part,number>();
+ private readonly motionRecords:Motion[]=[];private readonly poseRecords:{p:V;q:Q}[]=[];private readonly groundSources=new Set<number>();
  private logs:Part[]=[];private bindings:RAPIER.ImpulseJoint[]=[];private logStress=0;private impactEpisodes=new Map<number,number>();private lastBlast=-100;private recoilChain=0;
  private landingSolvers=new Map<number,{original:number;until:number}>();
  private effects:TimberEffect[]=[];private effectTick=0;private lastSlam=new Map<Part,number>();private lastRoll=new Map<Part,number>();
@@ -32,7 +33,7 @@ export class ArenaDestruction{
  drainPropAudio(){return this.propAudio.splice(0);}
  cratesBroken=0;barrelsBroken=0;logsReleased=false;blastTriggered=false;blastCount=0;
  isImpactLog(part:Part){return this.logs.length===5&&this.logs[1]===part;}
- reset(){this.effects=[];this.propAudio=[];this.lastPropAudio=new WeakMap();this.effectTick=0;this.lastSlam.clear();this.lastRoll.clear();this.motion.clear();this.colliderPose.clear();this.stress.clear();this.logs=[];this.bindings=[];this.logStress=0;this.cratesBroken=0;this.barrelsBroken=0;this.logsReleased=false;this.blastTriggered=false;this.blastCount=0;this.impactEpisodes.clear();this.lastBlast=-100;this.recoilChain=0;this.landingSolvers.clear();}
+ reset(){this.effects=[];this.propAudio=[];this.lastPropAudio=new WeakMap();this.effectTick=0;this.lastSlam.clear();this.lastRoll.clear();this.motion.clear();this.colliderPose.clear();this.motionRecords.length=this.poseRecords.length=0;this.groundSources.clear();this.stress.clear();this.logs=[];this.bindings=[];this.logStress=0;this.cratesBroken=0;this.barrelsBroken=0;this.logsReleased=false;this.blastTriggered=false;this.blastCount=0;this.impactEpisodes.clear();this.lastBlast=-100;this.recoilChain=0;this.landingSolvers.clear();}
  releaseLogs(lab:RagdollLab){
   if(this.logsReleased||this.logs.length!==5)return false;
   for(const j of this.bindings)lab.world.removeImpulseJoint(j,true);
@@ -50,9 +51,25 @@ export class ArenaDestruction{
   // Body orientation is never consumed; body position is used only by the
   // ground-effect fallback when a manifold lacks its local contact point.
   // Keep the original iteration and every dynamic collider pose/velocity.
-  const groundSources=new Set(lab.props.filter(p=>p.def.name==='Heavy block'||p.def.name==='Log').map(p=>p.body.handle));
-  lab.world.forEachRigidBody(b=>{if(!b.isDynamic())return;this.motion.set(b.handle,{p:groundSources.has(b.handle)?b.translation():undefined,com:b.worldCom(),vel:b.linvel(),omega:b.angvel()});
-   for(let i=0;i<b.numColliders();i++){const c=b.collider(i);this.colliderPose.set(c.handle,{p:c.translation(),q:c.rotation()});}
+  const groundSources=this.groundSources;
+  groundSources.clear();
+  for(const p of lab.props)if(p.def.name==='Heavy block'||p.def.name==='Log')groundSources.add(p.body.handle);
+  let bodyIndex=0,colliderIndex=0;
+  // Records live only through the current physics step. Reuse the
+  // wrappers, not the sampled world transforms or body handles.
+  lab.world.forEachRigidBody(b=>{
+   if(!b.isDynamic())return;
+   const p=groundSources.has(b.handle)?b.translation():undefined,com=b.worldCom(),vel=b.linvel(),omega=b.angvel();
+   let motion=this.motionRecords[bodyIndex];
+   if(motion){motion.p=p;motion.com=com;motion.vel=vel;motion.omega=omega;}
+   else this.motionRecords[bodyIndex]=motion={p,com,vel,omega};
+   this.motion.set(b.handle,motion);bodyIndex++;
+   for(let i=0;i<b.numColliders();i++){
+    const c=b.collider(i),p=c.translation(),q=c.rotation();
+    let pose=this.poseRecords[colliderIndex];
+    if(pose){pose.p=p;pose.q=q;}else this.poseRecords[colliderIndex]=pose={p,q};
+    this.colliderPose.set(c.handle,pose);colliderIndex++;
+   }
   });
  }
  private velocity(b:RAPIER.RigidBody|null,point:V){const m=b?this.motion.get(b.handle):null;return m?add(m.vel,cross(m.omega,sub(point,m.com))):v(0,0,0);}

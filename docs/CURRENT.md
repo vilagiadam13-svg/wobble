@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.118
+Version: 0.9.119
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Reuse pre-impact snapshot records (v0.9.119 candidate)
+
+Read all the same body and collider poses before the solver. Reuse the short-lived records that store them, without caching physics values across ticks or changing property damage, debris or sounds.
 
 ## Give loaded Knights steadier Timber walks (v0.9.118 candidate)
 
