@@ -97,3 +97,38 @@ test('full loose-item pool defers retirement instead of silently deleting weapon
   assert.equal(l.weapons.size+l.fists.size,MAX_WEAPON_SLOTS-MAX_DUMMIES+8);
  }finally{l.dispose();}
 });
+
+test('void retirement bypasses visual sinking only for fully out-of-bounds, unheld defeated rigs',()=>{
+ const {l,m,weapons}=scene(2,42,'grid',true);try{
+  const move=(unit,y)=>{for(const p of l.units[unit].values()){const at=p.body.translation();p.body.setTranslation(v(at.x,at.y+y,at.z),true);}};
+  const bat=weapons[0],handle=bat.body.handle,charge=bat.remaining;
+  // Already-dead rig, partially past the void line: its head still matters.
+  move(0,-9);
+  assert.deepEqual(m.removeDefeated(null,false),[]);
+  // A fully fallen held corpse is rescued, not retired. The second corpse
+  // is in bounds. Living rigs are left for the existing match defeat rules.
+  move(0,-2);move(2,-11);
+  assert.deepEqual(m.removeDefeated(0,false),[]);
+  assert.ok(m.alive(2));assert.equal(l.dummyCount,3);
+  assert.deepEqual(m.removeDefeated(null,false),[0]);
+  assert.equal(l.sinkingUnits.size,0);assert.equal(l.dummyCount,2);
+  assert.ok(l.get('head',1).body.isDynamic()&&l.get('head',1).collider.isEnabled());
+  assert.ok(m.alive(2)&&!l.limpUnits.has(2));
+  assert.ok(bat.owner>=MAX_DUMMIES&&bat.body.isValid());assert.equal(bat.body.handle,handle);assert.equal(bat.remaining,charge);
+  // Slot can be used again; subsequent cleanup can't alias the new rig.
+  const slot=l.addDummyAt(v(5,0,0));assert.equal(slot,0);m.addFighter(slot);
+  assert.deepEqual(m.removeDefeated(null,false),[]);
+  assert.ok(m.alive(slot)&&l.get('head',slot).collider.isEnabled());
+ }finally{l.dispose();}
+});
+
+test('out-of-bounds living fighter still follows the existing KO rule before void retirement',()=>{
+ const {l,m}=scene(0);try{
+  for(const p of l.units[0].values()){const at=p.body.translation();p.body.setTranslation(v(at.x,at.y-6,at.z),true);}
+  assert.deepEqual(m.removeDefeated(null,false),[]);
+  assert.ok(m.alive(0));m.afterStep();
+  assert.equal(m.alive(0),false);assert.equal(m.eliminations,1);
+  assert.ok(l.limpUnits.has(0));
+  assert.deepEqual(m.removeDefeated(null,false),[],'a KO near the fall boundary still finishes its visible fall');
+ }finally{l.dispose();}
+});

@@ -1,3 +1,4 @@
+import {powderGhost} from './powder-visual.ts';
 import {makeBowmanGhost} from './bowman-visual.ts';
 import * as THREE from 'three';
 import {parts,type V} from './ragdoll.ts';
@@ -18,6 +19,7 @@ export class SandboxPreview{
   const g=new THREE.Group(),e=entry(kind);
   if(isFighter(kind)){
    if(kind==='bowman')g.add(makeBowmanGhost());
+   else if(kind==='powder')g.add(powderGhost());
    else for(const p of parts){
     const s=p.size,geo=p.form==='ball'?new THREE.SphereGeometry(s.x/2,12,8):p.form==='capsule'?new THREE.CapsuleGeometry(s.x/2,s.y-s.x,4,8):new THREE.BoxGeometry(s.x,s.y,s.z);
     const mesh=new THREE.Mesh(geo,this.fill);mesh.position.set(p.at.x,p.at.y+.01,p.at.z);g.add(mesh);

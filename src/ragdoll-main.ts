@@ -1,3 +1,4 @@
+import {POWDER_FOLEY} from './powder-juggler.ts';
 import './style.css';import RAPIER from '@dimforge/rapier3d-compat';import {FixedClock} from './clock.ts';import {RagdollLab,MAX_DUMMIES,type Team,type DropPose,type V} from './ragdoll.ts';import type {ArenaId} from './arena-layout.ts';
 import {WorldAudio} from './world-audio.ts';
 import {ObjectAudio,profileForProp,modelAudioProfiles} from './object-audio.ts';
@@ -75,10 +76,15 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
   if(audio.active)match?.forEachThunderDischarge((point,power)=>audio.thunderDischarge(point,power));
   if(match?.lastImpact&&match.impactSerial!==shownHit){
    shownHit=match.impactSerial;const hit=match.lastImpact;
-   view.impact(hit.point,hit.direction,hit.power,hit.electric,hit.springFx,hit.sound==='steel'||hit.sound==='plate'||hit.sound==='shield'||hit.sound==='ram-hit');
-
+   if(hit.sound!=='powder')view.impact(hit.point,hit.direction,hit.power,hit.electric,hit.springFx,hit.sound==='steel'||hit.sound==='plate'||hit.sound==='shield'||hit.sound==='ram-hit');
   }
   if(audio.active&&match)audio.impactFrame(match.frameImpacts,lab.simulationTick);
+  view.powderVisuals.stepEffects(1/60);
+  for(const e of match?.powder.takeEvents()??[]){
+   const cue=POWDER_FOLEY[e.cue];
+   audio.prop(cue,e.point,e.cue==='pop'?.25:e.cue==='bounce'?.13:.10,e.id);
+   if(e.cue==='pop')view.powderVisuals.puff(e.point);
+  }
   for(const e of match?.bows.takeEvents()??[]){
    const cue='arrow-'+(e.cue==='fly'?'flyby':e.cue);
    audio.prop(cue,e.point,e.cue==='release'?.26:e.cue==='draw'?.10:.17,e.id);
@@ -92,7 +98,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
    for(const c of controllers)if(c&&match.alive(c.unit)){
     const kit=lab.footmanWeapons.get(c.unit),armored=!!(kit?.sword.joint||kit?.shield.joint),ram=!!(kit?.ram&&kit.shield.joint);
     audio.gait(c.unit,tick,c.footGroundMask,c.walking,foot=>worldAudio.foot(lab,lab.get(foot===0?'left foot':'right foot',c.unit)),armored);
-    if((tick+c.unit)%3===0){const f=match.fighters[c.unit];audio.fighter(c.unit,tick,engaged,f.action==='windup',f.serial,lab.get('torso',c.unit).body.translation(),f.striking&&!match.bows.units.has(c.unit),!ram&&(armored||!!lab.weapons.get(c.unit)?.joint));}
+    if((tick+c.unit)%3===0){const f=match.fighters[c.unit];audio.fighter(c.unit,tick,engaged,f.action==='windup',f.serial,lab.get('torso',c.unit).body.translation(),f.striking&&!match.bows.units.has(c.unit)&&!match.powder.units.has(c.unit),!ram&&(armored||!!lab.weapons.get(c.unit)?.joint));}
 
    }
   }
@@ -100,7 +106,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
   sample(postCosts,performance.now()-postStart);sample(costs,performance.now()-tickStart);dirty=true;
  }
  function seedMode(){inp('seed').disabled=inp('randomize').checked;set('seed-note',inp('randomize').checked?'New seed on reset.':'Fixed seed: edit, then reset.');}
- function reset(empty=false){spawnSerial=0;shownHit=0;view.clearImpacts();match=null;view.setHealth(null);goal=null;view.setGoal(null);setMode('grab');view.release();grab.release();controllers.length=0;if(inp('randomize').checked)inp('seed').value=String(crypto.getRandomValues(new Uint32Array(1))[0]);const n=Number(inp('seed').value);seed=Number.isFinite(n)?Math.max(0,Math.min(4294967295,Math.trunc(n))):42;inp('seed').value=String(seed);lab.reset(preset.value as DropPose,seed,empty,inp('arena').value as ArenaId);audio.scene(lab.arena);worldAudio.reset(lab);objectAudio.reset(lab);if(!empty){lab.teams.set(0,selectedTeam());controllers.push(new ActiveRagdollController(lab,0));applySeed(lab,seed);}match=new BoxingMatch(lab,true);view.bowmanCombat=match.bows;clock.setPaused(debugMode);clock.reset();frames.length=costs.length=aiCosts.length=contactCosts.length=worldCosts.length=postCosts.length=syncCosts.length=renderCosts.length=0;last=null;dirty=true;set('last-hit','Drag a limb or weapon. Hold F to activate a selected Spring Fist (press once).');controls();metrics();seedMode();if(debugMode)save();}
+ function reset(empty=false){spawnSerial=0;shownHit=0;view.clearImpacts();match=null;view.setHealth(null);goal=null;view.setGoal(null);setMode('grab');view.release();grab.release();controllers.length=0;if(inp('randomize').checked)inp('seed').value=String(crypto.getRandomValues(new Uint32Array(1))[0]);const n=Number(inp('seed').value);seed=Number.isFinite(n)?Math.max(0,Math.min(4294967295,Math.trunc(n))):42;inp('seed').value=String(seed);lab.reset(preset.value as DropPose,seed,empty,inp('arena').value as ArenaId);audio.scene(lab.arena);worldAudio.reset(lab);objectAudio.reset(lab);if(!empty){lab.teams.set(0,selectedTeam());controllers.push(new ActiveRagdollController(lab,0));applySeed(lab,seed);}match=new BoxingMatch(lab,true);view.bowmanCombat=match.bows;view.powderCombat=match.powder;clock.setPaused(debugMode);clock.reset();frames.length=costs.length=aiCosts.length=contactCosts.length=worldCosts.length=postCosts.length=syncCosts.length=renderCosts.length=0;last=null;dirty=true;set('last-hit','Drag a limb or weapon. Hold F to activate a selected Spring Fist (press once).');controls();metrics();seedMode();if(debugMode)save();}
  function on(id:string,f:()=>void){el(id).addEventListener('click',()=>{try{f();}catch(e){fail(e);}});}
  on('export-config',()=>{save();const url=URL.createObjectURL(new Blob([encodeConfig(preferences())],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='wobble-config.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});on('import-config',()=>inp('config-file').click());inp('config-file').addEventListener('change',async()=>{const file=inp('config-file').files?.[0];if(!file)return;try{const p=decodeConfig(await file.text());const previousArena=inp('arena').value;applyConfig(p);if(previousArena!==inp('arena').value)reset(true);for(const id of ['gravity','solver','muscle-strength'])el(id).dispatchEvent(new Event('input'));for(const id of ['active-balance','auto-recovery','colliders','anchors','shadows','render-quality','ffa','randomize'])el(id).dispatchEvent(new Event('change'));controls();metrics();save();set('config-status','✓ Imported and saved');dirty=true;}catch(e){set('config-status','Import failed: '+(e instanceof Error?e.message:String(e)));}finally{inp('config-file').value='';}});
  on('pause',()=>{view.release();clock.setPaused(!clock.paused);lab.collapse();dirty=true;controls();});on('step',()=>{if(clock.singleStep(step)){lab.collapse();dirty=true;metrics();}});el('arena').addEventListener('change',()=>reset(true));on('reset',()=>reset(true));on('reset-pose',()=>reset(false));
@@ -115,7 +121,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
   const result=evaluatePlacement(lab,kind,point,yaw),base=result.point;if(!base){set('placement-status',result.reason??'Blocked at cursor');return;}const pos=placementPosition(kind,base,yaw);
   if(isFighter(kind)){
    const unit=lab.addDummyAt(pos,yaw,(seed+Math.imul(++spawnSerial,2654435761))>>>0,selectedTeam());if(unit===null)return;
-   controllers[unit]=new ActiveRagdollController(lab,unit);match.addFighter(unit);if(kind==='thunder'){match.equipThunder(unit);view.markThunderSuit(lab,unit);}if(kind==='fist'){match.equipFist(unit);view.markSpringTrickster(lab,unit);}if(kind==='bowman')match.bows.equip(unit);if(kind==='footman'||kind==='ram'){if(!match.equipFootmanWeapons(unit,kind==='ram')||!footmanArmor(lab).equip(unit,kind==='ram'))throw Error('Footman equipment initialization failed');}lab.spreadSpawn(unit);
+   controllers[unit]=new ActiveRagdollController(lab,unit);match.addFighter(unit);if(kind==='thunder'){match.equipThunder(unit);view.markThunderSuit(lab,unit);}if(kind==='fist'){match.equipFist(unit);view.markSpringTrickster(lab,unit);}if(kind==='bowman')match.bows.equip(unit);if(kind==='powder')match.powder.equip(unit);if(kind==='footman'||kind==='ram'){if(!match.equipFootmanWeapons(unit,kind==='ram')||!footmanArmor(lab).equip(unit,kind==='ram'))throw Error('Footman equipment initialization failed');}lab.spreadSpawn(unit);
   }else if(isProp(kind)){
    const prop=lab.spawnProp(kind,pos,yaw);if(!prop)return;
    audio.prop(modelAudioProfiles[profileForProp(prop.def.name)].hit,base,.27,prop.body.handle);

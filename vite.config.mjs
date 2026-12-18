@@ -13,5 +13,6 @@ export default defineConfig({plugins:[buildIdentity],build:{rollupOptions:{input
   equipment:entry('./prototypes/equipment/index.html'),
   fieldKit:entry('./prototypes/equipment/field-kit.html'),
   knight:entry('./prototypes/equipment/knight.html'),
-  bowman:entry('./prototypes/equipment/bowman.html')
+  bowman:entry('./prototypes/equipment/bowman.html'),
+  powder:entry('./prototypes/equipment/powder-juggler.html')
 }}}});

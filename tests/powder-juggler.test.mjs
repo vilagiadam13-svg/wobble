@@ -1,0 +1,107 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import RAPIER from '@dimforge/rapier3d-compat';
+import {RagdollLab,v} from '../src/ragdoll.ts';
+import {readFileSync,statSync} from 'node:fs';
+import {PowderJugglerCombat,TOY_CAP,POWDER_FOLEY} from '../src/powder-juggler.ts';
+import {recordings} from '../src/recorded-audio.ts';
+import {BoxingMatch} from '../src/boxing.ts';
+import {ActiveRagdollController} from '../src/active-ragdoll.ts';
+import {footmanArmor} from '../src/footman-armor.ts';
+await RAPIER.init();
+function fixture(){const lab=new RagdollLab();lab.reset('standing',42,true,'grid');return [lab,new PowderJugglerCombat(lab)];}
+function steps(lab,powder,n){
+ const hits=[],events=[];let min=Infinity,peak=0,bounced=false,falling=false;
+ for(let i=0;i<n;i++){
+  lab.step();powder.advance((...args)=>hits.push(args));
+  events.push(...powder.takeEvents());
+  for(const toy of powder.toys){const p=toy.body.translation(),vel=toy.body.linvel();min=Math.min(p.y,min);peak=Math.max(peak,p.y);if(vel.y<-.4)falling=true;if(falling&&vel.y>.32)bounced=true;}
+ }
+ return {hits,events,min,peak,bounced};
+}
+test('real game toy follows an arc, bounces and gives one late warning and one timed burst',()=>{
+ const [lab,powder]=fixture();const t=powder.launch(0,v(-2,1.9,0),v(4.5,2.4,0));assert.ok(t?.body.isDynamic());
+ assert.equal(powder.launch(0,v(0,1,1),v(0,0,0)),null,'only one active charge per owner');
+ const r=steps(lab,powder,106),cues=r.events.map(e=>e.cue);
+ assert.ok(r.min<.3&&r.peak>2.12&&r.bounced);
+ assert.ok(cues.includes('bounce'));assert.equal(cues.filter(c=>c==='warning').length,1);assert.equal(cues.filter(c=>c==='pop').length,1);assert.ok(cues.indexOf('warning')<cues.indexOf('pop'));
+ assert.equal(t.body.isValid(),false);assert.equal(powder.toys.length,0);
+ lab.dispose();
+});
+test('real held-windup interrupt creates one local drop and consumes a reload',()=>{
+ const [lab,powder]=fixture();let i=lab.addDummyAt(v(0,0,0),0,99,'red');powder.equip(i);
+ const s=powder.units.get(i);s.wind=.62;
+ assert.equal(powder.interrupt(i),true);assert.equal(powder.interrupt(i),false);
+ assert.equal(s.drops,1);assert.equal(s.wind,0);assert.ok(s.cooldown>=4);
+ const events=steps(lab,powder,58).events;assert.equal(events.filter(e=>e.cue==='pop').length,1);
+ lab.dispose();
+});
+function payout({wall=false,armor=false}={}){
+ const [lab,powder]=fixture();const i=lab.addDummyAt(v(.45,0,0),0,99,'red');const j=lab.addDummyAt(v(1.38,0,0),0,77,'red');
+ if(wall)lab.world.createCollider(RAPIER.ColliderDesc.cuboid(.04,1.4,2).setTranslation(.24,1.2,0));
+ if(armor)footmanArmor(lab).equip(i);
+ lab.world.propagateModifiedBodyPositionsToColliders();lab.step();
+ const q=powder.launch(i,v(0,.177,0),v(0,0,0));q.fuse=1;
+ const {hits,events}=steps(lab,powder,2);assert.equal(events.filter(e=>e.cue==='pop').length,1);lab.dispose();
+ return {near:hits.find(h=>h[0]===i),far:hits.find(h=>h[0]===j)};
+}
+test('self and an ally react once, falloff and real cover apply, armor cuts damage',()=>{
+ const {near,far}=payout();assert.ok(near&&far);assert.ok(near[3]>far[3]&&near[3]<=24&&near[4]>far[4]);
+ const blocked=payout({wall:true});assert.equal(blocked.near,undefined);assert.equal(blocked.far,undefined);
+ const protected_=payout({armor:true});assert.ok(protected_.near[3]<near[3]*.80);
+});
+test('global cap, removal and reset never accumulate solver toy bodies',()=>{
+ const [lab,powder]=fixture();const bodies=[];for(let i=0;i<32;i++){const t=powder.launch(i,v(-6+i%6*2,4,Math.floor(i/6)*3-6),v(0,0,0));if(t)bodies.push(t.body);}
+ assert.equal(bodies.length,TOY_CAP);steps(lab,powder,90);assert.equal(powder.toys.length,0);assert.ok(bodies.every(b=>!b.isValid()));
+ lab.reset('standing',40,true,'grid');assert.equal(new PowderJugglerCombat(lab).toys.length,0);
+ lab.dispose();
+});
+test('grounded sandbox AI releases one visible lob and finishes a bounded production score',()=>{
+ const [lab]=fixture();const ids=[lab.addDummyAt(v(0,0,-2.55),0,700,'red'),lab.addDummyAt(v(0,0,2.55),Math.PI,1697,'blue')];
+ const controllers=ids.map(i=>new ActiveRagdollController(lab,i)),m=new BoxingMatch(lab,true),sounds=new Set();m.powder.equip(0);m.powder.equip(1);
+ for(let t=0;t<840;t++){
+  for(const c of controllers){const k=c.unit;c.step({enabled:m.alive(k),recoveryEnabled:true,strength:m.power(k),idle:false,combatTarget:m.target(k),brawlPose:m.stance(k),goal:m.goal(k)});}
+  m.beforeStep(controllers);m.capturePhysics(true);lab.step();m.afterStep(controllers);lab.resolveDestruction();
+  for(const e of m.powder.takeEvents())sounds.add(e.cue);
+  if(m.powderHits>0)break;
+ }
+ assert.ok(sounds.has('prepare')&&sounds.has('lob')&&sounds.has('warning')&&sounds.has('pop'));
+ assert.ok(m.powderHits>0&&m.health.some(h=>h<100&&h>=76));assert.equal(lab.integrityRepairs,0);
+ lab.dispose();
+});
+
+test('all six toy sounds resolve to distinct recorded cue families without the log blast',()=>{
+ const keys=Object.values(POWDER_FOLEY);assert.equal(new Set(keys).size,6);assert.ok(keys.every(cue=>cue.startsWith('powder-')));
+ const origin=JSON.parse(readFileSync(new URL('../audio/POWDER-SOURCES.json',import.meta.url)));
+ const takes=keys.flatMap(cue=>{assert.ok(recordings[cue].length>=4,cue);return recordings[cue];});
+ assert.ok(statSync(new URL('../audio/powder.mp3',import.meta.url)).size<170000);
+ assert.equal(takes.length,25);
+ let end=0;
+ for(const t of takes.sort((a,b)=>a.start-b.start)){
+  assert.equal(t.bank,'powder');assert.ok(t.start>=end+.07);end=t.start+t.duration;
+  assert.ok(origin[t.id]?.length);
+  for(const item of origin[t.id]){
+   assert.equal(item.license,'https://creativecommons.org/publicdomain/zero/1.0/');
+   assert.match(item.source,/^https:\/\/freesound\.org\//);
+   assert.ok(item.edit.trimSeconds[1]>item.edit.trimSeconds[0]);
+  }
+ }
+});
+
+test('playable shell actually supplies the Powder catalog button and same-origin workshop link',()=>{
+ const html=readFileSync(new URL('../ragdoll.html',import.meta.url),'utf8');
+ assert.equal([...html.matchAll(/id="add-powder"/g)].length,1);
+ assert.match(html,/id="powder-preview" href="\/prototypes\/equipment\/powder-juggler.html"/);
+});
+test('a solid wall and a teammate in the landing zone both suppress the initial AI wind-up',()=>{
+ for(const prevent of ['wall','ally']){
+  const [lab,powder]=fixture();
+  const i=lab.addDummyAt(v(0,0,-2.5),0,99,'red'),j=lab.addDummyAt(v(0,0,2.5),Math.PI,77,'blue');
+  if(prevent==='wall')lab.world.createCollider(RAPIER.ColliderDesc.cuboid(2,1.8,.05).setTranslation(0,1.8,0));
+  else lab.addDummyAt(v(.8,0,2.45),0,22,'red');
+  lab.step();powder.equip(i);powder.units.get(i).cooldown=0;
+  for(let n=0;n<100;n++)powder.step(i,j,true,1);
+  assert.equal(powder.units.get(i).wind,0,prevent);assert.equal(powder.toys.length,0);assert.equal(powder.takeEvents().length,0);
+  lab.dispose();
+ }
+});

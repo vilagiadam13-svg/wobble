@@ -1,0 +1,1177 @@
+{
+  "powder-bounce-01": [
+    {
+      "source": "https://freesound.org/people/SomeoneCool15/sounds/423778/",
+      "by": "SomeoneCool15",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/423/423778_8326967-hq.mp3",
+      "edit": {
+        "file": "rubber.mp3",
+        "trimSeconds": [
+          0.076,
+          0.212
+        ],
+        "bandpassHz": [
+          130,
+          3400
+        ],
+        "layerPeakDbfs": -13.2,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.003,
+          0.03
+        ]
+      }
+    },
+    {
+      "by": "j1987",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/j1987/sounds/829198/",
+      "sourceTrimSeconds": [
+        3.696,
+        4.44
+      ],
+      "edit": {
+        "file": "gear-detail-08.mp3",
+        "trimSeconds": [
+          0.08,
+          0.258
+        ],
+        "bandpassHz": [
+          250,
+          2200
+        ],
+        "layerPeakDbfs": -25,
+        "offsetSeconds": 0.009,
+        "fadeSeconds": [
+          0.003,
+          0.03
+        ]
+      }
+    }
+  ],
+  "powder-bounce-02": [
+    {
+      "source": "https://freesound.org/people/SomeoneCool15/sounds/423778/",
+      "by": "SomeoneCool15",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/423/423778_8326967-hq.mp3",
+      "edit": {
+        "file": "rubber.mp3",
+        "trimSeconds": [
+          0.838,
+          0.974
+        ],
+        "bandpassHz": [
+          130,
+          3400
+        ],
+        "layerPeakDbfs": -13.2,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.003,
+          0.03
+        ]
+      }
+    },
+    {
+      "by": "j1987",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/j1987/sounds/829198/",
+      "sourceTrimSeconds": [
+        1.766,
+        2.115
+      ],
+      "edit": {
+        "file": "gear-detail-09.mp3",
+        "trimSeconds": [
+          0.01,
+          0.163
+        ],
+        "bandpassHz": [
+          250,
+          2200
+        ],
+        "layerPeakDbfs": -25,
+        "offsetSeconds": 0.009,
+        "fadeSeconds": [
+          0.003,
+          0.03
+        ]
+      }
+    }
+  ],
+  "powder-bounce-03": [
+    {
+      "source": "https://freesound.org/people/yfjesse/sounds/734241/",
+      "by": "yfjesse",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/734/734241_2391840-hq.mp3",
+      "edit": {
+        "file": "rubber2.mp3",
+        "trimSeconds": [
+          0.141,
+          0.272
+        ],
+        "bandpassHz": [
+          130,
+          3400
+        ],
+        "layerPeakDbfs": -13.2,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.003,
+          0.03
+        ]
+      }
+    },
+    {
+      "by": "ValentinPetiteau",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/ValentinPetiteau/sounds/624485/",
+      "sourceTrimSeconds": [
+        2.006,
+        2.245
+      ],
+      "edit": {
+        "file": "rope-05.mp3",
+        "trimSeconds": [
+          0.021,
+          0.192
+        ],
+        "bandpassHz": [
+          250,
+          2200
+        ],
+        "layerPeakDbfs": -25,
+        "offsetSeconds": 0.009,
+        "fadeSeconds": [
+          0.003,
+          0.03
+        ]
+      }
+    }
+  ],
+  "powder-bounce-04": [
+    {
+      "source": "https://freesound.org/people/yfjesse/sounds/734241/",
+      "by": "yfjesse",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/734/734241_2391840-hq.mp3",
+      "edit": {
+        "file": "rubber2.mp3",
+        "trimSeconds": [
+          0.755,
+          0.896
+        ],
+        "bandpassHz": [
+          130,
+          3400
+        ],
+        "layerPeakDbfs": -13.2,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.003,
+          0.03
+        ]
+      }
+    },
+    {
+      "by": "j1987",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/j1987/sounds/829198/",
+      "sourceTrimSeconds": [
+        3.696,
+        4.44
+      ],
+      "edit": {
+        "file": "gear-detail-08.mp3",
+        "trimSeconds": [
+          0.35,
+          0.556
+        ],
+        "bandpassHz": [
+          250,
+          2200
+        ],
+        "layerPeakDbfs": -25,
+        "offsetSeconds": 0.009,
+        "fadeSeconds": [
+          0.003,
+          0.03
+        ]
+      }
+    }
+  ],
+  "powder-bounce-05": [
+    {
+      "source": "https://freesound.org/people/SomeoneCool15/sounds/423778/",
+      "by": "SomeoneCool15",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/423/423778_8326967-hq.mp3",
+      "edit": {
+        "file": "rubber.mp3",
+        "trimSeconds": [
+          3.879,
+          4.027
+        ],
+        "bandpassHz": [
+          130,
+          3400
+        ],
+        "layerPeakDbfs": -13.2,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.003,
+          0.03
+        ]
+      }
+    },
+    {
+      "by": "j1987",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/j1987/sounds/829198/",
+      "sourceTrimSeconds": [
+        3.696,
+        4.44
+      ],
+      "edit": {
+        "file": "gear-detail-08.mp3",
+        "trimSeconds": [
+          0.08,
+          0.258
+        ],
+        "bandpassHz": [
+          250,
+          2200
+        ],
+        "layerPeakDbfs": -25,
+        "offsetSeconds": 0.009,
+        "fadeSeconds": [
+          0.003,
+          0.03
+        ]
+      }
+    }
+  ],
+  "powder-drop-01": [
+    {
+      "source": "https://freesound.org/people/SomeoneCool15/sounds/423778/",
+      "by": "SomeoneCool15",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/423/423778_8326967-hq.mp3",
+      "edit": {
+        "file": "rubber.mp3",
+        "trimSeconds": [
+          1.589,
+          1.738
+        ],
+        "bandpassHz": [
+          105,
+          2300
+        ],
+        "layerPeakDbfs": -16,
+        "offsetSeconds": 0.017,
+        "fadeSeconds": [
+          0.003,
+          0.03
+        ]
+      }
+    },
+    {
+      "by": "j1987",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/j1987/sounds/829198/",
+      "sourceTrimSeconds": [
+        3.696,
+        4.44
+      ],
+      "edit": {
+        "file": "gear-detail-08.mp3",
+        "trimSeconds": [
+          0.08,
+          0.258
+        ],
+        "bandpassHz": [
+          210,
+          3400
+        ],
+        "layerPeakDbfs": -21,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.003,
+          0.03
+        ]
+      }
+    }
+  ],
+  "powder-drop-02": [
+    {
+      "source": "https://freesound.org/people/yfjesse/sounds/734241/",
+      "by": "yfjesse",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/734/734241_2391840-hq.mp3",
+      "edit": {
+        "file": "rubber2.mp3",
+        "trimSeconds": [
+          1.502,
+          1.635
+        ],
+        "bandpassHz": [
+          105,
+          2300
+        ],
+        "layerPeakDbfs": -16,
+        "offsetSeconds": 0.017,
+        "fadeSeconds": [
+          0.003,
+          0.03
+        ]
+      }
+    },
+    {
+      "by": "j1987",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/j1987/sounds/829198/",
+      "sourceTrimSeconds": [
+        1.766,
+        2.115
+      ],
+      "edit": {
+        "file": "gear-detail-09.mp3",
+        "trimSeconds": [
+          0.01,
+          0.163
+        ],
+        "bandpassHz": [
+          210,
+          3400
+        ],
+        "layerPeakDbfs": -21,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.003,
+          0.03
+        ]
+      }
+    }
+  ],
+  "powder-drop-03": [
+    {
+      "source": "https://freesound.org/people/SomeoneCool15/sounds/423778/",
+      "by": "SomeoneCool15",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/423/423778_8326967-hq.mp3",
+      "edit": {
+        "file": "rubber.mp3",
+        "trimSeconds": [
+          4.598,
+          4.753
+        ],
+        "bandpassHz": [
+          105,
+          2300
+        ],
+        "layerPeakDbfs": -16,
+        "offsetSeconds": 0.017,
+        "fadeSeconds": [
+          0.003,
+          0.03
+        ]
+      }
+    },
+    {
+      "by": "ValentinPetiteau",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/ValentinPetiteau/sounds/624485/",
+      "sourceTrimSeconds": [
+        2.006,
+        2.245
+      ],
+      "edit": {
+        "file": "rope-05.mp3",
+        "trimSeconds": [
+          0.021,
+          0.192
+        ],
+        "bandpassHz": [
+          210,
+          3400
+        ],
+        "layerPeakDbfs": -21,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.003,
+          0.03
+        ]
+      }
+    }
+  ],
+  "powder-drop-04": [
+    {
+      "source": "https://freesound.org/people/yfjesse/sounds/734241/",
+      "by": "yfjesse",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/734/734241_2391840-hq.mp3",
+      "edit": {
+        "file": "rubber2.mp3",
+        "trimSeconds": [
+          5.943,
+          6.067
+        ],
+        "bandpassHz": [
+          105,
+          2300
+        ],
+        "layerPeakDbfs": -16,
+        "offsetSeconds": 0.017,
+        "fadeSeconds": [
+          0.003,
+          0.03
+        ]
+      }
+    },
+    {
+      "by": "j1987",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/j1987/sounds/829198/",
+      "sourceTrimSeconds": [
+        3.696,
+        4.44
+      ],
+      "edit": {
+        "file": "gear-detail-08.mp3",
+        "trimSeconds": [
+          0.35,
+          0.556
+        ],
+        "bandpassHz": [
+          210,
+          3400
+        ],
+        "layerPeakDbfs": -21,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.003,
+          0.03
+        ]
+      }
+    }
+  ],
+  "powder-prepare-01": [
+    {
+      "by": "j1987",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/j1987/sounds/829198/",
+      "sourceTrimSeconds": [
+        3.696,
+        4.44
+      ],
+      "edit": {
+        "file": "gear-detail-08.mp3",
+        "trimSeconds": [
+          0.08,
+          0.258
+        ],
+        "bandpassHz": [
+          210,
+          3450
+        ],
+        "layerPeakDbfs": -18,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.014,
+          0.03
+        ]
+      }
+    },
+    {
+      "source": "https://freesound.org/people/RokZRooM/sounds/417433/",
+      "by": "RokZRooM",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/417/417433_95937-hq.mp3",
+      "edit": {
+        "file": "squeak.mp3",
+        "trimSeconds": [
+          3.511,
+          3.669
+        ],
+        "bandpassHz": [
+          390,
+          1900
+        ],
+        "layerPeakDbfs": -27,
+        "offsetSeconds": 0.018,
+        "fadeSeconds": [
+          0.008,
+          0.03
+        ]
+      }
+    }
+  ],
+  "powder-lob-01": [
+    {
+      "by": "Nightflame",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/Nightflame/sounds/422508/",
+      "sourceTake": "whoosh-01.mp3",
+      "sourceTrimSeconds": [
+        0.0389,
+        0.2067
+      ],
+      "edit": {
+        "file": "whoosh-01.mp3",
+        "trimSeconds": [
+          0,
+          0.157
+        ],
+        "bandpassHz": [
+          160,
+          5200
+        ],
+        "layerPeakDbfs": -15,
+        "offsetSeconds": 0.026,
+        "fadeSeconds": [
+          0.008,
+          0.03
+        ]
+      }
+    },
+    {
+      "by": "j1987",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/j1987/sounds/829198/",
+      "sourceTrimSeconds": [
+        3.696,
+        4.44
+      ],
+      "edit": {
+        "file": "gear-detail-08.mp3",
+        "trimSeconds": [
+          0.08,
+          0.258
+        ],
+        "bandpassHz": [
+          260,
+          4350
+        ],
+        "layerPeakDbfs": -23,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.003,
+          0.03
+        ]
+      }
+    }
+  ],
+  "powder-prepare-02": [
+    {
+      "by": "j1987",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/j1987/sounds/829198/",
+      "sourceTrimSeconds": [
+        1.766,
+        2.115
+      ],
+      "edit": {
+        "file": "gear-detail-09.mp3",
+        "trimSeconds": [
+          0.01,
+          0.163
+        ],
+        "bandpassHz": [
+          210,
+          3450
+        ],
+        "layerPeakDbfs": -18,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.014,
+          0.03
+        ]
+      }
+    },
+    {
+      "source": "https://freesound.org/people/RokZRooM/sounds/417433/",
+      "by": "RokZRooM",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/417/417433_95937-hq.mp3",
+      "edit": {
+        "file": "squeak.mp3",
+        "trimSeconds": [
+          5.409,
+          5.576
+        ],
+        "bandpassHz": [
+          390,
+          1900
+        ],
+        "layerPeakDbfs": -27,
+        "offsetSeconds": 0.018,
+        "fadeSeconds": [
+          0.008,
+          0.03
+        ]
+      }
+    }
+  ],
+  "powder-lob-02": [
+    {
+      "by": "qubodup",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/qubodup/sounds/60001/",
+      "sourceTake": "whoosh-03.mp3",
+      "sourceTrimSeconds": [
+        0.0449,
+        0.2366
+      ],
+      "edit": {
+        "file": "whoosh-03.mp3",
+        "trimSeconds": [
+          0,
+          0.182
+        ],
+        "bandpassHz": [
+          160,
+          5200
+        ],
+        "layerPeakDbfs": -15,
+        "offsetSeconds": 0.026,
+        "fadeSeconds": [
+          0.008,
+          0.03
+        ]
+      }
+    },
+    {
+      "by": "j1987",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/j1987/sounds/829198/",
+      "sourceTrimSeconds": [
+        1.766,
+        2.115
+      ],
+      "edit": {
+        "file": "gear-detail-09.mp3",
+        "trimSeconds": [
+          0.01,
+          0.163
+        ],
+        "bandpassHz": [
+          260,
+          4350
+        ],
+        "layerPeakDbfs": -23,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.003,
+          0.03
+        ]
+      }
+    }
+  ],
+  "powder-prepare-03": [
+    {
+      "by": "ValentinPetiteau",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/ValentinPetiteau/sounds/624485/",
+      "sourceTrimSeconds": [
+        2.006,
+        2.245
+      ],
+      "edit": {
+        "file": "rope-05.mp3",
+        "trimSeconds": [
+          0.021,
+          0.192
+        ],
+        "bandpassHz": [
+          210,
+          3450
+        ],
+        "layerPeakDbfs": -18,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.014,
+          0.03
+        ]
+      }
+    },
+    {
+      "source": "https://freesound.org/people/RokZRooM/sounds/417433/",
+      "by": "RokZRooM",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/417/417433_95937-hq.mp3",
+      "edit": {
+        "file": "squeak.mp3",
+        "trimSeconds": [
+          1.307,
+          1.466
+        ],
+        "bandpassHz": [
+          390,
+          1900
+        ],
+        "layerPeakDbfs": -27,
+        "offsetSeconds": 0.018,
+        "fadeSeconds": [
+          0.008,
+          0.03
+        ]
+      }
+    }
+  ],
+  "powder-lob-03": [
+    {
+      "by": "qubodup",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/qubodup/sounds/60013/",
+      "sourceTake": "whoosh-04.mp3",
+      "sourceTrimSeconds": [
+        0.012,
+        0.2815
+      ],
+      "edit": {
+        "file": "whoosh-04.mp3",
+        "trimSeconds": [
+          0.078,
+          0.257
+        ],
+        "bandpassHz": [
+          160,
+          5200
+        ],
+        "layerPeakDbfs": -15,
+        "offsetSeconds": 0.026,
+        "fadeSeconds": [
+          0.008,
+          0.03
+        ]
+      }
+    },
+    {
+      "by": "ValentinPetiteau",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/ValentinPetiteau/sounds/624485/",
+      "sourceTrimSeconds": [
+        2.006,
+        2.245
+      ],
+      "edit": {
+        "file": "rope-05.mp3",
+        "trimSeconds": [
+          0.021,
+          0.192
+        ],
+        "bandpassHz": [
+          260,
+          4350
+        ],
+        "layerPeakDbfs": -23,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.003,
+          0.03
+        ]
+      }
+    }
+  ],
+  "powder-prepare-04": [
+    {
+      "by": "j1987",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/j1987/sounds/829198/",
+      "sourceTrimSeconds": [
+        3.696,
+        4.44
+      ],
+      "edit": {
+        "file": "gear-detail-08.mp3",
+        "trimSeconds": [
+          0.35,
+          0.556
+        ],
+        "bandpassHz": [
+          210,
+          3450
+        ],
+        "layerPeakDbfs": -18,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.014,
+          0.03
+        ]
+      }
+    },
+    {
+      "source": "https://freesound.org/people/RokZRooM/sounds/417433/",
+      "by": "RokZRooM",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/417/417433_95937-hq.mp3",
+      "edit": {
+        "file": "squeak.mp3",
+        "trimSeconds": [
+          2.697,
+          2.833
+        ],
+        "bandpassHz": [
+          390,
+          1900
+        ],
+        "layerPeakDbfs": -27,
+        "offsetSeconds": 0.018,
+        "fadeSeconds": [
+          0.008,
+          0.03
+        ]
+      }
+    }
+  ],
+  "powder-lob-04": [
+    {
+      "by": "Kinoton",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/Kinoton/sounds/427979/",
+      "sourceTake": "whoosh-07.mp3",
+      "sourceTrimSeconds": [
+        3.4689,
+        3.6666
+      ],
+      "edit": {
+        "file": "whoosh-07.mp3",
+        "trimSeconds": [
+          0,
+          0.184
+        ],
+        "bandpassHz": [
+          160,
+          5200
+        ],
+        "layerPeakDbfs": -15,
+        "offsetSeconds": 0.026,
+        "fadeSeconds": [
+          0.008,
+          0.03
+        ]
+      }
+    },
+    {
+      "by": "j1987",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/j1987/sounds/829198/",
+      "sourceTrimSeconds": [
+        3.696,
+        4.44
+      ],
+      "edit": {
+        "file": "gear-detail-08.mp3",
+        "trimSeconds": [
+          0.35,
+          0.556
+        ],
+        "bandpassHz": [
+          260,
+          4350
+        ],
+        "layerPeakDbfs": -23,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.003,
+          0.03
+        ]
+      }
+    }
+  ],
+  "powder-warning-01": [
+    {
+      "source": "https://freesound.org/people/RokZRooM/sounds/417433/",
+      "by": "RokZRooM",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/417/417433_95937-hq.mp3",
+      "edit": {
+        "file": "squeak.mp3",
+        "trimSeconds": [
+          1.307,
+          1.466
+        ],
+        "bandpassHz": [
+          410,
+          2750
+        ],
+        "layerPeakDbfs": -15,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.009,
+          0.034
+        ]
+      }
+    }
+  ],
+  "powder-warning-02": [
+    {
+      "source": "https://freesound.org/people/RokZRooM/sounds/417433/",
+      "by": "RokZRooM",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/417/417433_95937-hq.mp3",
+      "edit": {
+        "file": "squeak.mp3",
+        "trimSeconds": [
+          2.697,
+          2.833
+        ],
+        "bandpassHz": [
+          410,
+          2750
+        ],
+        "layerPeakDbfs": -15,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.009,
+          0.034
+        ]
+      }
+    }
+  ],
+  "powder-warning-03": [
+    {
+      "source": "https://freesound.org/people/RokZRooM/sounds/417433/",
+      "by": "RokZRooM",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/417/417433_95937-hq.mp3",
+      "edit": {
+        "file": "squeak.mp3",
+        "trimSeconds": [
+          3.511,
+          3.669
+        ],
+        "bandpassHz": [
+          410,
+          2750
+        ],
+        "layerPeakDbfs": -15,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.009,
+          0.034
+        ]
+      }
+    }
+  ],
+  "powder-warning-04": [
+    {
+      "source": "https://freesound.org/people/RokZRooM/sounds/417433/",
+      "by": "RokZRooM",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/417/417433_95937-hq.mp3",
+      "edit": {
+        "file": "squeak.mp3",
+        "trimSeconds": [
+          5.409,
+          5.576
+        ],
+        "bandpassHz": [
+          410,
+          2750
+        ],
+        "layerPeakDbfs": -15,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.009,
+          0.034
+        ]
+      }
+    }
+  ],
+  "powder-pop-01": [
+    {
+      "source": "https://freesound.org/people/qubodup/sounds/182856/",
+      "by": "qubodup",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/182/182856_71257-hq.mp3",
+      "edit": {
+        "file": "balloon.mp3",
+        "trimSeconds": [
+          0,
+          0.125
+        ],
+        "bandpassHz": [
+          259,
+          3610
+        ],
+        "layerPeakDbfs": -12,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.0015,
+          0.033
+        ]
+      }
+    },
+    {
+      "source": "https://freesound.org/people/RokZRooM/sounds/417433/",
+      "by": "RokZRooM",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/417/417433_95937-hq.mp3",
+      "edit": {
+        "file": "squeak.mp3",
+        "trimSeconds": [
+          1.33,
+          1.44
+        ],
+        "bandpassHz": [
+          350,
+          2350
+        ],
+        "layerPeakDbfs": -25,
+        "offsetSeconds": 0.019,
+        "fadeSeconds": [
+          0.009,
+          0.055
+        ]
+      }
+    }
+  ],
+  "powder-pop-02": [
+    {
+      "source": "https://freesound.org/people/Huminaatio/sounds/266981/",
+      "by": "Huminaatio",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/266/266981_1325505-hq.mp3",
+      "edit": {
+        "file": "balloon2.mp3",
+        "trimSeconds": [
+          0.035,
+          0.162
+        ],
+        "bandpassHz": [
+          293,
+          3770
+        ],
+        "layerPeakDbfs": -12,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.0015,
+          0.033
+        ]
+      }
+    },
+    {
+      "source": "https://freesound.org/people/RokZRooM/sounds/417433/",
+      "by": "RokZRooM",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/417/417433_95937-hq.mp3",
+      "edit": {
+        "file": "squeak.mp3",
+        "trimSeconds": [
+          2.71,
+          2.83
+        ],
+        "bandpassHz": [
+          350,
+          2350
+        ],
+        "layerPeakDbfs": -25,
+        "offsetSeconds": 0.019,
+        "fadeSeconds": [
+          0.009,
+          0.055
+        ]
+      }
+    }
+  ],
+  "powder-pop-03": [
+    {
+      "source": "https://freesound.org/people/qubodup/sounds/182856/",
+      "by": "qubodup",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/182/182856_71257-hq.mp3",
+      "edit": {
+        "file": "balloon.mp3",
+        "trimSeconds": [
+          0.003,
+          0.094
+        ],
+        "bandpassHz": [
+          327,
+          3930
+        ],
+        "layerPeakDbfs": -12,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.0015,
+          0.033
+        ]
+      }
+    },
+    {
+      "source": "https://freesound.org/people/RokZRooM/sounds/417433/",
+      "by": "RokZRooM",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/417/417433_95937-hq.mp3",
+      "edit": {
+        "file": "squeak.mp3",
+        "trimSeconds": [
+          3.54,
+          3.66
+        ],
+        "bandpassHz": [
+          350,
+          2350
+        ],
+        "layerPeakDbfs": -25,
+        "offsetSeconds": 0.019,
+        "fadeSeconds": [
+          0.009,
+          0.055
+        ]
+      }
+    }
+  ],
+  "powder-pop-04": [
+    {
+      "source": "https://freesound.org/people/Huminaatio/sounds/266981/",
+      "by": "Huminaatio",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/266/266981_1325505-hq.mp3",
+      "edit": {
+        "file": "balloon2.mp3",
+        "trimSeconds": [
+          0.037,
+          0.147
+        ],
+        "bandpassHz": [
+          361,
+          4090
+        ],
+        "layerPeakDbfs": -12,
+        "offsetSeconds": 0,
+        "fadeSeconds": [
+          0.0015,
+          0.033
+        ]
+      }
+    },
+    {
+      "source": "https://freesound.org/people/RokZRooM/sounds/417433/",
+      "by": "RokZRooM",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "publicPreview": "https://cdn.freesound.org/previews/417/417433_95937-hq.mp3",
+      "edit": {
+        "file": "squeak.mp3",
+        "trimSeconds": [
+          5.44,
+          5.57
+        ],
+        "bandpassHz": [
+          350,
+          2350
+        ],
+        "layerPeakDbfs": -25,
+        "offsetSeconds": 0.019,
+        "fadeSeconds": [
+          0.009,
+          0.055
+        ]
+      }
+    }
+  ]
+}

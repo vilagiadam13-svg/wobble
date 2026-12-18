@@ -4,6 +4,7 @@ import {snapshot,type RagdollLab,type Part,type V} from './ragdoll.ts';
 
 // Tunable policy, independent of weapons and future armour/inventory.
 export const CORPSE_CLEANUP={trigger:8,retain:6,minAge:2.5,maxAge:8,maxConcurrent:2,minDelay:.35,maxDelay:1.10,minDuration:1.8,maxDuration:2.8} as const;
+const VOID_RETIRE_Y=-8;
 type Candidate={unit:number;age:number};
 type Sinking={unit:number;elapsed:number;duration:number;depth:number;parts:{part:Part;start:V}[]};
 export class CorpseCleanup{
@@ -26,6 +27,15 @@ export class CorpseCleanup{
     part.current=snapshot(part.body);
    }
    if(t>=1){if(lab.removeDummy(unit))removed.push(unit);this.active.delete(unit);}
+  }
+  // The battlefield has finite ground. A KO that has completely fallen
+  // into the void cannot settle or return, even in a two-fighter match.
+  // Stop simulating it below the playable world; this is not the optional
+  // visible sinking effect, and never selects a living or held rig.
+  for(const {unit} of dead){
+   const rig=lab.units[unit];
+   if(unit===held||!rig?.size||!lab.limpUnits.has(unit)||this.active.has(unit)||rig.get('pelvis')!.body.translation().y>=VOID_RETIRE_Y)continue;
+   if([...rig.values()].every(p=>p.body.translation().y<VOID_RETIRE_Y)&&preserveLoot(unit)&&lab.removeDummy(unit))removed.push(unit);
   }
   if(!enabled){this.draining=false;this.cooldown=0;return removed;}
   const remaining=dead.filter(d=>lab.units[d.unit]?.size&&!this.active.has(d.unit));

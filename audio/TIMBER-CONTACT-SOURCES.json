@@ -1,0 +1,409 @@
+{
+  "pack": "Wobble Timber optional stone/wood interface Foley",
+  "encoding": "48 kHz mono 112 kbps MP3; no synth or pitch shift",
+  "sampleRate": 48000,
+  "license": "CC0-1.0",
+  "byCue": {
+    "gate": [
+      "timber-interface-gate-01.mp3",
+      "timber-interface-gate-02.mp3"
+    ],
+    "wheel": [
+      "timber-interface-wheel-01.mp3",
+      "timber-interface-wheel-02.mp3"
+    ]
+  },
+  "clips": [
+    {
+      "file": "timber-interface-gate-01.mp3",
+      "cue": "gate",
+      "description": "muted gate post seat on masonry",
+      "durationSeconds": 0.31,
+      "firstAudibleSeconds": 0.00988,
+      "peakSeconds": 0.03148,
+      "lastAudibleSeconds": 0.22208,
+      "bytes": 5084,
+      "decodedPeakDbfs": -13.44,
+      "decodedRmsDbfs": -36.7,
+      "sha256": "58a2144dcf4ff6ea75d8a475e383fa3b404f88190fc2f6f31d031ced82a31e86",
+      "layers": [
+        {
+          "source": {
+            "id": 103998,
+            "title": "Wood_Knocks.aif by RutgerMuller",
+            "creator": "RutgerMuller",
+            "url": "https://freesound.org/people/RutgerMuller/sounds/103998/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "barrel-03.mp3",
+          "sourceBankFileSha256": "f27fa13df438d9837d8596a53e1f5308cd4a2996bfadf54a3fa3e51302f5aa87",
+          "originalSourceTrimSeconds": [
+            0.7634,
+            0.8803
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.113
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 125,
+          "lowpassHz": 6300,
+          "fadeInSeconds": 0.002,
+          "fadeOutSeconds": 0.048,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 858891,
+            "title": "Stone on Stone Hit by xtra1",
+            "creator": "xtra1",
+            "url": "https://freesound.org/people/xtra1/sounds/858891/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "rock-11.mp3",
+          "sourceBankFileSha256": "59e287d937449d15174d38c637d1b90046ebe62832d8a099fb0ce0def9cfcad0",
+          "originalSourceTrimSeconds": [
+            2.506,
+            2.6169
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.102
+          ],
+          "offsetSeconds": 0.013,
+          "highpassHz": 515,
+          "lowpassHz": 6700,
+          "fadeInSeconds": 0.002,
+          "fadeOutSeconds": 0.036,
+          "relativePeakDb": -8
+        },
+        {
+          "source": {
+            "id": 647646,
+            "creator": "soundofsong",
+            "url": "https://freesound.org/people/soundofsong/sounds/647646/",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "title": "Freesound - door creak 1.wav by soundofsong"
+          },
+          "sourceBank": "wobble-detail-pack",
+          "sourceBankFile": "gate-05.mp3",
+          "sourceBankFileSha256": "1ae41f456ceb8c9a33604e432d449e0e49c2e44b258563e845737fe85f91e831",
+          "originalSourceTrimSeconds": [
+            0.026,
+            0.81
+          ],
+          "layerTrimSeconds": [
+            0.07,
+            0.27
+          ],
+          "offsetSeconds": 0.066,
+          "highpassHz": 245,
+          "lowpassHz": 4400,
+          "fadeInSeconds": 0.022,
+          "fadeOutSeconds": 0.063,
+          "relativePeakDb": -14
+        }
+      ]
+    },
+    {
+      "file": "timber-interface-gate-02.mp3",
+      "cue": "gate",
+      "description": "dry wood against stone stop",
+      "durationSeconds": 0.3,
+      "firstAudibleSeconds": 0.0069,
+      "peakSeconds": 0.0099,
+      "lastAudibleSeconds": 0.1634,
+      "bytes": 5084,
+      "decodedPeakDbfs": -13.51,
+      "decodedRmsDbfs": -31.35,
+      "sha256": "9e110415ac4862620a1d7f481d44644313999ac430786a42ca84495dc60d723c",
+      "layers": [
+        {
+          "source": {
+            "id": 520140,
+            "title": "Wooden-Barrel_One-Hit_4 by cwmcnutt",
+            "creator": "cwmcnutt",
+            "url": "https://freesound.org/people/cwmcnutt/sounds/520140/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "barrel-01.mp3",
+          "sourceBankFileSha256": "94b3313eb85820a023a4ff75ec1ede7af83048027de2559a9849e112c876dcc4",
+          "originalSourceTrimSeconds": [
+            0.0778,
+            0.3324
+          ],
+          "layerTrimSeconds": [
+            0.003,
+            0.238
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 140,
+          "lowpassHz": 5900,
+          "fadeInSeconds": 0.002,
+          "fadeOutSeconds": 0.078,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 858891,
+            "title": "Stone on Stone Hit by xtra1",
+            "creator": "xtra1",
+            "url": "https://freesound.org/people/xtra1/sounds/858891/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "rock-12.mp3",
+          "sourceBankFileSha256": "016083ea61e5ec1b5d16c81d96af209231d332d5b2cdf2d0ed7725f461126324",
+          "originalSourceTrimSeconds": [
+            7.972,
+            8.1038
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.114
+          ],
+          "offsetSeconds": 0.014,
+          "highpassHz": 390,
+          "lowpassHz": 6700,
+          "fadeInSeconds": 0.001,
+          "fadeOutSeconds": 0.031,
+          "relativePeakDb": -10
+        }
+      ]
+    },
+    {
+      "file": "timber-interface-wheel-01.mp3",
+      "cue": "wheel",
+      "description": "wooden wheel tooth brushes stone support",
+      "durationSeconds": 0.34,
+      "firstAudibleSeconds": 0.01638,
+      "peakSeconds": 0.10287,
+      "lastAudibleSeconds": 0.26712,
+      "bytes": 5756,
+      "decodedPeakDbfs": -13.38,
+      "decodedRmsDbfs": -30.62,
+      "sha256": "e7421bdd3b4396b5ca9777cf5566d79ad900d6e8c118069d98a7da96d2ddb7ec",
+      "layers": [
+        {
+          "source": {
+            "id": 715478,
+            "creator": "KVV_Audio",
+            "url": "https://freesound.org/people/KVV_Audio/sounds/715478/",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "title": "Freesound - MECHRolr_Turning A Wooden Wheel 01_KVV_FREE by KVV_Audio"
+          },
+          "sourceBank": "wobble-detail-pack",
+          "sourceBankFile": "wheel-03.mp3",
+          "sourceBankFileSha256": "ccbeb3537566dd1f6998ab23ce1a8c3f7c966c6954a5e99c783b3ecd6bf49b04",
+          "originalSourceTrimSeconds": [
+            9.4,
+            10.48
+          ],
+          "layerTrimSeconds": [
+            0.1,
+            0.38
+          ],
+          "offsetSeconds": 0.013,
+          "highpassHz": 165,
+          "lowpassHz": 4900,
+          "fadeInSeconds": 0.009,
+          "fadeOutSeconds": 0.083,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 369981,
+            "title": "Stone dropping to ground_northern87 by northern87",
+            "creator": "northern87",
+            "url": "https://freesound.org/people/northern87/sounds/369981/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "rock-10.mp3",
+          "sourceBankFileSha256": "e54a1ad80132c466eb20d6eeff7077be8f592b91acdced54dc4e152310292a8d",
+          "originalSourceTrimSeconds": [
+            13.154,
+            13.3157
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.136
+          ],
+          "offsetSeconds": 0.044,
+          "highpassHz": 600,
+          "lowpassHz": 5400,
+          "fadeInSeconds": 0.001,
+          "fadeOutSeconds": 0.042,
+          "relativePeakDb": -8
+        },
+        {
+          "source": {
+            "id": 103998,
+            "title": "Wood_Knocks.aif by RutgerMuller",
+            "creator": "RutgerMuller",
+            "url": "https://freesound.org/people/RutgerMuller/sounds/103998/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "barrel-02.mp3",
+          "sourceBankFileSha256": "a490cf02ec293f002da0c3c0cae1fa568c9d1b55bf206c213bc98ac2cd432291",
+          "originalSourceTrimSeconds": [
+            0.0868,
+            0.2007
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.105
+          ],
+          "offsetSeconds": 0.04,
+          "highpassHz": 200,
+          "lowpassHz": 6000,
+          "fadeInSeconds": 0.001,
+          "fadeOutSeconds": 0.042,
+          "relativePeakDb": -4
+        }
+      ]
+    },
+    {
+      "file": "timber-interface-wheel-02.mp3",
+      "cue": "wheel",
+      "description": "short loaded bearing knock and grit",
+      "durationSeconds": 0.37,
+      "firstAudibleSeconds": 0.00256,
+      "peakSeconds": 0.05237,
+      "lastAudibleSeconds": 0.3265,
+      "bytes": 6092,
+      "decodedPeakDbfs": -17.3,
+      "decodedRmsDbfs": -30.44,
+      "sha256": "1736e26eb7148b0e3193e67846d19446063b8f85ff45464a31f7d214348aff7d",
+      "layers": [
+        {
+          "source": {
+            "id": 535013,
+            "creator": "phonoflora",
+            "url": "https://freesound.org/people/phonoflora/sounds/535013/",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "title": "Freesound - 200912_01 Woodbridge Tidemill. (edited).WAV by phonoflora"
+          },
+          "sourceBank": "wobble-detail-pack",
+          "sourceBankFile": "wheel-02.mp3",
+          "sourceBankFileSha256": "cc823d9e80ec491c7f680d5b646071202f734f73f5f5ffd5f6b65761ee6c0dd1",
+          "originalSourceTrimSeconds": [
+            3.2,
+            4.65
+          ],
+          "layerTrimSeconds": [
+            0.36,
+            0.706
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 155,
+          "lowpassHz": 5200,
+          "fadeInSeconds": 0.008,
+          "fadeOutSeconds": 0.103,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 858891,
+            "title": "Stone on Stone Hit by xtra1",
+            "creator": "xtra1",
+            "url": "https://freesound.org/people/xtra1/sounds/858891/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "rock-11.mp3",
+          "sourceBankFileSha256": "59e287d937449d15174d38c637d1b90046ebe62832d8a099fb0ce0def9cfcad0",
+          "originalSourceTrimSeconds": [
+            2.506,
+            2.6169
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.101
+          ],
+          "offsetSeconds": 0.084,
+          "highpassHz": 550,
+          "lowpassHz": 6500,
+          "fadeInSeconds": 0.002,
+          "fadeOutSeconds": 0.042,
+          "relativePeakDb": -12
+        },
+        {
+          "source": {
+            "id": 103998,
+            "title": "Wood_Knocks.aif by RutgerMuller",
+            "creator": "RutgerMuller",
+            "url": "https://freesound.org/people/RutgerMuller/sounds/103998/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "barrel-03.mp3",
+          "sourceBankFileSha256": "f27fa13df438d9837d8596a53e1f5308cd4a2996bfadf54a3fa3e51302f5aa87",
+          "originalSourceTrimSeconds": [
+            0.7634,
+            0.8803
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.11
+          ],
+          "offsetSeconds": 0.073,
+          "highpassHz": 250,
+          "lowpassHz": 6500,
+          "fadeInSeconds": 0.002,
+          "fadeOutSeconds": 0.037,
+          "relativePeakDb": -7
+        }
+      ]
+    }
+  ],
+  "bank": {
+    "file": "timber-contacts.mp3",
+    "index": {
+      "gate": [
+        {
+          "id": "timber-interface-gate-01",
+          "bank": "timber-contacts",
+          "start": 0.2,
+          "duration": 0.31
+        },
+        {
+          "id": "timber-interface-gate-02",
+          "bank": "timber-contacts",
+          "start": 0.71,
+          "duration": 0.3
+        }
+      ],
+      "wheel": [
+        {
+          "id": "timber-interface-wheel-01",
+          "bank": "timber-contacts",
+          "start": 1.21,
+          "duration": 0.34
+        },
+        {
+          "id": "timber-interface-wheel-02",
+          "bank": "timber-contacts",
+          "start": 1.75,
+          "duration": 0.37
+        }
+      ]
+    },
+    "sha256": "23e542f564ae5eeb68c4cd0e5ce56b67071996e7c3ca41e300f18f4a056fa155"
+  }
+}

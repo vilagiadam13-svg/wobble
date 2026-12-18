@@ -10,13 +10,13 @@ type FighterAudio={mask:number;air:[number,number];step:number;voice:number;seri
 export const AUDIO_PREFERENCE='wobble.sound.enabled.v1';
 export const AUDIO_VOLUME='wobble.sound.volume.v1';
 export const AUDIO_AMBIENCE='wobble.sound.ambience.v1';
-export type WobbleImpactSound='body'|'steel'|'shield'|'spring'|'electric'|'plate'|'fall'|'ram-hit'|'arrow';
+export type WobbleImpactSound='body'|'steel'|'shield'|'spring'|'electric'|'plate'|'fall'|'ram-hit'|'arrow'|'powder';
 type FrameImpact={point:V;power:number;sound:WobbleImpactSound;victim?:number};
 export type StepSurface='dirt'|'grass'|'gravel'|'stone'|'wood'|'water'|'body';
 const hash=(n:number)=>{let x=Math.imul(n^0x9e3779b9,0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);return (x^(x>>>16))>>>0;};
 const dueIdle=(i:number,t:number)=>t+1000+hash(i+t)%1440;
 const busFor=(cue:string):SoundBus=>{
- if(cue.startsWith('footstep-')||/^(gear|gear-detail|foliage|whoosh|pickup|drop|grip|release|thunder-ready|ram-launch|arrow-draw|arrow-flyby)$/.test(cue))return 'foley';
+ if(cue.startsWith('footstep-')||/^(gear|gear-detail|foliage|whoosh|pickup|drop|grip|release|thunder-ready|ram-launch|arrow-draw|arrow-flyby|powder-prepare|powder-lob)$/.test(cue))return 'foley';
  if(/^(idle|effort|hurt|cry)$/.test(cue))return 'voice';
  if(/^(bird|wind|stream|fallwater)$/.test(cue))return 'ambience';
  if(/^(steel|shield|plate|body|fall|electric|thunder-strike|ram-hit|spring|bodycontact|swing|springfire|arrow-release|arrow-flesh|arrow-metal)$/.test(cue))return 'steel';
@@ -25,7 +25,7 @@ const busFor=(cue:string):SoundBus=>{
 const allVoices=['idle','effort','hurt','cry'];
 const voices=[...new Set(allVoices.flatMap(k=>(recordings[k]??[]).map(x=>x.performer).filter((x):x is string=>!!x)))];
 const coherentVoices=voices.filter(p=>allVoices.filter(k=>(recordings[k]??[]).some(t=>t.performer===p)).length>=3);
-const ambientBanks=['wind','stream','birds'] as const;
+const ambientBanks=['wind','stream','birds','waterfall','timber-contacts'] as const;
 
 export class WobbleAudio{
  private ctx:AudioContext|null=null;
@@ -66,7 +66,7 @@ export class WobbleAudio{
   // Keep the character's recorded voice. An actor occasionally missing
   // a cue is better than switching actors halfway through a duel.
   if(performer&&!individual.length)return null;
-  const takes=individual.length?individual:all;
+  const takes=(individual.length?individual:all).filter(x=>this.fixed.ready(x.bank));
   const key=performer?cue+':'+performer:cue;
   let bag=this.bags.get(key);if(!bag){bag=new TakeBag(hash(this.bags.size+1));this.bags.set(key,bag);}
   const id=bag.pick(takes.map(t=>t.id));
@@ -142,11 +142,11 @@ export class WobbleAudio{
    if(!this.active||this.arena!=='timber')return;
    if(result[0]&&!this.loops.has('wind'))this.loop('wind');
    if(result[1]&&!this.loops.has('stream'))this.loop('stream');
-   if(result[1]&&!this.loops.has('fallwater'))this.loop('fallwater');
+   if(result[3]&&!this.loops.has('fallwater'))this.loop('fallwater');
   }).finally(()=>{this.ambientLoading=false;});
  }
  private loop(cue:'wind'|'stream'|'fallwater'){
-  const c=this.ctx!,clip=this.option(cue==='fallwater'?'stream':cue),bus=this.buses.get('ambience');
+  const c=this.ctx!,clip=this.option(cue),bus=this.buses.get('ambience');
   if(!clip||!bus)return;
   const body=c.createBufferSource(),gain=c.createGain(),pan=cue!=='wind'&&typeof c.createStereoPanner==='function'?c.createStereoPanner():null,filter=cue!=='wind'?c.createBiquadFilter():null;
   body.buffer=clip.buffer;body.loop=true;body.loopStart=clip.start;body.loopEnd=clip.start+clip.duration;
@@ -214,7 +214,7 @@ export class WobbleAudio{
    const z=creekCenter(x),n=Math.hypot(x-this.camera.x,z-this.camera.z);
    if(n<d){d=n;p={x,y:WATER_Y,z};}
   }
-  for(const [name,q,scale] of [['stream',p,1],['fallwater',{x:-19.1,y:.3,z:creekCenter(-19.1)},.50]] as const){
+  for(const [name,q,scale] of [['stream',p,1],['fallwater',{x:-18.95,y:1.10,z:creekCenter(-19.1)},.75]] as const){
    const run=this.loops.get(name);if(!run)continue;
    const distance=Math.hypot(q.x-this.camera.x,q.z-this.camera.z),water=localWater(distance,this.camera.y-q.y);
    run.gain.gain.setTargetAtTime(scale*creekLevel(this.ambient,water.gain),t,.18);
@@ -283,7 +283,7 @@ export class WobbleAudio{
    // The separate, bounded weapon cues must not be masked by a common
    // hit already queued this frame. They still share the crowd voice cap.
    if(t>=(this.nextFeatureImpact.get(kind)??0)&&this.play(kind,clamp(.46+power*.011,.46,.91),4,point))this.nextFeatureImpact.set(kind,t+.065);
-  }else if(kind!=='electric'&&kind!=='arrow'&&t>=this.nextImpact){
+  }else if(kind!=='electric'&&kind!=='arrow'&&kind!=='powder'&&t>=this.nextImpact){
    const cue=recordings[kind]?.length?kind:kind==='plate'?'steel':'body';
    if(this.play(cue,clamp(.44+power*.010,.44,.91),3,point))this.nextImpact=t+.057;
   }
@@ -306,7 +306,12 @@ export class WobbleAudio{
   const previous=this.perPropCue.get(nowKey)??-10;
   if(t-previous<(kind==='blast'?.14:kind.endsWith('roll')||kind.endsWith('slide')?.14:.042))return false;
   const cue=recordings[kind]?.length?kind:kind==='log'||kind==='logroll'||kind==='crateslide'||kind==='cratebreak'?'crate':kind==='blast'||kind==='rockslide'?'rock':kind==='barrelbreak'?'barrel':kind==='pickup'||kind==='drop'||kind==='metalcontact'?'gear':kind;
-  const delivered=this.play(cue,kind==='thunder-ready'?.36:clamp(.34+energy*.50,.34,.92),kind==='thunder-ready'?0:kind==='blast'?5:kind==='ram-launch'||kind.endsWith('break')?4:2,point);
+  // A small carnival prop, not an explosion: the pop and short warning
+  // get modest priority without borrowing the blast bus level or range.
+  const powder=kind.startsWith('powder-');
+  const level=kind==='thunder-ready'?.36:powder?(kind==='powder-pop'?.50:kind==='powder-warning'?.45:.38):clamp(.34+energy*.50,.34,.92);
+  const rank=kind==='thunder-ready'?0:kind==='blast'?5:kind==='powder-pop'||kind==='ram-launch'||kind.endsWith('break')?4:kind==='powder-warning'?3:powder?1:2;
+  const delivered=this.play(cue,level,rank,point);
   if(delivered){
    this.perPropCue.set(nowKey,t);
    if(this.perPropCue.size>256)for(const [k,seen] of this.perPropCue)if(t-seen>4)this.perPropCue.delete(k);

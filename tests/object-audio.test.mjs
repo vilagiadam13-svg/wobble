@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,v} from '../src/ragdoll.ts';
 import {BoxingMatch} from '../src/boxing.ts';
+import {TIMBER} from '../src/arena-layout.ts';
 import {ObjectAudio,modelAudioProfiles,mapMaterial} from '../src/object-audio.ts';
 import {recordings} from '../src/recorded-audio.ts';
 import {acousticDistance,actionListener,creekLevel,DEFAULT_AMBIENCE,environmentDucking,localWater,windLevel} from '../src/sound-mix.ts';
@@ -33,6 +34,29 @@ function tick(lab,foley,steps,options={}) {
  }
  return result;
 }
+
+test('physical strikes on the Timber gate and exposed wheel rim emit their own wood cues',()=>{
+ const lab=new RagdollLab(),sound=new ObjectAudio();
+ try{
+  lab.reset('standing',42,true,'timber');sound.reset(lab);
+  for(const [tag,cue,offset,velocity] of [
+   ['main-gate','gate',v(0,.30,1.1),v(0,0,-6)],
+   ['waterwheel','wheel',v(.30,1.6,0),v(0,-6,0)],
+  ]){
+   const {p}=TIMBER.blocks.find(block=>block.tag===tag);
+   const stone=lab.spawnCustomProp('Test Stone','box',v(.16,.16,.16),8,0x82919b,v(p.x+offset.x,p.y+offset.y,p.z+offset.z),{x:0,y:0,z:0,w:1});
+   assert.ok(stone);
+   stone.body.setGravityScale(0,true);
+   const handle=stone.body.handle;
+   assert.ok(!tick(lab,sound,5).some(e=>e.object===handle),'no cue without impact');
+   stone.body.setLinvel(velocity,true);
+   const events=tick(lab,sound,22).filter(e=>e.object===handle);
+   assert.equal(events.filter(e=>e.cue===cue&&e.surface==='wood').length,1,JSON.stringify(events));
+   assert.ok(recordings[cue].filter(t=>t.bank==='timber-contacts').length>=2);
+   lab.removeProp(stone);
+  }
+ }finally{lab.dispose();}
+});
 
 test('real rock, crate, barrel, barrel staves, and wood fragments strike even without HP processing',()=>{
  const lab=new RagdollLab();

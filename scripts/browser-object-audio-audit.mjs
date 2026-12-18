@@ -15,7 +15,7 @@ try {
  await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
  await page.selectOption('#arena','timber');await page.selectOption('#render-quality','50');
  await page.locator('#audio-toggle').click();
- await page.waitForFunction(()=>window.__soundWorld?.audio.active&&window.__soundWorld.audio.loops.size>=3);
+ await page.waitForFunction(()=>window.__soundWorld?.audio.active&&window.__soundWorld.audio.loops.size>=3&&window.__soundWorld.audio.fixed.ready('timber-contacts'));
  await page.evaluate(()=>{
   const a=window.__soundWorld.audio, get=a.option.bind(a),play=a.play.bind(a);
   window.__played=[];
@@ -36,6 +36,19 @@ try {
   const a=window.__soundWorld.audio;return {wind:a.loops.get('wind').gain.gain.value,river:a.loops.get('stream').gain.gain.value};
  });
  assert.ok(far.wind<.16&&far.river<.004,JSON.stringify(far));
+ const identity=await page.evaluate(()=>{
+  const a=window.__soundWorld.audio,{buffer,loopEnd}=a.loops.get('fallwater').body;
+  return {unique:buffer!==a.loops.get('stream').body.buffer,channels:buffer.numberOfChannels,duration:buffer.duration,loopEnd};
+ });
+ assert.ok(identity.unique&&identity.channels===2&&Math.abs(identity.duration-14.4)<.04&&Math.abs(identity.loopEnd-14.4)<.04,JSON.stringify(identity));
+ await page.evaluate(async()=>{
+  const {audio,view}=window.__soundWorld,{creekCenter}=await import('/src/timber-terrain.ts');const z=creekCenter(-19.1);
+  view.camera.position.set(-18.65,1.3,z);view.controls.target.set(-18.0,1.1,z-1);view.controls.update();
+  audio.listener(view.camera.position,view.controls.target);audio.updateMap();
+ });
+ await page.waitForTimeout(850);
+ const fallsNear=await page.evaluate(()=>window.__soundWorld.audio.loops.get('fallwater').gain.gain.value);
+ assert.ok(fallsNear>.10,JSON.stringify(fallsNear));
  await page.evaluate(async()=>{
   const {audio,view}=window.__soundWorld,{creekCenter}=await import('/src/timber-terrain.ts');const z=creekCenter(-2);
   view.camera.position.set(-2,1.8,z);view.controls.target.set(-2,.4,z-3);view.controls.update();
@@ -44,6 +57,8 @@ try {
  await page.waitForTimeout(950);
  const close=await page.evaluate(()=>window.__soundWorld.audio.loops.get('stream').gain.gain.value);
  assert.ok(close>.12&&close>far.river*22,JSON.stringify({far,close}));
+ const fallsAway=await page.evaluate(()=>window.__soundWorld.audio.loops.get('fallwater').gain.gain.value);
+ assert.ok(fallsAway<.006,JSON.stringify({fallsNear,fallsAway}));
  await page.locator('#audio-ambience').evaluate(x=>{x.value='0';x.dispatchEvent(new Event('input',{bubbles:true}));});
  await page.waitForTimeout(1000);
  assert.ok(await page.evaluate(()=>[...window.__soundWorld.audio.loops.values()].every(r=>r.gain.gain.value<.004)));
@@ -91,7 +106,32 @@ try {
  });
  assert.equal(splash.length,1,JSON.stringify(splash));
  assert.ok(splash[0].id.startsWith('footstep-water-'),JSON.stringify(splash));
+ const timberParts=await page.evaluate(async()=>{
+  const {lab,clock,step,view,audio}=window.__soundWorld,{TIMBER}=await import('/src/arena-layout.ts');
+  clock.setPaused(true);audio.setAmbience(0);
+  const hits=[];
+  for(const name of ['main-gate','waterwheel']){
+   const {p}=TIMBER.blocks.find(b=>b.tag===name);
+   view.camera.position.set(p.x+1.5,p.y+3,p.z+5);view.controls.target.set(p.x,p.y,p.z);view.controls.update();audio.listener(view.camera.position,view.controls.target);
+   for(let pass=0;pass<20;pass++){
+    const before=window.__played.length;
+    // Drop onto the exposed upper rim, clear of the neighboring rock and axle.
+    const from=name==='waterwheel'?{x:p.x+.30,y:p.y+1.6,z:p.z}:{x:p.x+.025*pass,y:p.y+.30,z:p.z+1.1};
+    const stone=lab.spawnCustomProp('Test Stone','box',{x:.16,y:.16,z:.16},8,0x82919b,from,{x:0,y:0,z:0,w:1});
+    if(!stone)throw new Error('test stone placement failed');
+    stone.body.setGravityScale(0,true);stone.body.setLinvel(name==='waterwheel'?{x:0,y:-6,z:0}:{x:0,y:0,z:-6},true);
+    for(let i=0;i<20;i++){step();if(i===9)await new Promise(r=>setTimeout(r,46));}
+    hits.push(...window.__played.slice(before).filter(x=>x.cue==='gate'||x.cue==='wheel'));
+    lab.removeProp(stone);
+    const cue=name==='waterwheel'?'wheel':'gate';
+    if(hits.some(e=>e.cue===cue&&e.bank==='timber-contacts'))break;
+    await new Promise(r=>setTimeout(r,100));
+   }
+  }
+  return hits;
+ });
+ for(const cue of ['gate','wheel'])assert.ok(timberParts.some(x=>x.cue===cue&&x.bank==='timber-contacts'),JSON.stringify(timberParts));
  const errorsFound=[...errors];
  assert.deepEqual(errorsFound,[]);
- console.log('FIGHTER_FIRST_OBJECT_AUDIO_OK',JSON.stringify({overview,far,close,cues:result.cues,blast,splash,actualBlasts:result.actualBlasts}));
+ console.log('FIGHTER_FIRST_OBJECT_AUDIO_OK',JSON.stringify({overview,far,close,waterfall:{...identity,near:fallsNear,away:fallsAway},timberParts,cues:result.cues,blast,splash,actualBlasts:result.actualBlasts}));
 } finally {await browser.close();}

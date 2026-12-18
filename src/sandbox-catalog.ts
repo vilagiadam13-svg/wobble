@@ -1,6 +1,6 @@
 import {v,rotate,add,MAX_DUMMIES,MAX_PROPS,MAX_WEAPON_SLOTS,type V,type RagdollLab,type PropKind} from './ragdoll.ts';
 import RAPIER from '@dimforge/rapier3d-compat';
-export type CatalogKind='plain'|'thunder'|'fist'|'footman'|'ram'|'bowman'|'crate'|'barrel'|'block'|'loose-bat'|'loose-fist';
+export type CatalogKind='plain'|'thunder'|'fist'|'footman'|'ram'|'bowman'|'powder'|'crate'|'barrel'|'block'|'loose-bat'|'loose-fist';
 export type CatalogEntry={kind:CatalogKind;label:string;category:'Wobblers'|'Weapons'|'Props';radius:number;height:number;offset:number;size:V;button:string};
 export const CATALOG:CatalogEntry[]=[
  {kind:'plain',label:'Wobbler',category:'Wobblers',radius:.76,height:0,offset:0,size:v(1.15,2.5,.65),button:'add-dummy'},
@@ -9,6 +9,7 @@ export const CATALOG:CatalogEntry[]=[
  {kind:'footman',label:'Footman',category:'Wobblers',radius:1.28,height:0,offset:0,size:v(1.8,2.7,1.3),button:'add-footman'},
  {kind:'ram',label:'The Ram',category:'Wobblers',radius:1.28,height:0,offset:0,size:v(1.8,2.7,1.3),button:'add-ram'},
  {kind:'bowman',label:'Bowman',category:'Wobblers',radius:1.04,height:0,offset:0,size:v(1.4,2.7,.95),button:'add-bowman'},
+ {kind:'powder',label:'Powder Juggler',category:'Wobblers',radius:1.04,height:0,offset:0,size:v(1.38,2.7,.95),button:'add-powder'},
  {kind:'loose-bat',label:'Thunder Bat',category:'Weapons',radius:.76,height:.12,offset:-.50,size:v(.18,.18,1.37),button:'spawn-bat'},
  {kind:'loose-fist',label:'Spring Fist',category:'Weapons',radius:.42,height:.19,offset:-.16,size:v(.34,.38,.72),button:'spawn-fist'},
  {kind:'crate',label:'Crate',category:'Props',radius:.58,height:.405,offset:0,size:v(.78,.78,.78),button:'spawn-crate'},
@@ -16,7 +17,7 @@ export const CATALOG:CatalogEntry[]=[
  {kind:'block',label:'Heavy stone',category:'Props',radius:.79,height:.405,offset:0,size:v(1.25,.78,.85),button:'spawn-block'},
 ];
 export const entry=(kind:CatalogKind)=>CATALOG.find(e=>e.kind===kind)!;
-export const isFighter=(k:CatalogKind):k is 'plain'|'thunder'|'fist'|'footman'|'ram'|'bowman'=>k==='plain'||k==='thunder'||k==='fist'||k==='footman'||k==='ram'||k==='bowman';
+export const isFighter=(k:CatalogKind):k is 'plain'|'thunder'|'fist'|'footman'|'ram'|'bowman'|'powder'=>k==='plain'||k==='thunder'||k==='fist'||k==='footman'||k==='ram'||k==='bowman'||k==='powder';
 export const isProp=(k:CatalogKind):k is PropKind=>k==='crate'||k==='barrel'||k==='block';
 export function yawRotation(yaw:number){return {x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)};}
 export function placementPosition(kind:CatalogKind,point:V,yaw:number){const e=entry(kind);return add(v(point.x,(point.y??0)+e.height,point.z),rotate(v(0,0,e.offset),yawRotation(yaw)));}

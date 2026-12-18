@@ -1,8 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.40
-State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and the Ram in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
+Version: 0.9.41
+State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Powder Juggler and real Timber falls (v0.9.41)
+- The **Powder Juggler** has its own workshop model, grounded wind-up and physical toy lob. The ball bounces, gives one readable warning, then pops; near figures and light props react, while cover, armor and shield angle offer counterplay. Interrupt the winding arm and it can drop its own toy. Low active cap, reload and ally avoidance keep the unit from dominating through spam.
+- Added 25 soft, varied recordings: toy handling, rubber bounces, a warning sound and a deliberately small balloon-style pop instead of the log explosion. The real Timber waterfall has a separate gapless positional field recording. New gate and wheel contact variations stay audible when ambience is muted, with no motor or door loops on static structures.
+- Defeated, unheld rigs that have entirely fallen below the arena retire rather than falling forever and repeatedly invoking neck repair. Their eligible dropped equipment stays available. In-bounds corpses and the settings-driven sink behavior are unchanged.
+- See `scripts/powder-mixed-match-audit.mjs` for four seeded match cases and `audio/WATERFALL-SOURCES.json`, `audio/TIMBER-CONTACT-SOURCES.json`, and `audio/POWDER-SOURCES.json` for source credits.
 
 ## Crowd simulation, impact audio and creek banks (v0.9.40)
 - Simultaneous solved contacts no longer lose their sounds when only the last hit renders. Ordinary impacts still share a cooldown; Spring and Ram have short independent lanes with a common voice cap. Nearest plausible hit wins the common lane, and dedicated projectile/Thunder cues are not doubled.
