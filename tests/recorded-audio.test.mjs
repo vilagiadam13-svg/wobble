@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,statSync} from 'node:fs';
 import {BUS_RULES,CONTACT_TONES,MAX_OUTPUT,MAX_TRANSIENTS,TakeBag,acousticDistance,limiterCurve,voiceAdmission} from '../src/sound-mix.ts';
-import {recordings} from '../src/recorded-audio.ts';
+import {RecordedAudio,recordings} from '../src/recorded-audio.ts';
 import {terrainStep} from '../src/world-audio.ts';
 import {creekCenter} from '../src/timber-terrain.ts';
 import {pathDistance} from '../src/reference-paths.ts';
@@ -43,6 +43,16 @@ test('softer contacted materials damp the attack without boosting the close prop
  }
  assert.equal(CONTACT_TONES.stone.gain,1);
  assert.ok(acousticDistance(30,'prop').lowpass<CONTACT_TONES.wood.lowpass,'distance still wins over material on a far deck');
+});
+
+test('important audio enables independently of optional banks and retries a missing kit once',async()=>{
+ const audio=new RecordedAudio(),calls=new Map();
+ audio.load=async(_ctx,name)=>{const count=1+(calls.get(name)??0);calls.set(name,count);return name!=='knight-shove'||count>1;};
+ assert.equal(await audio.prime({}),true);
+ await audio.warming;
+ assert.equal(calls.get('voices'),1);assert.equal(calls.get('knight-shove'),2);
+ const essential=new RecordedAudio();essential.load=async(_ctx,name)=>name!=='voices';
+ assert.equal(await essential.prime({}),false);
 });
 
 test('farther hits and footsteps get quieter, duller, and eventually silent',()=>{

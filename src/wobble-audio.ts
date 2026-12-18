@@ -25,6 +25,9 @@ const busFor=(cue:string):SoundBus=>{
 const allVoices=['idle','effort','hurt','cry'];
 const voices=[...new Set(allVoices.flatMap(k=>(recordings[k]??[]).map(x=>x.performer).filter((x):x is string=>!!x)))];
 const coherentVoices=voices.filter(p=>allVoices.filter(k=>(recordings[k]??[]).some(t=>t.performer===p)).length>=3);
+// Temporary stand-ins only when a dedicated bank hasn't decoded. The
+// usual mix uses the bespoke take, and never layers both for one strike.
+const essentialFallback:Readonly<Record<string,string>>={'thunder-strike':'electric','ram-hit':'shield','knight-shove':'shield'};
 const ambientBanks=['wind','stream','birds','waterfall','timber-contacts'] as const;
 
 export class WobbleAudio{
@@ -178,7 +181,8 @@ export class WobbleAudio{
   const score=level*(.65+rank*.40);
   const replace=voiceAdmission(this.playing,bus,score);
   if(replace===-2)return false;
-  const clip=this.option(cue,performer);
+  const fallback=essentialFallback[cue];
+  const clip=this.option(cue,performer)??(fallback?this.option(fallback):null);
   if(!clip)return false;
   if(replace>=0){const [old]=this.playing.splice(replace,1);this.retire(old);}
   const body=c.createBufferSource(),g=c.createGain(),materialCutoff=tone?.lowpass??Infinity,far=position.dist>6||Number.isFinite(materialCutoff)?c.createBiquadFilter():null;

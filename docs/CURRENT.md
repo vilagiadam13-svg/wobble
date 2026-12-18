@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.49
+Version: 0.9.50
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Recorded Knight shield-shove impact (v0.9.49 candidate)
+## Audio bank recovery (v0.9.50 candidate)
+- The arena starts with decoded voices, steps, and combat. One stalled optional kit no longer prevents all sound from enabling. A failed kit download gets one background retry; a missing special hit can temporarily use its related real electric or shield recording instead of going silent. No event plays both a dedicated take and a fallback.
+- Browser fault injection deliberately failed two Thunder bank requests and the first Spring-latch request. Core voice and one fallback charged effect still played, and the Spring latch loaded on its retry. Normal recorded launch, contact, and latch checks remain separately verified.
+
+## Recorded Knight shield-shove impact (v0.9.49)
 - The Knight's committed shield shove uses its own short, heavy recorded contact rather than the common shield clang. The sound is gated by existing front-face solver contact; whiffs, passive guards, and the Ram keep different feedback. No changes to damage, motion, armor, knockback, or visuals.
 - Each verified non-Ram shove emits exactly one dedicated event. Actual browser duels played different decoded shove takes as the real physical shoves landed.
 

@@ -33,25 +33,43 @@ const all:Record<string,readonly AudioTake[]>={...RECORDINGS,...THUNDER_RECORDIN
 for(const [cue,takes] of Object.entries(CONTACT_RECORDINGS))all[cue]=[...(all[cue]??[]),...takes];
 for(const [cue,takes] of Object.entries(TIMBER_CONTACT_RECORDINGS))all[cue]=[...(all[cue]??[]),...takes];
 export const recordings:Readonly<Record<string,readonly AudioTake[]>>=all;
+const baseBanks=['voices','steps','impacts'] as const;
+const extraBanks=['contact-props','contact-details','thunder','bowman','ram','powder','loose-bow','spring-ready','knight-shove'] as const;
+const pause=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));
 export class RecordedAudio{
  private decoded=new Map<AudioBankName,AudioBuffer>();
  private inflight=new Map<AudioBankName,Promise<boolean>>();
  private byId=new Map<string,AudioTake>();
+ private warming:Promise<void>|null=null;
  constructor(){for(const takes of Object.values(recordings))for(const take of takes)this.byId.set(take.id,take);}
  async load(ctx:AudioContext,name:AudioBankName){
   if(this.decoded.has(name))return true;
   const pending=this.inflight.get(name);if(pending)return pending;
   const work=(async()=>{
+   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
    try{
-    const response=await fetch(assets[name]);if(!response.ok)return false;
+    const response=await fetch(assets[name],{signal:controller.signal});if(!response.ok)return false;
     const b=await ctx.decodeAudioData(await response.arrayBuffer());
     if(!b.length||!Number.isFinite(b.duration))return false;
     this.decoded.set(name,b);return true;
-   }catch{return false;}finally{this.inflight.delete(name);}
+   }catch{return false;}finally{clearTimeout(timeout);this.inflight.delete(name);}
   })();
   this.inflight.set(name,work);return work;
  }
- async prime(ctx:AudioContext){const states=await Promise.all((['voices','steps','impacts','contact-props','contact-details','thunder','bowman','ram','powder','loose-bow','spring-ready','knight-shove'] as const).map(name=>this.load(ctx,name)));return states.every(Boolean);}
+ async prime(ctx:AudioContext){
+  const essentials=Promise.all(baseBanks.map(name=>this.load(ctx,name)));
+  if(!this.warming)this.warming=Promise.all(extraBanks.map(async name=>{
+   if(await this.load(ctx,name))return;
+   await pause(450);
+   await this.load(ctx,name);
+  })).then(()=>{}).finally(()=>{this.warming=null;});
+  // Start with voices, steps, and combat. One custom kit timing out must
+  // not silence the arena or the other kits; retry it once in the background.
+  const optional=this.warming,states=await essentials;
+  if(!states.every(Boolean))return false;
+  await Promise.race([optional,pause(350)]);
+  return true;
+ }
  ready(name:AudioBankName){return this.decoded.has(name);}
  take(id:string){
   const t=this.byId.get(id);if(!t)return null;

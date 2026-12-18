@@ -19,6 +19,9 @@ Sound follows real events and real terrain, not merely a model being visible. Ad
 | Powder Juggler | Distinct toy prep, lob, interrupted drop, actual bounce, warning and quiet pop; no log blast reused | `browser-powder-juggler-audit.mjs`, `powder-juggler.test.mjs` |
 | Sword, shield, armor | Contact strength/material, break, landing and scrape; a committed Knight shield shove has dedicated contact feedback from its existing physical gate | `browser-knight-combat-revamp-audit.mjs`, `knight-revamp.test.mjs`, and browser object tests |
 
+## Recovery
+A failed optional bank cannot mute the battlefield. One bounded retry and a related recorded stand-in cover selected important hits; original recorded takes always win once available. See `browser-audio-bank-recovery-audit.mjs` for real browser request failure and recovery.
+
 ## Remaining checks
 - Record which distinctive cue was decoded in a real match for every catalog unit and weapon, not just for isolated prop drops.
 - Every future unit needs its own phase/contact rows before playtest publication. Audit all announced states (held, fired, blocked, misses, drops, fall/settle, pool reuse).
