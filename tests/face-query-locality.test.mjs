@@ -25,7 +25,7 @@ function compare(lab){
   lab.faces=own;reads=0;lab.updateFaces();const actual=state(lab.faces),candidate=reads;
   assert.deepEqual(actual,expected,'cosmetic expressions must remain bit-exact');
   const living=lab.units.filter((r,i)=>r.has('head')&&!lab.limpUnits.has(i)).length;
-  assert.equal(candidate,living,'one actual WASM translation read per living head');
+  assert.equal(candidate,0,'reuse the synchronized head poses without WASM translation reads');
   if(living>1)assert.ok(candidate<baseline);
   return {baseline,candidate,living};
  }finally{lab.faces=own;for(const [b,fn] of bodyCalls)b.translation=fn;}

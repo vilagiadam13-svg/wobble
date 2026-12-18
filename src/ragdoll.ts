@@ -253,14 +253,29 @@ export class RagdollLab{
  }
  get(name:string,unit=0){const p=this.units[unit]?.get(name);if(!p)throw new Error('Unknown body '+name);return p;}
  private updateFaces(){
-  // No body transforms change during this cosmetic pass. Read each living
-  // head once, in the original unit order, rather than crossing JS/WASM for
-  // every observer-target pair. Preserve exact distance/tie and gaze math.
-  const heads=new Map<number,{head:Part;position:V}>();
-  for(const [i,rig] of this.units.entries()){if(this.limpUnits.has(i))continue;const head=rig.get('head');if(head)heads.set(i,{head,position:head.body.translation()});}
-  for(const [i,f] of this.faces){if(this.limpUnits.has(i)){beginDeathFace(f);f.death!.age=Math.min(f.style.deathDuration,f.death!.age+FIXED_DT);continue;}f.age+=FIXED_DT;const own=heads.get(i),h=own?.head??this.get('head',i),p=own?.position??h.body.translation();let best=64,nearest:V|null=null;
-   for(const [j,g] of heads){if(i===j)continue;const d=sub(g.position,p),n=d.x*d.x+d.y*d.y+d.z*d.z;if(n<best){best=n;nearest=g.position;}}
-   let x=0,y=0;if(nearest){const d=rotate(sub(nearest,p),inv(h.body.rotation()));const n=Math.max(.35,Math.hypot(d.x,d.z));x=Math.max(-.92,Math.min(.92,d.x/n));y=Math.max(-.8,Math.min(.8,d.y/n));}
+  // The solver and any integrity repair have already captured every rig
+  // pose. The intervening equipment ticks update only their own state.
+  // Read those same poses without taking another trip through Rapier.
+  const heads:Part[]=[];
+  for(const [i,rig] of this.units.entries()){
+   if(this.limpUnits.has(i))continue;
+   const head=rig.get('head');if(head)heads.push(head);
+  }
+  for(const [i,f] of this.faces){
+   if(this.limpUnits.has(i)){beginDeathFace(f);f.death!.age=Math.min(f.style.deathDuration,f.death!.age+FIXED_DT);continue;}
+   f.age+=FIXED_DT;
+   const {p,q}=this.get('head',i).current;
+   let best=64,nearest:V|null=null;
+   for(const head of heads){
+    if(head.unit===i)continue;
+    const g=head.current.p,dx=g.x-p.x,dy=g.y-p.y,dz=g.z-p.z,n=dx*dx+dy*dy+dz*dz;
+    if(n<best){best=n;nearest=g;}
+   }
+   let x=0,y=0;
+   if(nearest){
+    const d=rotate(sub(nearest,p),inv(q)),n=Math.max(.35,Math.hypot(d.x,d.z));
+    x=Math.max(-.92,Math.min(.92,d.x/n));y=Math.max(-.8,Math.min(.8,d.y/n));
+   }
    f.x+=(x-f.x)*.11;f.y+=(y-f.y)*.11;
   }
  }

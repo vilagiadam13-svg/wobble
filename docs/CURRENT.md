@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.84
+Version: 0.9.85
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Grab the padded end of the Spring Fist (v0.9.84 candidate)
+## Reuse the solved poses for Wobbler eyes (v0.9.85 candidate)
+- The eye-expression pass uses each head’s already captured solved pose, including any integrity repairs. Look targets and pupil motion are unchanged; it no longer rereads the physics body for the same pose.
+- Compared fixed-step facial expressions, death and slot reuse against final solver positions. No collision, timing, mesh, or input change.
+
+## Grab the padded end of the Spring Fist (v0.9.84)
 - The glove mesh now selects its own real rigid body, not the invisible area around the housing. The rail still moves naturally. The rest of the fist keeps its existing controls, and a Wobbler cannot claim the item while the player holds either end.
 - The previous build could not select the visible glove in the matched mouse test. The new build passes unassisted pivot, Q/E orientation, activation and release, plus a real touch drag. No spring damage or contact settings changed.
 
