@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.63
+Version: 0.9.64
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Exact contact lookup for footsteps and arrows (v0.9.63 candidate)
+## Cheaper rendering for intact arena props (v0.9.64 candidate)
+- The same opaque, intact crates, barrels, logs, and stones share a draw, while their actual raycast targets and physical bodies remain separate. Individual breakage pieces retain their geometry and picking; this does not merge or approximate them.
+- Matched desktop and phone-viewport frames of 24 props used 5 scene draws instead of 26, with identical triangles, bodies, and colliders. Fewer than 0.04% of pixels differed. Mouse and touch picked the exact body, real crate breakage showed every fragment, and reset left no stale batches. No device FPS claim.
+
+## Exact contact lookup for footsteps and arrows (v0.9.63)
 - The resolved shoe or arrow contact looks up its exact live physical part or prop instead of scanning the arena. The registration follows compound props and rig replacement, preserves material precedence, and clears on removal or reset. Grid footsteps and already classified contacts skip redundant terrain reads.
 - In two matched 16-fighter, 450-tick Grid and Timber scenarios, footsteps and arrows eliminated 1,725,070 linear membership checks. Combat and cue traces, including first-hit materials, body contact, and lodging, matched exactly; this is a lookup count, not a device FPS claim.
 

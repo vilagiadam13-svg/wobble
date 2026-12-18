@@ -1,0 +1,40 @@
+import * as THREE from 'three';
+import {markActiveInstances} from './active-instance-upload.ts';
+import {MAX_PROPS} from './ragdoll.ts';
+
+type Entry={sources:THREE.Mesh[];batch:THREE.InstancedMesh|null;material:THREE.Material};
+// Keep ordinary meshes as accurate mouse/touch raycast proxies. Draw their
+// shared opaque geometry in batches without changing props or collision.
+export class ArenaPropBatches{
+ readonly root=new THREE.Group();
+ private readonly byGeometry=new Map<THREE.BufferGeometry,Entry>();
+ begin(){for(const e of this.byGeometry.values())e.sources.length=0;}
+ instance(source:THREE.Mesh){
+  source.visible=true;
+  const {geometry,material}=source;
+  if(Array.isArray(material)||material.transparent||material.alphaTest>0)return;
+  let e=this.byGeometry.get(geometry);
+  if(!e){e={sources:[],batch:null,material};this.byGeometry.set(geometry,e);}
+  if(e.material===material&&e.sources.length<MAX_PROPS)e.sources.push(source);
+ }
+ finish(){
+  for(const [geometry,e] of this.byGeometry){
+   const {sources}=e;
+   if(sources.length<2){
+    if(e.batch){e.batch.count=0;e.batch.visible=false;e.batch.removeFromParent();}
+    continue;
+   }
+   if(!e.batch){
+    e.batch=new THREE.InstancedMesh(geometry,e.material,MAX_PROPS);
+    e.batch.name='batch-'+sources[0].name;
+    e.batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+   }
+   const b=e.batch;
+   if(b.parent!==this.root)this.root.add(b);
+   b.visible=true;b.count=sources.length;
+   b.castShadow=sources[0].castShadow;b.receiveShadow=sources[0].receiveShadow;
+   for(let i=0;i<b.count;i++){b.setMatrixAt(i,sources[i].matrix);sources[i].visible=false;}
+   markActiveInstances(b.instanceMatrix,b.count);b.computeBoundingSphere();
+  }
+ }
+}
