@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.64
+Version: 0.9.65
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Cheaper rendering for intact arena props (v0.9.64 candidate)
+## More depth in Timber’s creek (v0.9.65 candidate)
+- The existing water pass now shows brighter shallows, a cooler center, and faint tonal bands that drift downstream. The shading follows both banks and the bends using the original geometry. There is no added texture, mesh or draw, and the water height and physical splash rules are unchanged.
+- Inspected matched near-bank/bridge views at desktop and phone sizes. The existing 82 vertices, 80 water triangles, and total scene draw/physics counts matched at each size.
+
+## Cheaper rendering for intact arena props (v0.9.64)
 - The same opaque, intact crates, barrels, logs, and stones share a draw, while their actual raycast targets and physical bodies remain separate. Individual breakage pieces retain their geometry and picking; this does not merge or approximate them.
 - Matched desktop and phone-viewport frames of 24 props used 5 scene draws instead of 26, with identical triangles, bodies, and colliders. Fewer than 0.04% of pixels differed. Mouse and touch picked the exact body, real crate breakage showed every fragment, and reset left no stale batches. No device FPS claim.
 
