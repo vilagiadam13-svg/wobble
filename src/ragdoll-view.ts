@@ -24,6 +24,7 @@ import {makeArenaProp,makeCrateFragment,makeBarrelFragment} from './arena-prop-m
 import {makeTimberFort} from './arena-map-model.ts';
 import {TimberEffects} from './timber-effects.ts';
 import {SpawnEffects} from './spawn-effects.ts';
+import {EyeVisibilityFrame} from './eye-visibility-frame.ts';
 import {SwordSweepEffects} from './sword-sweep-effects.ts';
 import {KnightParryEffects} from './knight-parry-effects.ts';
 import {ThunderStrikeEffects} from './thunder-strike-effects.ts';
@@ -49,6 +50,7 @@ export class RagdollView{
  renderer=new THREE.WebGLRenderer({antialias:!matchMedia('(pointer:coarse)').matches,powerPreference:'high-performance'});
  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(42,1,.05,100);controls:OrbitControls;
  private renderQuality:RenderQuality='100';private coarsePointer=matchMedia('(pointer:coarse)');
+ private readonly eyeVisibility=new EyeVisibilityFrame();private eyePoseRevision=0;
  private readonly reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
  private sunlight=new THREE.DirectionalLight(0xffefd7,2.5);private shadowInvalidation=new ShadowInvalidation();
  private batches:Record<Form|'shoe',THREE.InstancedMesh>;private armJoints:THREE.InstancedMesh;
@@ -89,8 +91,8 @@ export class RagdollView{
  // before its shadow pass. Keep the global shadow system enabled; cache
  // only this fixed sun, and respect explicit renderer/light invalidations.
  this.sunlight.shadow.autoUpdate=false;
- this.scene.onBeforeRender=(_renderer,_scene,camera)=>{this.eyeWhites.sync(camera);this.eyePupils.sync(camera);this.batShells.sync(camera,r.shadowMap.enabled);if(r.shadowMap.enabled&&this.sunlight.castShadow&&!this.sunlight.shadow.autoUpdate&&this.shadowInvalidation.changed(this.scene,camera))this.sunlight.shadow.needsUpdate=true;};
- r.domElement.addEventListener('webglcontextrestored',()=>{this.shadowInvalidation.invalidate();this.sunlight.shadow.needsUpdate=true;});
+ this.scene.onBeforeRender=(_renderer,_scene,camera)=>{if(this.eyeVisibility.changed(camera,this.eyePoseRevision)){this.eyeWhites.sync(camera);this.eyePupils.sync(camera);}this.batShells.sync(camera,r.shadowMap.enabled);if(r.shadowMap.enabled&&this.sunlight.castShadow&&!this.sunlight.shadow.autoUpdate&&this.shadowInvalidation.changed(this.scene,camera))this.sunlight.shadow.needsUpdate=true;};
+ r.domElement.addEventListener('webglcontextrestored',()=>{this.eyeVisibility.invalidate();this.shadowInvalidation.invalidate();this.sunlight.shadow.needsUpdate=true;});
  this.scene.add(this.propBatches.root);
  this.floor=new THREE.Mesh(new THREE.BoxGeometry(24,1,24),new THREE.MeshStandardMaterial({color:0x9eb59a,roughness:.98}));this.floor.position.y=-.5;this.floor.receiveShadow=true;this.scene.add(this.floor);const td=terrainMeshData(),tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(td.vertices,3));tg.setIndex(new THREE.BufferAttribute(td.indices,1));tg.computeVertexNormals();paintGround(tg);this.terrainSurface=new THREE.Mesh(tg,makeTimberGroundMaterial(THREE.DoubleSide,.98));this.terrainSurface.receiveShadow=true;this.terrainSurface.castShadow=false;this.terrainSurface.visible=false;const wd=waterMeshData(),wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.BufferAttribute(wd.vertices,3));wg.setIndex(new THREE.BufferAttribute(wd.indices,1));wg.computeVertexNormals();this.creekFinish=makeCreekFinish(wg);this.streamSurface=new THREE.Mesh(wg,this.creekFinish.material);this.streamSurface.receiveShadow=true;this.streamSurface.visible=false;this.scene.add(this.terrainSurface,this.streamSurface,this.creekRipples.mesh,this.referenceGround);this.goalMarker.rotation.x=-Math.PI/2;this.goalMarker.visible=false;this.scene.add(this.goalMarker,this.placement.root);this.grid=new THREE.GridHelper(24,48,0x6f9587,0x88aa99);this.grid.position.y=.006;this.fort.group.visible=false;this.scene.add(this.grid,this.fort.group,this.timberFX.group,this.spawnFX.mesh,this.thunderFX.mesh,this.knightParryFX.mesh,this.swordSweeps.mesh,this.footmen.root,this.bowmen.root,this.powderVisuals.root);
  const mat=new THREE.MeshStandardMaterial({roughness:.72}),n=MAX_DUMMIES*15+MAX_PROPS;this.batches={box:new THREE.InstancedMesh(new RoundedBoxGeometry(1,1,1,2,.07),mat,n),ball:new THREE.InstancedMesh(new THREE.SphereGeometry(.5,24,16),mat,n),capsule:new THREE.InstancedMesh(new THREE.CapsuleGeometry(.5,1.5,6,12),mat,n),cylinder:new THREE.InstancedMesh(new THREE.CylinderGeometry(.5,.5,1,16),mat,n),shoe:new THREE.InstancedMesh(new RoundedBoxGeometry(1,1,1,3,.23),mat,MAX_DUMMIES*2)};
@@ -251,7 +253,7 @@ export class RagdollView{
  resize(){this.refreshPixelRatio();const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight);this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.updateReferenceFov();}
  setAnchors(b:boolean){this.dots.visible=b;}setDebug(b:boolean){this.debug.visible=b;}
  setShadows(b:boolean){this.shadowInvalidation.invalidate();this.sunlight.shadow.needsUpdate=true;this.renderer.shadowMap.enabled=b;this.sunlight.castShadow=b;this.scene.traverse(o=>{if(o instanceof THREE.Mesh){const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)m.needsUpdate=true;}});}
- sync(lab:RagdollLab,alpha:number,points:[V,V]|null){this.lab=lab;
+ sync(lab:RagdollLab,alpha:number,points:[V,V]|null){this.lab=lab;this.eyePoseRevision++;
  if(this.arena!==lab.arena){this.shadowInvalidation.invalidate();this.arena=lab.arena;const timber=this.arena==='timber';this.fort.group.visible=timber;if(timber)this.warmGrabOcclusion();this.grid.visible=!timber;this.floor.visible=!timber;this.floor.scale.set(1,1,1);this.floor.position.z=0;this.terrainSurface.visible=timber;this.streamSurface.visible=timber;this.referenceGround.visible=timber;this.floor.updateMatrixWorld(true);this.terrainSurface.updateMatrixWorld(true);this.referenceGround.updateMatrixWorld(true);this.camera.far=timber?150:100;this.camera.updateProjectionMatrix();configureArenaSun(this.sunlight,this.arena,matchMedia('(pointer:coarse)').matches);(this.floor.material as THREE.MeshStandardMaterial).color.setHex(timber?0xb5af79:0x9eb59a);(this.scene.fog as THREE.Fog).near=timber?60:20;(this.scene.fog as THREE.Fog).far=timber?105:45;this.resetCamera();}
  this.activeFists.sync(this.fists,lab.fists,(m,w)=>{
  m.housing.visible=m.glove.visible=true;

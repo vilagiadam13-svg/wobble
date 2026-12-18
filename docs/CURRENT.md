@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.145
+Version: 0.9.146
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Skip repeated eye visibility checks on a still view (v0.9.146 candidate)
+
+Paused fighters no longer traverse both eye batches on every identical render. A change to the precise camera matrices, layers, or fighter pose immediately resamples visibility. No camera movement is rounded and the gaze, render geometry, and shadows are unchanged.
 
 ## Let a nearby Timber gallery fighter collect a resting Thunder Bat (v0.9.145 candidate)
 
