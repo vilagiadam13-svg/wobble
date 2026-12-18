@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.177
+Version: 0.9.178
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Let the Bowman hold when an ally is in the actual arrow arc (v0.9.178 candidate)
+
+At release, the Bowman checks the same early flight segments for a nearby teammate. It keeps the draw until that immediate lane clears, then releases normally. Arrow flight, enemy, armor and cover hits are unchanged; someone stepping in after launch can still be hit.
 
 ## Frame the living fighters in one click or tap (v0.9.177 candidate)
 

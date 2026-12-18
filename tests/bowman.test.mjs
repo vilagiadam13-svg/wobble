@@ -150,3 +150,47 @@ test('arrows lodged in immovable arena geometry reuse the solved world pose unti
   bow.advance(()=>{});assert.equal(bow.arrows.length,0);
  }finally{lab.dispose();}
 });
+
+test('the early solved arrow arc can veto an ally even when the ordinary straight line is clear',()=>{
+ const l=new RagdollLab();try{
+  l.reset('standing',42,true,'grid');
+  for(const [i,[x,y,z,team]] of [[0,0,-5,'red'],[0,0,5.9,'blue'],[-.35,.48,-2.45,'red']].entries()){
+   assert.equal(l.addDummyAt(v(x,y,z),0,42+i*997,team),i);
+   for(const p of l.units[i].values())p.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased,true);
+  }
+  init(l);const b=new BowmanCombat(l);assert.ok(b.equip(0));
+  const bow=b.units.get(0),target=l.get('torso',1);
+  bow.cooldown=0;bow.draw=.999;bow.target=1;
+  b.step(0,target,true,1);
+  assert.equal(bow.shots,0);assert.equal(bow.draw,.999);assert.ok(bow.allyRecheck>0);assert.deepEqual(b.takeEvents(),[]);
+  const origin=add(l.get('left hand',0).body.translation(),v(0,.055,0));
+  const straight=sub(add(target.body.translation(),v(0,.045,0)),origin);
+  assert.equal(b.ray(bow.ownColliders,origin,bowDirection(straight),Math.hypot(straight.x,straight.y,straight.z)-.18),null);
+  for(const p of l.units[2].values()){
+   const at=p.body.translation(),next=v(at.x+3,at.y,at.z);
+   p.body.setTranslation(next,true);p.body.setNextKinematicTranslation(next);
+  }
+  init(l);for(let n=0;n<20&&!bow.shots;n++)b.step(0,target,true,1);
+  assert.equal(bow.shots,1);
+  const hits=[];for(let n=0;n<36;n++)b.advance((owner,part)=>hits.push([owner,part.unit]));
+  assert.deepEqual(hits,[[0,1]]);
+  assert.equal(b.takeEvents().filter(e=>e.cue==='release').length,1);
+ }finally{l.dispose();}
+});
+
+test('ally trajectory probing is not run during reload or partial draw',()=>{
+ const l=new RagdollLab();try{
+  l.reset('standing',42,true,'grid');l.addDummyAt(v(0,0,-3),0,42,'red');l.addDummyAt(v(0,0,3),0,561,'blue');l.step();
+  const b=new BowmanCombat(l);assert.ok(b.equip(0));const bow=b.units.get(0),target=l.get('torso',1);
+  const probe=b.allyInLaunchArc.bind(b);let probes=0;
+  b.allyInLaunchArc=(...args)=>{probes++;return probe(...args);};
+  bow.cooldown=1;
+  for(let n=0;n<40;n++)b.step(0,target,true,1);
+  assert.equal(probes,0);
+  bow.cooldown=0;
+  for(let n=0;n<20;n++)b.step(0,target,true,1);
+  assert.equal(probes,0);assert.ok(bow.draw>0&&bow.draw<1);
+  for(let n=0;n<24;n++)b.step(0,target,true,1);
+  assert.equal(probes,1);assert.equal(bow.shots,1);
+ }finally{l.dispose();}
+});

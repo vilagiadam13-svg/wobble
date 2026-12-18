@@ -10,10 +10,11 @@ const len=(a:V)=>Math.hypot(a.x,a.y,a.z);
 const SPEED=22;
 const COVER_PATIENCE=.40;
 const COVER_GRACE=.55;
+const ALLY_CLEARANCE_TICKS=11,ALLY_RECHECK=.09;
 export const MAX_BOW_ARROWS=96;
 export const BOW_RANGE=12;
 export const bowDirection=(d:V)=>mul(d,1/Math.max(.00001,len(d)));
-export type BowState={rig:Map<string,Part>;ownColliders:ReadonlySet<number>;draw:number;cooldown:number;shots:number;aim:V;target:number|null;armed:boolean;down:number;blockedTarget:Part|null;blockedTime:number;laneUntil:number};
+export type BowState={allyRecheck:number;rig:Map<string,Part>;ownColliders:ReadonlySet<number>;draw:number;cooldown:number;shots:number;aim:V;target:number|null;armed:boolean;down:number;blockedTarget:Part|null;blockedTime:number;laneUntil:number};
 export type Arrow={id:number;owner:number;ownColliders:ReadonlySet<number>;point:V;flightFrom?:V;direction:V;velocity:V;age:number;wet:boolean;stuck:boolean;anchor:RAPIER.Collider|null;arenaAnchor:boolean;settledOnArena:boolean;local:V;localDir:V};
 export type BowSurfaceEvent={cue:'metal'|'wood'|'stone';point:V;id:number;normal:V};
 export type BowEvent=BowSurfaceEvent|{cue:'draw'|'release'|'fly'|'flesh'|'water';point:V;id:number};
@@ -35,7 +36,7 @@ export class BowmanCombat{
  }
  equip(i:number){
   const rig=this.lab.units[i];if(!rig?.size||this.units.get(i)?.rig===rig)return false;
-  this.units.set(i,{rig,ownColliders:this.handles(rig),draw:0,cooldown:.37+(i%5)*.11,shots:0,aim:v(0,0,1),target:null,armed:true,down:0,blockedTarget:null,blockedTime:0,laneUntil:0});
+  this.units.set(i,{allyRecheck:0,rig,ownColliders:this.handles(rig),draw:0,cooldown:.37+(i%5)*.11,shots:0,aim:v(0,0,1),target:null,armed:true,down:0,blockedTarget:null,blockedTime:0,laneUntil:0});
   return true;
  }
  hasBow(i:number){return this.units.get(i)?.armed===true;}
@@ -86,6 +87,31 @@ export class BowmanCombat{
   const at=this.lab.staticColliders.findIndex(k=>k.handle===c.handle),block=this.lab.arena==='timber'&&at>=0?TIMBER.blocks[at]:null;
   return block&&['wood','scrub'].includes(mapMaterial(block))?'wood':'stone';
  }
+ private allyInLaunchArc(owner:number,bow:BowState,origin:V){
+  const team=this.lab.team(owner);if(!team)return false;
+  const friendly=(i:number)=>i!==owner&&this.lab.team(i)===team&&!this.lab.limpUnits.has(i);
+  // Only release-ready bows with a teammate potentially near the first
+  // .18 seconds of flight pay for the exact segmented probe.
+  if(!this.lab.units.some((rig,i)=>{
+   if(!friendly(i))return false;
+   const body=rig.get('pelvis');if(!body)return false;
+   const p=body.body.translation();return Math.hypot(p.x-origin.x,p.z-origin.z)<7;
+  }))return false;
+  const accel=v(0,-this.lab.gravity*FIXED_DT,0);
+  let point=origin,velocity=mul(bow.aim,SPEED);
+  for(let i=0;i<ALLY_CLEARANCE_TICKS;i++){
+   // Same half-acceleration step as advance(). Stop at the first
+   // solid: no imaginary team intersection through a real wall.
+   const delta=mul(add(velocity,mul(accel,.5)),FIXED_DT);
+   const h=this.ray(bow.ownColliders,point,bowDirection(delta),len(delta));
+   if(h){
+    const c=h.collider,parent=c.parent(),part=this.bodyTarget(c)??(parent&&this.lab.rigPartOfBody(parent.handle));
+    return !!part&&friendly(part.unit);
+   }
+   point=add(point,delta);velocity=add(velocity,accel);
+  }
+  return false;
+ }
  private clearLane(bow:BowState){
   bow.blockedTarget=null;bow.blockedTime=0;bow.laneUntil=0;
  }
@@ -99,6 +125,7 @@ export class BowmanCombat{
  step(i:number,target:Part|null,enabled:boolean,facing:number){
   const bow=this.units.get(i);if(!bow?.armed)return;
   bow.cooldown=Math.max(0,bow.cooldown-FIXED_DT);
+  bow.allyRecheck=Math.max(0,bow.allyRecheck-FIXED_DT);
   const torso=this.lab.get('torso',i).body,grip=this.lab.get('left hand',i).body.translation();
   if(bow.blockedTarget&&bow.blockedTarget!==target)this.clearLane(bow);
   bow.laneUntil=Math.max(0,bow.laneUntil-FIXED_DT);
@@ -131,6 +158,10 @@ export class BowmanCombat{
   if(bow.draw===0)this.events.push({cue:'draw',point:origin,id:-1-i});
   bow.draw=Math.min(1,bow.draw+FIXED_DT/.68);
   if(bow.draw<1)return;
+  if(bow.allyRecheck>0||this.allyInLaunchArc(i,bow,origin)){
+   if(bow.allyRecheck===0)bow.allyRecheck=ALLY_RECHECK;
+   bow.draw=.999;return;
+  }
   const id=this.launch(i,origin,bow.aim);
   this.events.push({cue:'release',point:origin,id});
   bow.shots++;bow.draw=0;bow.cooldown=.91+(i%6)*.07;bow.target=null;
