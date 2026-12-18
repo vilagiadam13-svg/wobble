@@ -15,4 +15,7 @@ export default defineConfig({plugins:[buildIdentity],build:{rollupOptions:{input
   knight:entry('./prototypes/equipment/knight.html'),
   bowman:entry('./prototypes/equipment/bowman.html'),
   powder:entry('./prototypes/equipment/powder-juggler.html')
-}}}});
+},output:{manualChunks(id){
+  // Keep the large, pinned physics engine cacheable when gameplay changes.
+  return id.replaceAll('\\','/').includes('/node_modules/@dimforge/rapier3d-compat/')?'rapier-engine':undefined;
+}}}}});

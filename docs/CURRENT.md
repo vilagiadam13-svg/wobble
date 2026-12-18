@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.101
+Version: 0.9.102
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Keep the physics engine cache across game updates (v0.9.102 candidate)
+
+The pinned Rapier engine builds as a separate content-addressed asset. Gameplay updates no longer invalidate its large download. The first visit still initializes the same engine and every existing entry page stays available.
 
 ## Give ordinary ground fights steadier footing on Timber (v0.9.101 candidate)
 
