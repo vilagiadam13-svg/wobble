@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,statSync} from 'node:fs';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,v,add,sub} from '../src/ragdoll.ts';
-import {BowmanCombat,bowDirection} from '../src/bowman.ts';
+import {BowmanCombat,bowDirection,bowReleaseProgress} from '../src/bowman.ts';
 import {BoxingMatch} from '../src/boxing.ts';
 import {footmanArmor} from '../src/footman-armor.ts';
 import {recordings} from '../src/recorded-audio.ts';
@@ -193,4 +193,29 @@ test('ally trajectory probing is not run during reload or partial draw',()=>{
   for(let n=0;n<24;n++)b.step(0,target,true,1);
   assert.equal(probes,1);assert.equal(bow.shots,1);
  }finally{l.dispose();}
+});
+
+test('only a real aimed release starts the short follow-through, never an aborted or manual projectile',()=>{
+ const lab=labFixture();
+ try{
+  const owner=lab.addDummyAt(v(0,0,-3),0,241,'red'),enemy=lab.addDummyAt(v(0,0,3),Math.PI,167,'blue');
+  init(lab);const bow=new BowmanCombat(lab);assert.ok(bow.equip(owner));
+  const state=bow.units.get(owner),target=lab.get('torso',enemy);
+  state.cooldown=0;
+  bow.launch(owner,v(0,2,0),v(0,0,1));
+  assert.equal(bowReleaseProgress(state,lab.simulationTick),null);
+  for(let n=0;n<20;n++){bow.step(owner,target,true,1);lab.step();}
+  assert.ok(state.draw>0);assert.equal(state.shots,0);
+  bow.cancel();assert.equal(bowReleaseProgress(state,lab.simulationTick),null);
+  for(let n=0;n<65&&state.shots===0;n++){bow.step(owner,target,true,1);lab.step();}
+  assert.equal(state.shots,1);
+  const event=bow.takeEvents().find(e=>e.cue==='release');
+  assert.ok(event&&state.release&&event.id===bow.arrows.at(-1).id);
+  const {tick}=state.release;
+  assert.equal(bowReleaseProgress(state,tick-1),null);
+  assert.equal(bowReleaseProgress(state,tick),0);
+  assert.ok(bowReleaseProgress(state,tick+5)>0);
+  assert.equal(bowReleaseProgress(state,tick+11),null);
+  bow.step(owner,target,false,1);assert.equal(bowReleaseProgress(state,tick+1),null);
+ }finally{lab.dispose();}
 });

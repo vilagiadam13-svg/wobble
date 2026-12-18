@@ -4,7 +4,7 @@ import {createBowman,BOW_TIPS} from '../prototypes/equipment/bowman-geometry.mjs
 import {createKnight} from '../prototypes/equipment/knight-geometry.mjs';
 import {interpolateRotation} from './render-pose.ts';
 import type {Part,RagdollLab,Team} from './ragdoll.ts';
-import {MAX_BOW_ARROWS,type BowmanCombat} from './bowman.ts';
+import {MAX_BOW_ARROWS,bowReleaseProgress,type BowmanCombat} from './bowman.ts';
 import {markActiveInstances} from './active-instance-upload.ts';
 import {BowFlightStreaks} from './bow-flight-streaks.ts';
 
@@ -103,11 +103,12 @@ export class BowmanVisuals{
    }
    kit.weapon.visible=bow.armed;if(!bow.armed)continue;
    const lhs=kit.mounts.get('left hand')!,rhs=kit.mounts.get('right hand')!;
-   const aiming=bow.draw>0;
+   const aiming=bow.draw>0,release=bowReleaseProgress(bow,lab.simulationTick-1+alpha);
    kit.weapon.position.set(0,.055,0).applyQuaternion(rev.copy(lhs.quaternion).invert());
-   if(aiming){
-    const q=kit.weapon.quaternion.setFromUnitVectors(forward,a.copy(bow.aim));
+   if(aiming||release!==null){
+    const q=kit.weapon.quaternion.setFromUnitVectors(forward,a.copy(aiming?bow.aim:bow.release!.aim));
     q.premultiply(rev.copy(lhs.quaternion).invert());
+    if(!aiming){const settle=release??0;q.slerp(rev.identity(),settle*settle);}
    }else kit.weapon.quaternion.identity();
    // These aiming helpers already refresh the hand and bow ancestor
    // paths. The renderer updates all other gear on its normal pass.

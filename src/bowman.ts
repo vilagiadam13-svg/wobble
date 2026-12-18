@@ -13,8 +13,15 @@ const COVER_GRACE=.55;
 const ALLY_CLEARANCE_TICKS=11,ALLY_RECHECK=.09;
 export const MAX_BOW_ARROWS=96;
 export const BOW_RANGE=12;
+const RELEASE_TICKS=11;
+// After a genuine launch, keep the shot line for a short visible
+// follow-through instead of snapping both arms straight to idle.
+export function bowReleaseProgress(bow:BowState,tick:number){
+ const elapsed=tick-(bow.release?.tick??-Infinity);
+ return bow.armed&&bow.release&&bow.draw===0&&elapsed>=0&&elapsed<RELEASE_TICKS?elapsed/RELEASE_TICKS:null;
+}
 export const bowDirection=(d:V)=>mul(d,1/Math.max(.00001,len(d)));
-export type BowState={allyRecheck:number;rig:Map<string,Part>;ownColliders:ReadonlySet<number>;draw:number;cooldown:number;shots:number;aim:V;target:number|null;armed:boolean;down:number;blockedTarget:Part|null;blockedTime:number;laneUntil:number};
+export type BowState={release:{tick:number;aim:V}|null;allyRecheck:number;rig:Map<string,Part>;ownColliders:ReadonlySet<number>;draw:number;cooldown:number;shots:number;aim:V;target:number|null;armed:boolean;down:number;blockedTarget:Part|null;blockedTime:number;laneUntil:number};
 export type Arrow={id:number;owner:number;ownColliders:ReadonlySet<number>;point:V;flightFrom?:V;direction:V;velocity:V;age:number;wet:boolean;stuck:boolean;anchor:RAPIER.Collider|null;arenaAnchor:boolean;settledOnArena:boolean;local:V;localDir:V};
 export type BowSurfaceEvent={cue:'metal'|'wood'|'stone';point:V;id:number;normal:V};
 export type BowEvent=BowSurfaceEvent|{cue:'draw'|'release'|'fly'|'flesh'|'water';point:V;id:number};
@@ -36,7 +43,7 @@ export class BowmanCombat{
  }
  equip(i:number){
   const rig=this.lab.units[i];if(!rig?.size||this.units.get(i)?.rig===rig)return false;
-  this.units.set(i,{allyRecheck:0,rig,ownColliders:this.handles(rig),draw:0,cooldown:.37+(i%5)*.11,shots:0,aim:v(0,0,1),target:null,armed:true,down:0,blockedTarget:null,blockedTime:0,laneUntil:0});
+  this.units.set(i,{release:null,allyRecheck:0,rig,ownColliders:this.handles(rig),draw:0,cooldown:.37+(i%5)*.11,shots:0,aim:v(0,0,1),target:null,armed:true,down:0,blockedTarget:null,blockedTime:0,laneUntil:0});
   return true;
  }
  hasBow(i:number){return this.units.get(i)?.armed===true;}
@@ -45,7 +52,7 @@ export class BowmanCombat{
   if(!bow?.armed||!hand?.body.isValid())return null;
   const item=this.drops.release(hand,bow.draw>0?bow.aim:null,held);
   this.origins.set(item,{unit:i,rig:bow.rig});
-  bow.draw=0;bow.target=null;bow.armed=false;bow.down=0;this.clearLane(bow);
+  bow.release=null;bow.draw=0;bow.target=null;bow.armed=false;bow.down=0;this.clearLane(bow);
   return item;
  }
  /**
@@ -64,7 +71,7 @@ export class BowmanCombat{
    c=>!c.isSensor()&&!bow.ownColliders.has(c.handle)&&c.parent()?.handle!==part.body.handle))return false;
   if(!this.drops.take(item))return false;
   this.origins.delete(item);
-  bow.armed=true;bow.draw=0;bow.target=null;bow.down=0;bow.cooldown=Math.max(bow.cooldown,.42);
+  bow.armed=true;bow.release=null;bow.draw=0;bow.target=null;bow.down=0;bow.cooldown=Math.max(bow.cooldown,.42);
   return true;
  }
  updateDrop(i:number,down:boolean,held?:Part|null){
@@ -116,7 +123,7 @@ export class BowmanCombat{
   bow.blockedTarget=null;bow.blockedTime=0;bow.laneUntil=0;
  }
  cancel(){
-  for(const bow of this.units.values()){bow.draw=0;bow.target=null;this.clearLane(bow);}
+  for(const bow of this.units.values()){bow.release=null;bow.draw=0;bow.target=null;this.clearLane(bow);}
  }
  wantsClearLane(i:number,target:Part|null){
   const bow=this.units.get(i);
@@ -124,6 +131,7 @@ export class BowmanCombat{
  }
  step(i:number,target:Part|null,enabled:boolean,facing:number){
   const bow=this.units.get(i);if(!bow?.armed)return;
+  if(!enabled)bow.release=null;
   bow.cooldown=Math.max(0,bow.cooldown-FIXED_DT);
   bow.allyRecheck=Math.max(0,bow.allyRecheck-FIXED_DT);
   const torso=this.lab.get('torso',i).body,grip=this.lab.get('left hand',i).body.translation();
@@ -164,7 +172,7 @@ export class BowmanCombat{
   }
   const id=this.launch(i,origin,bow.aim);
   this.events.push({cue:'release',point:origin,id});
-  bow.shots++;bow.draw=0;bow.cooldown=.91+(i%6)*.07;bow.target=null;
+  bow.release={tick:this.lab.simulationTick,aim:bow.aim};bow.shots++;bow.draw=0;bow.cooldown=.91+(i%6)*.07;bow.target=null;
  }
  launch(owner:number,point:V,aim:V){
   if(this.arrows.length>=MAX_BOW_ARROWS)this.arrows.shift();

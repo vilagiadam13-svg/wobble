@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import {PowderJugglerCombat,TOY_RANGE,TOY_MIN} from './powder-juggler.ts';
-import {BowmanCombat,BOW_RANGE} from './bowman.ts';
+import {BowmanCombat,bowReleaseProgress,BOW_RANGE} from './bowman.ts';
 import {CorpseCleanup} from './corpse-cleanup.ts';
 import {FIXED_DT} from './clock.ts';
 import {arenaHalf,TIMBER} from './arena-layout.ts';
@@ -534,11 +534,11 @@ export class BoxingMatch{
   const impulse=mul(bound(sub(mul(error,kp),mul(vel,kd)),cap),FIXED_DT);
   hand.body.applyImpulse(impulse,true);torso.body.applyImpulse(mul(impulse,-1),true);
  }
- private drawBow(i:number,draw:number,strength:number){
+ private drawBow(i:number,draw:number,strength:number,release=0){
   const torso=this.lab.get('torso',i),q=torso.body.rotation(),p=torso.body.translation(),n=Math.min(1,draw*2.7);
   const a=this.lab.get('left hand',i),b=this.lab.get('right hand',i);
   this.pullHand(a,torso,add(p,rotate(v(-.30,-.04,.42+.19*n),q)),130*strength,280,16);
-  this.pullHand(b,torso,add(p,rotate(v(.04+.16*n,-.16+.14*n,.46-.34*n),q)),105*strength,260,16);
+  this.pullHand(b,torso,add(p,rotate(v(.04+.16*n+.11*release,-.16+.14*n-.035*release,.46-.34*n-.34*release),q)),(release>0?136:105)*strength,release>0?325:260,16);
   // Down-facing drawing palm. Preserve the physical orientation at the wrist
   // with bounded torque rather than rotating the rendered hand independently.
   const current=rotate(v(0,-1,0),b.body.rotation()),desired=rotate(v(-.72,-.63,.18),q);
@@ -612,6 +612,10 @@ export class BoxingMatch{
     const shots=bow.shots;
     this.bows.step(i,target,canAim,target?dot(ahead,flat(sub(target.body.translation(),torso.body.translation()))):0);
     if(canAim&&bow.draw>0)this.drawBow(i,bow.draw,strength);
+    else if(canAim){
+     const phase=bowReleaseProgress(bow,this.lab.simulationTick);
+     if(phase!==null)this.drawBow(i,1,strength*Math.min(1,(1-phase)*2.8),Math.sin(Math.PI*phase));
+    }
     if(shots!==bow.shots){f.serial++;f.striking=true;}
     f.action=f.striking?'strike':bow.draw>0?'windup':canAim?'guard':'down';continue;
    }

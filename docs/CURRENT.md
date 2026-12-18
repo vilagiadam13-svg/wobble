@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.190
+Version: 0.9.191
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Give a real Bowman shot a physical follow-through (v0.9.191 candidate)
+
+After an actual release, the drawing hand physically trails back while the bow briefly follows the same shot line, then relaxes. Held or cancelled shots do not trigger this. The arrow still launches from the original point and follows its original collision checks.
 
 ## Draw broken crates and barrels together where supported (v0.9.190 candidate)
 
