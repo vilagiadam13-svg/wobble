@@ -1,5 +1,6 @@
 import type {V,Q} from './ragdoll.ts';
 import {WORKSHOP,CAMP,CRANE,RIGHT_STAIR_FOOT,CRANE_STONE_OFFSET} from './reference-anchors.ts';
+import {timberGateHardware} from './timber-gate-hardware.ts';
 import {referenceSmallLandmarks} from './reference-landmarks-detail.ts';
 import {TIMBER_BUNDLES,timberCentres,timberPoint} from './reference-timber.ts';
 import {GALLERY_GRADES,gradeStart} from './reference-galleries.ts';
@@ -107,6 +108,7 @@ export function timberLayout(){
   box(0,y,-13.38,4.9,.25,.23,dark);
   gateBraces.push({p:v(0,y,(gateFront+braceFront)/2),size:v(4.9,.25,braceFront-gateFront),q:identity,walkable:false,tag:'gate-brace',navIgnore:true});
  }
+ decor.push(...timberGateHardware());
  // Connected deck nodes. At joints, rails must leave a corridor rather
  // than run across the path. Keep the existing deck and stair geometry.
  const junctions=[

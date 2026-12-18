@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.202
+Version: 0.9.203
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Model the closed Timber gate’s hardware (v0.9.203 candidate)
+
+Recessed plates, riveted straps, and polygonal ring pulls give both gate faces a constructed look. Hardware shares the fort batch. The closed gate’s opening, collider, cover, and navigation are unchanged.
 
 ## Require a physical Bowman draw and add a real hit jolt (v0.9.202 candidate)
 
