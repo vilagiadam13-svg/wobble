@@ -175,3 +175,24 @@ test('actual loose bow and toy creek entry is quiet after one splash, with no du
   assert.ok(foley.every(e=>e.object!==handleBridge));
  }finally{lab.dispose();}
 });
+
+test('the held Spring Fist clicks once at real retraction; idle, detached, and muted cycles stay quiet',()=>{
+ const lab=new RagdollLab(),sound=new ObjectAudio();
+ try{
+  lab.reset('standing',42,true,'grid');
+  const unit=lab.addDummyAt(v(0,0,0),0,42),match=new BoxingMatch(lab,true),w=match.equipFist(unit);
+  assert.ok(w);
+  const own=(n)=>tick(lab,sound,n).filter(e=>e.object===w.body.handle).map(e=>e.cue).filter(x=>x.startsWith('spring'));
+  assert.deepEqual(own(20),[]);
+  assert.ok(w.fire(w.axis));
+  assert.deepEqual(own(30),['springfire']);assert.equal(w.ready,false);
+  assert.deepEqual(own(100),['spring-ready']);assert.equal(w.ready,true);
+  assert.deepEqual(own(12),[]);
+  assert.ok(w.fire(w.axis));
+  assert.deepEqual(own(8),['springfire']);
+  for(let i=0;i<110;i++)lab.step();
+  assert.ok(w.ready);assert.deepEqual(own(10),[]);
+  assert.ok(w.fire(w.axis));assert.deepEqual(own(8),['springfire']);
+  w.drop();assert.deepEqual(own(100),[]);
+ }finally{lab.dispose();}
+});

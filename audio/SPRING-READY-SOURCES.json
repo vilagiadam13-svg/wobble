@@ -1,0 +1,194 @@
+{
+  "sha256": "3953843690cb7e90e5b270c1cfcac1d41a38edc5b1d15aa32c10600173a2654a",
+  "layers": {
+    "spring-ready-01": [
+      {
+        "take": "spring-02",
+        "startWithinTake": 0.09470833333333334,
+        "credits": {
+          "by": "imnotdubMass",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "source": "https://freesound.org/people/imnotdubMass/sounds/679988/",
+          "sourceTake": "spring-02.mp3",
+          "sourceTrimSeconds": [
+            6.9009,
+            7.5416
+          ]
+        }
+      },
+      {
+        "take": "gear-detail-03",
+        "startWithinTake": 0.14335416666666667,
+        "credits": [
+          {
+            "by": "Vrymaa",
+            "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "source": "https://freesound.org/people/Vrymaa/sounds/734599/",
+            "sourceTrimSeconds": [
+              8.856,
+              9.43
+            ]
+          }
+        ]
+      }
+    ],
+    "spring-ready-02": [
+      {
+        "take": "spring-04",
+        "startWithinTake": 0.027020833333333334,
+        "credits": {
+          "by": "imnotdubMass",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "source": "https://freesound.org/people/imnotdubMass/sounds/679988/",
+          "sourceTake": "spring-04.mp3",
+          "sourceTrimSeconds": [
+            13.95,
+            14.85
+          ]
+        }
+      },
+      {
+        "take": "gear-detail-07",
+        "startWithinTake": 0.20770833333333333,
+        "credits": [
+          {
+            "by": "Nox_Sound",
+            "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "source": "https://freesound.org/people/Nox_Sound/sounds/556647/",
+            "sourceTrimSeconds": [
+              3.906,
+              4.33
+            ]
+          }
+        ]
+      }
+    ],
+    "spring-ready-03": [
+      {
+        "take": "spring-05",
+        "startWithinTake": 0.11870833333333333,
+        "credits": {
+          "by": "imnotdubMass",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "source": "https://freesound.org/people/imnotdubMass/sounds/679988/",
+          "sourceTake": "spring-05.mp3",
+          "sourceTrimSeconds": [
+            28.671,
+            29.2009
+          ]
+        }
+      },
+      {
+        "take": "gear-detail-04",
+        "startWithinTake": 0.049041666666666664,
+        "credits": [
+          {
+            "by": "blaukreuz",
+            "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "source": "https://freesound.org/people/blaukreuz/sounds/459637/",
+            "sourceTrimSeconds": [
+              0.34,
+              1.06
+            ]
+          }
+        ]
+      }
+    ],
+    "spring-ready-04": [
+      {
+        "take": "spring-07",
+        "startWithinTake": 0.06747916666666667,
+        "credits": {
+          "by": "XenosNS",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "source": "https://freesound.org/people/XenosNS/sounds/344741/",
+          "sourceTake": "spring-07.mp3",
+          "sourceTrimSeconds": [
+            2.7419,
+            3.46
+          ]
+        }
+      },
+      {
+        "take": "gear-detail-05",
+        "startWithinTake": 0.20622916666666666,
+        "credits": [
+          {
+            "by": "blaukreuz",
+            "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "source": "https://freesound.org/people/blaukreuz/sounds/459639/",
+            "sourceTrimSeconds": [
+              1.35,
+              2.14
+            ]
+          }
+        ]
+      }
+    ],
+    "spring-ready-05": [
+      {
+        "take": "spring-08",
+        "startWithinTake": 0.07889583333333333,
+        "credits": {
+          "by": "XenosNS",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "source": "https://freesound.org/people/XenosNS/sounds/344741/",
+          "sourceTake": "spring-08.mp3",
+          "sourceTrimSeconds": [
+            8.1569,
+            8.88
+          ]
+        }
+      },
+      {
+        "take": "gear-detail-02",
+        "startWithinTake": 0.19864583333333333,
+        "credits": [
+          {
+            "by": "Vrymaa",
+            "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "source": "https://freesound.org/people/Vrymaa/sounds/734599/",
+            "sourceTrimSeconds": [
+              0.066,
+              0.45
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "index": {
+    "spring-ready": [
+      {
+        "id": "spring-ready-01",
+        "bank": "spring-ready",
+        "start": 0.16666666666666666,
+        "duration": 0.155
+      },
+      {
+        "id": "spring-ready-02",
+        "bank": "spring-ready",
+        "start": 0.48833333333333334,
+        "duration": 0.155
+      },
+      {
+        "id": "spring-ready-03",
+        "bank": "spring-ready",
+        "start": 0.81,
+        "duration": 0.155
+      },
+      {
+        "id": "spring-ready-04",
+        "bank": "spring-ready",
+        "start": 1.1316666666666666,
+        "duration": 0.155
+      },
+      {
+        "id": "spring-ready-05",
+        "bank": "spring-ready",
+        "start": 1.4533333333333334,
+        "duration": 0.155
+      }
+    ]
+  }
+}

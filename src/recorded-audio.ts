@@ -1,3 +1,4 @@
+import {SPRING_READY_RECORDINGS} from './recorded-spring-ready-index.ts';
 import {LOOSE_BOW_RECORDINGS} from './recorded-loose-bow-index.ts';
 import {TIMBER_CONTACT_RECORDINGS} from './recorded-timber-contact-index.ts';
 import {BOWMAN_RECORDINGS} from './recorded-bowman-index.ts';
@@ -7,8 +8,9 @@ import {THUNDER_RECORDINGS} from './recorded-thunder-index.ts';
 import {POWDER_RECORDINGS} from './recorded-powder-index.ts';
 import {RAM_RECORDINGS} from './recorded-ram-index.ts';
 export type AudioTake={id:string;bank:AudioBankName;start:number;duration:number;performer?:string};
-export type AudioBankName='voices'|'steps'|'impacts'|'birds'|'wind'|'stream'|'contact-props'|'contact-details'|'thunder'|'bowman'|'ram'|'waterfall'|'timber-contacts'|'powder'|'loose-bow';
+export type AudioBankName='voices'|'steps'|'impacts'|'birds'|'wind'|'stream'|'contact-props'|'contact-details'|'thunder'|'bowman'|'ram'|'waterfall'|'timber-contacts'|'powder'|'loose-bow'|'spring-ready';
 const assets:Record<AudioBankName,URL>={
+ 'spring-ready':new URL('../audio/spring-ready.mp3',import.meta.url),
  'loose-bow':new URL('../audio/loose-bow.mp3',import.meta.url),
  bowman:new URL('../audio/bowman.mp3',import.meta.url),
  voices:new URL('../audio/voices.mp3',import.meta.url),
@@ -25,7 +27,7 @@ const assets:Record<AudioBankName,URL>={
  thunder:new URL('../audio/thunder.mp3',import.meta.url),
  'contact-details':new URL('../audio/contact-details.mp3',import.meta.url),
 };
-const all:Record<string,readonly AudioTake[]>={...RECORDINGS,...THUNDER_RECORDINGS,...BOWMAN_RECORDINGS,...LOOSE_BOW_RECORDINGS,...RAM_RECORDINGS,...POWDER_RECORDINGS,fallwater:[{id:'mammoth-cave-falls-01',bank:'waterfall',start:0,duration:14.4}]};
+const all:Record<string,readonly AudioTake[]>={...RECORDINGS,...THUNDER_RECORDINGS,...BOWMAN_RECORDINGS,...LOOSE_BOW_RECORDINGS,...SPRING_READY_RECORDINGS,...RAM_RECORDINGS,...POWDER_RECORDINGS,fallwater:[{id:'mammoth-cave-falls-01',bank:'waterfall',start:0,duration:14.4}]};
 for(const [cue,takes] of Object.entries(CONTACT_RECORDINGS))all[cue]=[...(all[cue]??[]),...takes];
 for(const [cue,takes] of Object.entries(TIMBER_CONTACT_RECORDINGS))all[cue]=[...(all[cue]??[]),...takes];
 export const recordings:Readonly<Record<string,readonly AudioTake[]>>=all;
@@ -47,7 +49,7 @@ export class RecordedAudio{
   })();
   this.inflight.set(name,work);return work;
  }
- async prime(ctx:AudioContext){const states=await Promise.all((['voices','steps','impacts','contact-props','contact-details','thunder','bowman','ram','powder','loose-bow'] as const).map(name=>this.load(ctx,name)));return states.every(Boolean);}
+ async prime(ctx:AudioContext){const states=await Promise.all((['voices','steps','impacts','contact-props','contact-details','thunder','bowman','ram','powder','loose-bow','spring-ready'] as const).map(name=>this.load(ctx,name)));return states.every(Boolean);}
  ready(name:AudioBankName){return this.decoded.has(name);}
  take(id:string){
   const t=this.byId.get(id);if(!t)return null;

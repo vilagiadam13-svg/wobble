@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.47
+Version: 0.9.48
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Timber board finish (v0.9.47 candidate)
+## Spring Fist retraction click (v0.9.48 candidate)
+- The held Spring Fist now makes a quiet recorded latch click when its real retraction and cooldown are complete. Five recorded mechanical takes, distinct from extension and combat impact. No cue on initial placement, dropped gear, or a stale cycle after unmuting.
+- Actual Browser fight confirms the recorded launch, a solver-scored Spring strike, and one lower-volume latch at retraction. The spring's physics, timing, damage, and cosmetics are unchanged.
+
+## Timber board finish (v0.9.47)
 - Timber's existing boards have subtle piece-to-piece tone and warmer exposed ends. The fort, gate and bridge keep their existing warm palette, geometry, materials and colliders. Clipped coplanar faces share the finish of their original board; no triangle seams, new textures, or draw calls.
 - Gate and bridge browser frames showed the finish on the actual map. Both matched base vertex, draw, triangle, body and collider counts; position and normal arrays were identical in the model tests.
 

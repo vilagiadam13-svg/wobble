@@ -76,10 +76,10 @@ export class ObjectAudio{
  private before=new Map<number,Motion>();
  private status=new WeakMap<Body,Status>();
  private mounts=new WeakMap<Body,boolean>();
- private springShots=new WeakMap<Body,number>();
+ private springSound=new WeakMap<Body,{shots:number;waiting:boolean;seen:number}>();
  private pendingEquipment:GameEvent[]=[];
  reset(lab:RagdollLab){
-  this.world=lab.world;this.before.clear();this.terrain.clear();this.tags.clear();this.status=new WeakMap();this.mounts=new WeakMap();this.springShots=new WeakMap();this.pendingEquipment.length=0;
+  this.world=lab.world;this.before.clear();this.terrain.clear();this.tags.clear();this.status=new WeakMap();this.mounts=new WeakMap();this.springSound=new WeakMap();this.pendingEquipment.length=0;
   if(lab.ground)this.terrain.set(lab.ground.handle,lab.arena==='grid'?'stone':'earth');
   if(lab.terrain)this.terrain.set(lab.terrain.handle,'earth');
   for(let i=0;i<lab.staticColliders.length;i++){
@@ -114,8 +114,23 @@ export class ObjectAudio{
   }
   for(const w of lab.fists.values()){
    equip('spring',w.body,[w.housingCollider],!!w.joint);
-   const previous=this.springShots.get(w.body)??0;this.springShots.set(w.body,w.shots);
-   if(w.shots>previous&&audible(w.body.translation(),38))this.pendingEquipment.push({cue:'springfire',point:w.body.translation(),strength:.72,object:w.body.handle,surface:'stone'});
+   let state=this.springSound.get(w.body);
+   if(!state){state={shots:w.shots,waiting:false,seen:lab.simulationTick};this.springSound.set(w.body,state);}
+   // Muted/hidden simulation may have run between observations. Do not
+   // replay a preexisting launch or a latch that happened while inaudible.
+   if(lab.simulationTick>state.seen+1){state.shots=w.shots;state.waiting=false;}
+   state.seen=lab.simulationTick;
+   if(w.shots>state.shots){
+    state.shots=w.shots;state.waiting=!!w.joint;
+    const point=w.body.translation();
+    if(audible(point,38))this.pendingEquipment.push({cue:'springfire',point,strength:.72,object:w.body.handle,surface:'stone'});
+   }
+   if(!w.joint)state.waiting=false;
+   if(state.waiting&&w.ready){
+    state.waiting=false;
+    const point=w.body.translation();
+    if(audible(point,25))this.pendingEquipment.push({cue:'spring-ready',point,strength:.14,object:w.body.handle,surface:'stone'});
+   }
    if(!w.joint)sample('spring',w.glove,[w.collider]);
   }
   for(const a of footmanArmor(lab).debris)if(lab.simulationTick-a.born>=4)sample('armor',a.body,a.colliders);
