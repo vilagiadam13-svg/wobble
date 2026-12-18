@@ -148,10 +148,13 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
   }
   for(const fx of lab.destruction.drainPropAudio())if(fx.kind.endsWith('break'))audio.prop(fx.kind,fx.point,fx.energy);
   if(broken!==lab.destruction.cratesBroken||barrels!==lab.destruction.barrelsBroken||released!==lab.destruction.logsReleased){controls();set('last-hit',released!==lab.destruction.logsReleased?'Log lashings snapped!':barrels!==lab.destruction.barrelsBroken?'Barrel shattered!':'Crate shattered!');}else if(propCount!==lab.props.length)controls();
-  if(audio.active)match?.forEachThunderDischarge((point,power)=>audio.thunderDischarge(point,power));
+  match?.forEachThunderDischarge((point,power,direction)=>{
+   view.thunderStrike(point,direction,power);
+   if(audio.active)audio.thunderDischarge(point,power);
+  });
   if(match?.lastImpact&&match.impactSerial!==shownHit){
    shownHit=match.impactSerial;const hit=match.lastImpact;
-   if(hit.sound!=='powder')view.impact(hit.point,hit.direction,hit.power,hit.electric,hit.springFx,hit.sound==='steel'||hit.sound==='plate'||hit.sound==='shield'||hit.sound==='ram-hit'||hit.sound==='knight-shove'||hit.sound==='knight-parry');
+   if(!hit.electric&&hit.sound!=='powder')view.impact(hit.point,hit.direction,hit.power,false,hit.springFx,hit.sound==='steel'||hit.sound==='plate'||hit.sound==='shield'||hit.sound==='ram-hit'||hit.sound==='knight-shove'||hit.sound==='knight-parry');
   }
   if(audio.active&&match)audio.impactFrame(match.frameImpacts,lab.simulationTick);
   view.powderVisuals.stepEffects(1/60);

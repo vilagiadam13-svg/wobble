@@ -38,7 +38,7 @@ type LooseWeapon=ThunderBat|SpringFist;
 type BatGrasp={weapon:ThunderBat;hand:Part;joint:RAPIER.ImpulseJoint;until:number;floor:number;along:number;manual?:boolean};
 type Candidate={attacker:number;victim:number;hand:Part;part:Part;speed:number;direction:V;weapon?:ThunderBat;fist?:SpringFist};
 export class BoxingMatch{
- fighters:Fighter[]=[];hits=0;blocks=0;dodgeAttempts=0;blockAttempts=0;counters=0;defensiveReactions=0;lastDamage=0;lastImpulse=0;lastSpeed=0;lastZone='';winner:number|null=null;winningTeam:Team|null=null;finished=false;private pending:Candidate[]=[];private thunderDischarges:{point:V;power:number}[]=[];private impactAudio:CombatImpact[]=[];private lab:RagdollLab;private corpseCleanup:CorpseCleanup;
+ fighters:Fighter[]=[];hits=0;blocks=0;dodgeAttempts=0;blockAttempts=0;counters=0;defensiveReactions=0;lastDamage=0;lastImpulse=0;lastSpeed=0;lastZone='';winner:number|null=null;winningTeam:Team|null=null;finished=false;private pending:Candidate[]=[];private thunderDischarges:{point:V;power:number;direction:V}[]=[];private impactAudio:CombatImpact[]=[];private lab:RagdollLab;private corpseCleanup:CorpseCleanup;
  powder:PowderJugglerCombat;powderHits=0;
  bows:BowmanCombat;arrowHits=0;
  private physical=new PhysicalContacts();private knightShoves:KnightShoveFrame[]=[];private knightGuardFrames:KnightParryFrame[]=[];knightGuardAttempts=0;knightParries=0;knightRiposteGrants=0;knightRiposteHits=0;knightShoveHits=0;knightSteelHits=0;ramCharges=0;ramHits=0;ramBlocks=0;private physicalEnabled=false;private scored=new Set<number>();physicalHits=0;
@@ -1043,7 +1043,7 @@ export class BoxingMatch{
    this.physicalHits++;this.hits++;this.impactSerial++;this.lastDamage=damage;this.lastImpulse=h.impulse;this.lastSpeed=h.speed;this.lastZone=h.part.def.name;
    const point=h.part.body.translation();this.recordImpact({point,direction:h.direction,power:damage,electric,springFx:spring,sound:electric?'electric':spring?'spring':h.floor?'fall':'body',victim:i});
    if(electric||spring){
-    if(electric){this.electricHits++;this.batHits++;this.thunderDischarges.push({point,power:damage});}
+    if(electric){this.electricHits++;this.batHits++;this.thunderDischarges.push({point,power:damage,direction:h.direction});}
     if(spring&&h.fist){h.fist.finishHit();this.fistHits++;}
     const direction=bound(add(mul(flat(h.direction),.9),v(0,.35,0)),1);
     const impulse=mul(direction,spring?fistKnockback(h.impulse):electricKnockback(h.impulse));
@@ -1108,8 +1108,8 @@ export class BoxingMatch{
  }
  // A frame can score multiple simultaneous contacts. Unlike lastImpact,
  // committed battery discharges cannot be overwritten by later contacts.
- forEachThunderDischarge(emit:(point:V,power:number)=>void){
-  for(const hit of this.thunderDischarges)emit(hit.point,hit.power);
+ forEachThunderDischarge(emit:(point:V,power:number,direction:V)=>void){
+  for(const hit of this.thunderDischarges)emit(hit.point,hit.power,hit.direction);
  }
  private resolveCombat(controllers?:ActiveRagdollController[]){
   if(this.continuous){for(let i=0;i<this.fighters.length;i++){const f=this.fighters[i];if(!f||!this.lab.units[i]?.size)continue;if(f.hp>0&&this.lab.get('pelvis',i).body.translation().y< -3){f.hp=0;this.eliminations++;this.defeat(i,controllers);}if(f.hp<=0)f.deadAge+=FIXED_DT;}}
@@ -1134,7 +1134,7 @@ export class BoxingMatch{
   for(const [i,h] of best){
    if(!this.alive(h.victim))continue;
    const f=this.fighters[i],victim=this.fighters[h.victim];
-   const electric=!!h.weapon?.discharge();if(h.weapon)this.batHits++;if(electric){this.electricHits++;this.thunderDischarges.push({point:h.part.body.translation(),power:h.damage});}if(h.fist){h.fist.finishHit();this.fistHits++;}
+   const electric=!!h.weapon?.discharge();if(h.weapon)this.batHits++;if(electric){this.electricHits++;this.thunderDischarges.push({point:h.part.body.translation(),power:h.damage,direction:h.direction});}if(h.fist){h.fist.finishHit();this.fistHits++;}
    if(victim.action==='block'&&/hand|forearm|upper arm/.test(h.zone))this.blocks++;
    this.scored.add(h.victim);const previousHp=victim.hp;victim.hp=Math.max(0,victim.hp-h.damage);if(previousHp>0&&victim.hp===0){this.eliminations++;victim.action='down';victim.deadAge=0;}f.hit=true;f.cooldown=.25;this.hits++;this.impactSerial++;
    this.lastDamage=h.damage;this.lastImpulse=h.impulse;this.lastSpeed=h.speed;this.lastZone=h.zone;

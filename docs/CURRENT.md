@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.125
+Version: 0.9.126
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Show every real Thunder Bat discharge (v0.9.126 candidate)
+
+A charged hit now emits brief cyan arcs as well as the existing impact ring, even with sound muted or another hit in the same tick. The arcs share one short-lived draw batch and add no lights, shake or physics. Grips, damage, charge timing and audio are unchanged.
 
 ## Batch unchanged Thunder Bat shell pieces (v0.9.125 candidate)
 
