@@ -67,12 +67,42 @@ function shoes(m,accent,kind){
   cuff(shin,side+'-trouser-hem',-.142,.075,.106,.115,kind==='trickster'?accent:palette.leather,1.08);
  }
 }
+function jesterCowl(h,accent,secondary){
+ // Deep cloth panels build the cap volume instead of tracing a round scalp.
+ // The large, genuinely open aperture frames the actual eyes and bare face.
+ const N=12,verts=[],colors=[],tint=new THREE.Color();
+ const polar=(i)=>i*Math.PI*2/N,roll=a=>Math.sin(a)*.021;
+ const ring=(y,rx,rz,z=0)=>Array.from({length:N},(_,i)=>{
+  const a=polar(i);return [Math.sin(a)*rx,y+roll(a),Math.cos(a)*rz+z];
+ });
+ const opening=Array.from({length:N},(_,i)=>{
+  const a=polar(i),front=Math.max(0,Math.cos(a));
+  return [Math.sin(a)*.288,-.14+.355*front**2+roll(a),Math.cos(a)*.26-.009];
+ });
+ const rings=[opening,ring(.22,.319,.27,-.025),ring(.31,.292,.235,-.048),ring(.38,.178,.13,-.055)];
+ const dark=t=>new THREE.Color(t).multiplyScalar(.69).getHex();
+ const tones=[accent,secondary],trim=[dark(accent),dark(secondary)];
+ const face=(a,b,c,color)=>{tint.setHex(color);for(const v of [a,b,c]){verts.push(...v);colors.push(tint.r,tint.g,tint.b);}};
+ for(let k=0;k<rings.length-1;k++)for(let i=0;i<N;i++){
+  const j=(i+1)%N,side=i<N/2?0:1,c=k===0&&i%3===0?trim[side]:tones[side];
+  face(rings[k][i],rings[k][j],rings[k+1][i],c);
+  face(rings[k][j],rings[k+1][j],rings[k+1][i],c);
+ }
+ for(let i=0;i<N;i++)face(rings[3][i],rings[3][(i+1)%N],[0,.398,-.055],tones[i<N/2?0:1]);
+ for(let i=0;i<N;i++){
+  const j=(i+1)%N,a=opening[i],b=opening[j],lip=([x,y,z])=>[x*1.014,y+.026,z*1.025];
+  face(a,b,lip(a),palette.cream);face(b,lip(b),lip(a),palette.cream);
+ }
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
+ mesh(h,'jester-cap',geo,0xffffff,[0,0,0],[1,1,1],[0,0,0],{vertexColors:true,side:THREE.DoubleSide});
+ fold(h,'jester-front-crown-seam',[[0,.211,.258],[.022,.219,.268],[.025,.314,.208],[.015,.382,.078],[0,.381,.081]],palette.ink);
+ horn(h,'left-floppy-cap',[[-.16,.283,-.072],[-.273,.431,-.101],[-.402,.367,-.11],[-.444,.233,-.115]],[.134,.099,.058,.008],accent);
+ horn(h,'right-floppy-cap',[[.152,.289,-.071],[.273,.389,-.099],[.396,.455,-.123],[.475,.326,-.137]],[.125,.089,.057,.008],secondary);
+}
 function trickster(m,accent,secondary){
  const h=m.get('head'),t=m.get('torso'),p=m.get('pelvis');
- mesh(h,'jester-cap',new THREE.SphereGeometry(.268,12,5,0,Math.PI*2,0,1.08),accent,[0,.020,-.006],[1,1.06,1]);
- cuff(h,'jester-cap-band',.151,.035,.231,.215,palette.ink);
- horn(h,'left-floppy-cap',[[-.12,.235,-.01],[-.25,.36,-.016],[-.35,.31,-.027],[-.40,.19,-.015]],[.118,.090,.052,.008],accent);
- horn(h,'right-floppy-cap',[[.10,.237,-.022],[.23,.37,-.042],[.35,.39,-.055],[.42,.27,-.06]],[.110,.079,.049,.008],secondary);
+ jesterCowl(h,accent,secondary);
  // Fitted two-tone torso with chamfered seams and dimensional collar.
  garment(t,'sculpted-tunic',[[-.288,.282,.171],[-.19,.315,.187],[.04,.302,.179],[.215,.319,.184],[.285,.292,.164]],[accent,secondary]);
  box(t,'tunic-front-seam',[0,-.025,.190],[.016,.45,.018],palette.ink);
@@ -95,8 +125,6 @@ function trickster(m,accent,secondary){
  }
  box(p,'soft-belt',[0,.085,0],[.554,.065,.341],palette.ink);box(p,'belt-clasp',[0,.085,.183],[.075,.061,.023],palette.brass);
  shoes(m,accent,'trickster');
- // A tiny original smirk below the approved eyes; no face paint or licensed likeness.
- box(h,'crooked-smile',[.035,-.086,.236],[.095,.019,.016],palette.ink,[0,0,-.14]);
 }
 function bruiser(m,accent){
  const h=m.get('head'),t=m.get('torso'),p=m.get('pelvis');

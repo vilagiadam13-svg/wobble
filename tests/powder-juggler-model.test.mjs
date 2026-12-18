@@ -8,7 +8,9 @@ test('Powder Juggler is nominal-rig fitting with visible face and physically rea
  for(const team of ['red','blue']){
   const model=createPowderJuggler(team);
   assert.deepEqual([...model.mounts.keys()],RIG.map(([n])=>n));
-  for(const name of ['soft-cap-crown','apron-bib','apron-repair-patch','cartoon-prop-pouch','worried-brow-left','round-shell'])assert.ok(model.root.getObjectByName(name));
+  for(const name of ['soft-cap-crown','apron-bib','apron-repair-patch','cartoon-prop-pouch','mustache-left','mustache-right','round-shell'])assert.ok(model.root.getObjectByName(name));
+  for(const name of ['small-o-mouth','worried-brow-left','worried-brow-right'])assert.equal(model.root.getObjectByName(name),undefined);
+  assert.equal(model.root.getObjectByName('mustache-left').material.color.getHex(),0x161719);
   for(const pose of ['ready','throw']){
    model.setPose(pose);const s=model.stats();assert.ok(s.finite&&s.eyeVisible&&s.gripError<1e-6);
    for(const a of Object.values(s.fit)){assert.ok(Math.abs(a[0]-.45)<1e-6);assert.ok(Math.abs(a[1]-.47)<1e-6);}

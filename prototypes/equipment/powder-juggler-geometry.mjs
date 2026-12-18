@@ -33,11 +33,12 @@ function cap(head,accent){
  const pos=geo.attributes.position;for(let i=0;i<pos.count;i++){const y=pos.getY(i);pos.setZ(i,pos.getZ(i)-.12*(y/.275)**2);pos.setX(i,pos.getX(i)+.055*(y/.275)**2);}geo.computeVertexNormals();
  solid(head,'soft-cap-crown',geo,0x927c60,[0,.13,-.005],[1,1,1.04],[0,0,0],{side:THREE.DoubleSide});
  cuff(head,'soft-cap-band',[0,.144,-.006],.075,.273,.255,color.dark,[1,1,1.06]);
- patch(head,'cap-team-tab',[[-.08,.12,.258],[.08,.12,.258],[.062,.213,.256],[-.064,.213,.256]],accent);
- // Asymmetric eyebrows create a worried expression without hiding the nominal eyes.
- box(head,'worried-brow-left',[-.10,.137,.231],[.082,.019,.018],color.ink,[0,0,.24]);
- box(head,'worried-brow-right',[.10,.137,.231],[.082,.019,.018],color.ink,[0,0,-.24]);
- solid(head,'small-o-mouth',new THREE.TorusGeometry(.026,.009,5,10),color.ink,[0,-.083,.235],[.8,1,1]);
+ patch(head,'cap-team-tab',[[.245,.121,-.070],[.272,.142,-.052],[.270,.216,-.047],[.231,.213,-.064]],accent);
+ // A real faceted black mustache sits against the head surface; no
+ // mouth or eyebrows. The eyes keep their original expressive rig.
+ const shade=0x161719;
+ const wing=[[-.004,-.055,.248],[.040,-.036,.249],[.081,-.052,.243],[.125,-.072,.226],[.152,-.056,.210],[.148,-.098,.213],[.105,-.111,.226],[.056,-.108,.239],[.007,-.082,.246]];
+ for(const sign of [-1,1])patch(head,'mustache-'+(sign<0?'left':'right'),wing.map(([x,y,z])=>[x*sign,y,z]),shade);
 }
 function outfit(m,accent){
  const t=m.get('torso'),p=m.get('pelvis');cap(m.get('head'),accent);

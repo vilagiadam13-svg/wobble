@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.205
+Version: 0.9.206
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Keep Joker and Bomber faces eyes-only (v0.9.206 candidate)
+
+Joker retains his original outfit and bells, but a deeper cloth cowl frames the real eyes and replaces the round cap. The Bomber retains his cap and gains a black mustache. Both mouths and the Bomber eyebrows are gone in the playable model and workshop. No contact or behavior changes.
 
 ## Replace Thunder’s outfit with Neo Ninja cloth (v0.9.205 candidate)
 

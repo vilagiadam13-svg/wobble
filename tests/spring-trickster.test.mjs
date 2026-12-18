@@ -16,6 +16,16 @@ test('Spring uses the historical two-tone Jester with real cap and folded collar
  const source=createTricksterWardrobe('red'),head=source.get('head'),torso=source.get('torso');
  for(const id of ['left-floppy-cap','right-floppy-cap','left-floppy-cap-bell','right-floppy-cap-bell'])assert.ok(head.getObjectByName(id));
  assert.ok(torso.getObjectByName('sculpted-tunic'));
+ assert.equal(head.getObjectByName('crooked-smile'),undefined);
+ const cap=head.getObjectByName('jester-cap');cap.geometry.computeBoundingBox();
+ const bounds=cap.geometry.boundingBox;
+ assert.ok(bounds.max.z-bounds.min.z>.53&&bounds.max.y-bounds.min.y>.50);
+ const ray=new THREE.Raycaster(),forward=new THREE.Vector3(0,0,-1);
+ head.updateMatrixWorld(true);
+ for(const x of [-.098,.098]){
+  ray.set(new THREE.Vector3(x,.045,2),forward);
+  assert.ok(ray.intersectObject(head,true).every(hit=>hit.point.z<.14));
+ }
  const detail=new SpringWardrobe(32);
  const q=new THREE.Quaternion(),p=new THREE.Vector3(-3,2,4);
  assert.equal(detail.root.children.length,0);
