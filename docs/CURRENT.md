@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.149
+Version: 0.9.150
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Sample the Spring Fist rail once per drive (v0.9.150 candidate)
+
+The scale, retraction, and two motor impulses reuse one current rail axis and extension. The order and strength of the impulses, shape changes, contact and sound rules are unchanged.
 
 ## Avoid unused fighter ray tests while dragging objects (v0.9.149 candidate)
 

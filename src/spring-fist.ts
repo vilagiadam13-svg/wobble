@@ -40,13 +40,14 @@ export class SpringFist{
   this.joint.setContactsEnabled(false);return true;
  }
  get axis(){return rotate(v(0,0,1),this.body.rotation());}
- get extension(){return Math.max(0,Math.min(TRAVEL,dot(sub(this.glove.translation(),this.body.translation()),this.axis)-REST));}
+ private extensionAlong(axis:V){return Math.max(0,Math.min(TRAVEL,dot(sub(this.glove.translation(),this.body.translation()),axis)-REST));}
+ get extension(){return this.extensionAlong(this.axis);}
  isReadyAt(extension?:number){return this.age<=0&&(extension??this.extension)<.12;}
  get ready(){return this.isReadyAt()&&!!this.joint;}
  fire(dir:V,manual=false){if(!(manual?this.isReadyAt():this.ready))return false;this.manual=manual;this.age=SHOT_TIME;this.aim=unit(dir);this.hit=false;this.boingDone=false;this.boingAge=BOING_TIME;this.shots++;this.aimTime=0;this.firing=true;return true;}
  get outgoing(){return (!!this.joint||this.manual)&&this.age>0&&SHOT_TIME-this.age<FIRE_TIME&&!this.hit;}
  get scale(){return gloveScale(this.extension);}
- startBoing(){if(this.boingDone)return;this.boingDone=true;this.boingAge=0;this.boingStart=this.extension;}
+ startBoing(extension?:number){if(this.boingDone)return;this.boingDone=true;this.boingAge=0;this.boingStart=extension??this.extension;}
  finishHit(parry=false){this.hit=true;this.firing=false;if(parry)this.parried++;else this.hits++;this.startBoing();}
  steer(desired:V,strength:number){if(!this.joint)return;const axis=this.axis,want=unit(this.aim??desired),err=cross(axis,want),angle=Math.acos(Math.max(-1,Math.min(1,dot(axis,want)))),e=mul(len(err)>.0001?unit(err):v(0,1,0),angle);
  const target=cap(mul(e,13),11),delta=cap(mul(sub(target,this.body.angvel()),.72),4.5*strength),frame=mulQ(this.body.rotation(),this.body.principalInertiaLocalFrame()),local=rotate(delta,inv(frame)),I=this.body.principalInertia();
@@ -55,10 +56,14 @@ export class SpringFist{
  // the glove's offset mass when applying a bounded angular correction.
  const extra=Math.min(.65,.075+this.glove.mass()*dot(offset,offset)*.55);
  const impulse=cap(add(rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame),mul(perp,extra)),.95*strength);this.body.applyTorqueImpulse(impulse,true);this.lab.get('torso',this.owner).body.applyTorqueImpulse(mul(impulse,-1),true);}
- drive(){this.previousScale=this.currentScale;this.currentScale=this.scale;this.collider.setRadius(.17*this.currentScale);this.wasOutgoing=this.outgoing;this.firing=this.outgoing;
- if(this.age>0&&!this.boingDone&&!this.outgoing)this.startBoing();
+ drive(){
+ // Nothing moves either rail body until the impulses at the end of
+ // this drive. Reuse its exact current extension and axis throughout.
+ const axis=this.axis,extension=this.extensionAlong(axis);
+ this.previousScale=this.currentScale;this.currentScale=gloveScale(extension);this.collider.setRadius(.17*this.currentScale);const outgoing=this.outgoing;this.wasOutgoing=outgoing;this.firing=outgoing;
+ if(this.age>0&&!this.boingDone&&!outgoing)this.startBoing(extension);
  const t=Math.min(1,this.boingAge/BOING_TIME),bounce=this.boingAge<BOING_TIME?Math.max(0,this.boingStart*(1-t)+.20*boingShape(this.boingAge)):0;
- const target=this.firing?TRAVEL:bounce,axis=this.axis,vel=dot(sub(this.glove.linvel(),this.body.linvel()),axis),desired=Math.max(-7,Math.min(15,(target-this.extension)*32)),impulse=mul(axis,Math.max(-5,Math.min(8,(desired-vel)*.85)));this.glove.applyImpulse(impulse,true);this.body.applyImpulse(mul(impulse,-1),true);}
+ const target=this.firing?TRAVEL:bounce,vel=dot(sub(this.glove.linvel(),this.body.linvel()),axis),desired=Math.max(-7,Math.min(15,(target-extension)*32)),impulse=mul(axis,Math.max(-5,Math.min(8,(desired-vel)*.85)));this.glove.applyImpulse(impulse,true);this.body.applyImpulse(mul(impulse,-1),true);}
  tick(){this.boingAge=Math.min(BOING_TIME,this.boingAge+FIXED_DT);this.age=Math.max(0,this.age-FIXED_DT);if(this.age===0){this.aim=null;this.manual=false;}this.firing=this.outgoing;}
  contactMotion(part:Part){const delta=sub(part.body.translation(),this.glove.translation()),normal=unit(delta),rel=sub(this.glove.linvel(),part.body.linvel());return {speed:Math.max(0,dot(rel,normal)),direction:unit(rel),distance:len(delta)};}
  drop(){if(!this.joint)return;this.lab.world.removeImpulseJoint(this.joint,true);this.joint=null;this.manual=false;this.firing=false;this.wasOutgoing=false;this.boingAge=BOING_TIME;this.age=0;this.aim=null;this.aimTime=0;this.body.wakeUp();this.glove.wakeUp();}
