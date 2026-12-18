@@ -243,8 +243,10 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
   view.powderVisuals.stepEffects(1/60);
   for(const e of match?.powder.takeEvents()??[]){
    const cue=POWDER_FOLEY[e.cue];
-   audio.prop(cue,e.point,e.cue==='pop'?.25:e.cue==='bounce'?.13:.10,e.id);
-   if(e.cue==='pop')view.powderVisuals.puff(e.point);
+   if(e.cue==='pop'){
+    audio.powderBlast(e.point,e.id);
+    view.powderVisuals.burst(lab,e.point,e.velocity??{x:0,y:0,z:0});
+   }else audio.prop(cue,e.point,e.cue==='bounce'?.13:.10,e.id);
   }
   for(const e of match?.bows.takeEvents()??[]){
    if('normal' in e)view.arrowContact(e);

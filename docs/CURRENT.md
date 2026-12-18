@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.199
+Version: 0.9.200
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Give Powder Juggler a real cartoon blast (v0.9.200 candidate)
+
+Only the real active toy fuse creates a flash, flying fragments, smoke, and a positional recorded crack and thump. Nearby fighters and props receive a stronger real push; cover, shields, damage range, and alert timing keep their original rules. A scaled version of the visual effect has its own fixed pool and cannot overwrite the log trap effects. The character already uses the newer wrist-and-prop-corrected version of the available art.
 
 ## Restore the actual Spring Fist Jester (v0.9.199 candidate)
 

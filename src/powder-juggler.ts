@@ -12,7 +12,7 @@ export type PowderState={rig:Map<string,Part>;wind:number;cooldown:number;shots:
 export type PowderToy={id:number;owner:number;body:RAPIER.RigidBody;collider:RAPIER.Collider;previous:Pose;current:Pose;age:number;fuse:number;warned:boolean;lastBounce:number;velocity:V};
 export type PowderCue='prepare'|'lob'|'drop'|'bounce'|'warning'|'pop';
 export const POWDER_FOLEY:Readonly<Record<PowderCue,string>>={prepare:'powder-prepare',lob:'powder-lob',drop:'powder-drop',bounce:'powder-bounce',warning:'powder-warning',pop:'powder-pop'};
-export type PowderEvent={cue:PowderCue;point:V;id:number};
+export type PowderEvent={cue:PowderCue;point:V;id:number;velocity?:V};
 export class PowderJugglerCombat{
  readonly units=new Map<number,PowderState>();
  readonly toys:PowderToy[]=[];
@@ -93,7 +93,7 @@ export class PowderJugglerCombat{
   const pose=snapshot(body),id=++this.serial,toy={id,owner,body,collider,previous:pose,current:pose,velocity,age:0,fuse:dropped?TIGHT_FUSE:FUSE,warned:false,lastBounce:-60};
   this.toys.push(toy);return toy;
  }
- private emit(cue:PowderCue,point:V,id:number){this.events.push({cue,point,id});}
+ private emit(cue:PowderCue,point:V,id:number,velocity?:V){this.events.push(velocity?{cue,point,id,velocity}:{cue,point,id});}
  takeEvents(){return this.events.splice(0);}
  advance(hit:(i:number,p:V,dir:V,damage:number,impulse:number)=>void){
   for(const [i,s] of this.units)if(this.lab.units[i]!==s.rig||!s.rig.size)this.units.delete(i);
@@ -105,7 +105,7 @@ export class PowderJugglerCombat{
    if(t.age===10)t.collider.setCollisionGroups((0x4000<<16)|0xffff);
    if(p.y< -4){this.remove(t);continue;}
    if(!t.warned&&t.age>=t.fuse-22){t.warned=true;this.emit('warning',p,t.id);}
-   if(t.age>=t.fuse){this.remove(t);this.emit('pop',p,t.id);this.react(p,hit);continue;}
+   if(t.age>=t.fuse){const velocity=t.body.linvel();this.remove(t);this.emit('pop',p,t.id,velocity);this.react(p,hit);continue;}
    const velocity=t.body.linvel();
    if(t.age-t.lastBounce>9&&length(sub(velocity,t.velocity))>.82){
     let touched=false;
@@ -128,14 +128,18 @@ export class PowderJugglerCombat{
    const solid=new Set(kit?.shield.joint?kit.shield.colliders.map(c=>c.handle):[]);
    const shield=solid.size&&!this.clearPath(start,p,c=>solid.has(c.handle))?.44:1;
    const factor=(1-d/TOY_RADIUS)**1.45,damage=24*factor*shoulder*shield;
-   const dir=normal(v(p.x-point.x,.24,p.z-point.z));hit(i,point,dir,damage,19*factor*shield);
+   // Keep the established scoring radius and health, but give real
+   // nearby rigs a coherent upward shove. The edge remains weak,
+   // so knockback does not extend the next blast's damage range.
+   const radial=Math.max(.30,horizontal),dir=normal(v(p.x-point.x,.46*radial,p.z-point.z));
+   hit(i,point,dir,damage,(35*Math.sqrt(factor)+34*factor*factor)*shield);
   }
   for(const prop of this.lab.props){
    const p=prop.body.translation(),d=length(sub(p,point));
    if(d>=TOY_RADIUS||!prop.body.isDynamic()||!this.clearPath(start,p,c=>this.fixed(c)))continue;
    // Nearby physical props receive a bounded game push. The log mechanic
    // remains solely responsible for any later contact-driven response.
-   prop.body.applyImpulse(mul(normal(add(sub(p,point),v(0,.2,0))),8*(1-d/TOY_RADIUS)),true);
+   prop.body.applyImpulse(mul(normal(add(sub(p,point),v(0,.2,0))),12*(1-d/TOY_RADIUS)),true);
   }
  }
 }

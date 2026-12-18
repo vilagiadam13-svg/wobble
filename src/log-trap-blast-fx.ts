@@ -43,7 +43,17 @@ export class LogTrapBlastFX{
  private seed=923817;private tmp=new THREE.Object3D();
  private readonly up=new THREE.Vector3(0,1,0);private readonly direction=new THREE.Vector3();
  private alive=0;
- constructor(){this.group.name='trap-blast-fx';this.group.visible=false;for(const k of layers)this.group.add(this.pools[k].mesh);}
+ private readonly powder:boolean;
+ private readonly ground:(x:number,z:number)=>number;
+ constructor(powder=false,ground=terrainHeight){
+  this.powder=powder;this.ground=ground;
+  this.group.name=powder?'powder-blast-fx':'trap-blast-fx';this.group.visible=false;
+  for(const k of layers){
+   const mesh=this.pools[k].mesh;
+   if(powder)mesh.name='powder-blast-'+k;
+   this.group.add(mesh);
+  }
+ }
  private rand(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296;}
  get activeCount(){return this.alive;}
  get counts(){return Object.fromEntries(layers.map(k=>[k,this.pools[k].mesh.count])) as Record<Layer,number>;}
@@ -53,16 +63,18 @@ export class LogTrapBlastFX{
  }
  emit(e:TrapBlastEffect){
   if(!finite(e.point)||!finite(e.velocity)||!Number.isFinite(e.strength)||e.strength<=0)return false;
-  const power=Math.min(1,e.strength),scale=.65+.75*power,origin=e.point;
+  const power=Math.min(1,e.strength),scale=(.65+.75*power)*(this.powder?.70:1),origin=e.point;
   for(const k of layers){
-   const pool=this.pools[k],s=spec[k],n=Math.max(1,Math.round(s.count*(.55+.45*power))),r0=this.rand()*Math.PI*2;
+   const pool=this.pools[k],s=spec[k],n=Math.max(1,Math.round(s.count*(.55+.45*power)*(this.powder?.62:1))),r0=this.rand()*Math.PI*2;
    for(let i=0;i<n;i++){
     const p=pool.slots[pool.cursor];pool.cursor=(pool.cursor+1)%pool.slots.length;if(!p.alive)this.alive++;
     const a=r0+i*2*Math.PI/n+(this.rand()-.5)*.40,r=this.rand(),x=Math.cos(a),z=Math.sin(a);
     p.alive=true;p.age=0;p.phase=this.rand()*6.28;p.spin.set((this.rand()-.5)*9,(this.rand()-.5)*10,(this.rand()-.5)*9);
-    p.color.setHex(s.colors[Math.floor(this.rand()*s.colors.length)]).multiplyScalar(.92+this.rand()*.13);
+    const tone=s.colors[Math.floor(this.rand()*s.colors.length)];
+    p.color.setHex(tone).multiplyScalar(.92+this.rand()*.13);
+    if(this.powder&&k==='smoke')p.color.setRGB(p.color.r*.84,p.color.g*.72,p.color.b*.83);
     const scatter=(k==='flash'?.24:k==='core'?.34:k==='smoke'?.32:k==='dust'?.65:.32)*scale*(.45+r);
-    const floor=terrainHeight(origin.x+x*scatter,origin.z+z*scatter);
+    const floor=this.ground(origin.x+x*scatter,origin.z+z*scatter);
     const y=Math.max(origin.y,floor)+(k==='flash'?.26:k==='core'?.19:k==='smoke'?.30:k==='dust'?.06:.12)*scale;
     p.p.set(origin.x+x*scatter,y,origin.z+z*scatter);
     // Keep motion visually coupled to the contact without following the log
@@ -94,7 +106,7 @@ export class LogTrapBlastFX{
     p.v.y-=step*(ballistic?9.81:k==='core'?3.2:k==='smoke'?-.35:k==='dust'?0:2);
     if(k==='smoke')p.v.y=Math.min(2.5,p.v.y);
     p.p.addScaledVector(p.v,step);
-    const floor=terrainHeight(p.p.x,p.p.z)+(k==='dust'?.05:.035);
+    const floor=this.ground(p.p.x,p.p.z)+(k==='dust'?.05:.035);
     if(p.p.y<floor){p.p.y=floor;if(ballistic&&p.v.y<0){p.v.y=-p.v.y*.19;p.v.x*=.62;p.v.z*=.62;}else if(!ballistic)p.v.y=Math.max(0,p.v.y);}
    }
   }

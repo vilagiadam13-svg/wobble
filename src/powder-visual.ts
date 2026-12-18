@@ -4,12 +4,12 @@ import {createKnight} from '../prototypes/equipment/knight-geometry.mjs';
 import {interpolateRotation} from './render-pose.ts';
 import type {RagdollLab,Team,V} from './ragdoll.ts';
 import {TOY_CAP,type PowderJugglerCombat} from './powder-juggler.ts';
+import {LogTrapBlastFX} from './log-trap-blast-fx.ts';
 import {markActiveInstances} from './active-instance-upload.ts';
 
 const bodyNames=new Set(createKnight().pieces.filter(p=>p.kind==='body').map(p=>p.id));
 const kits=new Map<Team,THREE.Group>(),toyTemplate=makeCartoonProp();
 const quat=new THREE.Quaternion();
-const puffTexture=new THREE.SphereGeometry(1,8,6);
 // A compact camera-facing countdown, not a projected impact radius.
 // The ring stays legible on a phone without filling the toy's center.
 export function makePowderWarningTexture(){
@@ -30,7 +30,6 @@ export function powderWarningDiameter(age:number,fuse:number,alpha:number){
  const remaining=Math.max(0,Math.min(1,(fuse-age+1-alpha)/22));
  return .43+.27*remaining;
 }
-type Puff={age:number;mesh:THREE.Mesh<THREE.SphereGeometry,THREE.MeshBasicMaterial>};
 function makeFlightBatches(){
  return toyTemplate.children.flatMap(source=>{
   if(!(source instanceof THREE.Mesh))return [];
@@ -63,20 +62,24 @@ export class PowderVisuals{
  private readonly effects=new THREE.Group();
  private readonly units=new Map<number,ReturnType<typeof getKit>>();
  private readonly toys=new Map<number,THREE.Group>();
- private readonly puffs:Puff[]=[];
+ private arenaLab:RagdollLab|null=null;
+ readonly blast=new LogTrapBlastFX(true,(x,z)=>this.arenaLab?.groundHeight(x,z)??0);
  private state:PowderJugglerCombat|null=null;
  constructor(){
   this.flight.add(...this.batches.map(x=>x.mesh));
   this.root.add(this.characters,this.flight,this.projectiles,this.effects);
-  for(let i=0;i<8;i++){const mesh=new THREE.Mesh(puffTexture,new THREE.MeshBasicMaterial({color:0xe9bc74,opacity:.22,transparent:true,depthWrite:false}));mesh.visible=false;this.puffs.push({age:1,mesh});this.effects.add(mesh);}
+  this.effects.add(this.blast.group);
  }
- puff(p:V){const fx=this.puffs.find(e=>e.age>=1)??this.puffs.reduce((a,b)=>a.age>b.age?a:b);fx.age=0;fx.mesh.position.copy(p);fx.mesh.scale.setScalar(.18);fx.mesh.material.opacity=.27;fx.mesh.visible=true;}
- stepEffects(dt:number){for(const e of this.puffs)if(e.age<1){e.age=Math.min(1,e.age+dt*4.1);e.mesh.visible=e.age<1;e.mesh.scale.setScalar(.18+e.age*1.16);e.mesh.material.opacity=.27*(1-e.age);}}
+ burst(lab:RagdollLab,p:V,velocity:V){
+  this.arenaLab=lab;
+  if(this.blast.emit({kind:'blast',point:p,strength:.90,velocity}))this.blast.update(1/120);
+ }
+ stepEffects(dt:number){this.blast.update(dt);}
  sync(lab:RagdollLab,state:PowderJugglerCombat|null,alpha:number){
   if(this.state!==state){
    this.state=state;this.units.clear();this.toys.clear();this.characters.clear();this.projectiles.clear();
    for(const {mesh} of this.batches)mesh.count=0;
-   for(const e of this.puffs){e.age=1;e.mesh.visible=false;}
+   this.blast.clear();this.arenaLab=lab;
   }
   if(!state)return;
   for(const [i,kit] of this.units)if(!state.units.has(i)){kit.root.removeFromParent();this.units.delete(i);}

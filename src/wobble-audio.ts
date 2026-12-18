@@ -343,16 +343,23 @@ export class WobbleAudio{
   if(!this.active)return;const t=this.ctx!.currentTime;
   if(t>=this.nextBreak&&this.play('break',.58,3,point))this.nextBreak=t+.12;
  }
+ powderBlast(point:V,id:number){
+  // Separate short crack and low body at one real source. The body uses
+  // an existing recorded bank at a lower level than the Timber trap.
+  const crack=this.prop('powder-pop',point,1,id);
+  const body=this.play('blast',crack?.46:.68,5,point);
+  return crack||body;
+ }
  prop(kind:string,point:V,energy:number,object?:number,contact?:ContactTone){
   if(!this.active)return false;const t=this.ctx!.currentTime;
   const nowKey=object===undefined?kind:kind+':'+object;
   const previous=this.perPropCue.get(nowKey)??-10;
   if(t-previous<(kind==='blast'?.14:kind.endsWith('roll')||kind.endsWith('slide')?.14:.042))return false;
   const cue=recordings[kind]?.length?kind:kind==='log'||kind==='logroll'||kind==='crateslide'||kind==='cratebreak'?'crate':kind==='blast'||kind==='rockslide'?'rock':kind==='barrelbreak'?'barrel':kind==='pickup'||kind==='drop'||kind==='metalcontact'?'gear':kind;
-  // A small carnival prop, not an explosion: the pop and short warning
-  // get modest priority without borrowing the blast bus level or range.
+  // The short pop supplies the crack; the separately mixed low body
+  // still remains quieter than the Timber trap.
   const powder=kind.startsWith('powder-');
-  const level=kind==='thunder-ready'?.36:kind==='spring-ready'?.28:kind==='arrow-water'?.25:kind==='bow-string'?.17:kind==='bow-wood'?clamp(.24+energy*.32,.24,.46):powder?(kind==='powder-pop'?.50:kind==='powder-warning'?.45:.38):clamp(.34+energy*.50,.34,.92);
+  const level=kind==='thunder-ready'?.36:kind==='spring-ready'?.28:kind==='arrow-water'?.25:kind==='bow-string'?.17:kind==='bow-wood'?clamp(.24+energy*.32,.24,.46):powder?(kind==='powder-pop'?.72:kind==='powder-warning'?.45:.38):clamp(.34+energy*.50,.34,.92);
   const rank=kind==='thunder-ready'||kind==='spring-ready'?0:kind==='blast'?5:kind==='powder-pop'||kind==='ram-launch'||kind.endsWith('break')?4:kind==='powder-warning'?3:powder?1:2;
   const delivered=this.play(cue,level,rank,point,undefined,contact);
   if(delivered){

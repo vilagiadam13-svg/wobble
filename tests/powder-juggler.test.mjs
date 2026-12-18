@@ -137,3 +137,26 @@ test('a replacement Juggler in a recycled fighter slot gets a fresh kit',()=>{
   assert.equal(powder.equip(newcomer),false);
  }finally{lab.dispose();}
 });
+
+test('one solved Powder burst gives a nearby rig a real radial and upward shove, without reaching through cover',()=>{
+ for(const wall of [false,true]){
+  const lab=new RagdollLab();
+  try{
+   lab.reset('standing',42,true,'grid');lab.setGravity(0);
+   const i=lab.addDummyAt(v(.43,0,0),0,99,'blue');
+   const m=new BoxingMatch(lab,true),p=lab.get('pelvis',i).body;
+   if(wall)lab.world.createCollider(RAPIER.ColliderDesc.cuboid(.04,1.4,2).setTranslation(.22,1.2,0));
+   lab.world.propagateModifiedBodyPositionsToColliders();lab.step();
+   const b=m.powder.launch(-1,v(0,.27,0),v(0,0,0));b.fuse=1;
+   let before=p.linvel();
+   m.capturePhysics(true);m.afterStep();
+   const after=p.linvel();
+   assert.equal(b.body.isValid(),false);
+   assert.equal(m.powder.takeEvents().filter(e=>e.cue==='pop').length,1);
+   assert.equal(m.powderHits,wall?0:1);
+   if(wall)assert.deepEqual(after,before);
+   else{assert.ok(after.x-before.x>.33);assert.ok(after.y-before.y>.14);assert.ok(m.health[i]>=76);}
+   before=p.linvel();m.capturePhysics(true);m.afterStep();assert.deepEqual(p.linvel(),before);
+  }finally{lab.dispose();}
+ }
+});
