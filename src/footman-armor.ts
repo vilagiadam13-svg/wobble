@@ -197,26 +197,10 @@ export class FootmanArmor{
   for(const m of members){const spec=ARMOR_SPECS[m.id];for(const proxy of spec.proxies){const c=this.world.createCollider(desc(proxy,m.scale).setMass(spec.mass/spec.proxies.length).setFriction(.66).setRestitution(.24).setCollisionGroups(this.mountedGroups(m.unit)),b);colliders.push(c);this.register(c,m.unit);}}
   b.recomputeMassPropertiesFromColliders();
   const inherited=cap(velocity(old,b.worldCom()),20);b.setLinvel(inherited,true);b.setAngvel(cap(old.omega,15),true);
-  if(headArmor(p.id)){
-   // Both bodies keep their actual pose. Apply a bounded relative kick
-   // along an anatomical exit from the helmet rather than along a blow
-   // that could have come straight down the crown or into the visor.
-   const push=mul(helmetRelease(p.id,origin.q,hit.normal,p.unit),mass);
-   b.applyImpulse(push,true);
-   if(parent.isDynamic()){
-    // Preserve the measured hit's existing head twist. Put only the
-    // added peeling component through the center, not around the neck.
-    const impact=mul(unit(hit.normal),Math.min(mass*1.8,hit.impulse*.16));
-    parent.applyImpulseAtPoint(mul(impact,-1),hit.point,true);
-    parent.applyImpulse(mul(sub(push,impact),-1),true);
-   }
-   b.setAngvel(cap(b.angvel(),11),true);
-  }else{
-   // Other plates keep the original impact-normal separation.
-   const push=mul(unit(hit.normal),Math.min(mass*1.8,hit.impulse*.16));b.applyImpulseAtPoint(push,hit.point,true);
-   if(parent.isDynamic())parent.applyImpulseAtPoint(mul(push,-1),hit.point,true);
-   b.setAngvel(cap(b.angvel(),18),true);
-  }
+  // Preserve the measured strike reaction and separation at break time.
+  const push=mul(unit(hit.normal),Math.min(mass*1.8,hit.impulse*.16));b.applyImpulseAtPoint(push,hit.point,true);
+  if(parent.isDynamic())parent.applyImpulseAtPoint(mul(push,-1),hit.point,true);
+  b.setAngvel(cap(b.angvel(),18),true);
   const pose=snapshot(b);this.debris.push({unit:p.unit,members,body:b,colliders,previous:pose,current:pose,born:this.lab.simulationTick,graceUntil:this.lab.simulationTick+GRACE_TICKS,serial:++this.serial});hit.broken=true;
  }
  resolve(){
@@ -243,7 +227,20 @@ export class FootmanArmor{
    p.marks.push({point:localPoint(p,h.point),normal:unit(rotate(h.normal,inv(p.part.body.rotation()))),impulse:h.impulse});if(p.marks.length>3)p.marks.shift();
    if(p.damage>=p.strength)this.release(p,h);
   }
-  for(const d of [...this.debris]){if(d.graceUntil>0&&tick>=d.graceUntil&&(!headArmor(d.members[0].id)||this.clearHelmetOwner(d)))this.endGrace(d);d.current=snapshot(d.body);
+  for(const d of [...this.debris]){if(d.graceUntil>0&&tick>=d.graceUntil){
+    if(!headArmor(d.members[0].id)||this.clearHelmetOwner(d))this.endGrace(d);
+    else if(tick===d.graceUntil){
+     // Only debris that did not clear during ordinary release needs help.
+     // Let the measured hit resolve as usual, then unhook the caught piece
+     // once in the direction of its fitted opening without kicking the rig.
+     const p=d.members[0],head=p.part.body;
+     const move=helmetRelease(p.id,head.rotation(),sub(head.translation(),d.body.translation()),d.unit);
+     if(len(move)>.01){
+      const axis=unit(move),relative=sub(d.body.linvel(),head.linvel());
+      d.body.applyImpulse(mul(axis,Math.min(1.2,Math.max(0,len(move)-dot(relative,axis)))*d.body.mass()),true);
+     }
+    }
+   }d.current=snapshot(d.body);
    const p=d.current.p;if(!finite(p)||p.y< -6||Math.abs(p.x)>30||Math.abs(p.z)>30||tick-d.born>=DEBRIS_TICKS)this.removeDebris(d);
   }
  }
