@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.194
+Version: 0.9.195
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Restore the actual hooded Bowman (v0.9.195 candidate)
+
+The wearable model comes from the original art branch at 52accaa3; the mesh is shared by the workshop, placement and the playable character. Batching keeps the authored vertex colors. The imported art pose stays in the workshop; live physics, shots and hand movement remain unchanged in this checkpoint.
 
 ## Reproduce the crowded corpse stress case in a real browser (v0.9.194 candidate)
 

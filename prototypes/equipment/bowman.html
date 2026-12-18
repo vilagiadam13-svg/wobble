@@ -37,7 +37,7 @@ function reference(){
  }return root;
 }
 function dispose(root){scene.remove(root);root.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});}
-function rebuild(){if(model)dispose(model.root);if(knight)dispose(knight);model=createBowman(team);model.setPose(pose);scene.add(model.root);knight=reference();scene.add(knight);update();}
+function rebuild(){if(model)dispose(model.root);if(knight)dispose(knight);model=createBowman(team,'natural');model.setPose(pose);scene.add(model.root);knight=reference();scene.add(knight);update();}
 function update(){
  model.root.position.x=compare?-1.30:0;knight.position.x=1.30;knight.visible=compare;
  for(const id of ['ready','draw'])document.getElementById(id).setAttribute('aria-pressed',String(id===pose));

@@ -41,7 +41,15 @@ function bakeGroup(group:THREE.Group,preserve:THREE.Object3D|null,name:string){
    if(!(o instanceof THREE.Mesh))return;
    const source=o.geometry as THREE.BufferGeometry,g=source.index?source.toNonIndexed():source.clone(),n=g.getAttribute('position').count;
    const m=o.material as THREE.MeshStandardMaterial,c=new Float32Array(n*3);
-   for(let i=0;i<n;i++)c.set([m.color.r,m.color.g,m.color.b],i*3);
+   const tint=m.vertexColors?g.getAttribute('color'):undefined;
+   // The authored hood/cowl and seams use facet tints; baking must not
+   // turn those white or replace them with a single material color.
+   for(let i=0;i<n;i++){
+    const j=i*3;
+    c[j]=(tint?.getX(i)??1)*m.color.r;
+    c[j+1]=(tint?.getY(i)??1)*m.color.g;
+    c[j+2]=(tint?.getZ(i)??1)*m.color.b;
+   }
    g.deleteAttribute('uv');g.setAttribute('color',new THREE.BufferAttribute(c,3));
    g.applyMatrix4(bindInv.clone().multiply(o.matrixWorld));geometries.push(g);source.dispose();m.dispose();
   });
