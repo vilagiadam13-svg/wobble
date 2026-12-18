@@ -5,7 +5,10 @@ test('normal sandbox ignores all saved experimental settings',()=>{
  const legacy={arena:'grid','spawn-team':'blue',shadows:false,'render-quality':'75',randomize:false,seed:'42',gravity:'0',solver:'1','active-balance':false,'auto-recovery':false,'muscle-strength':'0.25','idle-motion':false,ffa:false,'physical-damage':false,'remove-corpses':false,colliders:true,anchors:true,speed:.25,preset:'side',advanced:true};
  assert.deepEqual(modePreferences(legacy,false),{arena:'grid','spawn-team':'blue',shadows:false,'render-quality':'75'});
  assert.deepEqual(modePreferences(legacy,true),normalizeConfig(legacy));
- assert.deepEqual(Object.keys(modePreferences(legacy,false)).sort(),[...PLAYABLE_CONFIG_IDS].sort());
+ assert.deepEqual(Object.keys(modePreferences(legacy,false)).sort(),[...PLAYABLE_CONFIG_IDS].filter(id=>id!=='blood-level').sort());
+ const current={...legacy,'blood-level':'off'};
+ assert.deepEqual(Object.keys(modePreferences(current,false)).sort(),[...PLAYABLE_CONFIG_IDS].sort());
+ assert.equal(modePreferences(current,false)['blood-level'],'off');
 });
 test('normal save preserves existing engineering fields and explicit false graphics setting',()=>{
  const prior={gravity:'3',randomize:false,seed:'314159',shadows:true,'render-quality':'100',speed:.25,advanced:true,ffa:false};

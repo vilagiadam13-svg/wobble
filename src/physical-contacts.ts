@@ -14,7 +14,7 @@ function inverseMassAt(body:RAPIER.RigidBody|null,offset:V,normal:V){
 }
 export type CapturedColliderGeometry=Readonly<Pick<ObjectInfo,'collider'|'pos'|'rot'>&Partial<Pick<ObjectInfo,'part'|'body'|'com'>>>;
 type ObjectInfo={collider:RAPIER.Collider;body:RAPIER.RigidBody|null;part?:Part;bat?:ThunderBat;fist?:SpringFist;barrel?:boolean;glove?:boolean;footmanItem?:FootmanItem;blade?:boolean;pos:V;com:V;vel:V;omega:V;rot:{x:number;y:number;z:number;w:number}};
-export type PhysicalImpact={part:Part;impulse:number;speed:number;direction:V;damage:number;bat?:ThunderBat;fist?:SpringFist;knightStrike?:FootmanItem;floor?:boolean;key:string};
+export type PhysicalImpact={part:Part;impulse:number;speed:number;direction:V;damage:number;bat?:ThunderBat;fist?:SpringFist;knightStrike?:FootmanItem;contactPoint?:V;floor?:boolean;key:string};
 // E = 1/2 mu v_n²; also cap by actual solver work J*v_n/2.
 // Limb contacts tolerate considerably more energy than head/torso contacts.
 // Values are arcade injury calibration, not medical injury thresholds.
@@ -117,7 +117,7 @@ export class PhysicalContacts{
     if(b.footmanItem?.joint&&b.footmanItem.owner===a.part!.unit)return;
     const source=b.footmanItem?'footman:'+b.footmanItem.owner+':'+b.footmanItem.kind:b.part?'unit:'+b.part.unit:b.bat?'bat:'+b.bat.owner:b.fist?'fist:'+b.fist.owner:'object:'+b.collider.handle;
     const key=a.part!.unit+'/'+source;if(this.cooling.has(key))return;
-    let impulse=0,speed=0,sourceApproach=0,direction=v(0,1,0),bestA=zero,bestB=zero,bestNormal=zero;
+    let impulse=0,speed=0,sourceApproach=0,direction=v(0,1,0),bestA=zero,bestB=zero,bestNormal=zero,bestPoint=zero;
     lab.world.contactPair(a.collider,b.collider,(m,flipped)=>{
      const n=m.normal(),normal=flipped?mul(n,-1):n;
      for(let k=0;k<m.numContacts();k++){
@@ -130,7 +130,7 @@ export class PhysicalContacts{
       const offsetA=sub(pointA,a.com),offsetB=sub(pointB,b.com);
       const va=add(a.vel,cross(a.omega,offsetA)),vb=add(b.vel,cross(b.omega,offsetB));
       const rel=sub(va,vb),closing=Math.max(0,dot(rel,normal));
-      if(closing>speed){speed=closing;sourceApproach=Math.max(0,-dot(vb,normal));direction=mul(normal,-1);bestA=offsetA;bestB=offsetB;bestNormal=normal;}
+      if(closing>speed){speed=closing;sourceApproach=Math.max(0,-dot(vb,normal));direction=mul(normal,-1);bestA=offsetA;bestB=offsetB;bestNormal=normal;bestPoint=pointA;}
      }
     });
     // A low passive corpse is a movable stepping surface, not an
@@ -192,7 +192,7 @@ export class PhysicalContacts{
     }
     const electric=b.barrel&&b.bat?.charged&&impulse>=.65&&speed>=.8;
     const spring=b.glove&&b.fist?.wasOutgoing&&!b.fist.hit&&impulse>=1&&speed>=2.2;
-    if(damage>0||electric||spring)results.push({part:a.part!,impulse,speed,direction,damage,bat:b.barrel?b.bat:undefined,fist:b.glove?b.fist:undefined,knightStrike,key});
+    if(damage>0||electric||spring)results.push({part:a.part!,impulse,speed,direction,damage,bat:b.barrel?b.bat:undefined,fist:b.glove?b.fist:undefined,knightStrike,contactPoint:knightStrike?bestPoint:undefined,key});
    });
   }
   for(const [i,h] of floorHits){const rig=lab.units[i],mass=[...rig.values()].reduce((sum,p)=>sum+p.body.mass(),0),motion=this.groundMotion.get(i)!;

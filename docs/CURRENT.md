@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.215
+Version: 0.9.216
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Begin the blood overhaul with confirmed-hit accents (v0.9.216 candidate)
+
+Only real, scored exposed blade/arrow hits and selected heavy blows earn a brief muted-red accent. Blocked fists, covered armor parts, sparks, props, floor impacts and misses cannot trigger it. The bounded one-batch airborne effect never adds a rigid body, light, shadow or gameplay force. The persistent Off / Low / Standard settings and reduced motion are respected. This is the contact and first visual phase only; ground marks, stains, trails and improved armor wear remain separate tasks.
 
 ## Commit Powder throws, replace the blast recordings, and plan the Timber alpha (v0.9.215 candidate)
 

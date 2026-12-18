@@ -1,3 +1,4 @@
+import {fleshHit,type FleshHit} from './flesh-impact.ts';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {PowderJugglerCombat,TOY_RANGE} from './powder-juggler.ts';
 import {BowmanCombat,bowReleaseProgress,BOW_RANGE} from './bowman.ts';
@@ -33,7 +34,7 @@ const timing:Record<Punch,[number,number,number]>={jab:[.16,.19,.53],hook:[.25,.
 type Fighter={hp:number;phase:number;side:number;striking:boolean;hit:boolean;cooldown:number;action:CombatAction;defense:number;defenseCooldown:number;counterWindow:number;countering:boolean;dodgeSign:number;seenThreat:number;serial:number;deadAge:number;targetId:number|null;move:Punch;aim:V|null;launchDir:V|null;launchAt:number;lunge:boolean;stun:number;knightMove:KnightMove|null;knightStep:V|null;knightCycle:number;lastKnightParryTick?:number;knightGuard?:{attacker:number;serial:number;expires:number};}
 type KnightShoveFrame={i:number;j:number;serial:number;weapon:FootmanWeapons;target:Part;contact:ShieldContactFrame};
 type KnightParryFrame={defender:number;attacker:number;serial:number;defense:FootmanWeapons;offense:FootmanWeapons;shieldRig:Part;strikeRig:Part;contact:ShieldContactFrame};
-type CombatImpact={point:V;direction:V;power:number;electric?:boolean;springFx?:boolean;sound:WobbleImpactSound;victim?:number;parry?:boolean;directPunch?:boolean};
+type CombatImpact={point:V;direction:V;power:number;electric?:boolean;springFx?:boolean;sound:WobbleImpactSound;victim?:number;parry?:boolean;directPunch?:boolean;flesh?:FleshHit};
 type LooseWeapon=ThunderBat|SpringFist;
 type BatGrasp={weapon:ThunderBat;hand:Part;joint:RAPIER.ImpulseJoint;until:number;floor:number;along:number;manual?:boolean};
 type Candidate={attacker:number;victim:number;hand:Part;part:Part;speed:number;direction:V;weapon?:ThunderBat;fist?:SpringFist};
@@ -1131,7 +1132,9 @@ export class BoxingMatch{
    this.physical.consume(h.key);
    const victim=this.fighters[i];victim.hp=Math.max(0,victim.hp-damage);
    this.physicalHits++;this.hits++;this.impactSerial++;this.lastDamage=damage;this.lastImpulse=h.impulse;this.lastSpeed=h.speed;this.lastZone=h.part.def.name;
-   const point=h.part.body.translation();this.recordImpact({point,direction:h.direction,power:damage,electric,springFx:spring,sound:electric?'electric':spring?'spring':h.floor?'fall':'body',victim:i});
+   const point=h.part.body.translation(),flesh=h.knightStrike&&h.contactPoint&&!electric&&!spring
+    ?fleshHit(this.lab,h.part,h.contactPoint,h.direction,h.damage,'blade'):undefined;
+   this.recordImpact({point,direction:h.direction,power:damage,electric,springFx:spring,sound:electric?'electric':spring?'spring':h.floor?'fall':'body',victim:i,flesh});
    if(electric||spring){
     if(electric){this.electricHits++;this.batHits++;this.thunderDischarges.push({point,power:damage,direction:h.direction});}
     if(spring&&h.fist){h.fist.finishHit();this.fistHits++;}
@@ -1166,7 +1169,7 @@ export class BoxingMatch{
    // hit direction, keeping the local strike and the balance response separate.
    const local=clamp(speed*.10,.8,2.4),balance=clamp(speed*.115,.9,2.8);
    this.lastDamage=damage;this.lastImpulse=local+balance;this.lastSpeed=speed;this.lastZone=part.def.name;
-   this.recordImpact({point,direction,power:damage,sound:'arrow',victim:i});
+   this.recordImpact({point,direction,power:damage,sound:'arrow',victim:i,flesh:fleshHit(this.lab,part,point,direction,damage,'arrow')});
    part.body.applyImpulseAtPoint(mul(direction,local),point,true);
    const shove=mul(direction,balance);
    this.lab.get('torso',i).body.applyImpulse(mul(shove,.66),true);
@@ -1247,7 +1250,10 @@ export class BoxingMatch{
     // Mounted gadgets keep their separately authored cue geometry.
     const point=h.contact??h.part.body.translation();
     const impact:CombatImpact={point,direction:h.direction,power:h.damage,electric,springFx:!!h.fist,sound:electric?'electric':h.fist?'spring':'body',victim:h.victim};
-    if(h.contact)impact.directPunch=true;
+    if(h.contact){
+     impact.directPunch=true;
+     impact.flesh=fleshHit(this.lab,h.part,h.contact,h.direction,h.damage,'blunt',victim.action==='block');
+    }
     this.recordImpact(impact);
     if(h.fist||electric||(h.impulse>=1.8&&h.damage>=7)||victim.hp===0){
      // Arcade amplification only AFTER a genuine damaging collision. It changes

@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import {chromium,devices} from 'playwright';
+import {mkdir,writeFile} from 'node:fs/promises';
+const origin=new URL(process.env.AUDIT_URL||'http://127.0.0.1:4756');
+assert.ok(origin.protocol==='http:'&&['127.0.0.1','localhost'].includes(origin.hostname));
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
+const errors=[];
+await mkdir('audit-results',{recursive:true});
+try{
+ for(const touch of [false,true]){
+  const frameStates=[];
+  for(const detail of ['off','standard']){
+   const page=await browser.newPage(touch?{...devices['iPhone 13'],deviceScaleFactor:1}:{viewport:{width:1366,height:900}});
+   page.on('pageerror',e=>errors.push(String(e)));
+   await page.addInitScript(()=>{if(!localStorage.getItem('wobble.lab.preferences.v1'))localStorage.setItem('wobble.lab.preferences.v1',JSON.stringify({arena:'grid',randomize:false,seed:42,'render-quality':'75'}));});
+   await page.route('**/src/ragdoll-main.ts*',async route=>{
+    const response=await route.fetch(),source=await response.text(),anchor='function controls()';
+    assert.ok(source.includes(anchor));
+    await route.fulfill({response,body:source.replace(anchor,'window.__audit={view,lab,clock,step,match:()=>match}; '+anchor)});
+   });
+   await page.goto(new URL('/ragdoll.html',origin).href);
+   await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
+   await page.evaluate(()=>{window.__audit.clock.advance=()=>0;window.__audit.clock.setPaused(true);
+    document.querySelector('#randomize').checked=false;document.querySelector('#seed').value='42';
+   });
+   if(touch)await page.locator('#reset').tap();else await page.locator('#reset').click();
+   await page.selectOption('#blood-level',detail);
+   if(touch)await page.locator('#quick-battle').tap();else await page.locator('#quick-battle').click();
+   await page.waitForFunction(()=>window.__audit.lab.dummyCount===6);
+   const report=await page.evaluate(async detail=>{
+    const {view,lab,step,match}=window.__audit,m=match(),frames=[];
+    const pixels=(t)=>{view.sync(lab,1,null);view.render(t);return view.renderer.domElement.toDataURL();};
+    let shot=null,photo=null,first=null,qualified=0,peak=0,blocked=0,unearned=0,offAllocated=false;
+    for(let n=1;n<=780;n++){
+     step();
+     const mesh=view.scene.getObjectByName('blood-contact-particles'),active=mesh?.count??0;
+     if(mesh&&detail==='off')offAllocated=true;
+     peak=Math.max(peak,active);
+     for(const h of m.frameImpacts){
+      if(['steel','plate','shield','knight-parry','powder'].includes(h.sound)){
+       blocked++;if(h.flesh)unearned++;
+      }
+      if(!h.flesh)continue;
+      qualified++;
+      first??={tick:n,kind:h.flesh.kind,damage:h.flesh.damage};
+      if(!shot&&!photo&&mesh&&active)photo={n:n+5,point:h.flesh.point,outward:h.flesh.outward};
+     }
+     if(photo&&photo.n===n&&mesh&&active){
+      const p=photo.point,d=photo.outward,old=view.camera.position.clone(),oldTarget=view.controls.target.clone();
+      view.camera.position.set(p.x+d.x*2.85+.22,p.y+d.y*2.85+.35,p.z+d.z*2.85+.22);
+      view.controls.target.set(p.x,p.y-.055,p.z);view.controls.update();
+      const now=performance.now(),on=pixels(now),onDraws=view.renderer.info.render.calls;
+      mesh.visible=false;const off=pixels(now),offDraws=view.renderer.info.render.calls;
+      mesh.visible=true;
+      if(on!==off&&onDraws===offDraws+1)shot={on,off,onDraws,offDraws};
+      view.camera.position.copy(old);view.controls.target.copy(oldTarget);view.controls.update();
+      photo=null;
+     }
+    if([360,600,780].includes(n)){
+      const bodies=[];
+      lab.world.forEachRigidBody(b=>{if(b.isDynamic())bodies.push([b.handle,b.translation(),b.rotation(),b.linvel(),b.angvel()]);});
+      const scalar={tick:n,health:m.health,hits:m.hits,physicalHits:m.physicalHits,repairs:lab.integrityRepairs,bodies};
+      const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(scalar))));
+      frames.push([...digest].map(x=>x.toString(16).padStart(2,'0')).join(''));
+     }
+    }
+    return {frames,first,qualified,peak,blocked,unearned,offAllocated,repairs:lab.integrityRepairs,shot};
+   },detail);
+   const {shot,...metrics}=report;console.log('BLOOD_CONTACT_BROWSER',JSON.stringify({touch,detail,...metrics,visual:shot&&{changed:shot.on!==shot.off,extraCalls:shot.onDraws-shot.offDraws}}));
+   assert.ok(report.qualified>0&&report.blocked>0);assert.equal(report.unearned,0);assert.equal(report.repairs,0);
+   if(detail==='off'){assert.equal(report.peak,0);assert.equal(report.offAllocated,false);}
+   else{
+    assert.ok(report.peak>=3&&report.peak<=48);
+    assert.ok(shot&&shot.on!==shot.off&&shot.onDraws===shot.offDraws+1);
+    await writeFile('audit-results/blood-contact-real-'+(touch?'touch':'desktop')+'.png',Buffer.from(shot.on.split(',')[1],'base64'));
+    await page.selectOption('#blood-level','off');
+    assert.equal(await page.evaluate(()=>window.__audit.view.scene.getObjectByName('blood-contact-particles').visible),false);
+    await page.reload();await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
+    assert.equal(await page.locator('#blood-level').inputValue(),'off');
+    assert.equal(await page.evaluate(()=>!!window.__audit.view.scene.getObjectByName('blood-contact-particles')),false);
+   }
+   frameStates.push(report.frames);await page.close();
+  }
+  assert.deepEqual(frameStates[0],frameStates[1],'the cosmetic setting cannot change a Rapier replay');
+ }
+ assert.deepEqual(errors,[]);
+}finally{await browser.close();}

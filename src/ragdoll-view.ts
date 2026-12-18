@@ -1,3 +1,5 @@
+import {BloodImpactFX} from './blood-impact-fx.ts';
+import type {FleshHit} from './flesh-impact.ts';
 import type {BowSurfaceEvent} from './bowman.ts';
 import {PowderVisuals} from './powder-visual.ts';
 import {ArenaPropBatches} from './arena-prop-batches.ts';
@@ -47,7 +49,7 @@ import {makePunchFlash} from './punch-flash.ts';
 import {BodyFrustumBatch} from './body-frustum-batch.ts';
 import {FragmentRenderBatch} from './fragment-render-batch.ts';
 import {cursorSurface,timberDragSupportDistance,evaluatePlacement,type CatalogKind} from './sandbox-catalog.ts';
-import {renderPixelRatio,type RenderQuality} from './sandbox-config.ts';
+import {renderPixelRatio,type BloodLevel,type RenderQuality} from './sandbox-config.ts';
 import {MAX_DUMMIES,MAX_PROPS,MAX_WEAPON_SLOTS,TEAM_COLORS,v,snapshot,type RagdollLab,type Part,type Form,type V,type Connection,type Team} from './ragdoll.ts';
 type Pick={part:Part;point:THREE.Vector3;label:string};
 type Events={begin:(h:Pick)=>boolean;move:(p:V,n:V|null)=>void;end:(intentional:boolean)=>void;goal:(p:V)=>void;rotate:(axis:V,angle:number)=>void;activate:()=>void;detach:()=>void;releaseTrap:()=>boolean;place:(point:V,yaw:number)=>void;cancelPlacement:()=>void;placementHint:(reason:string|null)=>void};
@@ -60,6 +62,19 @@ export class RagdollView{
  private readonly bodyFrustum=new BodyFrustumBatch();private readonly fragmentBatch=new FragmentRenderBatch();
  private readonly eyeVisibility=new EyeVisibilityFrame();private eyePoseRevision=0;
  private readonly reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+ private bloodLevel:BloodLevel='low';private bloodFX:BloodImpactFX|null=null;
+ setBloodLevel(level:BloodLevel){
+  if(this.bloodLevel===level)return;this.bloodLevel=level;
+  this.bloodFX?.clear();
+ }
+ stepBlood(tick:number,hits:readonly {flesh?:FleshHit}[]){
+  if(this.bloodLevel==='off')return;
+  if(!this.bloodFX&&hits.some(h=>h.flesh)){
+   this.bloodFX=new BloodImpactFX();this.scene.add(this.bloodFX.mesh);
+  }
+  this.bloodFX?.advance(1/60);
+  this.bloodFX?.emitFrame(tick,hits,this.renderQuality==='50'?'low':this.bloodLevel,this.reducedMotion.matches);
+ }
  private sunlight=new THREE.DirectionalLight(0xffefd7,2.5);private shadowInvalidation=new ShadowInvalidation();
  private batches:Record<Form|'shoe',THREE.InstancedMesh>;private armJoints:THREE.InstancedMesh;
  private armSource:Connection[]|null=null;private armSourceCount=-1;
@@ -287,7 +302,7 @@ export class RagdollView{
  propSplash(point:V,scale:number){if(this.arena==='timber')this.creekRipples.splash(point,scale);}
  spawnEffect(point:V,radius:number,color:number){this.spawnFX.emit(point,radius,color);}
  thunderStrike(point:V,direction:V,power:number){if(this.thunderFX.emit(point,direction,power))this.impact(point,direction,power,true);}
- clearImpacts(){this.thunderFX.clear();this.knightParryFX.clear();this.swordSweeps.clear();this.creekRipples.clear();this.spawnFX.clear();this.timberFX.clear();for(const b of this.bursts){b.age=1;b.mesh.visible=false;}for(const c of this.springComics){c.age=1;c.sprite.visible=false;}}
+ clearImpacts(){this.bloodFX?.clear();this.thunderFX.clear();this.knightParryFX.clear();this.swordSweeps.clear();this.creekRipples.clear();this.spawnFX.clear();this.timberFX.clear();for(const b of this.bursts){b.age=1;b.mesh.visible=false;}for(const c of this.springComics){c.age=1;c.sprite.visible=false;}}
  impact(p:V,d:V,power:number,electric=false,springFx=false,metal=false,directPunch=false){if(springFx){const c=this.springComics.find(c=>!c.sprite.visible)??this.springComics.reduce((a,b)=>a.age>b.age?a:b);c.age=0;c.sprite.visible=true;c.sprite.position.set(p.x,p.y+.32,p.z);c.sprite.scale.set(.5,.25,1);c.sprite.material.opacity=1;}const b=this.bursts.find(b=>!b.mesh.visible)??this.bursts.reduce((a,b)=>a.age>b.age?a:b);b.age=0;b.directPunch=directPunch&&power>=7;b.direction.set(d.x,d.y,d.z);b.mesh.geometry=this.burstRing;b.power=electric?Math.max(power,35):power;b.mesh.visible=true;b.mesh.position.set(p.x+d.x*.08,p.y+d.y*.08,p.z+d.z*.08);b.mesh.scale.setScalar(.3);b.mesh.material.color.setHex(metal?0xe1e1dc:electric?0x45dcff:power>=18?0xffad43:0xffebbd);b.mesh.material.opacity=.95;}
  setHealth(h:number[]|null){this.bars.setHealth(h);}
  setGoal(p:V|null){this.goalMarker.visible=!!p;if(p)this.goalMarker.position.set(p.x,p.y+.025,p.z);}

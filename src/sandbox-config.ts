@@ -1,3 +1,6 @@
+export const BLOOD_LEVELS=['off','low','standard'] as const;
+export type BloodLevel=typeof BLOOD_LEVELS[number];
+export function isBloodLevel(value:unknown):value is BloodLevel{return BLOOD_LEVELS.some(l=>l===value);}
 export const CONFIG_KEY='wobble.lab.preferences.v1';
 export const BOOL_IDS=['randomize','active-balance','auto-recovery','idle-motion','ffa','physical-damage','remove-corpses','colliders','anchors','shadows','advanced'] as const;
 export const RENDER_QUALITIES=['100','75','50'] as const;
@@ -5,7 +8,7 @@ export type RenderQuality=typeof RENDER_QUALITIES[number];
 export function isRenderQuality(value:unknown):value is RenderQuality{return RENDER_QUALITIES.some(q=>q===value);}
 export function renderPixelRatio(quality:RenderQuality,dpr:number,coarse:boolean){return Math.min(Number.isFinite(dpr)&&dpr>0?dpr:1,coarse?1:1.5)*Number(quality)/100;}
 export type SandboxConfig=Record<string,string|boolean|number>;
-export const PLAYABLE_CONFIG_IDS=['arena','spawn-team','shadows','render-quality'] as const;
+export const PLAYABLE_CONFIG_IDS=['arena','spawn-team','shadows','render-quality','blood-level'] as const;
 // The live sandbox reads only player-facing settings; engineering preferences
 // remain available to explicit debug mode in the same v1 storage record.
 export function modePreferences(input:unknown,debug:boolean):SandboxConfig{
@@ -32,6 +35,7 @@ export function normalizeConfig(input:unknown):SandboxConfig{
  if(typeof x.preset==='string'&&['standing','upright','side'].includes(x.preset))out.preset=x.preset;
  for(const [id,[lo,hi]] of Object.entries(ranges)){const val=x[id];if((typeof val==='number'||typeof val==='string'&&val.trim()!=='')&&Number.isFinite(Number(val)))out[id]=String(Math.max(lo,Math.min(hi,Number(val))));}
  if(isRenderQuality(x['render-quality']))out['render-quality']=x['render-quality'];
+ if(isBloodLevel(x['blood-level']))out['blood-level']=x['blood-level'];
  if(typeof x.speed==='number'&&[.25,.5,1].includes(x.speed))out.speed=x.speed;
  return out;
 }
