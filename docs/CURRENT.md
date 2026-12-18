@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.156
+Version: 0.9.157
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Draw the Spring Fist launcher with fewer pieces (v0.9.157 candidate)
+
+The housing joins only pieces with the same paint and shadow behavior. The moving glove, rail, physical pickup, and distinct ready and recharging enamel stay independent.
 
 ## Refresh only the changed prop batch in a still view (v0.9.156 candidate)
 

@@ -24,3 +24,21 @@ test('Spring Fist bandage X follows the real faceted glove surface',()=>{
   assert.ok(new THREE.Vector3().fromBufferAttribute(strip.geometry.getAttribute('normal'),0).dot(normal)>0,'outward-facing strip');
  }
 });
+
+test('Spring housing combines equal materials without sharing object or readiness state',()=>{
+ const first=makeSpringFist(),next=makeSpringFist();
+ const triangles=m=>(m.geometry.index?.count??m.geometry.getAttribute('position').count)/3;
+ for(const [name,count,shadow] of [['spring-painted-sides',216,true],['spring-dark-frame',324,true],['spring-readiness-stars',72,false]]){
+  const firstMesh=first.housing.getObjectByName(name),nextMesh=next.housing.getObjectByName(name);
+  assert.ok(firstMesh&&nextMesh);
+  assert.notEqual(firstMesh,nextMesh);assert.equal(firstMesh.geometry,nextMesh.geometry);
+  assert.equal(triangles(firstMesh),count);assert.equal(firstMesh.castShadow,shadow);
+ }
+ const firstStars=first.housing.getObjectByName('spring-readiness-stars'),nextStars=next.housing.getObjectByName('spring-readiness-stars');
+ const firstEnamel=first.housing.getObjectByName('spring-ready-enamel'),nextEnamel=next.housing.getObjectByName('spring-ready-enamel');
+ first.showReady(true);next.showReady(false);
+ assert.notEqual(firstStars.material,nextStars.material);
+ assert.notEqual(firstEnamel.material,nextEnamel.material);
+ assert.equal(firstStars.material.color.getHex(),0xf9bd38);
+ assert.equal(nextStars.material.color.getHex(),0x8e7147);
+});

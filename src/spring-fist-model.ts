@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const mat=(color:number)=>new THREE.MeshStandardMaterial({color,roughness:.8,flatShading:true});
 const shell=mat(0xc3cdd5),blue=mat(0x567eb4),dark=mat(0x343d48),red=mat(0xde4449),cream=mat(0xf4e4cc),gold=mat(0xf9bd38),metal=mat(0x9caab5);
 // The existing enamel and stars double as a no-sound readiness cue.
@@ -32,11 +33,30 @@ function projectedBandage(knuckles:THREE.Mesh){
  }
  return bandageGeometry=strips;
 }
+const housingGeometry=new Map<string,THREE.BufferGeometry>();
+function combineHousing(group:THREE.Group,pieces:THREE.Mesh[],name:string,material:THREE.Material){
+ let geometry=housingGeometry.get(name);
+ if(!geometry){
+  const transformed=pieces.map(p=>{p.updateMatrix();return p.geometry.clone().applyMatrix4(p.matrix);});
+  const merged=mergeGeometries(transformed);
+  for(const g of transformed)g.dispose();
+  if(!merged)throw new Error('Incompatible Spring housing geometry');
+  housingGeometry.set(name,merged);geometry=merged;
+ }
+ const match=new THREE.Mesh(geometry,material);match.name=name;
+ match.castShadow=pieces[0].castShadow;match.receiveShadow=pieces[0].receiveShadow;
+ group.remove(...pieces);group.add(match);return match;
+}
 export function makeSpringFist(){const housing=new THREE.Group(),glove=new THREE.Group();
  block(housing,shell,0,.045,-.025,.29,.26,.32);block(housing,cream,0,.045,.17,.29,.27,.055);block(housing,dark,0,.045,.202,.19,.18,.025);
  const stars:THREE.Mesh[]=[];
  for(const sign of [-1,1]){block(housing,blue,sign*.15,.045,-.02,.024,.15,.22);const m=new THREE.Mesh(star,gold);m.position.set(sign*.165,.048,-.02);m.rotation.y=sign*Math.PI/2;housing.add(m);stars.push(m);}
  const enamel=block(housing,red,0,.198,-.04,.13,.057,.12);enamel.name='spring-ready-enamel';for(const z of [-.14,.015])block(housing,dark,0,-.093,z,.24,.075,.075);
+ // Only equal materials and shadow policies are merged. The separate
+ // moving glove/rail and readiness enamel keep their geometry.
+ combineHousing(housing,housing.children.filter(p=>(p as THREE.Mesh).material===blue) as THREE.Mesh[],'spring-painted-sides',blue);
+ combineHousing(housing,housing.children.filter(p=>(p as THREE.Mesh).material===dark) as THREE.Mesh[],'spring-dark-frame',dark);
+ const joinedStars=combineHousing(housing,stars,'spring-readiness-stars',gold);
  block(glove,blue,0,0,-.12,.22,.23,.105);block(glove,cream,0,0,-.16,.23,.24,.035);const knuckles=block(glove,red,0,.018,.02,.165,.167,.19,ball);knuckles.name='glove-knuckles';block(glove,red,-.105,-.05,-.005,.074,.091,.114,ball);
  // Project the crossed strips directly onto the faceted knuckle mesh.
  // Keep the original outer-side placement, with no floating or buried bars.
@@ -46,6 +66,6 @@ export function makeSpringFist(){const housing=new THREE.Group(),glove=new THREE
  }
  glove.add(bandage);
  const spring=new THREE.Mesh(springGeo,metal);spring.castShadow=true;let previous:boolean|null=null;
- const showReady=(ready:boolean)=>{if(ready===previous)return;previous=ready;enamel.material=ready?readyEnamel:red;for(const star of stars)star.material=ready?gold:quietGold;};
+ const showReady=(ready:boolean)=>{if(ready===previous)return;previous=ready;enamel.material=ready?readyEnamel:red;joinedStars.material=ready?gold:quietGold;};
  return {housing,glove,spring,showReady};
 }
