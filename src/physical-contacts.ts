@@ -70,6 +70,7 @@ export class PhysicalContacts{
   for(const w of lab.weapons.values()){const state=motion(w.body);addEntry(w.collider,w.body,{bat:w,barrel:true},undefined,state);addEntry(w.handleCollider,w.body,undefined,undefined,state);}
   for(const w of lab.fists.values()){addEntry(w.housingCollider,w.body);addEntry(w.collider,w.glove,{fist:w,glove:true});}
   for(const w of lab.footmanWeapons.values())for(const item of [w.sword,w.shield]){
+   if(!item.available)continue;
    const state=motion(item.body);
    for(const c of item.colliders)addEntry(c,item.body,{footmanItem:item,blade:item.kind==='sword'&&c===item.collider},undefined,state);
   }

@@ -135,7 +135,7 @@ export class BoxingMatch{
  // Dropped bats and fist rigs have no support well below either map.
  // Free only that unreachable equipment, not valid floor loot or live grabs.
  retireLostEquipment(held:Part|null=null){
-  if(this.lab.weapons.size===0&&this.lab.fists.size===0)return 0;
+  if(this.lab.weapons.size===0&&this.lab.fists.size===0&&this.lab.footmanWeapons.size===0)return 0;
   let removed=0;
   const forget=(w:LooseWeapon)=>{for(const [i,claim] of this.pickupClaims)if(claim===w)this.pickupClaims.delete(i);};
   for(const [slot,w] of this.lab.weapons){
@@ -148,6 +148,12 @@ export class BoxingMatch{
    if(w.joint||held?.body===w.body||held?.body===w.glove||w.current.p.y>=-8||w.gloveCurrent.p.y>=-8||w.body.linvel().y>0||w.glove.linvel().y>0)continue;
    forget(w);this.lab.unregisterWeaponCollider(w.collider);this.lab.unregisterWeaponCollider(w.housingCollider);
    w.dispose();this.lab.fists.delete(slot);removed++;
+  }
+  if(this.lab.gravity>0)for(const kit of this.lab.footmanWeapons.values())for(const item of [kit.sword,kit.shield]){
+   if(!item.available||item.joint||held?.body===item.body||item.current.p.y>=-8||item.body.linvel().y>0)continue;
+   // Keep the other half of the Knight's kit and the original owner.
+   // Only the detached piece already lost below the arena is freed.
+   item.dispose();removed++;
   }
   return removed;
  }

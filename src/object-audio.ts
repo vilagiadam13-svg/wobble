@@ -102,8 +102,8 @@ export class ObjectAudio{
   };
   for(const p of lab.props)sample(profileForProp(p.def.name),p.body,p.colliders??[p.collider],p.def.name==='Heavy block'?1.45:1.13);
   for(const w of lab.footmanWeapons.values()){
-   equip('sword',w.sword.body,w.sword.colliders,!!w.sword.joint);
-   equip('shield',w.shield.body,w.shield.colliders,!!w.shield.joint);
+   if(w.sword.available)equip('sword',w.sword.body,w.sword.colliders,!!w.sword.joint);
+   if(w.shield.available)equip('shield',w.shield.body,w.shield.colliders,!!w.shield.joint);
   }
   for(const w of lab.weapons.values()){
    equip('bat',w.body,[w.collider,w.handleCollider],!!w.joint);

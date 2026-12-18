@@ -76,7 +76,7 @@ export class BowmanCombat{
  private cue(c:RAPIER.Collider,part:Part|undefined):BowSurfaceEvent['cue']|'flesh'{
   if(part)return 'flesh';
   if(this.drops.loose.some(w=>w.part.colliders?.some(k=>k.handle===c.handle)))return 'wood';
-  for(const w of this.lab.footmanWeapons.values())if(w.shield.colliders.some(k=>k.handle===c.handle)||w.sword.colliders.some(k=>k.handle===c.handle))return 'metal';
+  for(const w of this.lab.footmanWeapons.values())if(w.shield.available&&w.shield.colliders.some(k=>k.handle===c.handle)||w.sword.available&&w.sword.colliders.some(k=>k.handle===c.handle))return 'metal';
   const armor=footmanArmor(this.lab);
   if(armor.debris.some(d=>d.colliders.some(k=>k.handle===c.handle))||[...this.lab.footmanWeapons.keys()].some(i=>armor.attached(i).some(p=>p.colliders.some(k=>k.handle===c.handle))))return 'metal';
   const parent=c.parent(),prop=parent?this.lab.propOfBody(parent.handle):undefined;
@@ -97,7 +97,7 @@ export class BowmanCombat{
   const lead=mul(target.body.linvel(),Math.min(.48,range/SPEED)*.72);
   const dest=add(q,v(Math.max(-.55,Math.min(.55,lead.x)),.045+Math.max(-.22,Math.min(.22,lead.y)),Math.max(-.55,Math.min(.55,lead.z))));
   const line=sub(dest,origin),los=this.ray(bow.ownColliders,origin,bowDirection(line),len(line)-.18);
-  if(los){const part=this.bodyTarget(los.collider);const w=this.lab.footmanWeapons.get(target.unit);const armor=!!w&&[...w.shield.colliders,...w.sword.colliders].some(k=>k.handle===los.collider.handle)||footmanArmor(this.lab).attached(target.unit).some(p=>p.colliders.some(k=>k.handle===los.collider.handle));
+  if(los){const part=this.bodyTarget(los.collider);const w=this.lab.footmanWeapons.get(target.unit);const armor=!!w&&[w.shield,w.sword].some(item=>item.available&&item.colliders.some(k=>k.handle===los.collider.handle))||footmanArmor(this.lab).attached(target.unit).some(p=>p.colliders.some(k=>k.handle===los.collider.handle));
    if(!armor&&(!part||part.unit!==target.unit)){bow.draw=0;bow.target=null;return;}}
   bow.aim=bowDirection(add(line,v(0,.5*this.lab.gravity*(len(line)/SPEED)**2,0)));
   if(bow.cooldown>0)return;

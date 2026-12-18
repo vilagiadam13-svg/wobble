@@ -78,8 +78,9 @@ export class FootmanItem{
   this.joint=lab.world.createImpulseJoint(RAPIER.JointData.fixed(v(0,0,0),bind,v(0,0,0),identity),this.hand.body,this.body,true);
   this.joint.setContactsEnabled(false);this.previous=this.current=snapshot(this.body);
  }
- capture(){this.previous=this.current;}
- sync(){this.current=snapshot(this.body);}
+ get available(){return !this.disposed;}
+ capture(){if(this.available)this.previous=this.current;}
+ sync(){if(this.available)this.current=snapshot(this.body);}
  get axis(){return rotate(v(0,1,0),this.body.rotation());}
  get tip(){return add(this.body.translation(),mul(this.axis,.955));}
  // Inertia-aware bounded angular assist. The torso receives the opposite
@@ -144,6 +145,7 @@ export class FootmanWeapons{
  // One physical arm target per hand, with bounded equal/opposite impulse.
  // phase 0..1 is the attack sweep; undefined is the default carry pose.
  private visibleGuardDirection(enemy:number):V|null{
+  if(!this.sword.joint)return null;
   const origin=this.sword.body.translation(),axis=this.sword.axis,shield=this.lab.footmanWeapons.get(enemy)?.shield;
   const candidates=footmanArmor(this.lab).attached(enemy).flatMap(p=>p.colliders);
   // Only actual nearby plate surfaces; retain a visible target while it

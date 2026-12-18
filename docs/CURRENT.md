@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.88
+Version: 0.9.89
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Reclaim intact props after they fall out of the arena (v0.9.88 candidate)
+## Reclaim lost pieces of a Knight’s kit (v0.9.89 candidate)
+- A detached sword or shield far beneath the arena can retire on its own. Its Knight, the other equipment, and reachable loot remain intact. Equipped pieces, player-held pieces, and upward motion are protected.
+- The matched Chromium scene removed a physically escaped sword and its three colliders while keeping the same Knight’s mounted shield and another dropped shield on the floor. No damage, armor, or scoring rules changed.
+
+## Reclaim intact props after they fall out of the arena (v0.9.88)
 - Ordinary crates, barrels and heavy stones that fall far below the floor now free their physics bodies and catalog slots instead of falling forever. Reachable props, player grabs, rising objects, and the trap logs stay unchanged.
 - In Chromium the same three actual throws used to leave three bodies and eight colliders in the void; they now retire, while the crate on the floor stays physically intact. Neither version counted an escape as breakage.
 

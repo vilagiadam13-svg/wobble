@@ -164,6 +164,7 @@ export class FootmanVisuals{
   for(const d of manager.debris)for(const p of d.members)display(p,d.previous,d.current,d);
   this.submitPristine();
   for(const [unit,equipment] of lab.footmanWeapons)for(const item of [equipment.sword,equipment.shield]){
+   if(!item.available)continue;
    seenWeapons.add(item);let mesh=this.weapons.get(item);if(!mesh){mesh=item.ram?makeRamShield(team(unit)):makeFootmanPiece(team(unit),item.kind==='sword'?'footman-sword':'heraldic-shield');this.weapons.set(item,mesh);this.root.add(mesh);}
    // B's actual physical weapon body origin is the palm-local bind. Do
    // not double-apply the bind or freeze released items onto the hand.
