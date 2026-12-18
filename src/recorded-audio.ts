@@ -1,3 +1,4 @@
+import {KNIGHT_PARRY_RECORDINGS} from './recorded-knight-parry-index.ts';
 import {KNIGHT_SHOVE_RECORDINGS} from './recorded-knight-shove-index.ts';
 import {SPRING_READY_RECORDINGS} from './recorded-spring-ready-index.ts';
 import {LOOSE_BOW_RECORDINGS} from './recorded-loose-bow-index.ts';
@@ -9,8 +10,9 @@ import {THUNDER_RECORDINGS} from './recorded-thunder-index.ts';
 import {POWDER_RECORDINGS} from './recorded-powder-index.ts';
 import {RAM_RECORDINGS} from './recorded-ram-index.ts';
 export type AudioTake={id:string;bank:AudioBankName;start:number;duration:number;performer?:string};
-export type AudioBankName='voices'|'steps'|'impacts'|'birds'|'wind'|'stream'|'contact-props'|'contact-details'|'thunder'|'bowman'|'ram'|'waterfall'|'timber-contacts'|'powder'|'loose-bow'|'spring-ready'|'knight-shove';
+export type AudioBankName='voices'|'steps'|'impacts'|'birds'|'wind'|'stream'|'contact-props'|'contact-details'|'thunder'|'bowman'|'ram'|'waterfall'|'timber-contacts'|'powder'|'loose-bow'|'spring-ready'|'knight-shove'|'knight-parry';
 const assets:Record<AudioBankName,URL>={
+ 'knight-parry':new URL('../audio/knight-parry.mp3',import.meta.url),
  'knight-shove':new URL('../audio/knight-shove.mp3',import.meta.url),
  'spring-ready':new URL('../audio/spring-ready.mp3',import.meta.url),
  'loose-bow':new URL('../audio/loose-bow.mp3',import.meta.url),
@@ -29,12 +31,12 @@ const assets:Record<AudioBankName,URL>={
  thunder:new URL('../audio/thunder.mp3',import.meta.url),
  'contact-details':new URL('../audio/contact-details.mp3',import.meta.url),
 };
-const all:Record<string,readonly AudioTake[]>={...RECORDINGS,...THUNDER_RECORDINGS,...BOWMAN_RECORDINGS,...LOOSE_BOW_RECORDINGS,...SPRING_READY_RECORDINGS,...KNIGHT_SHOVE_RECORDINGS,...RAM_RECORDINGS,...POWDER_RECORDINGS,fallwater:[{id:'mammoth-cave-falls-01',bank:'waterfall',start:0,duration:14.4}]};
+const all:Record<string,readonly AudioTake[]>={...RECORDINGS,...THUNDER_RECORDINGS,...BOWMAN_RECORDINGS,...LOOSE_BOW_RECORDINGS,...SPRING_READY_RECORDINGS,...KNIGHT_SHOVE_RECORDINGS,...KNIGHT_PARRY_RECORDINGS,...RAM_RECORDINGS,...POWDER_RECORDINGS,fallwater:[{id:'mammoth-cave-falls-01',bank:'waterfall',start:0,duration:14.4}]};
 for(const [cue,takes] of Object.entries(CONTACT_RECORDINGS))all[cue]=[...(all[cue]??[]),...takes];
 for(const [cue,takes] of Object.entries(TIMBER_CONTACT_RECORDINGS))all[cue]=[...(all[cue]??[]),...takes];
 export const recordings:Readonly<Record<string,readonly AudioTake[]>>=all;
 const baseBanks=['voices','steps','impacts'] as const;
-const extraBanks=['contact-props','contact-details','thunder','bowman','ram','powder','loose-bow','spring-ready','knight-shove'] as const;
+const extraBanks=['contact-props','contact-details','thunder','bowman','ram','powder','loose-bow','spring-ready','knight-shove','knight-parry'] as const;
 const pause=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));
 export class RecordedAudio{
  private decoded=new Map<AudioBankName,AudioBuffer>();

@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.50
+Version: 0.9.51
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Audio bank recovery (v0.9.50 candidate)
+## Physical Knight shield parry (v0.9.51 candidate)
+- The Knight can deflect an enemy's committed sword strike during a brief shielded sidestep. An actual solved hit on the shield's front face is required. A deflection checks the attacker's follow-through and plays one of five dedicated blade-on-shield recordings. No passive invulnerability, bonus health damage, or guaranteed counterattack; an independently landed flesh contact still resolves normally.
+- Real Browser Knight duel produced three parries and three distinct recordings, plus the existing shove and all four moves. Solver tests reject rear, slow, missed, closed-window and disabled-contact cases and preserve ordinary Knight duels.
+
+## Audio bank recovery (v0.9.50)
 - The arena starts with decoded voices, steps, and combat. One stalled optional kit no longer prevents all sound from enabling. A failed kit download gets one background retry; a missing special hit can temporarily use its related real electric or shield recording instead of going silent. No event plays both a dedicated take and a fallback.
 - Browser fault injection deliberately failed two Thunder bank requests and the first Spring-latch request. Core voice and one fallback charged effect still played, and the Spring latch loaded on its retry. Normal recorded launch, contact, and latch checks remain separately verified.
 

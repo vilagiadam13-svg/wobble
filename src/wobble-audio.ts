@@ -10,7 +10,7 @@ type FighterAudio={mask:number;air:[number,number];step:number;voice:number;seri
 export const AUDIO_PREFERENCE='wobble.sound.enabled.v1';
 export const AUDIO_VOLUME='wobble.sound.volume.v1';
 export const AUDIO_AMBIENCE='wobble.sound.ambience.v1';
-export type WobbleImpactSound='body'|'steel'|'shield'|'spring'|'electric'|'plate'|'fall'|'ram-hit'|'knight-shove'|'arrow'|'powder';
+export type WobbleImpactSound='body'|'steel'|'shield'|'spring'|'electric'|'plate'|'fall'|'ram-hit'|'knight-shove'|'knight-parry'|'arrow'|'powder';
 type FrameImpact={point:V;power:number;sound:WobbleImpactSound;victim?:number};
 export type StepSurface='dirt'|'grass'|'gravel'|'stone'|'wood'|'water'|'body';
 const hash=(n:number)=>{let x=Math.imul(n^0x9e3779b9,0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);return (x^(x>>>16))>>>0;};
@@ -19,7 +19,7 @@ const busFor=(cue:string):SoundBus=>{
  if(cue.startsWith('footstep-')||/^(gear|gear-detail|foliage|whoosh|pickup|drop|grip|release|thunder-ready|spring-ready|ram-launch|arrow-draw|arrow-flyby|powder-prepare|powder-lob)$/.test(cue))return 'foley';
  if(/^(idle|effort|hurt|cry)$/.test(cue))return 'voice';
  if(/^(bird|wind|stream|fallwater)$/.test(cue))return 'ambience';
- if(/^(steel|shield|plate|body|fall|electric|thunder-strike|ram-hit|knight-shove|spring|bodycontact|swing|springfire|arrow-release|arrow-flesh|arrow-metal)$/.test(cue))return 'steel';
+ if(/^(steel|shield|plate|body|fall|electric|thunder-strike|ram-hit|knight-shove|knight-parry|spring|bodycontact|swing|springfire|arrow-release|arrow-flesh|arrow-metal)$/.test(cue))return 'steel';
  return 'prop';
 };
 const allVoices=['idle','effort','hurt','cry'];
@@ -27,7 +27,7 @@ const voices=[...new Set(allVoices.flatMap(k=>(recordings[k]??[]).map(x=>x.perfo
 const coherentVoices=voices.filter(p=>allVoices.filter(k=>(recordings[k]??[]).some(t=>t.performer===p)).length>=3);
 // Temporary stand-ins only when a dedicated bank hasn't decoded. The
 // usual mix uses the bespoke take, and never layers both for one strike.
-const essentialFallback:Readonly<Record<string,string>>={'thunder-strike':'electric','ram-hit':'shield','knight-shove':'shield'};
+const essentialFallback:Readonly<Record<string,string>>={'thunder-strike':'electric','ram-hit':'shield','knight-shove':'shield','knight-parry':'shield'};
 const ambientBanks=['wind','stream','birds','waterfall','timber-contacts'] as const;
 
 export class WobbleAudio{
@@ -284,7 +284,7 @@ export class WobbleAudio{
  }
  impact(point:V,power:number,kind:WobbleImpactSound,victim?:number,tick=0){
   if(!this.active)return;const t=this.ctx!.currentTime;
-  if(kind==='ram-hit'||kind==='spring'||kind==='knight-shove'){
+  if(kind==='ram-hit'||kind==='spring'||kind==='knight-shove'||kind==='knight-parry'){
    // The separate, bounded weapon and shove cues must not be masked by a common
    // hit already queued this frame. They still share the crowd voice cap.
    if(t>=(this.nextFeatureImpact.get(kind)??0)&&this.play(kind,clamp(.46+power*.011,.46,.91),4,point))this.nextFeatureImpact.set(kind,t+.065);

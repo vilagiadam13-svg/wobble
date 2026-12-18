@@ -24,26 +24,26 @@ test('Knight arm paths separate a windup, cross-body cut, straight thrust and sh
  assert.ok(knightGrip('slash',1,true).grip[2]>knightGrip('slash',1,false).grip[2]+.3);
 });
 
-function trial(seed, arena){
+function trial(seed, arena, timed=true, physical=true){
  const lab = new RagdollLab();
  try {
   lab.reset('standing',seed,true,arena);
   const mid = arena==='timber'?-5:0;
   const a = lab.addDummyAt(v(0,lab.groundHeight(0,mid-2),mid-2),0,seed,'red');
   const b = lab.addDummyAt(v(0,lab.groundHeight(0,mid+2),mid+2),Math.PI,seed^0x9e3779b9,'blue');
-  const match = new BoxingMatch(lab,true), units = [a,b];
+  const match = new BoxingMatch(lab,true,timed), units = [a,b];
   assert.deepEqual(units,[0,1]);
   const armor = footmanArmor(lab);
   const gear = units.map(u=>{const w=match.equipFootmanWeapons(u);assert.ok(w&&armor.equip(u));return w;});
   const cs = units.map(u=>new ActiveRagdollController(lab,u)), actions={}, hitsByMove={}, best={};
-  let grip=0, dodgeTravel=0, steps=[null,null], dodges=0, ticks=0, shoveFoley=0;
+  let grip=0, dodgeTravel=0, steps=[null,null], dodges=0, ticks=0, shoveFoley=0, parryFoley=0;
   const posed={};
   for(let t=0;t<1650;t++){
    ticks=t+1;
    match.preparePickups();match.prepareRoam(true);
    for(const c of cs)c.step({enabled:match.alive(c.unit),goal:match.goal(c.unit),combatTarget:match.target(c.unit),brawlPose:match.stance(c.unit),defensiveLean:match.lean(c.unit),strength:match.power(c.unit),idle:true});
    match.beforeStep(cs);
-   match.capturePhysics();
+   match.capturePhysics(physical);
    lab.step();
    for(const i of units){
     const j=1-i,f=match.fighters[i],w=gear[i],move=f.knightMove;
@@ -70,6 +70,7 @@ function trial(seed, arena){
     }
    }
    match.afterStep(cs);
+   parryFoley+=match.frameImpacts.filter(e=>e.parry&&e.sound==='knight-parry').length;
    shoveFoley+=match.frameImpacts.filter(e=>e.sound==='knight-shove').length;
    lab.resolveDestruction();
    if(match.finished)break;
@@ -78,7 +79,8 @@ function trial(seed, arena){
    const xs=points.map(p=>p.right),zs=points.map(p=>p.forward);
    span[move]={cross:Math.max(...xs)-Math.min(...xs),reach:Math.max(...zs)-Math.min(...zs)};
   }
-  const result={seed,arena,actions,hitsByMove,best,span,dodgeTravel,dodges,shoves:match.knightShoveHits,steel:match.knightSteelHits,health:match.health,finished:match.finished,ticks,repairs:lab.integrityRepairs,grip,hits:match.hits};
+  const result={seed,arena,parries:match.knightParries,attempts:match.knightGuardAttempts,actions,hitsByMove,best,span,dodgeTravel,dodges,shoves:match.knightShoveHits,steel:match.knightSteelHits,health:match.health,finished:match.finished,ticks,repairs:lab.integrityRepairs,grip,hits:match.hits};
+  assert.equal(parryFoley,match.knightParries,'only one real shield contact cue per parry');
   assert.equal(shoveFoley,match.knightShoveHits,'each confirmed non-Ram shove gets one specific sound event');
   assert.ok(grip<.12,'retain physical grip limit');assert.equal(lab.integrityRepairs,0);
   assert.ok(match.health.every(h=>Number.isFinite(h)&&h>=0&&h<=100));
@@ -98,4 +100,10 @@ test('real armored duels commit all four moves and actually dodge, clash and sho
  assert.ok(reports.some(r=>r.steel>=1),'committed sword strike produces actual armor contact feedback');
  assert.ok(reports.every(r=>r.hits>=1),'none of the four fixtures can remain an untouched stalemate');
  assert.ok(reports.some(r=>r.finished),'a seeded armored duel must reach a real defeat');
+});
+
+test('timed defense parries a genuine incoming blade in Grid and Timber',()=>{
+ const reports=[trial(42,'grid',true),trial(167,'timber',true)];
+ for(const r of reports){assert.ok(r.parries>0&&r.parries<=r.attempts);assert.ok(r.hits>=1);}
+ const disabled=trial(42,'grid',true,false);assert.equal(disabled.parries,0);
 });

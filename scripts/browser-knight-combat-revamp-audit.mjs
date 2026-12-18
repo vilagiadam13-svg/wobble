@@ -24,16 +24,17 @@ try{
  await page.locator('#physical-damage').check();
  await page.locator('#remove-corpses').uncheck();
  await page.locator('#audio-toggle').click();
- await page.waitForFunction(()=>window.__duelAudit.audio.fixed.ready('knight-shove'));
+ await page.waitForFunction(()=>window.__duelAudit.audio.fixed.ready('knight-shove')&&window.__duelAudit.audio.fixed.ready('knight-parry'));
  await page.evaluate(()=>{
   const a=window.__duelAudit;
   a.clock.advance=()=>0;a.clock.setPaused(true);
   const old=a.audio.play.bind(a.audio),get=a.audio.option.bind(a.audio);
-  let sample=null;window.knightShoveSounds=[];
+  let sample=null;window.knightShoveSounds=[];window.knightParrySounds=[];
   a.audio.option=(...args)=>{const entry=get(...args);if(entry)sample=entry.take;return entry;};
   a.audio.play=(cue,...args)=>{
    sample=null;const played=old(cue,...args);
    if(played&&cue==='knight-shove')window.knightShoveSounds.push({id:sample?.id,bank:sample?.bank,verifiedShoves:a.match()?.knightShoveHits});
+   if(played&&cue==='knight-parry')window.knightParrySounds.push({id:sample?.id,bank:sample?.bank,verifiedParries:a.match()?.knightParries});
    return played;
   };
  });
@@ -64,19 +65,21 @@ try{
     }
    }
    a.lab.collapse();a.view.sync(a.lab,1,null);a.view.render(performance.now());
-   return {seen:[...seen],moves:[...moves],health:m.health,shoves:m.knightShoveHits,steel:m.knightSteelHits,hits:m.hits,duelFinished:m.finished,
-    tick:a.lab.simulationTick,repairs:a.lab.integrityRepairs,peakGrip,draws:a.view.renderer.info.render.calls,shoveAudio:window.knightShoveSounds};
+   return {seen:[...seen],moves:[...moves],health:m.health,parries:m.knightParries,attempts:m.knightGuardAttempts,shoves:m.knightShoveHits,steel:m.knightSteelHits,hits:m.hits,duelFinished:m.finished,
+    tick:a.lab.simulationTick,repairs:a.lab.integrityRepairs,peakGrip,draws:a.view.renderer.info.render.calls,shoveAudio:window.knightShoveSounds,parryAudio:window.knightParrySounds};
   });
   assert.equal(result.repairs,0);
   assert.ok(result.peakGrip<.12);
   for(const name of result.seen)actions.add(name);
   for(const name of result.moves)moves.add(name);
-  if(result.duelFinished||moves.size===4&&actions.has('dodge')&&result.shoves>0&&result.steel>0&&result.hits>0&&result.shoveAudio.length>0)break;
+  if(result.duelFinished||moves.size===4&&actions.has('dodge')&&result.shoves>0&&result.steel>0&&result.hits>0&&result.shoveAudio.length>0&&result.parryAudio.length>0)break;
  }
  assert.deepEqual([...moves].sort(),['overhead','shove','slash','thrust']);
  assert.ok(actions.has('dodge'),'a real duel triggers lateral defense');
  assert.ok(result.shoves>0&&result.steel>0&&result.hits>0,'actual solver contacts trigger shove, steel, and HP scoring');
  assert.ok(result.draws>0);
+ assert.ok(result.parries>0&&result.parries<=result.attempts,JSON.stringify(result));
+ assert.ok(result.parryAudio?.some(e=>e.verifiedParries>0&&e.bank==='knight-parry'&&e.id?.startsWith('knight-parry-')),JSON.stringify(result));
  assert.ok(result.shoveAudio?.some(e=>e.verifiedShoves>0&&e.bank==='knight-shove'&&e.id?.startsWith('knight-shove-')),JSON.stringify(result));
  console.log('KNIGHT_REVAMP_BROWSER_OK',JSON.stringify({...result,actions:[...actions],moves:[...moves]}));
  await page.locator('#reset').click();await page.waitForFunction(()=>window.__duelAudit.lab.dummyCount===0&&window.__duelAudit.lab.footmanWeapons.size===0&&window.__duelAudit.view.footmen.root.children.length===0);
