@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.150
+Version: 0.9.151
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Keep debug telemetry out of normal play (v0.9.151 candidate)
+
+Normal play keeps the FPS, roster and fight status live without polling every rig body for the hidden inspector. Developer mode still shows the same tick, contact, body and timing diagnostics.
 
 ## Sample the Spring Fist rail once per drive (v0.9.150 candidate)
 
