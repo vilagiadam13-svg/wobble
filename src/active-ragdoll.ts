@@ -86,24 +86,27 @@ export class ActiveRagdollController{
  }
  private chain(p:Part|null){if(!p)return '';const n=p.def.name,side=n.split(' ')[0];if(side!=='left'&&side!=='right')return n;return side+' '+(/foot|shin|thigh/.test(n)?'leg':'arm');}
  private updateGaze(goal?:V|null){
-  const p=this.torso.body.translation(),q=this.torso.body.rotation();
-  let nearest:Part|null=null,best=36;
-  for(const map of this.lab.units){
-   const other=map.get('head');if(!other||other.unit===this.unit)continue;
-   const d=sub(other.body.translation(),p),dist=d.x*d.x+d.y*d.y+d.z*d.z;
-   if(dist<best){best=dist;nearest=other;}
-  }
-  const time=this.age+this.unit*1.73;
+  const q=this.torso.body.rotation(),time=this.age+this.unit*1.73;
   let yaw=.43*Math.sin(time*.49)+.12*Math.sin(time*.19+1.1),pitch=.065*Math.sin(time*.71);
   if((this.walking||this.boxing)&&goal){
+   // During directed movement the goal completely overrides idle glances.
    const head=this.lab.get('head',this.unit).body.translation(),d=rotate(v(goal.x-head.x,0,goal.z-head.z),inv(q));
    yaw=clamp(Math.atan2(d.x,d.z),-.94,.94);
    pitch=clamp(-Math.atan2(d.y,Math.hypot(d.x,d.z))+.045,-.38,.38);
-  }else if(nearest){
-   const head=this.lab.get('head',this.unit).body.translation(),d=rotate(sub(nearest.body.translation(),head),inv(q));
-   const glance=.85+.15*Math.sin(time*.31);
-   yaw=clamp(Math.atan2(d.x,d.z),-.82,.82)*glance;
-   pitch=clamp(-Math.atan2(d.y,Math.hypot(d.x,d.z)),-.24,.24);
+  }else{
+   const p=this.torso.body.translation();
+   let nearest:V|null=null,best=36;
+   for(const map of this.lab.units){
+    const other=map.get('head');if(!other||other.unit===this.unit)continue;
+    const position=other.body.translation(),d=sub(position,p),dist=d.x*d.x+d.y*d.y+d.z*d.z;
+    if(dist<best){best=dist;nearest=position;}
+   }
+   if(nearest){
+    const head=this.lab.get('head',this.unit).body.translation(),d=rotate(sub(nearest,head),inv(q));
+    const glance=.85+.15*Math.sin(time*.31);
+    yaw=clamp(Math.atan2(d.x,d.z),-.82,.82)*glance;
+    pitch=clamp(-Math.atan2(d.y,Math.hypot(d.x,d.z)),-.24,.24);
+   }
   }
   const follow=(this.walking||this.boxing)?.14:.055;this.gaze+=(yaw-this.gaze)*follow;this.gazePitch+=(pitch-this.gazePitch)*follow;
  }

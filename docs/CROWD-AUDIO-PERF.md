@@ -23,3 +23,11 @@ node scripts/browser-crowd-audio-perf.mjs
 These are single matched browser captures. Rapier and unrelated contact timing also changed, so do not ascribe the full fixed-step delta to one JS pass. Software WebGL remained the inconsistent bottleneck. Crowd audio capture, collection and gait were each below 0.1 ms/tick in both runs. Both actually played footsteps, armor, bow, and Thunder cues; asynchronous audio admission counts need not be identical in a rapid profiling run. Physics traces were byte-identical across twenty 12-tick checkpoints (all 240 rig-part positions, fighter HP, combat counters, corpse and prop counts; SHA256 `62c743829d031f2ccae618d73de960d91340d5c10632473b9b012415c9143760`). Both finished at this sampling horizon with 16 still alive, 240 awake rig parts, 224 anatomical joints, 27 props and no integrity repairs.
 
 The optimized pass reuses the already-required fresh pose snapshot for the integrity check and reported anchor gap. A 16-fighter healthy frame avoids up to 448 translation and 448 rotation fetches through Rapier's JS/Wasm bridge and one full anchor transform pass. The rare divergent rig still follows the original ordered re-seating and is re-snapshotted before measurements publish. Targeted tests check raw poses and gaps for healthy and explicitly separated rigs; the latter also checks that the peak telemetry never includes the pre-repair pose. Live frame slow-down, real devices, an active/dead split and log/crate chaos remain separate #88 follow-ups.
+
+## Directed controller gaze
+In eight active fighters with eight existing limp rigs on Timber, the same
+480-tick test produced 3,507 gaze updates. Head translation reads inside those
+updates dropped from 56,112 to 3,507. The pelvis/health/ground trace hash, contact
+counts and 20 hits were unchanged. Goal-directed walking and boxing bypass
+unused nearest-head lookups; idle looks preserve nearest order, tie behavior,
+and smoothing. This measures a narrow query count, not FPS.

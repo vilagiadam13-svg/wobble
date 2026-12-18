@@ -1,10 +1,13 @@
 # Current checkpoint — start here
 
-Version: 0.9.44
+Version: 0.9.45
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Less corpse-support work in Timber battles (v0.9.44 candidate)
+## Lighter directed gaze (v0.9.45 candidate)
+- The movement and combat gaze controller skips nearest-head queries when its target is already known. Idle glances, tie behavior, and camera/physics are unchanged. In a seeded 8-on-8 Timber scenario, 3,507 gaze updates took 3,507 head reads instead of 56,112; match trace was identical.
+
+## Less corpse-support work in Timber battles (v0.9.44)
 - The stance controller checks the collider's exact rig owner before a high-cost terrain query. A live fighter, prop or remote corpse no longer triggers a speculative supporting-floor query. Settled local corpses still support feet; sinking corpses do not.
 - Eight active and eight limp bodies: 10,143 speculative/contact floor queries became 2,080 with byte-identical pelvis/health/grounded trace over 480 fixed ticks. This is query reduction, not a measured FPS improvement.
 - Owner lookup regression covers props and exact collider identity when a retired fighter slot is reused.
