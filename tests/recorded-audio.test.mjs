@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readFileSync,statSync} from 'node:fs';
 import {BUS_RULES,CONTACT_TONES,MAX_OUTPUT,MAX_TRANSIENTS,TakeBag,acousticDistance,limiterCurve,voiceAdmission} from '../src/sound-mix.ts';
 import {RecordedAudio,recordings} from '../src/recorded-audio.ts';
@@ -12,8 +13,7 @@ test('banks contain independent recorded variants with CC0 provenance and disjoi
  const more=JSON.parse(readFileSync(new URL('../audio/CONTACT-SOURCES.json',import.meta.url)));
  const thunder=JSON.parse(readFileSync(new URL('../audio/THUNDER-SOURCES.json',import.meta.url)));
  const arrowWater=JSON.parse(readFileSync(new URL('../audio/ARROW-WATER-SOURCES.json',import.meta.url)));
- const knightParry=JSON.parse(readFileSync(new URL('../audio/KNIGHT-PARRY-SOURCES.json',import.meta.url)));
- const knightShove=JSON.parse(readFileSync(new URL('../audio/KNIGHT-SHOVE-SOURCES.json',import.meta.url)));
+ const guard=JSON.parse(readFileSync(new URL('../audio/RECORDED-GUARD-SOURCES.json',import.meta.url)));
  const springReady=JSON.parse(readFileSync(new URL('../audio/SPRING-READY-SOURCES.json',import.meta.url)));
  const looseBow=JSON.parse(readFileSync(new URL('../audio/LOOSE-BOW-SOURCES.json',import.meta.url)));
  const all=Object.values(recordings).flat();
@@ -23,14 +23,16 @@ test('banks contain independent recorded variants with CC0 provenance and disjoi
  for(const cue of ['idle','effort','hurt','cry','steel','shield','plate','body','fall','break','gear','crate','barrel','rock','whoosh','bird'])assert.ok(recordings[cue]?.length>=5,cue);
  assert.equal(recordings['thunder-ready'].length,5);assert.equal(recordings['thunder-strike'].length,5);
  assert.equal(recordings.wind.length,2);assert.equal(recordings.stream.length,2);
- for(const name of ['birds','wind','stream','steps','voices','impacts','contact-props','contact-details','thunder','loose-bow','spring-ready','knight-shove','knight-parry','arrow-water']){
+ for(const name of ['birds','wind','stream','steps','voices','impacts','contact-props','contact-details','thunder','loose-bow','spring-ready','knight-shove','knight-parry','shield-foley','arrow-water']){
   const bank=all.filter(t=>t.bank===name).sort((a,b)=>a.start-b.start);
-  assert.ok(statSync(new URL('../audio/'+name+'.mp3',import.meta.url)).size>5000);
+  const file=guard.banks[name]?'.wav':'.mp3';
+  assert.ok(statSync(new URL('../audio/'+name+file,import.meta.url)).size>5000);
   let edge=0;
   for(const t of bank){
    assert.ok(t.start>=edge+.059,t.id+' must not read any neighboring take');
    assert.ok(t.duration>.035,t.id);edge=t.start+t.duration;
-   const layers=thunder[t.id]??more[t.id]??looseBow.layers[t.id]?.flatMap(layer=>layer.credits)??springReady.layers[t.id]?.flatMap(layer=>layer.credits)??knightShove.layers[t.id]?.flatMap(layer=>layer.credits)??knightParry.layers[t.id]?.flatMap(layer=>layer.credits)??arrowWater.layers[t.id]?.flatMap(layer=>layer.credits)??[sources[t.id]];assert.ok(layers.length>0,t.id);
+   const now=guard.banks[name]?.takes.find(x=>x.id===t.id);
+   const layers=now?.layers.map(layer=>{const s=guard.sources.find(x=>x.id===layer.id);return {...s,source:s.page};})??thunder[t.id]??more[t.id]??looseBow.layers[t.id]?.flatMap(layer=>layer.credits)??springReady.layers[t.id]?.flatMap(layer=>layer.credits)??arrowWater.layers[t.id]?.flatMap(layer=>layer.credits)??[sources[t.id]];assert.ok(layers.length>0,t.id);
    for(const base of layers){assert.equal(base.license,'https://creativecommons.org/publicdomain/zero/1.0/');assert.match(base.source,/^https:\/\/freesound\.org\//);}
 
   }
@@ -140,4 +142,43 @@ test('soft wooden contacts make a knock without breaking, and hard hits use dedi
    assert.ok(sounds.has(name+'break'),JSON.stringify([...sounds]));
   }finally{lab.dispose();}
  }
+});
+
+test('all mapped guard takes decode from protected recorded PCM with conservative room for the mix',()=>{
+ const guard=JSON.parse(readFileSync(new URL('../audio/RECORDED-GUARD-SOURCES.json',import.meta.url)));
+ const all=Object.values(recordings).flat(),audio=new RecordedAudio();
+ const seen=new Set(),owned=new Set(guard.sources.map(s=>s.id));
+ assert.deepEqual([...owned].sort((a,b)=>a-b),[182112,321481,406272,406275]);
+ for(const [name,bank] of Object.entries(guard.banks)){
+  const bytes=readFileSync(new URL('../audio/'+name+'.wav',import.meta.url));
+  assert.equal(bytes.length,bank.bytes);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),bank.sha256);
+  assert.equal(bytes.readUInt16LE(20),1);
+  assert.equal(bytes.readUInt16LE(22),1);
+  assert.equal(bytes.readUInt32LE(24),48000);
+  assert.equal(bytes.readUInt16LE(34),16);
+  const frames=(bytes.length-44)/2;
+  for(const t of bank.takes){
+   assert.ok(!seen.has(t.id));seen.add(t.id);
+   assert.ok(t.layers.length>0&&t.layers.every(l=>owned.has(l.id)));
+   assert.deepEqual(all.filter(k=>k.id===t.id),[{id:t.id,bank:name,start:t.start,duration:t.duration}]);
+   let energy=0,peak=0,first=Math.round(t.start*48000);
+   const length=Math.round(t.duration*48000);
+   assert.ok(first>=2400&&first+length+2400<=frames);
+   for(let f=first;f<first+length;f++){
+    const sample=Math.abs(bytes.readInt16LE(44+f*2)/32768);
+    peak=Math.max(peak,sample);energy+=sample**2;
+   }
+   assert.ok(peak>.45&&peak<=.72&&Math.sqrt(energy/length)>.025,t.id);
+   for(let i=1;i<=2000;i++)assert.equal(bytes.readInt16LE(44+(first-i)*2),0);
+   if(name==='shield-foley'){
+    const fallback=all.find(x=>x.id===t.fallback);
+    assert.ok(fallback&&fallback.bank!=='shield-foley');
+    const buffer={duration:600};audio.decoded.set(fallback.bank,buffer);
+    assert.equal(audio.take(t.id).take.id,t.fallback,'use an unaffected recording when guard bank is missing');
+   }
+  }
+ }
+ assert.equal(seen.size,27);
+ assert.ok(seen.has('shield-01')&&seen.has('steel-01')&&seen.has('arrow-metal-03')&&seen.has('ram-hit-04'));
 });

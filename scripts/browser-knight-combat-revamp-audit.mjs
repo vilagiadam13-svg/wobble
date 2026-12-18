@@ -11,7 +11,7 @@ try{
  page.on('pageerror',e=>errors.push(String(e)));
  const omitParryBank=process.env.OMIT_PARRY_BANK==='1';
  let omitted=0;
- if(omitParryBank)await page.route('**/knight-parry.mp3*',route=>{omitted++;return route.fulfill({status:503,body:'Intentional optional-bank failure for this audit'});});
+ if(omitParryBank)await page.route('**/knight-parry.wav*',route=>{omitted++;return route.fulfill({status:503,body:'Intentional optional-bank failure for this audit'});});
 
  await page.route('**/src/ragdoll-main.ts*',async route=>{
   const response=await route.fetch(),source=await response.text(),anchor='function controls()';

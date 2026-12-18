@@ -63,10 +63,13 @@ test('fixed scenery can take arrows; pool and lifetime stay bounded even for mis
  for(let i=0;i<800;i++){bow.advance(()=>{});bow.takeEvents();}
  assert.equal(bow.arrows.length,0);assert.equal(bow.takeEvents().length,0);
 });
-test('7 Bowman cues carry 24 independent measured CC0 Foley clips in a compact nonoverlapping bank',()=>{
+test('7 Bowman cues retain 24 CC0 takes including the new recorded metal hit',()=>{
  const manifest=JSON.parse(readFileSync(new URL('../audio/BOWMAN-SOURCES.json',import.meta.url)));
- const bank=Object.entries(recordings).filter(([k])=>k.startsWith('arrow-')).flatMap(([,takes])=>takes).filter(t=>t.bank==='bowman').sort((a,b)=>a.start-b.start);
- assert.equal(bank.length,24);assert.equal(new Set(manifest.clips.map(c=>c.sha256)).size,24);
+ const takes=Object.entries(recordings).filter(([k])=>k.startsWith('arrow-')).flatMap(([,takes])=>takes).filter(t=>t.bank==='bowman'||t.id==='arrow-metal-03');
+ assert.equal(takes.length,24);
+ assert.equal(takes.find(t=>t.id==='arrow-metal-03').bank,'shield-foley');
+ const bank=takes.filter(t=>t.bank==='bowman').sort((a,b)=>a.start-b.start);
+ assert.equal(bank.length,23);assert.equal(new Set(manifest.clips.map(c=>c.sha256)).size,24);
  let end=0;
  for(const take of bank){
   assert.ok(take.start-end>.08);end=take.start+take.duration;

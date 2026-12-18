@@ -1,0 +1,808 @@
+{
+  "encoding": "48kHz mono signed PCM (mixed from original platform HQ previews)",
+  "sources": [
+    {
+      "id": 182112,
+      "maker": "PixelsphereStudios",
+      "recorded": "Hammer and crowbar, recorded with dm-20SL2",
+      "page": "https://freesound.org/people/PixelsphereStudios/sounds/182112/",
+      "preview": "https://cdn.freesound.org/previews/182/182112_3371145-hq.mp3",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "sha256": "272e36e617411d5d1f78d7c7995eab8ba847b5ac983254a8ef97c9565bcfa612"
+    },
+    {
+      "id": 321481,
+      "maker": "dslrguide",
+      "recorded": "Recorded metal clang, Rode VideoMic Pro and Zoom H5",
+      "page": "https://freesound.org/people/dslrguide/sounds/321481/",
+      "preview": "https://cdn.freesound.org/previews/321/321481_5485024-hq.mp3",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "sha256": "b07ee6df5f5f11dca6ace41ae98e0d020cbc736599a397485954ae6e54a7c15c"
+    },
+    {
+      "id": 406272,
+      "maker": "Anthousai",
+      "recorded": "Recorded wood contact, Tascam DR-40",
+      "page": "https://freesound.org/people/Anthousai/sounds/406272/",
+      "preview": "https://cdn.freesound.org/previews/406/406272_5923045-hq.mp3",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "sha256": "952c06304d08b43f1cab459d5dbe50e7173b85b0df6c7e5d8438592e81769482"
+    },
+    {
+      "id": 406275,
+      "maker": "Anthousai",
+      "recorded": "Recorded wood contact, Tascam DR-40",
+      "page": "https://freesound.org/people/Anthousai/sounds/406275/",
+      "preview": "https://cdn.freesound.org/previews/406/406275_5923045-hq.mp3",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "sha256": "eb522990d95a9065681e804715a4732fe3c93b07c03de814719021730e960bef"
+    }
+  ],
+  "banks": {
+    "shield-foley": {
+      "sha256": "9bb50e70ddd9cf25516debbefaa0c902417bc7a84a6a02e336cae21a836581c7",
+      "bytes": 647916,
+      "takes": [
+        {
+          "id": "shield-01",
+          "duration": 0.264,
+          "peak": 0.63,
+          "layers": [
+            {
+              "id": 182112,
+              "start": 0.139,
+              "length": 0.2,
+              "gain": 1,
+              "offset": 0,
+              "hp": 105,
+              "lp": 11500
+            },
+            {
+              "id": 406272,
+              "start": 0,
+              "length": 0.18,
+              "gain": 0.33,
+              "offset": 0.009,
+              "hp": 64,
+              "lp": 2900
+            }
+          ],
+          "fallback": "shield-09",
+          "bank": "shield-foley",
+          "start": 0.075
+        },
+        {
+          "id": "shield-02",
+          "duration": 0.264,
+          "peak": 0.63,
+          "layers": [
+            {
+              "id": 182112,
+              "start": 0.645,
+              "length": 0.20500000000000002,
+              "gain": 1,
+              "offset": 0,
+              "hp": 105,
+              "lp": 11500
+            },
+            {
+              "id": 406275,
+              "start": 0,
+              "length": 0.18,
+              "gain": 0.36,
+              "offset": 0.013,
+              "hp": 64,
+              "lp": 2900
+            }
+          ],
+          "fallback": "shield-09",
+          "bank": "shield-foley",
+          "start": 0.44566666666666666
+        },
+        {
+          "id": "shield-03",
+          "duration": 0.264,
+          "peak": 0.63,
+          "layers": [
+            {
+              "id": 182112,
+              "start": 1.41,
+              "length": 0.21000000000000002,
+              "gain": 1,
+              "offset": 0,
+              "hp": 105,
+              "lp": 11500
+            },
+            {
+              "id": 406272,
+              "start": 0,
+              "length": 0.18,
+              "gain": 0.39,
+              "offset": 0.017,
+              "hp": 64,
+              "lp": 2900
+            }
+          ],
+          "fallback": "shield-09",
+          "bank": "shield-foley",
+          "start": 0.8163333333333334
+        },
+        {
+          "id": "shield-04",
+          "duration": 0.264,
+          "peak": 0.63,
+          "layers": [
+            {
+              "id": 182112,
+              "start": 1.883,
+              "length": 0.21500000000000002,
+              "gain": 1,
+              "offset": 0,
+              "hp": 105,
+              "lp": 11500
+            },
+            {
+              "id": 406275,
+              "start": 0,
+              "length": 0.18,
+              "gain": 0.42000000000000004,
+              "offset": 0.009,
+              "hp": 64,
+              "lp": 2900
+            }
+          ],
+          "fallback": "shield-09",
+          "bank": "shield-foley",
+          "start": 1.187
+        },
+        {
+          "id": "shield-05",
+          "duration": 0.264,
+          "peak": 0.63,
+          "layers": [
+            {
+              "id": 182112,
+              "start": 3.126,
+              "length": 0.22,
+              "gain": 1,
+              "offset": 0,
+              "hp": 105,
+              "lp": 11500
+            },
+            {
+              "id": 406272,
+              "start": 0,
+              "length": 0.18,
+              "gain": 0.45,
+              "offset": 0.013,
+              "hp": 64,
+              "lp": 2900
+            }
+          ],
+          "fallback": "shield-09",
+          "bank": "shield-foley",
+          "start": 1.5576666666666668
+        },
+        {
+          "id": "shield-06",
+          "duration": 0.264,
+          "peak": 0.63,
+          "layers": [
+            {
+              "id": 182112,
+              "start": 4.264,
+              "length": 0.225,
+              "gain": 1,
+              "offset": 0,
+              "hp": 105,
+              "lp": 11500
+            },
+            {
+              "id": 406275,
+              "start": 0,
+              "length": 0.18,
+              "gain": 0.48,
+              "offset": 0.017,
+              "hp": 64,
+              "lp": 2900
+            }
+          ],
+          "fallback": "shield-09",
+          "bank": "shield-foley",
+          "start": 1.9283333333333332
+        },
+        {
+          "id": "shield-07",
+          "duration": 0.264,
+          "peak": 0.63,
+          "layers": [
+            {
+              "id": 321481,
+              "start": 0.015,
+              "length": 0.196,
+              "gain": 0.8,
+              "offset": 0.006,
+              "hp": 120,
+              "lp": 12500
+            },
+            {
+              "id": 406272,
+              "start": 0,
+              "length": 0.19,
+              "gain": 0.6,
+              "offset": 0.003,
+              "hp": 64,
+              "lp": 2900
+            }
+          ],
+          "fallback": "shield-09",
+          "bank": "shield-foley",
+          "start": 2.299
+        },
+        {
+          "id": "shield-08",
+          "duration": 0.264,
+          "peak": 0.63,
+          "layers": [
+            {
+              "id": 321481,
+              "start": 0.015,
+              "length": 0.196,
+              "gain": 0.8,
+              "offset": 0.006,
+              "hp": 120,
+              "lp": 12500
+            },
+            {
+              "id": 406275,
+              "start": 0,
+              "length": 0.19,
+              "gain": 0.6,
+              "offset": 0.003,
+              "hp": 64,
+              "lp": 2900
+            }
+          ],
+          "fallback": "shield-09",
+          "bank": "shield-foley",
+          "start": 2.6696666666666666
+        },
+        {
+          "id": "steel-01",
+          "duration": 0.29,
+          "peak": 0.7,
+          "layers": [
+            {
+              "id": 321481,
+              "start": 0.015,
+              "length": 0.27,
+              "gain": 1,
+              "offset": 0,
+              "hp": 120,
+              "lp": 12500
+            }
+          ],
+          "fallback": "steel-03",
+          "bank": "shield-foley",
+          "start": 3.0403333333333333
+        },
+        {
+          "id": "shielddrop-01",
+          "duration": 0.345,
+          "peak": 0.53,
+          "layers": [
+            {
+              "id": 406272,
+              "start": 0,
+              "length": 0.26,
+              "gain": 0.78,
+              "offset": 0,
+              "hp": 64,
+              "lp": 2900
+            },
+            {
+              "id": 182112,
+              "start": 1.41,
+              "length": 0.16,
+              "gain": 0.45,
+              "offset": 0.021,
+              "hp": 105,
+              "lp": 11500
+            }
+          ],
+          "fallback": "shielddrop-05",
+          "bank": "shield-foley",
+          "start": 3.437
+        },
+        {
+          "id": "shielddrop-02",
+          "duration": 0.345,
+          "peak": 0.53,
+          "layers": [
+            {
+              "id": 406275,
+              "start": 0,
+              "length": 0.26,
+              "gain": 0.78,
+              "offset": 0,
+              "hp": 64,
+              "lp": 2900
+            },
+            {
+              "id": 182112,
+              "start": 1.883,
+              "length": 0.16,
+              "gain": 0.45,
+              "offset": 0.032,
+              "hp": 105,
+              "lp": 11500
+            }
+          ],
+          "fallback": "shielddrop-05",
+          "bank": "shield-foley",
+          "start": 3.8886666666666665
+        },
+        {
+          "id": "shielddrop-03",
+          "duration": 0.345,
+          "peak": 0.53,
+          "layers": [
+            {
+              "id": 406272,
+              "start": 0,
+              "length": 0.26,
+              "gain": 0.78,
+              "offset": 0,
+              "hp": 64,
+              "lp": 2900
+            },
+            {
+              "id": 182112,
+              "start": 3.126,
+              "length": 0.16,
+              "gain": 0.45,
+              "offset": 0.043,
+              "hp": 105,
+              "lp": 11500
+            }
+          ],
+          "fallback": "shielddrop-05",
+          "bank": "shield-foley",
+          "start": 4.340333333333334
+        },
+        {
+          "id": "shielddrop-04",
+          "duration": 0.345,
+          "peak": 0.53,
+          "layers": [
+            {
+              "id": 406275,
+              "start": 0,
+              "length": 0.26,
+              "gain": 0.78,
+              "offset": 0,
+              "hp": 64,
+              "lp": 2900
+            },
+            {
+              "id": 182112,
+              "start": 4.264,
+              "length": 0.16,
+              "gain": 0.45,
+              "offset": 0.054000000000000006,
+              "hp": 105,
+              "lp": 11500
+            }
+          ],
+          "fallback": "shielddrop-05",
+          "bank": "shield-foley",
+          "start": 4.792
+        },
+        {
+          "id": "sworddrop-02",
+          "duration": 0.295,
+          "peak": 0.53,
+          "layers": [
+            {
+              "id": 321481,
+              "start": 0.015,
+              "length": 0.26,
+              "gain": 0.92,
+              "offset": 0.004,
+              "hp": 120,
+              "lp": 12500
+            },
+            {
+              "id": 406275,
+              "start": 0,
+              "length": 0.18,
+              "gain": 0.17,
+              "offset": 0,
+              "hp": 64,
+              "lp": 2900
+            }
+          ],
+          "fallback": "sworddrop-03",
+          "bank": "shield-foley",
+          "start": 5.243666666666667
+        },
+        {
+          "id": "arrow-metal-03",
+          "duration": 0.195,
+          "peak": 0.53,
+          "layers": [
+            {
+              "id": 182112,
+              "start": 1.41,
+              "length": 0.154,
+              "gain": 0.77,
+              "offset": 0,
+              "hp": 105,
+              "lp": 11500
+            },
+            {
+              "id": 406272,
+              "start": 0,
+              "length": 0.095,
+              "gain": 0.15,
+              "offset": 0.006,
+              "hp": 64,
+              "lp": 2900
+            }
+          ],
+          "fallback": "arrow-metal-01",
+          "bank": "shield-foley",
+          "start": 5.645333333333333
+        },
+        {
+          "id": "ram-hit-03",
+          "duration": 0.31,
+          "peak": 0.71,
+          "layers": [
+            {
+              "id": 182112,
+              "start": 1.883,
+              "length": 0.22,
+              "gain": 0.71,
+              "offset": 0.006,
+              "hp": 105,
+              "lp": 11500
+            },
+            {
+              "id": 406275,
+              "start": 0,
+              "length": 0.25,
+              "gain": 0.78,
+              "offset": 0,
+              "hp": 64,
+              "lp": 2900
+            }
+          ],
+          "fallback": "ram-hit-01",
+          "bank": "shield-foley",
+          "start": 5.947
+        },
+        {
+          "id": "ram-hit-04",
+          "duration": 0.31,
+          "peak": 0.71,
+          "layers": [
+            {
+              "id": 182112,
+              "start": 3.126,
+              "length": 0.22,
+              "gain": 0.71,
+              "offset": 0.006,
+              "hp": 105,
+              "lp": 11500
+            },
+            {
+              "id": 406272,
+              "start": 0,
+              "length": 0.25,
+              "gain": 0.78,
+              "offset": 0,
+              "hp": 64,
+              "lp": 2900
+            }
+          ],
+          "fallback": "ram-hit-01",
+          "bank": "shield-foley",
+          "start": 6.363666666666667
+        }
+      ]
+    },
+    "knight-parry": {
+      "sha256": "8dc82443fc9879ea67e821fabd2b38f5b7db562ee4deec001823efb7ba8845cc",
+      "bytes": 163404,
+      "takes": [
+        {
+          "id": "knight-parry-01",
+          "duration": 0.207,
+          "peak": 0.68,
+          "layers": [
+            {
+              "id": 182112,
+              "start": 0.645,
+              "length": 0.181,
+              "gain": 1,
+              "offset": 0,
+              "hp": 105,
+              "lp": 11500
+            },
+            {
+              "id": 406272,
+              "start": 0,
+              "length": 0.14,
+              "gain": 0.2,
+              "offset": 0.01,
+              "hp": 64,
+              "lp": 2900
+            }
+          ],
+          "fallback": null,
+          "bank": "knight-parry",
+          "start": 0.075
+        },
+        {
+          "id": "knight-parry-02",
+          "duration": 0.216,
+          "peak": 0.68,
+          "layers": [
+            {
+              "id": 182112,
+              "start": 1.41,
+              "length": 0.188,
+              "gain": 1,
+              "offset": 0,
+              "hp": 105,
+              "lp": 11500
+            },
+            {
+              "id": 406275,
+              "start": 0,
+              "length": 0.14,
+              "gain": 0.2,
+              "offset": 0.01,
+              "hp": 64,
+              "lp": 2900
+            }
+          ],
+          "fallback": null,
+          "bank": "knight-parry",
+          "start": 0.38866666666666666
+        },
+        {
+          "id": "knight-parry-03",
+          "duration": 0.225,
+          "peak": 0.68,
+          "layers": [
+            {
+              "id": 182112,
+              "start": 1.883,
+              "length": 0.195,
+              "gain": 1,
+              "offset": 0,
+              "hp": 105,
+              "lp": 11500
+            },
+            {
+              "id": 406272,
+              "start": 0,
+              "length": 0.14,
+              "gain": 0.2,
+              "offset": 0.01,
+              "hp": 64,
+              "lp": 2900
+            }
+          ],
+          "fallback": null,
+          "bank": "knight-parry",
+          "start": 0.7113333333333334
+        },
+        {
+          "id": "knight-parry-04",
+          "duration": 0.234,
+          "peak": 0.68,
+          "layers": [
+            {
+              "id": 182112,
+              "start": 3.126,
+              "length": 0.20199999999999999,
+              "gain": 1,
+              "offset": 0,
+              "hp": 105,
+              "lp": 11500
+            },
+            {
+              "id": 406275,
+              "start": 0,
+              "length": 0.14,
+              "gain": 0.2,
+              "offset": 0.01,
+              "hp": 64,
+              "lp": 2900
+            }
+          ],
+          "fallback": null,
+          "bank": "knight-parry",
+          "start": 1.043
+        },
+        {
+          "id": "knight-parry-05",
+          "duration": 0.243,
+          "peak": 0.68,
+          "layers": [
+            {
+              "id": 182112,
+              "start": 4.264,
+              "length": 0.209,
+              "gain": 1,
+              "offset": 0,
+              "hp": 105,
+              "lp": 11500
+            },
+            {
+              "id": 406272,
+              "start": 0,
+              "length": 0.14,
+              "gain": 0.2,
+              "offset": 0.01,
+              "hp": 64,
+              "lp": 2900
+            }
+          ],
+          "fallback": null,
+          "bank": "knight-parry",
+          "start": 1.3836666666666666
+        }
+      ]
+    },
+    "knight-shove": {
+      "sha256": "d7f76e26e38d7f36bdc848251797a7c65f11854873c7f6943a9dde3e4576a33f",
+      "bytes": 175884,
+      "takes": [
+        {
+          "id": "knight-shove-01",
+          "duration": 0.235,
+          "peak": 0.67,
+          "layers": [
+            {
+              "id": 406272,
+              "start": 0,
+              "length": 0.197,
+              "gain": 0.83,
+              "offset": 0,
+              "hp": 64,
+              "lp": 2900
+            },
+            {
+              "id": 182112,
+              "start": 1.883,
+              "length": 0.163,
+              "gain": 0.52,
+              "offset": 0.012,
+              "hp": 105,
+              "lp": 11500
+            }
+          ],
+          "fallback": null,
+          "bank": "knight-shove",
+          "start": 0.075
+        },
+        {
+          "id": "knight-shove-02",
+          "duration": 0.243,
+          "peak": 0.67,
+          "layers": [
+            {
+              "id": 406275,
+              "start": 0,
+              "length": 0.197,
+              "gain": 0.83,
+              "offset": 0,
+              "hp": 64,
+              "lp": 2900
+            },
+            {
+              "id": 182112,
+              "start": 3.126,
+              "length": 0.163,
+              "gain": 0.52,
+              "offset": 0.016,
+              "hp": 105,
+              "lp": 11500
+            }
+          ],
+          "fallback": null,
+          "bank": "knight-shove",
+          "start": 0.4166666666666667
+        },
+        {
+          "id": "knight-shove-03",
+          "duration": 0.251,
+          "peak": 0.67,
+          "layers": [
+            {
+              "id": 406272,
+              "start": 0,
+              "length": 0.197,
+              "gain": 0.83,
+              "offset": 0,
+              "hp": 64,
+              "lp": 2900
+            },
+            {
+              "id": 182112,
+              "start": 4.264,
+              "length": 0.163,
+              "gain": 0.52,
+              "offset": 0.02,
+              "hp": 105,
+              "lp": 11500
+            }
+          ],
+          "fallback": null,
+          "bank": "knight-shove",
+          "start": 0.7663333333333333
+        },
+        {
+          "id": "knight-shove-04",
+          "duration": 0.259,
+          "peak": 0.67,
+          "layers": [
+            {
+              "id": 406275,
+              "start": 0,
+              "length": 0.197,
+              "gain": 0.83,
+              "offset": 0,
+              "hp": 64,
+              "lp": 2900
+            },
+            {
+              "id": 182112,
+              "start": 0.139,
+              "length": 0.163,
+              "gain": 0.52,
+              "offset": 0.024,
+              "hp": 105,
+              "lp": 11500
+            }
+          ],
+          "fallback": null,
+          "bank": "knight-shove",
+          "start": 1.124
+        },
+        {
+          "id": "knight-shove-05",
+          "duration": 0.267,
+          "peak": 0.67,
+          "layers": [
+            {
+              "id": 406272,
+              "start": 0,
+              "length": 0.197,
+              "gain": 0.83,
+              "offset": 0,
+              "hp": 64,
+              "lp": 2900
+            },
+            {
+              "id": 182112,
+              "start": 0.645,
+              "length": 0.163,
+              "gain": 0.52,
+              "offset": 0.028,
+              "hp": 105,
+              "lp": 11500
+            }
+          ],
+          "fallback": null,
+          "bank": "knight-shove",
+          "start": 1.4896666666666667
+        }
+      ]
+    }
+  }
+}
