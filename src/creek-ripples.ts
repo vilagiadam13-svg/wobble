@@ -5,7 +5,7 @@ import type {V} from './ragdoll.ts';
 
 export const CREEK_RIPPLE_CAP=16;
 const LIFETIME=.43;
-type Ripple={x:number;z:number;age:number};
+type Ripple={x:number;z:number;age:number;scale:number};
 
 /** Cosmetic only: allow the exact swept wet entry to leave a tiny wake. */
 export class CreekRipples{
@@ -28,9 +28,9 @@ export class CreekRipples{
   this.mesh.name='creek-ripples';this.mesh.count=0;this.mesh.visible=false;
   this.mesh.frustumCulled=false;this.mesh.renderOrder=3;this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
  }
- splash(point:V){
+ splash(point:V,scale=1){
   if(this.active.length>=CREEK_RIPPLE_CAP)this.active.shift();
-  this.active.push({x:point.x,z:point.z,age:0});
+  this.active.push({x:point.x,z:point.z,age:0,scale});
  }
  clear(){this.active.length=0;this.mesh.count=0;this.mesh.visible=false;}
  update(dt:number){
@@ -39,7 +39,7 @@ export class CreekRipples{
    entry.age+=Math.max(0,dt);
    const p=entry.age/LIFETIME;
    if(p>=1)continue;
-   const radius=.07+.30*p*(2-p);
+   const radius=(.07+.30*p*(2-p))*entry.scale;
    this.pose.position.set(entry.x,WATER_Y+.009,entry.z);
    this.pose.scale.set(radius,1,radius);this.pose.updateMatrix();
    this.mesh.setMatrixAt(count,this.pose.matrix);

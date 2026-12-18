@@ -24,8 +24,8 @@ export const modelAudioProfiles:Readonly<Record<string,CueProfile>>={
  torso:{hit:'bodycontact',slide:'foliage',threshold:1.55},
 };
 type Model=keyof typeof modelAudioProfiles;
-type Motion={body:Body;colliders:readonly Collider[];p:V;vel:V;omega:V;waterProbe?:V}&({model:Model;waterOnly?:never}|{model?:never;waterOnly:true});
-type GameEvent={cue:string;point:V;strength:number;object:number;surface:Material;materialTone?:true};
+type Motion={body:Body;colliders:readonly Collider[];p:V;vel:V;omega:V;waterProbe?:V;ripple?:number}&({model:Model;waterOnly?:never}|{model?:never;waterOnly:true});
+type GameEvent={cue:string;point:V;strength:number;object:number;surface:Material;materialTone?:true;ripple?:number};
 type Status={hit:number;move:number;ground:number;splash:number};
 const CREEK_AUDIO_REACH=2.1;
 function waterProbe(lab:RagdollLab,body:Body,cols:readonly Collider[]):V|undefined{
@@ -90,18 +90,18 @@ export class ObjectAudio{
  capture(lab:RagdollLab,audible:(point:V,range:number)=>boolean){
   if(this.world!==lab.world)this.reset(lab);
   this.before.clear();this.pendingEquipment.length=0;
-  const sample=(model:Model,body:Body,cols:readonly Collider[])=>{
+  const sample=(model:Model,body:Body,cols:readonly Collider[],ripple?:number)=>{
    if(body.isSleeping()||!body.isDynamic())return;
    const vel=body.linvel(),omega=body.angvel(),p=body.worldCom();
    if(magnitude(vel)<.21&&magnitude(omega)<.62||!audible(p,model==='rock'||model==='log'?45:36))return;
-   this.before.set(body.handle,{model,body,colliders:cols,p,vel,omega,waterProbe:waterProbe(lab,body,cols)});
+   this.before.set(body.handle,{model,body,colliders:cols,p,vel,omega,waterProbe:waterProbe(lab,body,cols),ripple});
   };
   const equip=(model:Model,b:Body,cols:readonly Collider[],held:boolean)=>{
    const was=this.mounts.get(b);this.mounts.set(b,held);
    if(was!==undefined&&was!==held&&audible(b.translation(),28))this.pendingEquipment.push({cue:held?'pickup':'drop',point:b.translation(),strength:.46,object:b.handle,surface:'stone'});
    if(!held)sample(model,b,cols);
   };
-  for(const p of lab.props)sample(profileForProp(p.def.name),p.body,p.colliders??[p.collider]);
+  for(const p of lab.props)sample(profileForProp(p.def.name),p.body,p.colliders??[p.collider],p.def.name==='Heavy block'?1.45:1.13);
   for(const w of lab.footmanWeapons.values()){
    equip('sword',w.sword.body,w.sword.colliders,!!w.sword.joint);
    equip('shield',w.shield.body,w.shield.colliders,!!w.shield.joint);
@@ -141,14 +141,26 @@ export class ObjectAudio{
  }
  // Bows and toy projectiles own their impact cues already. Only add the
  // shared wet entry here; a splash must not become a second ground hit.
- captureWaterOnly(lab:RagdollLab,body:Body,cols:readonly Collider[],audible:(point:V,range:number)=>boolean){
+ beginWaterVisualOnly(lab:RagdollLab,near:(point:V,range:number)=>boolean){
+  if(this.world!==lab.world)this.reset(lab);
+  this.before.clear();this.pendingEquipment.length=0;
+  if(lab.arena!=='timber')return;
+  for(const p of lab.props){
+   // A cheap snapshot rejection keeps the sound-off path out of dry
+   // props, body contacts, solver pairs and all recorded-bank logic.
+   const q=p.current.p;
+   if(Math.abs(q.y-WATER_Y)>2.0||Math.abs(q.z-creekCenter(q.x))>4.1)continue;
+   this.captureWaterOnly(lab,p.body,p.colliders??[p.collider],near,p.def.name==='Heavy block'?1.45:1.13,true);
+  }
+ }
+ captureWaterOnly(lab:RagdollLab,body:Body,cols:readonly Collider[],audible:(point:V,range:number)=>boolean,ripple=.86,ordinaryProp=false){
   if(lab.arena!=='timber'||!body.isValid()||body.isSleeping()||this.before.has(body.handle))return;
   const vel=body.linvel(),omega=body.angvel();
-  if(Math.abs(vel.y)<.25&&magnitude(omega)<.62)return;
+  if((ordinaryProp?magnitude(vel)<.21:Math.abs(vel.y)<.25)&&magnitude(omega)<.62)return;
   const p=body.worldCom();if(!audible(p,30))return;
   const probe=waterProbe(lab,body,cols);
   if(!probe||probe.y<=WATER_Y)return;
-  this.before.set(body.handle,{body,colliders:cols,p,vel,omega,waterProbe:probe,waterOnly:true});
+  this.before.set(body.handle,{body,colliders:cols,p,vel,omega,waterProbe:probe,waterOnly:true,ripple});
  }
  collect(lab:RagdollLab,emit:(event:GameEvent)=>void){
   if(this.world!==lab.world)return;
@@ -167,7 +179,7 @@ export class ObjectAudio{
      const energy=Math.min(.91,.18+Math.sqrt(Math.min(110,m.body.mass())*speed)*.038);
      // Same real splash takes as feet, selected separately from gait.
      // Surface entry does not replace the physical creek-bed impact.
-     emit({cue:'footstep-water',point,strength:energy,object:m.body.handle,surface:'earth'});
+     emit({cue:'footstep-water',point,strength:energy,object:m.body.handle,surface:'earth',ripple:m.ripple});
     }
    }
    if(m.waterOnly)continue;

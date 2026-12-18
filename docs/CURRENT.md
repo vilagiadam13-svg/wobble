@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.70
+Version: 0.9.71
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Less collider work for prop and body sound (v0.9.70 candidate)
+## Real water wakes for dropped gear and props (v0.9.71 candidate)
+- The same physical water entry that drives recorded prop splashes now makes a small visible wake for loose bows, Powder toys, and arena props. Heavy stone gets a slightly larger wake. Muting audio leaves these rings visible without running the ordinary prop and body sound collector.
+- In Chromium the real stone, bow and toy produced three wakes in the creek with sound off. Props caught by bridge boards and dry ground produced none. The existing capped ripple draw, active-audio splash behavior, and collision rules remain unchanged.
+
+## Less collider work for prop and body sound (v0.9.70)
 - The contact sound collector fetches another collider’s pose only once a genuinely strong enough solver contact needs a world-space source point. Quiet support contacts and resting stacks do not pay for unused reads; every actual event retains its prior gain, point, and surface.
 - Matched 16-fighter scenes over 420 ticks each took 73,320 collider pose reads before and 6,096 after. Cue, interaction, and physics hashes were identical, including rolling logs, broken props, exerted body contacts and gear drops. This is measured work avoided, not measured FPS.
 
