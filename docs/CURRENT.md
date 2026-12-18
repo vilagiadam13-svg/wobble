@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.71
+Version: 0.9.72
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Real water wakes for dropped gear and props (v0.9.71 candidate)
+## Reuse the motion samples already fetched for sound (v0.9.72 candidate)
+- The wet-entry filter reuses the already observed center of mass from the same before-step sample, and fast torso contact audio keeps its already-read velocity. The after-step water sample is still fresh.
+- A matched 16-fighter Timber run used 11,968 instead of 16,743 pre-step center reads, with identical sound requests, damage and physical trace. The Grid run matched too. This is measured work avoided, not measured FPS.
+
+## Real water wakes for dropped gear and props (v0.9.71)
 - The same physical water entry that drives recorded prop splashes now makes a small visible wake for loose bows, Powder toys, and arena props. Heavy stone gets a slightly larger wake. Muting audio leaves these rings visible without running the ordinary prop and body sound collector.
 - In Chromium the real stone, bow and toy produced three wakes in the creek with sound off. Props caught by bridge boards and dry ground produced none. The existing capped ripple draw, active-audio splash behavior, and collision rules remain unchanged.
 

@@ -28,9 +28,8 @@ type Motion={body:Body;colliders:readonly Collider[];p:V;vel:V;omega:V;waterProb
 type GameEvent={cue:string;point:V;strength:number;object:number;surface:Material;materialTone?:true;ripple?:number};
 type Status={hit:number;move:number;ground:number;splash:number};
 const CREEK_AUDIO_REACH=2.1;
-function waterProbe(lab:RagdollLab,body:Body,cols:readonly Collider[]):V|undefined{
+function waterProbe(lab:RagdollLab,p:V,cols:readonly Collider[]):V|undefined{
  if(lab.arena!=='timber')return;
- const p=body.worldCom();
  if(p.x<-20.2||p.x>20.2||Math.abs(p.z-creekCenter(p.x))>3.7||Math.abs(p.y-WATER_Y)>1.65)return;
  const from={x:p.x,y:WATER_Y-12,z:p.z};
  let best:V|undefined;
@@ -90,11 +89,11 @@ export class ObjectAudio{
  capture(lab:RagdollLab,audible:(point:V,range:number)=>boolean){
   if(this.world!==lab.world)this.reset(lab);
   this.before.clear();this.pendingEquipment.length=0;
-  const sample=(model:Model,body:Body,cols:readonly Collider[],ripple?:number)=>{
+  const sample=(model:Model,body:Body,cols:readonly Collider[],ripple?:number,knownVelocity?:V)=>{
    if(body.isSleeping()||!body.isDynamic())return;
-   const vel=body.linvel(),omega=body.angvel(),p=body.worldCom();
+   const vel=knownVelocity??body.linvel(),omega=body.angvel(),p=body.worldCom();
    if(magnitude(vel)<.21&&magnitude(omega)<.62||!audible(p,model==='rock'||model==='log'?45:36))return;
-   this.before.set(body.handle,{model,body,colliders:cols,p,vel,omega,waterProbe:waterProbe(lab,body,cols),ripple});
+   this.before.set(body.handle,{model,body,colliders:cols,p,vel,omega,waterProbe:waterProbe(lab,p,cols),ripple});
   };
   const equip=(model:Model,b:Body,cols:readonly Collider[],held:boolean)=>{
    const was=this.mounts.get(b);this.mounts.set(b,held);
@@ -135,8 +134,9 @@ export class ObjectAudio{
   }
   for(const a of footmanArmor(lab).debris)if(lab.simulationTick-a.born>=4)sample('armor',a.body,a.colliders);
   for(const unit of lab.units){
-   const torso=unit.get('torso');
-   if(torso&&magnitude(torso.body.linvel())>1.8)sample('torso',torso.body,[torso.collider]);
+   const torso=unit.get('torso');if(!torso)continue;
+   const velocity=torso.body.linvel();
+   if(magnitude(velocity)>1.8)sample('torso',torso.body,[torso.collider],undefined,velocity);
   }
  }
  // Bows and toy projectiles own their impact cues already. Only add the
@@ -158,7 +158,7 @@ export class ObjectAudio{
   const vel=body.linvel(),omega=body.angvel();
   if((ordinaryProp?magnitude(vel)<.21:Math.abs(vel.y)<.25)&&magnitude(omega)<.62)return;
   const p=body.worldCom();if(!audible(p,30))return;
-  const probe=waterProbe(lab,body,cols);
+  const probe=waterProbe(lab,p,cols);
   if(!probe||probe.y<=WATER_Y)return;
   this.before.set(body.handle,{body,colliders:cols,p,vel,omega,waterProbe:probe,waterOnly:true,ripple});
  }
@@ -172,7 +172,7 @@ export class ObjectAudio{
    let state=this.status.get(m.body);
    if(!state){state={hit:-100,move:-100,ground:-100,splash:-100};this.status.set(m.body,state);}
    if(m.waterProbe&&tick-state.splash>=19){
-    const after=waterProbe(lab,m.body,m.colliders),point=after&&creekEntry(lab,m.waterProbe,after);
+    const after=waterProbe(lab,m.body.worldCom(),m.colliders),point=after&&creekEntry(lab,m.waterProbe,after);
     if(after&&point){
      state.splash=tick;
      const speed=(m.waterProbe.y-after.y)*60;
