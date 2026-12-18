@@ -269,14 +269,27 @@ const countSnapshotTests=(n:number)=>{navigationCounters.obstacleTests+=n;};
 // Small snapshots are cheaper to scan directly; use indexing only for dense maps.
 const clearCached=(a:V,b:V,obstacles:Obstacle[])=>obstacles.length<96?clearSegment(a,b,obstacles):clearSnapshotSegment(a,b,obstacles,profileNavigation?countSnapshotTests:undefined);
 export class ArenaNavigation{
- private path:V[]=[];private goal:V|null=null;private refresh=0;private followingGallery=false;
- reset(){this.path=[];this.goal=null;this.refresh=0;this.followingGallery=false;}
- steer(lab:RagdollLab,start:V,goal:V,dt:number,unit=-1){
+ private path:V[]=[];private goal:V|null=null;private refresh=0;private followingGallery=false;private exitKeep:{goal:V;waypoint:V;anchor:V;idling:number;locked:boolean}|null=null;
+ reset(){this.path=[];this.goal=null;this.refresh=0;this.followingGallery=false;this.exitKeep=null;}
+ steer(lab:RagdollLab,start:V,goal:V,dt:number,unit=-1,steadyExit=false){
   if(profileNavigation)navigationCounters.steerCalls++;
   if(lab.arena==='timber'&&lab.staticColliders.length&&(goal.y>.45||this.followingGallery||start.y-lab.groundHeight(start.x,start.z)>1.55)){
    const floor=lab.supportHeight(start.x,start.z,start.y-.45);
-   const route=galleryRoute(v(start.x,floor,start.z),goal,this.followingGallery);
+   const keep=steadyExit&&goal.y<=.45,old=this.exitKeep;
+   const sameGoal=!!(keep&&old&&old.goal.x===goal.x&&old.goal.y===goal.y&&old.goal.z===goal.z);
+   // Normal cornering stays untouched. A loaded walker has to remain
+   // inside one small patch for more than a full stride before it can
+   // ignore a backwards request on the same supported landing.
+   const stalled=sameGoal&&old&&distance(start,old.anchor)<.67;
+   const locked=sameGoal&&!!old?.locked;
+   const prior=old&&(locked||stalled&&old.idling>=1.20)?old.waypoint:null;
+   const route=galleryRoute(v(start.x,floor,start.z),goal,this.followingGallery,prior,locked);
    this.followingGallery=!!route?.onDeck;
+   if(keep&&route?.onDeck){
+    const staysLocked=!!route.heldExit||locked&&route.waypoint===prior;
+    if(stalled){old.waypoint=route.waypoint;old.idling=Math.min(2,old.idling+dt);old.locked=staysLocked;}
+    else this.exitKeep={goal:{...goal},waypoint:route.waypoint,anchor:{...start},idling:0,locked:staysLocked};
+   }else this.exitKeep=null;
    if(route?.onDeck){this.path=[];this.goal=null;this.refresh=0;return route.waypoint;}
    if(route)goal=route.waypoint;
   }

@@ -5,7 +5,7 @@ import {add,inv,mul,rotate,sub,v,type Connection,type Part,type RagdollLab,type 
 
 export type BalanceState='passive'|'balancing'|'fallen'|'recovering';
 type Phase='stand'|'tuck'|'rise';
-type Options={combatFootSupport?:boolean;enabled?:boolean;recoveryEnabled?:boolean;strength?:number;grabbed?:boolean;grabbedPart?:Part|null;idle?:boolean;goal?:V|null;combatTarget?:V|null;defensiveLean?:V|null;pickup?:V|null;brawlPose?:'ready'|'engaged'|'stagger'|null};
+type Options={combatFootSupport?:boolean;enabled?:boolean;recoveryEnabled?:boolean;strength?:number;grabbed?:boolean;grabbedPart?:Part|null;idle?:boolean;goal?:V|null;manualGoal?:boolean;combatTarget?:V|null;defensiveLean?:V|null;pickup?:V|null;brawlPose?:'ready'|'engaged'|'stagger'|null};
 type MotorBinding={jointConfigureMotorPosition:(h:number,axis:number,pos:number,stiffness:number,damping:number)=>void;jointConfigureMotorModel:(h:number,axis:number,model:number)=>void};
 type LegMotor='hip'|'knee'|'ankle';
 const HINGE_AXES=[3] as const,SPHERICAL_AXES=[3,4,5] as const;
@@ -372,7 +372,7 @@ export class ActiveRagdollController{
   const rawGoal=options.goal??(this.catchingStep?this.catchGoal:null);
   this.hopCooldown=Math.max(0,this.hopCooldown-FIXED_DT);
   const direct=rawGoal?normalized(v(rawGoal.x-pelvis.x,0,rawGoal.z-pelvis.z)):v(0,0,1);
-  const plannedRoute=options.goal&&!grabbed&&!recovering?this.navigation.steer(this.lab,pelvis,options.goal,FIXED_DT,this.unit):rawGoal;
+  const plannedRoute=options.goal&&!grabbed&&!recovering?this.navigation.steer(this.lab,pelvis,options.goal,FIXED_DT,this.unit,loadedTerrain&&!!options.manualGoal&&!options.combatTarget&&!options.pickup):rawGoal;
   const lowAhead=options.goal&&!options.pickup&&!grabbed&&!recovering?lowObstacleHeightAhead(this.lab,this.unit,pelvis,direct):0;
   const facing=rotate(v(0,0,1),this.pelvis.body.rotation());
   const blockedLow=lowAhead>0&&plannedRoute===rawGoal&&speed<.38&&facing.x*direct.x+facing.z*direct.z>.70&&hipHeight>.88;

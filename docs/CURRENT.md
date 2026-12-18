@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.152
+Version: 0.9.153
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Keep a stalled loaded Knight moving through the right gallery landing (v0.9.153 candidate)
+
+After a Knight repeatedly stalls at the flat corner on the same manual route, it keeps the next adjacent waypoint instead of turning back. This only applies inside the supported right landing corridor and clears on a new goal, combat, or leaving the route. No movement force, speed, collider, or general path changes.
 
 ## Avoid rewriting unchanged game labels (v0.9.152 candidate)
 

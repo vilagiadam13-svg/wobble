@@ -18,6 +18,8 @@ for(const g of GALLERY_GRADES){
  const s=gradeStart(g);edge(g.high,s,g.width);edge(s,g.low,g.width);
  if(g.low.y===0){const n=d(g.low,g.high),exit=p(g.low.x+(g.low.x-g.high.x)/n*1.1,0,g.low.z+(g.low.z-g.high.z)/n*1.1);edge(g.low,exit,g.width);portals.push(node(exit));}
 }
+const rightStair=GALLERY_GRADES.find(g=>g.name==='right stair');
+const rightLanding=rightStair?nodes.find(n=>d(n,rightStair.high)<.01&&Math.abs(n.y-rightStair.high.y)<.01):null;
 type Projection={edge:Edge;t:number;point:V;distance:number};
 function project(pos:V):Projection|null{
  let best:Projection|null=null,score=Infinity;
@@ -41,10 +43,23 @@ function between(a:Projection,b:Projection):V[]{
 }
 function portalFor(s:Projection){let best=Infinity,result=-1;for(const e of endpoints(s))for(const n of portals){const cost=e.cost+weights[e.n][n];if(cost<best){best=cost;result=n;}}return result;}
 function exitPath(s:Projection,n:number){let best=Infinity,result:V[]=[];for(const e of endpoints(s)){const cost=e.cost+weights[e.n][n];if(cost<best){best=cost;result=nodePath(e.n,n);}}return result;}
-export type GalleryRoute={waypoint:V;onDeck:boolean};
+// A heavy footman can briefly step back across the ordinary waypoint
+// radius while turning on the flat landing. Only keep the already-chosen
+// next landing node when both nodes are adjacent on the same supported run.
+function holdExitCorner(start:V,prior:V|null,back:V,exit:number,locked:boolean){
+ if(back!==rightLanding||!prior||prior===back||(!locked&&d(start,back)>1.02)||Math.abs(prior.y-back.y)>.05)return false;
+ const a=nodes.indexOf(back),b=nodes.indexOf(prior);
+ if(a<0||b<0||next[a][exit]!==b)return false;
+ const run=Math.hypot(prior.x-back.x,prior.z-back.z);
+ if(run<.10)return false;
+ const ux=(prior.x-back.x)/run,uz=(prior.z-back.z)/run,dx=start.x-back.x,dz=start.z-back.z;
+ const along=dx*ux+dz*uz;
+ return along>-.42&&along<run&&Math.abs(dx*uz-dz*ux)<.66&&Math.abs(start.y-back.y)<.18;
+}
+export type GalleryRoute={waypoint:V;onDeck:boolean;heldExit?:true};
 // Height is the support plane, not the pelvis centre. Ground A* remains
 // responsible for approaching an entrance and travelling between structures.
-export function galleryRoute(start:V,goal:V,following=false):GalleryRoute|null{
+export function galleryRoute(start:V,goal:V,following=false,priorExit:V|null=null,locked=false):GalleryRoute|null{
  const a=project(start),b=goal.y>.45?project(goal):null;
  if(!a&&!b)return null;
  const enter=b?portalFor(b):-1,exit=a?portalFor(a):-1;
@@ -57,7 +72,7 @@ export function galleryRoute(start:V,goal:V,following=false):GalleryRoute|null{
    for(const q of path)if(d(start,q)>.78)return {waypoint:q,onDeck:true};
    return {waypoint:goal,onDeck:true};
   }
-  if(exit>=0&&d(start,nodes[exit])>.40){const route=exitPath(a,exit);for(const q of route)if(d(start,q)>.78)return {waypoint:q,onDeck:true};}
+  if(exit>=0&&d(start,nodes[exit])>.40){const route=exitPath(a,exit);for(const q of route)if(d(start,q)>.78)return holdExitCorner(start,priorExit,q,exit,locked)?{waypoint:priorExit!,onDeck:true,heldExit:true}:{waypoint:q,onDeck:true};}
  }
  if(b&&enter>=0)return {waypoint:nodes[enter],onDeck:false};
  return null;
