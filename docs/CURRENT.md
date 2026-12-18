@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.203
+Version: 0.9.204
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Model the Timber mine entrance lanterns (v0.9.204 candidate)
+
+Caged lanterns, mounting brackets, and worn hardware give both supports readable form. Everything shares the existing static fort material and follows the original mine angle. The entrance, collision, lighting passes, and trap layout stay the same.
 
 ## Model the closed Timber gate’s hardware (v0.9.203 candidate)
 

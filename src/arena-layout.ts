@@ -1,6 +1,7 @@
 import type {V,Q} from './ragdoll.ts';
 import {WORKSHOP,CAMP,CRANE,RIGHT_STAIR_FOOT,CRANE_STONE_OFFSET} from './reference-anchors.ts';
 import {timberGateHardware} from './timber-gate-hardware.ts';
+import {timberMineTrim} from './timber-mine-trim.ts';
 import {referenceSmallLandmarks} from './reference-landmarks-detail.ts';
 import {TIMBER_BUNDLES,timberCentres,timberPoint} from './reference-timber.ts';
 import {GALLERY_GRADES,gradeStart} from './reference-galleries.ts';
@@ -359,12 +360,12 @@ export function timberLayout(){
   mineBox(x,1.7,0,.78,3.4,3.7,0x777e7a,true);
   for(const z of [-1.3,.2,1.6]){visual('rock',minePoint(x,1.55,z),v(1.05,3.6,1.8),0x92908a,yaw(MINE_YAW+side*.13));decor[decor.length-1].solid={tag:'mine-side-rock',shape:'rock'};}
   mineBox(side*1.28,1.48,1.9,.25,2.96,.32,dark,true);
-  mineBox(side*1.32,1.95,2.10,.15,.22,.15,0xd49448);
  }
  mineBox(0,1.65,-1.85,3.1,3.3,.32,0x302a25,true);
  mineBox(0,3.24,0,4,.48,3.85,0x777e7a,true);
  for(const x of [-1.35,0,1.35]){visual('rock',minePoint(x,3.66,-.15),v(1.65,1.1,3.7),0x92908a,yaw(MINE_YAW+x*.12));decor[decor.length-1].solid={tag:'mine-roof-rock',shape:'rock',navIgnore:true};}
  mineBox(0,3.03,1.9,3.1,.28,.35,dark,true);
+ decor.push(...timberMineTrim(minePoint,MINE_YAW));
  // Cliff mass behind the recess, entirely outside the walk-in volume.
  const rearRock=minePoint(0,2.0,-3.0);rearRock.y=sceneryHeight(rearRock.x,rearRock.z)+1.88;
  visual('rock',rearRock,v(4.5,4.0,2.4),0x92908a,mineQ);decor[decor.length-1].solid={tag:'mine-rear-rock',shape:'rock'};
