@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.170
+Version: 0.9.171
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Measure the real game over ten seconds (v0.9.171 candidate)
+
+In the debug Battlefield panel, load the 8v8 trial, press Run, then Sample 10 seconds. The readout separates delivered FPS, slow-frame and fixed-tick time, and simulated versus skipped time. It records the actual browser and arena settings, stops on reset, pause, hidden tab or changed settings, and does not change the simulation.
 
 ## Keep crowded audio priorities without copying voice lists (v0.9.170 candidate)
 

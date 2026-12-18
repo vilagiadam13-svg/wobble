@@ -62,9 +62,13 @@ try{
   assert.ok(pick,'requires a visible real piece');
   const cdp=touch?await page.context().newCDPSession(page):null;
   const gesture=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points});
-  const start=async (point=pick)=>{if(touch)await gesture('touchStart',[{...point,id:1}]);else{await page.mouse.move(point.x,point.y);await page.mouse.down();}};
-  const cancel=async()=>{if(touch)await gesture('touchCancel',[]);else{await page.keyboard.press('Escape');await page.mouse.up();}};
-  const release=()=>touch?gesture('touchEnd',[]):page.mouse.up();
+  const start=async (point=pick)=>{
+   if(touch)await gesture('touchStart',[{...point,id:1}]);else{await page.mouse.move(point.x,point.y);await page.mouse.down();}
+   await page.waitForFunction(()=>window.__audit.grab.part?.body===window.__audit.item.body,null,{timeout:4000});
+  };
+  const noGrab=()=>page.waitForFunction(()=>!window.__audit.grab.part,null,{timeout:4000});
+  const cancel=async()=>{if(touch)await gesture('touchCancel',[]);else{await page.keyboard.press('Escape');await page.mouse.up();}await noGrab();};
+  const release=async()=>{if(touch)await gesture('touchEnd',[]);else await page.mouse.up();await noGrab();};
   const state=()=>page.evaluate(()=>{
    const {grab,item,lab,cues}=window.__audit,body=item.body,p=body.translation(),at=item.hand.body.translation();
    return {held:grab.part?.body===body,mounted:!!item.joint,owner:item.owner,part:item.hand.def.name,
@@ -91,6 +95,7 @@ try{
    const b=await page.locator('#touch-gear-detach').boundingBox();assert.ok(b);
    await gesture('touchStart',[{...mountedPick,id:1},{x:b.x+b.width/2,y:b.y+b.height/2,id:2}]);
   }else await page.keyboard.press('KeyG');
+  await page.waitForFunction(()=>!window.__audit.item.joint,null,{timeout:4000});
   assert.equal((await state()).mounted,false);
   assert.match(await page.locator('#touch-hint').textContent(),/grab the gear again/);
   await release();
