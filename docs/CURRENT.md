@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.179
+Version: 0.9.180
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Reuse navigation buffers without changing routes (v0.9.180 candidate)
+
+Searches reuse the live arena’s numeric workspace and test exact cell coordinates without creating two short-lived points per edge. Returned waypoints, blocking rules and movement are unchanged.
 
 ## Share the same solved eye-distance work between fighters (v0.9.179 candidate)
 

@@ -1,7 +1,7 @@
 import {v,rotate,type V,type Q,type RagdollLab} from './ragdoll.ts';
 import {galleryRoute} from './gallery-navigation.ts';
 import {clearSnapshotSegment} from './obstacle-segment-index.ts';
-import {TIMBER,arenaHalf} from './arena-layout.ts';
+import {TIMBER,TIMBER_HALF,arenaHalf} from './arena-layout.ts';
 import {CROSSINGS,BRIDGE_WIDTH,creekCenter,creekWidthScale} from './timber-terrain.ts';
 export type Obstacle={x:number;z:number;r:number;unit?:number};
 type NavigationCounters={steerCalls:number;arenaBuilds:number;corpseBuilds:number;pathSearches:number;obstacleTests:number;routeGridBuilds:number;routeGridHits:number;routeEdgeChecks:number;routeEdgeHits:number};
@@ -142,18 +142,18 @@ function makeSegmentTester(obstacles:Obstacle[]){
   const o=obstacles[i],x0=Math.floor((o.x-o.r)/cell),x1=Math.floor((o.x+o.r)/cell),z0=Math.floor((o.z-o.r)/cell),z1=Math.floor((o.z+o.r)/cell);
   for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){const k=key(x,z),list=buckets.get(k);if(list)list.push(i);else buckets.set(k,[i]);}
  }
- return (a:V,b:V)=>{
-  const dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz,minX=Math.floor(Math.min(a.x,b.x)/cell),maxX=Math.floor(Math.max(a.x,b.x)/cell),minZ=Math.floor(Math.min(a.z,b.z)/cell),maxZ=Math.floor(Math.max(a.z,b.z)/cell);
+ return (aX:number,aZ:number,bX:number,bZ:number)=>{
+  const dx=bX-aX,dz=bZ-aZ,l=dx*dx+dz*dz,minX=Math.floor(Math.min(aX,bX)/cell),maxX=Math.floor(Math.max(aX,bX)/cell),minZ=Math.floor(Math.min(aZ,bZ)/cell),maxZ=Math.floor(Math.max(aZ,bZ)/cell);
   if(++stamp===0xffffffff){seen.fill(0);stamp=1;}
   for(let z=minZ;z<=maxZ;z++)for(let x=minX;x<=maxX;x++){
    const list=buckets.get(key(x,z));if(!list)continue;
    for(const i of list){
     if(seen[i]===stamp)continue;seen[i]=stamp;
     if(profileNavigation)navigationCounters.obstacleTests++;
-    const o=obstacles[i],ax=a.x-o.x,az=a.z-o.z;
+    const o=obstacles[i],ax=aX-o.x,az=aZ-o.z;
     if(ax*ax+az*az<o.r*o.r&&ax*dx+az*dz>=0)continue;
-    const t=l>1e-8?clamp(((o.x-a.x)*dx+(o.z-a.z)*dz)/l,0,1):0;
-    if((a.x+dx*t-o.x)**2+(a.z+dz*t-o.z)**2<o.r*o.r)return false;
+    const t=l>1e-8?clamp(((o.x-aX)*dx+(o.z-aZ)*dz)/l,0,1):0;
+    if((aX+dx*t-o.x)**2+(aZ+dz*t-o.z)**2<o.r*o.r)return false;
    }
   }
   return true;
@@ -172,7 +172,9 @@ function heapPop(heap:HeapNode[]):HeapNode|undefined{
  return first;
 }
 const routeDirections=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]].map(([x,z])=>({x,z,length:Math.hypot(x,z)}));
-type RouteGrid={free:Uint8Array;clearIndexed:(a:V,b:V)=>boolean;edges?:Uint8Array};
+type RouteScratch={cost:Float64Array;prev:Int32Array;closed:Uint8Array};
+type RouteGrid={free:Uint8Array;clearIndexed:ReturnType<typeof makeSegmentTester>;edges?:Uint8Array};
+const routeScratch=new Map<number,RouteScratch>();
 const routeGrids=new WeakMap<Obstacle[],Map<number,RouteGrid>>();
 function buildRouteGrid(obstacles:Obstacle[],step:number,side:number,lo:number):RouteGrid{
  if(profileNavigation)navigationCounters.routeGridBuilds++;
@@ -209,7 +211,8 @@ export function routeAround(start:V,goal:V,obstacles:Obstacle[],half=12,reuseSna
  const clearRoute=(a:V,b:V)=>reuseSnapshot?clearCached(a,b,obstacles):clearSegment(a,b,obstacles);
  if(!obstacles.length||clearRoute(start,goal))return [goal];
  const step=half===12?.65:.60,side=half===12?33:Math.floor((half-1.2)*2/step)+1,lo=-(side-1)*step/2,N=side*side;
- const pos=(i:number)=>v(lo+(i%side)*step,0,lo+Math.floor(i/side)*step);
+ const world=(i:number)=>lo+i*step;
+ const pos=(i:number)=>v(world(i%side),0,world(Math.floor(i/side)));
  const nearest=(p:V)=>({x:clamp(Math.round((p.x-lo)/step),0,side-1),z:clamp(Math.round((p.z-lo)/step),0,side-1)});
  const {free,clearIndexed,edges}=getRouteGrid(obstacles,half,step,side,lo,reuseSnapshot);
  const choose=(p:V,fromStart=false)=>{
@@ -219,8 +222,8 @@ export function routeAround(start:V,goal:V,obstacles:Obstacle[],half=12,reuseSna
    for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
     if(radius>0&&Math.max(Math.abs(x-c.x),Math.abs(z-c.z))!==radius)continue;
     const i=x+side*z;if(!free[i])continue;
-    const q=pos(i),dx=q.x-p.x,dz=q.z-p.z,d=dx*dx+dz*dz;if(d>=bestD)continue;
-    if(fromStart&&!clearIndexed(p,q))continue;
+    const qX=world(x),qZ=world(z),dx=qX-p.x,dz=qZ-p.z,d=dx*dx+dz*dz;if(d>=bestD)continue;
+    if(fromStart&&!clearIndexed(p.x,p.z,qX,qZ))continue;
     best=i;bestD=d;
    }
    if(best>=0)return best;
@@ -230,7 +233,14 @@ export function routeAround(start:V,goal:V,obstacles:Obstacle[],half=12,reuseSna
  const from=choose(start,true),to=choose(goal);if(from<0||to<0)return [];
  const toX=to%side,toZ=Math.floor(to/side);
  const heuristic=(i:number)=>{const dx=Math.abs(i%side-toX),dz=Math.abs(Math.floor(i/side)-toZ),lo=Math.min(dx,dz),hi=Math.max(dx,dz);return step*(hi+(Math.SQRT2-1)*lo);};
- const cost=new Float64Array(N).fill(Infinity),prev=new Int32Array(N).fill(-1),closed=new Uint8Array(N),open:HeapNode[]=[];
+ // Live arena grids have just two dimensions. Their synchronous A*
+ // searches can reuse the same numeric buffers, never returned paths.
+ // External/mutable query inputs keep private scratch.
+ const reuseScratch=reuseSnapshot&&(half===12||half===TIMBER_HALF);
+ const scratch=(reuseScratch?routeScratch.get(side):undefined)??{cost:new Float64Array(N),prev:new Int32Array(N),closed:new Uint8Array(N)};
+ if(reuseScratch)routeScratch.delete(side);
+ const {cost,prev,closed}=scratch,open:HeapNode[]=[];
+ cost.fill(Infinity);prev.fill(-1);closed.fill(0);
  cost[from]=0;heapPush(open,{node:from,g:0,f:heuristic(from)});
  while(open.length){
   const entry=heapPop(open)!;const node=entry.node;if(closed[node]||entry.g>cost[node]+1e-9)continue;
@@ -247,7 +257,7 @@ export function routeAround(start:V,goal:V,obstacles:Obstacle[],half=12,reuseSna
     clear=remembered===1;
    }else{
     if(profileNavigation)navigationCounters.routeEdgeChecks++;
-    clear=clearIndexed(pos(node),pos(i));
+    clear=clearIndexed(world(x),world(z),world(X),world(Z));
     if(edges)edges[key]=clear?1:2;
    }
    if(!clear)continue;
@@ -255,8 +265,10 @@ export function routeAround(start:V,goal:V,obstacles:Obstacle[],half=12,reuseSna
    if(g<cost[i]){cost[i]=g;prev[i]=node;heapPush(open,{node:i,g,f:g+heuristic(i)});}
   }
  }
- if(!Number.isFinite(cost[to]))return [];
- const path:V[]=[];for(let i=to;i!==-1;i=prev[i])path.push(pos(i));path.reverse();
+ if(!Number.isFinite(cost[to])){if(reuseScratch)routeScratch.set(side,scratch);return [];}
+ const path:V[]=[];for(let i=to;i!==-1;i=prev[i])path.push(pos(i));
+ if(reuseScratch)routeScratch.set(side,scratch);
+ path.reverse();
  if(clearRoute(path[path.length-1],goal))path.push(goal);
  const smooth:V[]=[];let current=start,index=0;
  while(index<path.length){
