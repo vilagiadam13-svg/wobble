@@ -62,7 +62,7 @@ export function relativeHeadAngle(h:Part,t:Part){return 2*Math.acos(Math.min(1,M
 // The cube's farthest corner is still below the corresponding spherical
 // limit. Non-finite components fail these comparisons and take the old path.
 const insideVelocityCube=(r:V,extent:number)=>Math.abs(r.x)<=extent&&Math.abs(r.y)<=extent&&Math.abs(r.z)<=extent;
-function neckElasticity(h:Part,t:Part){if(h.body.isSleeping()&&t.body.isSleeping())return;const q=mulQ(inv(t.body.rotation()),h.body.rotation()),n=Math.hypot(q.x,q.y,q.z),sign=q.w<0?-1:1,angle=2*Math.atan2(n,Math.abs(q.w));const error=rotate(n>1e-8?v(q.x*sign*angle/n,q.y*sign*angle/n,q.z*sign*angle/n):v(0,0,0),t.body.rotation()),speed=sub(h.body.angvel(),t.body.angvel());const torque=add(mul(error,-5),mul(speed,-.9));const k=FIXED_DT*Math.min(1,12/Math.max(1e-8,Math.hypot(torque.x,torque.y,torque.z)));h.body.applyTorqueImpulse(mul(torque,k),false);t.body.applyTorqueImpulse(mul(torque,-k),false);}
+function neckElasticity(h:Part,t:Part){if(h.body.isSleeping()&&t.body.isSleeping())return;const tq=t.body.rotation(),q=mulQ(inv(tq),h.body.rotation()),n=Math.hypot(q.x,q.y,q.z),sign=q.w<0?-1:1,angle=2*Math.atan2(n,Math.abs(q.w));const error=rotate(n>1e-8?v(q.x*sign*angle/n,q.y*sign*angle/n,q.z*sign*angle/n):v(0,0,0),tq),speed=sub(h.body.angvel(),t.body.angvel());const torque=add(mul(error,-5),mul(speed,-.9));const k=FIXED_DT*Math.min(1,12/Math.max(1e-8,Math.hypot(torque.x,torque.y,torque.z)));h.body.applyTorqueImpulse(mul(torque,k),false);t.body.applyTorqueImpulse(mul(torque,-k),false);}
 export function variedPart(def:PartDef,p:Personality):PartDef{
  const k=def.name.startsWith('left')?0:1;
  const scale=def.name==='head'?p.head:def.name.endsWith('hand')?p.hands[k]:/upper arm|forearm/.test(def.name)?p.arms[k]:/thigh|shin/.test(def.name)?p.legs[k]:def.name.endsWith('foot')?p.feet[k]:1;
@@ -336,13 +336,36 @@ export class RagdollLab{
   // The repair may have replaced some of the positions used in the scan.
   this.measure();
  }
- step(){for(const w of this.footmanWeapons.values())w.capture();for(const w of this.fists.values()){w.previous=w.current;w.glovePrevious=w.gloveCurrent;w.drive();}for(const w of this.weapons.values())w.previous=w.current;for(const p of [...this.parts,...this.props])p.previous=p.current;for(const n of this.necks)if(!this.limpUnits.has(n.a.unit))neckElasticity(n.b,n.a);this.capRigVelocity();this.destruction.capture(this);footmanArmor(this).capture();
+ step(){
+  const armor=footmanArmor(this);
+  for(const w of this.footmanWeapons.values())w.capture();
+  for(const w of this.fists.values()){w.previous=w.current;w.glovePrevious=w.gloveCurrent;w.drive();}
+  for(const w of this.weapons.values())w.previous=w.current;
+  for(const p of this.parts)p.previous=p.current;
+  for(const p of this.props)p.previous=p.current;
+  for(const n of this.necks)if(!this.limpUnits.has(n.a.unit))neckElasticity(n.b,n.a);
+  this.capRigVelocity();this.destruction.capture(this);armor.capture();
   // Rapier's JS pipeline only forwards custom hooks through stepWithEvents.
   // Allocate a queue lazily for equipment scenes; bare scenes retain the
   // exact original path and deterministic solver order.
-  const equipped=this.protectedBowColliders.size>0||this.footmanWeapons.size>0||this.units.some((_,i)=>footmanArmor(this).has(i));
-  if(equipped){this.ownerEvents??=new RAPIER.EventQueue(true);this.world.step(this.ownerEvents,this.hooks);}else this.world.step(undefined,this.hooks);this.capRigVelocity();this.repairSeparatedRigs();for(const w of this.footmanWeapons.values())w.sync();for(const w of this.fists.values()){w.current=snapshot(w.body);w.gloveCurrent=snapshot(w.glove);w.tick();}for(const w of this.weapons.values()){w.current=snapshot(w.body);w.tick();}for(const p of this.props)p.current=snapshot(p.body);this.updateFaces();this.simulationTick++;footmanArmor(this).resolve();}
- collapse(){footmanArmor(this).collapse();for(const w of this.footmanWeapons.values()){w.sync();w.capture();}for(const w of this.fists.values()){w.previous=w.current;w.glovePrevious=w.gloveCurrent;}for(const p of [...this.parts,...this.props])p.previous=p.current;for(const w of this.weapons.values())w.previous=w.current;}
+  const equipped=this.protectedBowColliders.size>0||this.footmanWeapons.size>0||this.units.some((_,i)=>armor.has(i));
+  if(equipped){this.ownerEvents??=new RAPIER.EventQueue(true);this.world.step(this.ownerEvents,this.hooks);}
+  else this.world.step(undefined,this.hooks);
+  this.capRigVelocity();this.repairSeparatedRigs();
+  for(const w of this.footmanWeapons.values())w.sync();
+  for(const w of this.fists.values()){w.current=snapshot(w.body);w.gloveCurrent=snapshot(w.glove);w.tick();}
+  for(const w of this.weapons.values()){w.current=snapshot(w.body);w.tick();}
+  for(const p of this.props)p.current=snapshot(p.body);
+  this.updateFaces();this.simulationTick++;armor.resolve();
+ }
+ collapse(){
+  footmanArmor(this).collapse();
+  for(const w of this.footmanWeapons.values()){w.sync();w.capture();}
+  for(const w of this.fists.values()){w.previous=w.current;w.glovePrevious=w.gloveCurrent;}
+  for(const p of this.parts)p.previous=p.current;
+  for(const p of this.props)p.previous=p.current;
+  for(const w of this.weapons.values())w.previous=w.current;
+ }
  endpoints(j:Connection):[V,V]{return [add(j.a.current.p,rotate(j.la,j.a.current.q)),add(j.b.current.p,rotate(j.lb,j.b.current.q))];}
  measure(){this.currentGap=0;for(const j of this.joints)this.currentGap=Math.max(this.currentGap,this.jointGap(j));this.peakGap=Math.max(this.peakGap,this.currentGap);}
  nudge(name:string){const p=this.get(name),c=p.body.translation();p.body.applyImpulseAtPoint(v(0,0,-p.body.mass()*3),v(c.x,c.y+.08,c.z),true);}

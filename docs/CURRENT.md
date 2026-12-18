@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.86
+Version: 0.9.87
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Royal Riposte for the Knight (v0.9.86 candidate)
+## Less repeated setup in the fixed physics step (v0.9.87 candidate)
+- The neck spring reuses one torso rotation, and the world advances rig and prop interpolation without copying their lists into a temporary array. Physics order and all force formulas remain unchanged.
+- Four matched crowded replays preserved the exact solver trace and scored contacts. A 16-fighter Grid test used 13,440 instead of 20,160 torso rotation reads inside the world step. This isn't a device FPS measurement.
+
+## Royal Riposte for the Knight (v0.9.86)
 - A real timed shield parry briefly lights the sword gold. For 2.5 seconds, a new committed cut against that same opponent can spend the charge for up to 4 extra health damage. One use, eight-second cooldown, no bonus for a miss, glancing contact, shield, armor, or another opponent. No new forces, invulnerability or changes to contact arbitration.
 - Real armored Grid and Timber duels showed actual parries and qualifying follow-ups. Chromium confirmed one genuine strike used the charge, preserved the draw count, and added exactly the capped damage. The existing recorded parry and ordinary clashes remain separate.
 
