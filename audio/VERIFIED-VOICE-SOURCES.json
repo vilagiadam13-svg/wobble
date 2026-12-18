@@ -1,0 +1,267 @@
+{
+  "encoding": "PCM 48 kHz mono; edited from official HQ previews",
+  "sha256": "92a87d7b1452493cdbccdf99bd71d386a3367e62e44d56826ed322e00f641ee7",
+  "bytes": 501836,
+  "sources": [
+    {
+      "id": 524558,
+      "maker": "InfrawaveSound",
+      "capture": "SE 4400a microphone, Focusrite Clarett; noise cleaned",
+      "page": "https://freesound.org/people/InfrawaveSound/sounds/524558/",
+      "preview": "https://cdn.freesound.org/previews/524/524558_10946071-hq.mp3",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "sha256": "450c4c6e41518dda550e3a9d1182c5cc65e857098b0115e594cd5f441ccd1430"
+    },
+    {
+      "id": 547199,
+      "maker": "MrFossy",
+      "capture": "Adult male reaction recorded with Tascam DR-40x",
+      "page": "https://freesound.org/people/MrFossy/sounds/547199/",
+      "preview": "https://cdn.freesound.org/previews/547/547199_129727-hq.mp3",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "sha256": "c898dc49cfb4fcb6ed697b5eefa827805a57ab910e6094505502d11f62cacf15"
+    },
+    {
+      "id": 547200,
+      "maker": "MrFossy",
+      "capture": "Adult male reaction recorded with Tascam DR-40x",
+      "page": "https://freesound.org/people/MrFossy/sounds/547200/",
+      "preview": "https://cdn.freesound.org/previews/547/547200_129727-hq.mp3",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "sha256": "3934383d26f60f85d9672c9230670e11deb26db96de7a76a450dcffa496e120c"
+    },
+    {
+      "id": 547201,
+      "maker": "MrFossy",
+      "capture": "Adult male reaction recorded with Tascam DR-40x",
+      "page": "https://freesound.org/people/MrFossy/sounds/547201/",
+      "preview": "https://cdn.freesound.org/previews/547/547201_129727-hq.mp3",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "sha256": "f58aa6cc77a0a5b5a9fc5055eccd27160e553360a6ded5da6284ad6c2195268f"
+    },
+    {
+      "id": 547202,
+      "maker": "MrFossy",
+      "capture": "Adult male reaction recorded with Tascam DR-40x",
+      "page": "https://freesound.org/people/MrFossy/sounds/547202/",
+      "preview": "https://cdn.freesound.org/previews/547/547202_129727-hq.mp3",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "sha256": "99a6c2af1f3f84d55d84ba53da8bfe97351d4d9d4edff289cdb6fa8e2bae1db8"
+    },
+    {
+      "id": 784919,
+      "maker": "9voltfan",
+      "capture": "Uploader recorded their own voice",
+      "page": "https://freesound.org/people/9voltfan/sounds/784919/",
+      "preview": "https://cdn.freesound.org/previews/784/784919_13922306-hq.mp3",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "sha256": "5e320319c2de31ce9bc0532c149ece61b09a56ff89913a89503f2d52960ed553"
+    }
+  ],
+  "takes": [
+    {
+      "id": "effort-01",
+      "bank": "voice-foley",
+      "start": 0.1,
+      "duration": 0.27,
+      "performer": "round",
+      "source": 524558,
+      "trim": [
+        2.23,
+        2.5
+      ],
+      "peak": 0.44,
+      "rms": 0.08323158598680083,
+      "highpassHz": 75,
+      "lowpassHz": 9800,
+      "gain": 3.9404520223683956
+    },
+    {
+      "id": "effort-02",
+      "bank": "voice-foley",
+      "start": 0.51,
+      "duration": 0.26,
+      "performer": "round",
+      "source": 524558,
+      "trim": [
+        6.665,
+        6.925
+      ],
+      "peak": 0.4799999999999999,
+      "rms": 0.08655534479706734,
+      "highpassHz": 75,
+      "lowpassHz": 9800,
+      "gain": 2.5083197332168607
+    },
+    {
+      "id": "effort-03",
+      "bank": "voice-foley",
+      "start": 0.91,
+      "duration": 0.365,
+      "performer": "round",
+      "source": 524558,
+      "trim": [
+        9.255,
+        9.62
+      ],
+      "peak": 0.5192597424252337,
+      "rms": 0.08699999999999995,
+      "highpassHz": 75,
+      "lowpassHz": 9800,
+      "gain": 1.6288961994400055
+    },
+    {
+      "id": "effort-04",
+      "bank": "voice-foley",
+      "start": 1.415,
+      "duration": 0.225,
+      "performer": "round",
+      "source": 524558,
+      "trim": [
+        15.9,
+        16.125
+      ],
+      "peak": 0.48000000000000004,
+      "rms": 0.07728827425539654,
+      "highpassHz": 75,
+      "lowpassHz": 9800,
+      "gain": 2.278589868365212
+    },
+    {
+      "id": "effort-05",
+      "bank": "voice-foley",
+      "start": 1.78,
+      "duration": 0.255,
+      "performer": "round",
+      "source": 524558,
+      "trim": [
+        24.255,
+        24.51
+      ],
+      "peak": 0.4600000000000001,
+      "rms": 0.08247679861528276,
+      "highpassHz": 75,
+      "lowpassHz": 9800,
+      "gain": 2.6544848210628835
+    },
+    {
+      "id": "effort-06",
+      "bank": "voice-foley",
+      "start": 2.175,
+      "duration": 0.305,
+      "performer": "round",
+      "source": 524558,
+      "trim": [
+        31.285,
+        31.59
+      ],
+      "peak": 0.46927865824054327,
+      "rms": 0.08699999999999945,
+      "highpassHz": 75,
+      "lowpassHz": 9800,
+      "gain": 2.4956695860919176
+    },
+    {
+      "id": "effort-19",
+      "bank": "voice-foley",
+      "start": 2.62,
+      "duration": 0.305,
+      "performer": "bright",
+      "source": 784919,
+      "trim": [
+        0.035,
+        0.34
+      ],
+      "peak": 0.4055790758013381,
+      "rms": 0.08700000000000001,
+      "highpassHz": 75,
+      "lowpassHz": 9800,
+      "gain": 0.3156370245372489
+    },
+    {
+      "id": "effort-20",
+      "bank": "voice-foley",
+      "start": 3.065,
+      "duration": 0.323,
+      "performer": "bright",
+      "source": 784919,
+      "trim": [
+        0.69,
+        1.013
+      ],
+      "peak": 0.31019299543761986,
+      "rms": 0.08700000000000022,
+      "highpassHz": 75,
+      "lowpassHz": 9800,
+      "gain": 0.3494099327038692
+    },
+    {
+      "id": "hurt-06",
+      "bank": "voice-foley",
+      "start": 3.528,
+      "duration": 0.329,
+      "performer": "deep",
+      "source": 547199,
+      "trim": [
+        0,
+        0.329
+      ],
+      "peak": 0.59,
+      "rms": 0.09202251030953155,
+      "highpassHz": 75,
+      "lowpassHz": 9800,
+      "gain": 0.5596979977521549
+    },
+    {
+      "id": "hurt-13",
+      "bank": "voice-foley",
+      "start": 3.997,
+      "duration": 0.318,
+      "performer": "deep",
+      "source": 547200,
+      "trim": [
+        0,
+        0.318
+      ],
+      "peak": 0.416602492773259,
+      "rms": 0.09400000000000093,
+      "highpassHz": 75,
+      "lowpassHz": 9800,
+      "gain": 0.36650024640536283
+    },
+    {
+      "id": "hurt-14",
+      "bank": "voice-foley",
+      "start": 4.455,
+      "duration": 0.29,
+      "performer": "deep",
+      "source": 547201,
+      "trim": [
+        0,
+        0.29
+      ],
+      "peak": 0.49545771485475115,
+      "rms": 0.09400000000000071,
+      "highpassHz": 75,
+      "lowpassHz": 9800,
+      "gain": 0.46842563933290104
+    },
+    {
+      "id": "hurt-15",
+      "bank": "voice-foley",
+      "start": 4.885,
+      "duration": 0.242,
+      "performer": "deep",
+      "source": 547202,
+      "trim": [
+        0,
+        0.242
+      ],
+      "peak": 0.4405628777832827,
+      "rms": 0.09400000000000036,
+      "highpassHz": 75,
+      "lowpassHz": 9800,
+      "gain": 0.42300263842540076
+    }
+  ]
+}

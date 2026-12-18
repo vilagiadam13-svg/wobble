@@ -85,11 +85,11 @@ try{
    a.lab.collapse();a.view.sync(a.lab,1,null);a.view.render(performance.now());
    return {sounds:[...window.__heard],clock:a.audio.ctx.state,shoves:m.knightShoveHits,steel:m.knightSteelHits,live:a.audio.playing.length,repairs:a.lab.integrityRepairs};
   });
-  assert.equal(result.repairs,0);assert.ok(result.live<=18);
-  if(['bird','cry','plate','shield','footstep-stone','gear'].every(k=>result.sounds.includes(k)))break;
+  assert.equal(result.repairs,0);assert.ok(result.live<=18);assert.ok(!result.sounds.includes('cry'));
+  if(['bird','plate','shield','footstep-stone','gear'].every(k=>result.sounds.includes(k)))break;
  }
  console.log('WOBBLE_SOUND_BROWSER',JSON.stringify(result));
- for(const k of ['bird','cry','plate','shield','footstep-stone','gear'])assert.ok(result.sounds.includes(k),'production cue '+k);
+ for(const k of ['bird','plate','shield','footstep-stone','gear'])assert.ok(result.sounds.includes(k),'production cue '+k);
  await toggle.click();assert.equal(await toggle.getAttribute('aria-pressed'),'false');
  assert.equal(await page.evaluate(()=>window.__duelAudit.audio.playing.length),0);
  await page.reload();await page.locator('#loading').waitFor({state:'hidden',timeout:45000});

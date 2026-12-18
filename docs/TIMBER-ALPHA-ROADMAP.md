@@ -66,3 +66,7 @@ Numbers in the stages are provisional budgets, not measured current performance.
 - [ ] 3v3/8v8 soak tests and physical stress cases green; no severe bugs or blocker regressions; real mobile and laptop notes attached or explicitly outstanding.
 - [ ] Main playtest uses a tested exact build on the approved existing URL, with access unchanged, prior rollback recorded and short release notes. Five-minute first-user playtest yields comprehensible controls and a genuinely readable fight without narration.
 - [ ] User and project agree the blockers are closed. If the fight still feels bland or the map looks incomplete, it remains a prototype regardless of how many tests pass.
+
+## Pitching new mechanics and models
+
+Treat optional new wobblers, fantasy equipment, props, and mechanics as sketches alongside the alpha backlog, not new requirements for alpha. Make the model or a visible in-engine mock-up first. Show an actual picture with one clear gameplay hook and what it would cost in readability, balance, or performance; get the director's feedback before committing the concept to the playable roster. Existing polish, physics, and bug fixes can keep moving between pitches.

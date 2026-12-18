@@ -3,7 +3,7 @@ Sound follows real events and real terrain, not merely a model being visible. Ad
 
 | In playtest | Trigger and negative check | Re-run |
 |---|---|---|
-| Voice / effort / hurt / cries | Fighting and character events; do not loop grunts on a settled corpse | `browser-wobble-audio-audit.mjs` |
+| Voice / effort / hurt | Same-character idle murmurs, occasional quiet walking approach, actual effort and hit reactions; no cry on spotting an enemy or voices from a settled corpse | `browser-wobble-audio-audit.mjs` |
 | Boots, armor, foliage | Real grounded step transitions, scenery support beats terrain; no water footsteps on the bridge | `object-audio.test.mjs`, `browser-wobble-audio-audit.mjs` |
 | Wind, creek, falls, bird calls | Background only on Timber; separately recorded falls and stream follow camera distance and Environment volume | `browser-object-audio-audit.mjs` |
 | Loose bodies/equipment, wood crates and barrels, stone | Actual moving solver contacts, including before a crate breaks; settled bodies remain quiet | `object-audio.test.mjs`, `browser-object-audio-audit.mjs` |

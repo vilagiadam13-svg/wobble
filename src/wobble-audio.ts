@@ -6,7 +6,7 @@ import type {ArenaId} from './arena-layout.ts';
 
 type Voice={body:AudioBufferSourceNode;gain:GainNode;bus:SoundBus;score:number};
 type Run={body:AudioBufferSourceNode;gain:GainNode;pan:StereoPannerNode|null;filter:BiquadFilterNode|null};
-type FighterAudio={mask:number;air:[number,number];step:number;voice:number;serial:number;strike:number;enemy:boolean;idle:number;performer?:string};
+type FighterAudio={mask:number;air:[number,number];step:number;voice:number;serial:number;strike:number;idle:number;approachSince:number|null;nextApproach:number;performer?:string};
 export const AUDIO_PREFERENCE='wobble.sound.enabled.v1';
 export const AUDIO_VOLUME='wobble.sound.volume.v1';
 export const AUDIO_AMBIENCE='wobble.sound.ambience.v1';
@@ -17,12 +17,12 @@ const hash=(n:number)=>{let x=Math.imul(n^0x9e3779b9,0x45d9f3b);x=Math.imul(x^(x
 const dueIdle=(i:number,t:number)=>t+1000+hash(i+t)%1440;
 const busFor=(cue:string):SoundBus=>{
  if(cue.startsWith('footstep-')||/^(gear|gear-detail|foliage|whoosh|pickup|drop|grip|release|thunder-ready|spring-ready|ram-launch|arrow-draw|arrow-flyby|arrow-water|powder-prepare|powder-lob)$/.test(cue))return 'foley';
- if(/^(idle|effort|hurt|cry)$/.test(cue))return 'voice';
+ if(/^(idle|effort|hurt)$/.test(cue))return 'voice';
  if(/^(bird|wind|stream|fallwater)$/.test(cue))return 'ambience';
  if(/^(steel|shield|plate|body|fall|electric|thunder-strike|ram-hit|knight-shove|knight-parry|spring|bodycontact|swing|springfire|arrow-release|arrow-flesh|arrow-metal)$/.test(cue))return 'steel';
  return 'prop';
 };
-const allVoices=['idle','effort','hurt','cry'];
+const allVoices=['idle','effort','hurt'];
 const voices=[...new Set(allVoices.flatMap(k=>(recordings[k]??[]).map(x=>x.performer).filter((x):x is string=>!!x)))];
 const coherentVoices=voices.filter(p=>allVoices.filter(k=>(recordings[k]??[]).some(t=>t.performer===p)).length>=3);
 // Temporary stand-ins only when a dedicated bank hasn't decoded. The
@@ -59,7 +59,6 @@ export class WobbleAudio{
  private serial=0;
  private nextVocal=0;
  private nextIdle=0;
- private nextBattle=0;
  private nextImpact=0;
  private nextFeatureImpact=new Map<WobbleImpactSound,number>();
  private nextBreak=0;
@@ -115,7 +114,7 @@ export class WobbleAudio{
   this.clearTransient();this.fighters.clear();
   if(arena!==this.arena)this.stopAmbience();
   this.arena=arena;this.nextBird=0;this.perPropCue.clear();
-  this.nextFeatureImpact.clear();this.nextVocal=this.nextIdle=this.nextBattle=this.nextImpact=this.nextBreak=this.nextSwing=0;this.mix();this.startAmbience();
+  this.nextFeatureImpact.clear();this.nextVocal=this.nextIdle=this.nextImpact=this.nextBreak=this.nextSwing=0;this.mix();this.startAmbience();
  }
  forget(i:number){this.fighters.delete(i);}
  private spatial(point:V,actual=false){
@@ -224,7 +223,7 @@ export class WobbleAudio{
   let s=this.fighters.get(i);
   if(!s){
    const palette=coherentVoices.length?coherentVoices:voices;
-   s={mask,air:[tick,tick],step:tick,voice:0,serial:-1,strike:-1,enemy:false,idle:dueIdle(i,tick),performer:palette.length?palette[i%palette.length]:undefined};
+   s={mask,air:[tick,tick],step:tick,voice:0,serial:-1,strike:-1,idle:dueIdle(i,tick),approachSince:null,nextApproach:0,performer:palette.length?palette[i%palette.length]:undefined};
    this.fighters.set(i,s);
   }
   return s;
@@ -280,13 +279,20 @@ export class WobbleAudio{
   }
   s.mask=mask;
  }
- fighter(i:number,tick:number,enemy:boolean,windup:boolean,serial:number,point:V,striking=false,armed=false){
+ fighter(i:number,tick:number,enemy:boolean,windup:boolean,serial:number,point:V,striking=false,armed=false,approaching=false){
   if(!this.active)return;
   const s=this.getFighter(i,tick),t=this.ctx!.currentTime;
-  if(enemy&&!s.enemy){
-   if(t>=this.nextBattle&&s.voice<=t&&(this.play('cry',.74,2,point,s.performer)||this.play('effort',.63,2,point,s.performer))){this.nextBattle=t+2.1;s.voice=t+1.15;s.enemy=true;}
-  }
-  if(!enemy)s.enemy=false;
+  // Seeing a rival is not a voice event. After a sustained, uncommitted
+  // walk, a fighter can use the same quiet mumble they use away from a
+  // fight. A momentary stop or attack never fires a queued line.
+  if(enemy&&approaching&&!windup&&!striking){
+   s.approachSince??=tick;
+   const wait=94+hash(i*623+15)%106;
+   if(tick-s.approachSince>=wait&&tick>=s.nextApproach&&t>=this.nextIdle&&s.voice<=t){
+    s.nextApproach=tick+690+hash(i+tick)%350;
+    if(this.play('idle',.23,0,point,s.performer)){s.voice=t+.24;this.nextIdle=t+3.8;s.idle=dueIdle(i,tick);}
+   }
+  }else s.approachSince=null;
   if(windup&&s.serial!==serial){
    s.serial=serial;
    if(hash(i+serial*439)%2===0&&t>=this.nextVocal&&s.voice<=t&&this.play('effort',.61,2,point,s.performer)){s.voice=t+.72;this.nextVocal=t+.16;}

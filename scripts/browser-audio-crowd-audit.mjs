@@ -53,7 +53,7 @@ try {
   audio.play=original;
   await new Promise(r=>setTimeout(r,370));
   let live=0,delivered=0;
-  const cues=['hurt','effort','cry','steel','shield','plate','thunder-strike','blast','barrelbreak','cratebreak','springfire','footstep-stone','footstep-water','gear','log','rock','body','whoosh','ram-launch','ram-hit','arrow-draw','arrow-release','arrow-metal'];
+  const cues=['hurt','effort','idle','steel','shield','plate','thunder-strike','blast','barrelbreak','cratebreak','springfire','footstep-stone','footstep-water','gear','log','rock','body','whoosh','ram-launch','ram-hit','arrow-draw','arrow-release','arrow-metal'];
   for(let burst=0;burst<13;burst++){
    for(let i=0;i<36;i++){
     const cue=cues[i%cues.length],point={x:Math.sin(i*2),y:1.55,z:Math.cos(i*2)*.6};

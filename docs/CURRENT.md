@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.222
+Version: 0.9.223
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-Active work continues from the exact v0.9.220 checkpoint ([84aefd8b](https://github.com/vilagiadam13-svg/wobble/commit/84aefd8b6d87e698c07ead1516d8605c75098bee)). The existing [playtest](https://wobble-warfare-foundation.vercel.app/ragdoll.html) remains v0.9.212; the new candidate is not deployed. The [Timber alpha roadmap](TIMBER-ALPHA-ROADMAP.md) supersedes older release and priority notes below.
+Active work continues from the exact v0.9.222 audio audit checkpoint ([2102906d](https://github.com/vilagiadam13-svg/wobble/commit/2102906d2cfeecf623c7a336a6866bb688f719a7)). The existing [playtest](https://wobble-warfare-foundation.vercel.app/ragdoll.html) remains v0.9.222; the new candidate is not deployed. The [Timber alpha roadmap](TIMBER-ALPHA-ROADMAP.md) supersedes older release and priority notes below.
+
+## Replace unverified core reaction voices (v0.9.223 candidate)
+
+Twelve effort and hurt slots now use demonstrably recorded takes while preserving their existing tone groups and voice limits. Cut encounter screams: walking toward a rival can occasionally use that character’s own quiet idle voice after a sustained approach. Ordinary idle, actual effort and hit cues stay separate; the historical cry slots are no longer playable.
 
 ## Use recorded-only guard and metal contact cues (v0.9.222 candidate)
 

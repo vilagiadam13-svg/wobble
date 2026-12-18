@@ -20,7 +20,7 @@ test('banks contain independent recorded variants with CC0 provenance and disjoi
  assert.ok(all.length>=425);
  assert.equal(new Set(all.map(t=>t.id)).size,all.length);
  for(const cue of ['grass','dirt','stone','gravel','wood','water'])assert.ok(recordings['footstep-'+cue].length>=9);
- for(const cue of ['idle','effort','hurt','cry','steel','shield','plate','body','fall','break','gear','crate','barrel','rock','whoosh','bird'])assert.ok(recordings[cue]?.length>=5,cue);
+ for(const cue of ['idle','effort','hurt','steel','shield','plate','body','fall','break','gear','crate','barrel','rock','whoosh','bird'])assert.ok(recordings[cue]?.length>=5,cue);
  assert.equal(recordings['thunder-ready'].length,5);assert.equal(recordings['thunder-strike'].length,5);
  assert.equal(recordings.wind.length,2);assert.equal(recordings.stream.length,2);
  for(const name of ['birds','wind','stream','steps','voices','impacts','contact-props','contact-details','thunder','loose-bow','spring-ready','knight-shove','knight-parry','shield-foley','arrow-water']){
@@ -181,4 +181,33 @@ test('all mapped guard takes decode from protected recorded PCM with conservativ
  }
  assert.equal(seen.size,27);
  assert.ok(seen.has('shield-01')&&seen.has('steel-01')&&seen.has('arrow-metal-03')&&seen.has('ram-hit-04'));
+});
+
+test('the 12 re-cut effort and hurt voices stay in their tone groups, with unrelated voices unchanged',()=>{
+ const ledger=JSON.parse(readFileSync(new URL('../audio/VERIFIED-VOICE-SOURCES.json',import.meta.url)));
+ const pcm=readFileSync(new URL('../audio/voice-foley.wav',import.meta.url));
+ assert.equal(createHash('sha256').update(pcm).digest('hex'),ledger.sha256);
+ assert.equal(pcm.length,ledger.bytes);
+ assert.equal(pcm.readUInt32LE(24),48000);assert.equal(pcm.readUInt16LE(22),1);
+ const all=Object.values(recordings).flat(),voiceMap=new Map(all.map(t=>[t.id,t]));
+ const wanted=['effort-01','effort-02','effort-03','effort-04','effort-05','effort-06','effort-19','effort-20','hurt-06','hurt-13','hurt-14','hurt-15'];
+ assert.deepEqual(all.filter(t=>t.bank==='voice-foley').map(t=>t.id).sort(),wanted);
+ const source=new Map(ledger.sources.map(s=>[s.id,s]));
+ const audio=new RecordedAudio();audio.decoded.set('voices',{duration:500,sampleRate:48000});
+ let end=0;
+ for(const t of ledger.takes){
+  const cue=t.id.split('-')[0];
+  const performer=t.id.startsWith('hurt-')?'deep':Number(t.id.slice(-2))>18?'bright':'round';
+  assert.equal(voiceMap.get(t.id).performer,performer);
+  assert.equal(source.get(t.source).license,'https://creativecommons.org/publicdomain/zero/1.0/');
+  assert.ok(t.start>=end+.09);end=t.start+t.duration;
+  assert.ok(t.peak>.28&&t.peak<.65&&t.rms>.04&&t.rms<=.095,t.id);
+  assert.equal(audio.take(t.id),null,'unavailable bank cannot replay retired bytes');
+  assert.ok(recordings[cue].some(x=>x.performer===performer&&x.bank==='voices'&&audio.take(x.id)));
+  for(let f=1;f<=4000;f++)assert.equal(pcm.readInt16LE(44+2*(Math.round(t.start*48000)-f)),0);
+ }
+ audio.decoded.set('voice-foley',{duration:(pcm.length-44)/96000,sampleRate:48000});
+ for(const id of wanted)assert.equal(audio.take(id)?.take.bank,'voice-foley');
+ assert.ok(recordings.idle.every(t=>t.bank==='voices'));
+ assert.equal(recordings.cry,undefined,'sighting cries are not a playable cue');
 });

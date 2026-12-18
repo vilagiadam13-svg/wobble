@@ -1,3 +1,4 @@
+import {VOICE_FOLEY_REPLACEMENTS} from './recorded-voice-foley-index.ts';
 import {GUARD_REPLACEMENTS,GUARD_FALLBACKS} from './recorded-guard-index.ts';
 import {LOG_BLAST_RECORDINGS} from './recorded-log-blast-index.ts';
 import {ARROW_WATER_RECORDINGS} from './recorded-arrow-water-index.ts';
@@ -11,8 +12,9 @@ import {THUNDER_RECORDINGS} from './recorded-thunder-index.ts';
 import {POWDER_RECORDINGS} from './recorded-powder-index.ts';
 import {RAM_RECORDINGS} from './recorded-ram-index.ts';
 export type AudioTake={id:string;bank:AudioBankName;start:number;duration:number;performer?:string};
-export type AudioBankName='voices'|'steps'|'impacts'|'birds'|'wind'|'stream'|'contact-props'|'contact-details'|'thunder'|'bowman'|'ram'|'waterfall'|'timber-contacts'|'powder'|'loose-bow'|'spring-ready'|'knight-shove'|'knight-parry'|'arrow-water'|'log-blast'|'shield-foley';
+export type AudioBankName='voices'|'steps'|'impacts'|'birds'|'wind'|'stream'|'contact-props'|'contact-details'|'thunder'|'bowman'|'ram'|'waterfall'|'timber-contacts'|'powder'|'loose-bow'|'spring-ready'|'knight-shove'|'knight-parry'|'arrow-water'|'log-blast'|'shield-foley'|'voice-foley';
 const assets:Record<AudioBankName,URL>={
+ 'voice-foley':new URL('../audio/voice-foley.wav',import.meta.url),
  'shield-foley':new URL('../audio/shield-foley.wav',import.meta.url),
  'log-blast':new URL('../audio/log-blast.wav',import.meta.url),
  'arrow-water':new URL('../audio/arrow-water.mp3',import.meta.url),
@@ -41,11 +43,14 @@ for(const [cue,takes] of Object.entries(TIMBER_CONTACT_RECORDINGS))all[cue]=[...
 // Keep event/take IDs stable, but never schedule the original unverified
 // waveforms, including where those sources turned up in layered banks.
 const guard:Readonly<Record<string,AudioTake>>=GUARD_REPLACEMENTS;
+const voice:Readonly<Record<string,AudioTake>>=VOICE_FOLEY_REPLACEMENTS;
 const guardFallback:Readonly<Record<string,string>>=GUARD_FALLBACKS;
-for(const [cue,takes] of Object.entries(all))all[cue]=takes.map(take=>guard[take.id]??take);
+for(const [cue,takes] of Object.entries(all))all[cue]=takes.map(take=>voice[take.id]??guard[take.id]??take);
+// Historical cry ranges in the aggregate sprite are no longer playable.
+delete all.cry;
 export const recordings:Readonly<Record<string,readonly AudioTake[]>>=all;
 const baseBanks=['voices','steps','impacts'] as const;
-const extraBanks=['contact-props','contact-details','thunder','bowman','ram','powder','loose-bow','spring-ready','knight-shove','knight-parry','arrow-water','log-blast','shield-foley'] as const;
+const extraBanks=['contact-props','contact-details','thunder','bowman','ram','powder','loose-bow','spring-ready','knight-shove','knight-parry','arrow-water','log-blast','shield-foley','voice-foley'] as const;
 const pause=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));
 export class RecordedAudio{
  private decoded=new Map<AudioBankName,AudioBuffer>();

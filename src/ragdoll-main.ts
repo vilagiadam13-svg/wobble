@@ -269,7 +269,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
    for(const c of controllers)if(c&&match.alive(c.unit)){
     const kit=lab.footmanWeapons.get(c.unit),armored=!!(kit?.sword.joint||kit?.shield.joint),ram=!!(kit?.ram&&kit.shield.joint);
     audio.gait(c.unit,tick,c.footGroundMask,c.walking,foot=>worldAudio.foot(lab,lab.get(foot===0?'left foot':'right foot',c.unit)),armored);
-    if((tick+c.unit)%3===0){const f=match.fighters[c.unit];audio.fighter(c.unit,tick,engaged,f.action==='windup',f.serial,lab.get('torso',c.unit).body.translation(),f.striking&&!match.bows.hasBow(c.unit)&&!match.powder.units.has(c.unit),!ram&&(armored||!!lab.weapons.get(c.unit)?.joint)&&(!kit?.sword.joint||f.knightMove==='shove'));}
+    if((tick+c.unit)%3===0){const f=match.fighters[c.unit];audio.fighter(c.unit,tick,engaged,f.action==='windup',f.serial,lab.get('torso',c.unit).body.translation(),f.striking&&!match.bows.hasBow(c.unit)&&!match.powder.units.has(c.unit),!ram&&(armored||!!lab.weapons.get(c.unit)?.joint)&&(!kit?.sword.joint||f.knightMove==='shove'),f.action==='approach'&&c.walking);}
 
    }
   }
