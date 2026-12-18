@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.166
+Version: 0.9.167
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Aim and place with the keyboard (v0.9.167 candidate)
+
+Select a catalog item, aim with the arrow keys, rotate with Q/E and press F. Escape cancels and returns focus to the selected catalog item. The original exact surface and occupancy checks still apply; mouse and touch placement work as before.
 
 ## Keep separate strikes visible when they land together (v0.9.166 candidate)
 
