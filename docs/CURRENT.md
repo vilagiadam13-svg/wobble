@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.97
+Version: 0.9.98
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Reuse unchanged overhead health bar instances (v0.9.98 candidate)
+
+Keep equal overhead bar positions, orientation, fill and tint from the previous render sync. A moving or reacquired slot still updates; damage only changes the fill, and the camera still makes both planes face it. No visual or health changes.
 
 ## Read the current controller settings once per fixed step (v0.9.97 candidate)
 
