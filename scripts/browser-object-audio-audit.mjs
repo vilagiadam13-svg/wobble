@@ -60,8 +60,9 @@ try {
  const fallsAway=await page.evaluate(()=>window.__soundWorld.audio.loops.get('fallwater').gain.gain.value);
  assert.ok(fallsAway<.006,JSON.stringify({fallsNear,fallsAway}));
  await page.locator('#audio-ambience').evaluate(x=>{x.value='0';x.dispatchEvent(new Event('input',{bubbles:true}));});
- await page.waitForTimeout(1000);
- assert.ok(await page.evaluate(()=>[...window.__soundWorld.audio.loops.values()].every(r=>r.gain.gain.value<.004)));
+ // The gain is ramped in AudioContext time rather than JS wall time.
+ // Preserve the same near-zero tolerance and wait for the real ramp.
+ await page.waitForFunction(()=>[...window.__soundWorld.audio.loops.values()].every(r=>r.gain.gain.value<.004),undefined,{timeout:5000});
  await page.locator('#audio-ambience').evaluate(x=>{x.value='25';x.dispatchEvent(new Event('input',{bubbles:true}));});
  // Physical props, bench gear and log effects use the same production
  // step on an actual map, with HP-specific scoring explicitly disabled.

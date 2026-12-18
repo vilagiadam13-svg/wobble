@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.123
+Version: 0.9.124
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Batch pupils without changing gaze or shading (v0.9.124 candidate)
+
+Draw visible pupils in groups by their original shape. Exact lighting normals follow the moving gaze under the nonuniform eyeball scale, so the same eyes need fewer draw calls without flattening the expression or changing the lids.
 
 ## Make grounded Grid bat pickups more reliable (v0.9.123 candidate)
 

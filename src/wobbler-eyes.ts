@@ -87,3 +87,71 @@ export class WobblerEyeWhiteBatch{
   if(dirty)markActiveInstances(this.mesh.instanceMatrix,count);
  }
 }
+
+type PupilDrawBatch={
+ mesh:THREE.InstancedMesh;
+ normal:readonly [THREE.InstancedBufferAttribute,THREE.InstancedBufferAttribute,THREE.InstancedBufferAttribute];
+ last:Float64Array;
+ count:number;dirty:boolean;
+};
+
+// The pupil rotates under a nonuniform eyeball scale. Its linear transform
+// can have shear, so supply the exact inverse transpose rather than using
+// Three's default approximated normal transform for instanced meshes.
+const pupilBatchMaterial=dark.clone();
+pupilBatchMaterial.onBeforeCompile=shader=>{
+ const replacement=THREE.ShaderChunk.defaultnormal_vertex.replace(
+  'mat3 im = mat3( instanceMatrix );\n\ttransformedNormal /= vec3( dot( im[ 0 ], im[ 0 ] ), dot( im[ 1 ], im[ 1 ] ), dot( im[ 2 ], im[ 2 ] ) );\n\ttransformedNormal = im * transformedNormal;',
+  'mat3 im = mat3( instanceMatrix );\n\ttransformedNormal = mat3( pupilNormalX, pupilNormalY, pupilNormalZ ) * transformedNormal;',
+ );
+ shader.vertexShader='attribute vec3 pupilNormalX;\nattribute vec3 pupilNormalY;\nattribute vec3 pupilNormalZ;\n'+shader.vertexShader.replace('#include <defaultnormal_vertex>',replacement);
+};
+pupilBatchMaterial.customProgramCacheKey=()=> 'wobbler-pupil-exact-instance-normal-v1';
+
+export class WobblerPupilBatch{
+ readonly root=new THREE.Group();
+ private readonly entries:WobblerEyes[]=[];
+ private readonly batches=new Map<THREE.BufferGeometry,PupilDrawBatch>();
+ private readonly pv=new THREE.Matrix4();
+ private readonly frustum=new THREE.Frustum();
+ private readonly normal=new THREE.Matrix3();
+ private readonly maxEyes:number;
+ constructor(maxEyes:number){this.maxEyes=maxEyes;this.root.name='wobbler-pupil-batches';}
+ register(wobbler:WobblerEyes){
+  this.entries.push(wobbler);
+  for(const eye of wobbler.eyes)eye.pupil.visible=false;
+ }
+ private batch(source:THREE.BufferGeometry):PupilDrawBatch{
+  const cached=this.batches.get(source);if(cached)return cached;
+  const geometry=source.clone(),mesh=new THREE.InstancedMesh(geometry,pupilBatchMaterial,this.maxEyes);
+  const attr=()=>new THREE.InstancedBufferAttribute(new Float32Array(this.maxEyes*3),3);
+  const x=attr(),y=attr(),z=attr();
+  for(const [name,attr] of [['pupilNormalX',x],['pupilNormalY',y],['pupilNormalZ',z]] as const){
+   attr.setUsage(THREE.DynamicDrawUsage);geometry.setAttribute(name,attr);
+  }
+  mesh.name='wobbler-pupil-batch';mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.root.add(mesh);
+  const b:PupilDrawBatch={mesh,normal:[x,y,z],last:new Float64Array(this.maxEyes*16).fill(NaN),count:0,dirty:false};
+  this.batches.set(source,b);return b;
+ }
+ sync(camera:THREE.Camera){
+  this.pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+  this.frustum.setFromProjectionMatrix(this.pv,camera.coordinateSystem);
+  for(const b of this.batches.values()){b.count=0;b.dirty=false;}
+  for(const wobbler of this.entries)if(wobbler.root.visible)for(const {pupil} of wobbler.eyes){
+   if(!pupil.layers.test(camera.layers)||!this.frustum.intersectsObject(pupil))continue;
+   const b=this.batch(pupil.geometry),matrix=pupil.matrixWorld,slot=b.count++,at=slot*16;
+   let equal=true;
+   for(let j=0;j<16;j++)if(b.last[at+j]!==matrix.elements[j]){equal=false;break;}
+   if(equal)continue;
+   b.last.set(matrix.elements,at);b.mesh.setMatrixAt(slot,matrix);
+   const normal=this.normal.getNormalMatrix(matrix).elements;
+   for(let j=0;j<3;j++)b.normal[j].setXYZ(slot,normal[j*3],normal[j*3+1],normal[j*3+2]);
+   b.dirty=true;
+  }
+  for(const b of this.batches.values()){
+   b.mesh.count=b.count;b.mesh.visible=b.count>0;
+   if(b.dirty){markActiveInstances(b.mesh.instanceMatrix,b.count);for(const n of b.normal)markActiveInstances(n,b.count);}
+  }
+ }
+}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {personality,beginDeathFace,faceExpression,deathEyePose} from '../src/personality.ts';
-import {WobblerEyes,WobblerEyeWhiteBatch,lidGeometry} from '../src/wobbler-eyes.ts';
+import {WobblerEyes,WobblerEyeWhiteBatch,WobblerPupilBatch,lidGeometry} from '../src/wobbler-eyes.ts';
 import {RagdollLab,v} from '../src/ragdoll.ts';
 import {BoxingMatch} from '../src/boxing.ts';
 await RAPIER.init();
@@ -41,6 +41,27 @@ test('eye whites batch only visible in-frustum eyes and retain exact transforms 
  assert.ok(batch.mesh.instanceMatrix.version>v0);
  for(const w of [a,b,c])for(const e of w.eyes){assert.equal(e.globe.visible,false);assert.equal(e.pupil.visible,true);}
  b.root.visible=false;batch.sync(camera);assert.equal(batch.mesh.visible,false);assert.equal(batch.mesh.count,0);
+});
+test('batched pupils retain true normals under the nonuniform eyeball scale and moving gaze',()=>{
+ const batch=new WobblerPupilBatch(4),a=new WobblerEyes();
+ const camera=new THREE.PerspectiveCamera(42,1,.05,30);camera.position.z=3;camera.updateMatrixWorld(true);
+ a.root.visible=true;a.root.rotateY(.31);batch.register(a);
+ const face={style:personality(18),age:4,x:.87,y:-.74},skin=new THREE.Color(0xe6a28d);
+ a.update(face,skin);a.root.updateMatrixWorld(true);batch.sync(camera);
+ for(const eye of a.eyes)assert.equal(eye.pupil.visible,false);
+ const expected=a.eyes.map(e=>({m:e.pupil.matrixWorld.elements.map(Math.fround),n:new THREE.Matrix3().getNormalMatrix(e.pupil.matrixWorld).elements.map(Math.fround)}));
+ const submitted=batch.root.children.flatMap(m=>Array.from({length:m.count},(_,i)=>{
+  const matrix=new THREE.Matrix4();m.getMatrixAt(i,matrix);
+  const normal=['X','Y','Z'].flatMap(letter=>{const attr=m.geometry.getAttribute('pupilNormal'+letter);return [attr.getX(i),attr.getY(i),attr.getZ(i)];});
+  return {m:matrix.elements,n:normal};
+ }));
+ assert.deepEqual(submitted,expected);
+ const versions=batch.root.children.map(m=>m.instanceMatrix.version);
+ batch.sync(camera);assert.deepEqual(batch.root.children.map(m=>m.instanceMatrix.version),versions);
+ a.root.visible=false;batch.sync(camera);assert.ok(batch.root.children.every(m=>!m.visible&&m.count===0));
+ const program={vertexShader:'#include <defaultnormal_vertex>'};
+ batch.root.children[0].material.onBeforeCompile(program);
+ assert.ok(program.vertexShader.includes('mat3( pupilNormalX, pupilNormalY, pupilNormalZ ) * transformedNormal'));
 });
 test('death poses are seeded, predominantly closed or slightly open, and gaze stops',()=>{
  let closed=0,slight=0,half=0,open=0;

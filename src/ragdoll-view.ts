@@ -15,7 +15,7 @@ import {ActiveVisualSlots} from './active-visual-slots.ts';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {lookTarget,cameraMove} from './editor-camera.ts';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {WobblerEyes,WobblerEyeWhiteBatch} from './wobbler-eyes.ts';
+import {WobblerEyes,WobblerEyeWhiteBatch,WobblerPupilBatch} from './wobbler-eyes.ts';
 import {boingShape,BOING_TIME} from './spring-fist.ts';
 import {makeSpringFist} from './spring-fist-model.ts';
 import {makeThunderBat} from './thunder-bat-model.ts';
@@ -64,7 +64,7 @@ export class RagdollView{
  private debug=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({vertexColors:true,depthTest:false,transparent:true,opacity:.8}));
  private rays=new THREE.Raycaster();private pointer=new THREE.Vector2();private plane=new THREE.Plane();private planeOrigin=new THREE.Vector3();private planeNormal=new THREE.Vector3();private client=new THREE.Vector2();private held:number|null=null;private selected:Part|null=null;private lab:RagdollLab|null=null;
  private lookPointer:number|null=null;private lookClient=new THREE.Vector2();private placementTouches=new Set<number>();private touchTap:{id:number;x:number;y:number}|null=null;private touchPlacement:V|null=null;
- private keys=new Set<string>();private lastFrame=0;private eyes:WobblerEyes[]=[];private readonly eyeWhites=new WobblerEyeWhiteBatch(MAX_DUMMIES*2);
+ private keys=new Set<string>();private lastFrame=0;private eyes:WobblerEyes[]=[];private readonly eyeWhites=new WobblerEyeWhiteBatch(MAX_DUMMIES*2);private readonly eyePupils=new WobblerPupilBatch(MAX_DUMMIES*2);
  private placement=new SandboxPreview();private placing:CatalogKind|null=null;private placementYaw=0;private overArena=false;
  private mode:'grab'|'camera'|'goal'|'place'='grab';private goalMarker=new THREE.Mesh(new THREE.RingGeometry(.20,.29,32),new THREE.MeshBasicMaterial({color:0xf2bc37,side:THREE.DoubleSide,depthWrite:false}));
  private bursts:{mesh:THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>;age:number;power:number}[]=[];
@@ -83,7 +83,7 @@ export class RagdollView{
  // before its shadow pass. Keep the global shadow system enabled; cache
  // only this fixed sun, and respect explicit renderer/light invalidations.
  this.sunlight.shadow.autoUpdate=false;
- this.scene.onBeforeRender=(_renderer,_scene,camera)=>{this.eyeWhites.sync(camera);if(r.shadowMap.enabled&&this.sunlight.castShadow&&!this.sunlight.shadow.autoUpdate&&this.shadowInvalidation.changed(this.scene,camera))this.sunlight.shadow.needsUpdate=true;};
+ this.scene.onBeforeRender=(_renderer,_scene,camera)=>{this.eyeWhites.sync(camera);this.eyePupils.sync(camera);if(r.shadowMap.enabled&&this.sunlight.castShadow&&!this.sunlight.shadow.autoUpdate&&this.shadowInvalidation.changed(this.scene,camera))this.sunlight.shadow.needsUpdate=true;};
  r.domElement.addEventListener('webglcontextrestored',()=>{this.shadowInvalidation.invalidate();this.sunlight.shadow.needsUpdate=true;});
  this.scene.add(this.propBatches.root);
  this.floor=new THREE.Mesh(new THREE.BoxGeometry(24,1,24),new THREE.MeshStandardMaterial({color:0x9eb59a,roughness:.98}));this.floor.position.y=-.5;this.floor.receiveShadow=true;this.scene.add(this.floor);const td=terrainMeshData(),tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(td.vertices,3));tg.setIndex(new THREE.BufferAttribute(td.indices,1));tg.computeVertexNormals();paintGround(tg);this.terrainSurface=new THREE.Mesh(tg,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.98,flatShading:true,side:THREE.DoubleSide}));this.terrainSurface.receiveShadow=true;this.terrainSurface.castShadow=false;this.terrainSurface.visible=false;const wd=waterMeshData(),wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.BufferAttribute(wd.vertices,3));wg.setIndex(new THREE.BufferAttribute(wd.indices,1));wg.computeVertexNormals();this.creekFinish=makeCreekFinish(wg);this.streamSurface=new THREE.Mesh(wg,this.creekFinish.material);this.streamSurface.receiveShadow=true;this.streamSurface.visible=false;this.scene.add(this.terrainSurface,this.streamSurface,this.creekRipples.mesh,this.referenceGround);this.goalMarker.rotation.x=-Math.PI/2;this.goalMarker.visible=false;this.scene.add(this.goalMarker,this.placement.root);this.grid=new THREE.GridHelper(24,48,0x6f9587,0x88aa99);this.grid.position.y=.006;this.fort.group.visible=false;this.scene.add(this.grid,this.fort.group,this.timberFX.group,this.spawnFX.mesh,this.footmen.root,this.bowmen.root,this.powderVisuals.root);
@@ -93,8 +93,8 @@ export class RagdollView{
  for(const m of Object.values(this.batches))m.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,3,0),100);
  this.armJoints=new THREE.InstancedMesh(new THREE.SphereGeometry(1,12,8),mat,MAX_DUMMIES*6);this.armJoints.count=0;this.armJoints.castShadow=true;this.armJoints.receiveShadow=true;this.armJoints.frustumCulled=false;this.armJoints.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.scene.add(this.armJoints);
  
- this.bars=new HealthBillboards(this.scene,MAX_DUMMIES);this.scene.add(this.eyeWhites.mesh);
- for(let i=0;i<MAX_DUMMIES;i++){const e=new WobblerEyes();this.eyes.push(e);this.eyeWhites.register(e);setPooledMatrixGuard(e.root);this.scene.add(e.root);}
+ this.bars=new HealthBillboards(this.scene,MAX_DUMMIES);this.scene.add(this.eyeWhites.mesh,this.eyePupils.root);
+ for(let i=0;i<MAX_DUMMIES;i++){const e=new WobblerEyes();this.eyes.push(e);this.eyeWhites.register(e);this.eyePupils.register(e);setPooledMatrixGuard(e.root);this.scene.add(e.root);}
  for(let i=0;i<8;i++){const mesh=new THREE.Mesh(new THREE.RingGeometry(.20,.29,10),new THREE.MeshBasicMaterial({color:0xffe6a3,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));mesh.visible=false;this.scene.add(mesh);this.bursts.push({mesh,age:1,power:0});}
  for(const b of this.bats){b.group.visible=false;setPooledMatrixGuard(b.group);this.scene.add(b.group);}
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;const ctx=canvas.getContext('2d')!;
