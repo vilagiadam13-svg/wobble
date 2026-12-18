@@ -168,6 +168,10 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
   }
   lab.step();releaseMissingArmorGrab();sample(worldCosts,performance.now()-worldStart);
   const postStart=performance.now();match?.afterStep(controllers,held);releaseMissingArmorGrab();
+  if(ai)for(const [unit,gear] of lab.footmanWeapons){
+   const sword=gear.sword;
+   if(sword.joint&&sword.committedEdge&&!lab.limpUnits.has(unit))view.swordSweeps.emit(sword.previous,sword.current);
+  }
   const broken=lab.destruction.cratesBroken,barrels=lab.destruction.barrelsBroken,released=lab.destruction.logsReleased,propCount=lab.props.length;lab.resolveDestruction(held,audio.active);
   for(const fx of lab.destruction.drainEffects()){
    view.timberImpact(fx);

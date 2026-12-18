@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.140
+Version: 0.9.141
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Show the last real sweep of a committed sword (v0.9.141 candidate)
+
+Quick crosswise movement of an attached Knight blade leaves a brief muted-readable ribbon only across the outer blade’s last solved positions. A rested blade, straight thrust or large snap leaves no broad streak. It uses one shared draw only while active and adds no collision, damage or animation changes.
 
 ## Build armored grab details only on a real pointer hit (v0.9.140 candidate)
 
