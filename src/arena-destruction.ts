@@ -4,6 +4,7 @@ import {LOG_TRAP,logCentres,logTrapRotation} from './arena-layout.ts';
 import {barrelPanels,barrelFractureGroups} from './barrel-shell.ts';
 import {fractureGroups,panelVolume} from './crate-shell.ts';
 type Motion={p?:V;com:V;vel:V;omega:V};
+export type CheckedRigVelocity={vel?:V;omega?:V};
 const dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z;
 const cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
 const identity={x:0,y:0,z:0,w:1};
@@ -45,9 +46,10 @@ export class ArenaDestruction{
   const ground=lab.ground?.parent();if(!ground||this.logs.length!==5)return;
   for(const p of this.logs){const a=sub(p.body.translation(),ground.translation());this.bindings.push(lab.world.createImpulseJoint(RAPIER.JointData.fixed(a,q,v(0,0,0),identity),ground,p.body,true));}
  }
- capture(lab:RagdollLab){
+ needsMotion(lab:RagdollLab){return this.logs.length>0||lab.props.some(p=>p.def.name==='Crate'||p.def.name==='Barrel'||p.def.name==='Heavy block');}
+ capture(lab:RagdollLab,checked?:ReadonlyMap<number,CheckedRigVelocity>){
   this.motion.clear();this.colliderPose.clear();
-  if(!lab.props.some(p=>p.def.name==='Crate'||p.def.name==='Barrel'||p.def.name==='Heavy block')&&!this.logs.length)return;
+  if(!checked&&!this.needsMotion(lab))return;
   // Body orientation is never consumed; body position is used only by the
   // ground-effect fallback when a manifold lacks its local contact point.
   // Keep the original iteration and every dynamic collider pose/velocity.
@@ -59,7 +61,8 @@ export class ArenaDestruction{
   // wrappers, not the sampled world transforms or body handles.
   lab.world.forEachRigidBody(b=>{
    if(!b.isDynamic())return;
-   const p=groundSources.has(b.handle)?b.translation():undefined,com=b.worldCom(),vel=b.linvel(),omega=b.angvel();
+   const fresh=checked?.get(b.handle);
+   const p=groundSources.has(b.handle)?b.translation():undefined,com=b.worldCom(),vel=fresh?.vel??b.linvel(),omega=fresh?.omega??b.angvel();
    let motion=this.motionRecords[bodyIndex];
    if(motion){motion.p=p;motion.com=com;motion.vel=vel;motion.omega=omega;}
    else this.motionRecords[bodyIndex]=motion={p,com,vel,omega};

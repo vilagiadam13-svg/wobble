@@ -5,7 +5,7 @@ let timberSupportIndex:StaticSupportIndex|undefined;
 import {rockHullVertices} from './reference-rock.ts';
 import {TIMBER,TIMBER_PROP_LAYOUT,arenaHalf,type ArenaId} from './arena-layout.ts';
 import {terrainHeight,collisionTerrainMeshData,terrainBase} from './timber-terrain.ts';
-import {ArenaDestruction} from './arena-destruction.ts';
+import {ArenaDestruction,type CheckedRigVelocity} from './arena-destruction.ts';
 import {staveVertices,isBarrelLid} from './barrel-shell.ts';
 import {cratePanels,panelVolume,type CratePanel} from './crate-shell.ts';
 import {personality,beginDeathFace,type Face,type Personality} from './personality.ts';
@@ -298,19 +298,31 @@ export class RagdollLab{
  // Hard safety envelope, not a pose controller. The normal solver remains
  // responsible for all ordinary contacts, falls and throws. Only divergent
  // velocities and grossly separated anatomical anchors trigger intervention.
- private capRigVelocity(){
+ private readonly checkedVelocities=new Map<number,CheckedRigVelocity>();
+ private readonly checkedVelocityRecords:CheckedRigVelocity[]=[];
+ private capRigVelocity(share=false){
+  let slot=0;
   for(const p of this.parts){
    if(this.sinkingUnits.has(p.unit)||p.body.isSleeping())continue;
    const lin=p.body.linvel(),ang=p.body.angvel();
+   let linearUnchanged=true,angularUnchanged=true;
    // Only the obvious interior skips hypot. Near or beyond a limit keep
    // the original rounded Euclidean measurement and its exact response.
    if(!insideVelocityCube(lin,32)){
     const speed=Math.hypot(lin.x,lin.y,lin.z);
-    if(!Number.isFinite(speed)||speed>60)p.body.setLinvel(Number.isFinite(speed)?mul(lin,30/speed):v(0,0,0),false);
+    if(!Number.isFinite(speed)||speed>60){p.body.setLinvel(Number.isFinite(speed)?mul(lin,30/speed):v(0,0,0),false);linearUnchanged=false;}
    }
    if(!insideVelocityCube(ang,100)){
     const spin=Math.hypot(ang.x,ang.y,ang.z);
-    if(!Number.isFinite(spin)||spin>180)p.body.setAngvel(Number.isFinite(spin)?mul(ang,75/spin):v(0,0,0),false);
+    if(!Number.isFinite(spin)||spin>180){p.body.setAngvel(Number.isFinite(spin)?mul(ang,75/spin):v(0,0,0),false);angularUnchanged=false;}
+   }
+   if(share){
+    let sample=this.checkedVelocityRecords[slot];
+    if(!sample)this.checkedVelocityRecords[slot]=sample={};
+    // A clamped axis must be reread from Rapier, not reconstructed in JS:
+    // the solver stores float-rounded values after the setter.
+    sample.vel=linearUnchanged?lin:undefined;sample.omega=angularUnchanged?ang:undefined;
+    this.checkedVelocities.set(p.body.handle,sample);slot++;
    }
   }
  }
@@ -360,7 +372,14 @@ export class RagdollLab{
   for(const p of this.parts)p.previous=p.current;
   for(const p of this.props)p.previous=p.current;
   for(const n of this.necks)if(!this.limpUnits.has(n.a.unit))neckElasticity(n.b,n.a);
-  this.capRigVelocity();this.destruction.capture(this);armor.capture(this.destruction);
+  const sampleImpactMotion=this.destruction.needsMotion(this);
+  // Only this pre-solver safety pass can share its unchanged readings with
+  // immediately adjacent impact capture. Sleeping/sinking/non-rig bodies
+  // and clamped components keep their normal fresh reads.
+  this.capRigVelocity(sampleImpactMotion);
+  try{this.destruction.capture(this,sampleImpactMotion?this.checkedVelocities:undefined);}
+  finally{this.checkedVelocities.clear();}
+  armor.capture(this.destruction);
   // Rapier's JS pipeline only forwards custom hooks through stepWithEvents.
   // Allocate a queue lazily for equipment scenes; bare scenes retain the
   // exact original path and deterministic solver order.

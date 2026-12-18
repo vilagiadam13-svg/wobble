@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.132
+Version: 0.9.133
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Reuse velocities just checked before a collision (v0.9.133 candidate)
+
+Breakable props and armor reuse unchanged rig velocity readings from the immediately preceding safety pass. Clamped, sleeping, sinking and non-rig bodies still have the appropriate fresh readings. There is no cross-tick cache and no change to safety limits, damage, props or sound.
 
 ## Give Timber’s footpaths and verges a ground finish (v0.9.132 candidate)
 

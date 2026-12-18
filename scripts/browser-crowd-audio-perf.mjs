@@ -48,11 +48,22 @@ try {
  },count);
  assert.equal(initial.count,count,'all positions must spawn through the actual editor placement validation');
  assert.equal(initial.arena,'timber');assert.equal(initial.active,true);
- await page.evaluate(options=>{window.__countCaptureRecords=options.records;window.__countArmorReads=options.armor;},
-  {records:process.env.CROWD_CAPTURE_RECORDS==='1',armor:process.env.CROWD_ARMOR_CAPTURE_READS==='1'});
+ await page.evaluate(options=>{window.__countCaptureRecords=options.records;window.__countArmorReads=options.armor;window.__countImpactVelocityReads=options.impactVelocity;},
+  {records:process.env.CROWD_CAPTURE_RECORDS==='1',armor:process.env.CROWD_ARMOR_CAPTURE_READS==='1',impactVelocity:process.env.CROWD_CHECKED_VELOCITY_READS==='1'});
  await page.evaluate(()=>{
   const a=window.__crowd,m=a.match();
   window.__samples={};window.__cues={};
+  if(window.__countImpactVelocityReads){
+   const d=a.lab.destruction,call=d.capture,proto=Object.getPrototypeOf(a.lab.parts[0].body);
+   let inCapture=false;window.__impactVelocityReads={sampleCount:0,linvel:0,angvel:0};
+   d.capture=function(...args){
+    inCapture=true;
+    try{const r=call.apply(this,args);window.__impactVelocityReads.sampleCount+=d.motion.size;return r;}finally{inCapture=false;}
+   };
+   for(const prop of ['linvel','angvel']){
+    const read=proto[prop];proto[prop]=function(...args){if(inCapture)window.__impactVelocityReads[prop]++;return read.apply(this,args);};
+   }
+  }
   if(window.__countCaptureRecords){
    const d=a.lab.destruction,call=d.capture,cold=new WeakSet();
    window.__captureRecords={snapshots:0,bodySamples:0,colliderSamples:0,newRecords:0};
@@ -92,7 +103,7 @@ try {
    for(let j=0;j<n;j++){const t=performance.now();a.clock.singleStep(a.step);steps.push(performance.now()-t);}
    let t=performance.now();a.view.setHealth(m.health);a.view.sync(a.lab,1,null);sync.push(performance.now()-t);
    t=performance.now();a.view.render(t);draw.push(performance.now()-t);
-   return {timing:window.__samples,steps,draw,sync,hash:[a.lab.simulationTick,m.health,m.hits,m.electricHits,m.blocks,m.physicalHits,a.lab.limpUnits.size,a.lab.props.length,a.lab.parts.map(p=>{const t=p.body.translation();return [t.x,t.y,t.z]})],stats:{alive:m.living,parts:a.lab.parts.length,joints:a.lab.joints.length,props:a.lab.props.length,awake:a.lab.parts.filter(p=>!p.body.isSleeping()).length,repairs:a.lab.integrityRepairs,transients:a.audio.playing.length,cues:window.__cues,captureRecords:window.__captureRecords??undefined,armorCaptureReads:window.__armorCaptureReads??undefined}};
+   return {timing:window.__samples,steps,draw,sync,hash:[a.lab.simulationTick,m.health,m.hits,m.electricHits,m.blocks,m.physicalHits,a.lab.limpUnits.size,a.lab.props.length,a.lab.parts.map(p=>{const t=p.body.translation();return [t.x,t.y,t.z]})],stats:{alive:m.living,parts:a.lab.parts.length,joints:a.lab.joints.length,props:a.lab.props.length,awake:a.lab.parts.filter(p=>!p.body.isSleeping()).length,repairs:a.lab.integrityRepairs,transients:a.audio.playing.length,cues:window.__cues,impactVelocityReads:window.__impactVelocityReads??undefined,captureRecords:window.__captureRecords??undefined,armorCaptureReads:window.__armorCaptureReads??undefined}};
   },Math.min(12,sampleTicks-i));
   trace.push(out.hash);results.push(out);
  }
