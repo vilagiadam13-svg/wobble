@@ -3,7 +3,7 @@ import {chromium} from 'playwright';
 const origin=new URL(process.env.AUDIT_URL||'http://127.0.0.1:4173');
 assert.ok(origin.protocol==='http:'&&['127.0.0.1','localhost'].includes(origin.hostname));
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
-const errors=[];
+const errors=[], checkAudio=process.env.AUDIT_HANDOFF_AUDIO==='1';
 try{
  for(const touch of [false,true])for(const swap of [false,true]){
   const page=await browser.newPage(touch?{viewport:{width:414,height:896},isMobile:true,hasTouch:true}:{viewport:{width:1160,height:800}});
@@ -11,10 +11,19 @@ try{
   await page.route('**/src/ragdoll-main.ts*',async route=>{
    const response=await route.fetch(),source=await response.text(),anchor='function controls()';
    assert.ok(source.includes(anchor));
-   await route.fulfill({response,body:source.replace(anchor,'window.__passSpring={view,lab,clock,grab,reset,step,controllers,match:()=>match}; '+anchor)});
+   await route.fulfill({response,body:source.replace(anchor,'window.__passSpring={view,lab,clock,grab,reset,step,controllers,audio,match:()=>match}; '+anchor)});
   });
   await page.goto(new URL('/ragdoll.html',origin).href);
   await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
+  if(checkAudio){
+   if(touch)await page.locator('#audio-toggle').tap();else await page.locator('#audio-toggle').click();
+   await page.waitForFunction(()=>window.__passSpring.audio.active&&window.__passSpring.audio.fixed.ready('contact-details'));
+   await page.evaluate(()=>{
+    const aa=window.__passSpring.audio,play=aa.play.bind(aa),option=aa.option.bind(aa);let take=null;window.__handoffCues=[];
+    aa.option=(...args)=>{const entry=option(...args);if(entry)take=entry.take;return entry;};
+    aa.play=(cue,...args)=>{take=null;const did=play(cue,...args);if(did&&(cue==='release'||cue==='pickup'))window.__handoffCues.push({cue,id:take?.id,bank:take?.bank});return did;};
+   });
+  }
   await page.locator('#viewport canvas').scrollIntoViewIfNeeded();
   const pick=await page.evaluate(async ({touch,swap})=>{
    const a=window.__passSpring,{lab,view,match,clock,reset}=a;
@@ -90,7 +99,14 @@ try{
   await page.evaluate(()=>{const a=window.__passSpring;for(let i=0;i<18;i++)a.step();});
   const solved=await state();
   assert.ok(solved.mounted&&solved.ready&&solved.gap<.08,JSON.stringify(solved));
-  console.log('MANUAL_SPRING_HANDOFF_BROWSER',JSON.stringify({touch,swap,cancelled,near,done,solved}));
+  const foley=checkAudio?await page.evaluate(()=>{
+   const a=window.__passSpring;for(let i=0;i<2;i++)a.step();return window.__handoffCues;
+  }):undefined;
+  if(checkAudio){
+   assert.equal(foley.filter(c=>c.cue==='release').length,0,'cancel and accepted handoff do not play an extra release');
+   assert.equal(foley.filter(c=>c.cue==='pickup'&&c.bank==='contact-details'&&c.id?.startsWith('pickup-')).length,1,'confirmed physical mount plays one recording');
+  }
+  console.log('MANUAL_SPRING_HANDOFF_BROWSER',JSON.stringify({touch,swap,cancelled,near,done,solved,foley}));
   await page.close();
  }
  assert.deepEqual(errors,[]);

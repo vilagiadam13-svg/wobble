@@ -196,3 +196,20 @@ test('the held Spring Fist clicks once at real retraction; idle, detached, and m
   w.drop();assert.deepEqual(own(100),[]);
  }finally{lab.dispose();}
 });
+
+test('a same-frame intentional handoff waits for a fixed physical mount and plays pickup once',()=>{
+ const lab=new RagdollLab(),sound=new ObjectAudio();
+ try{
+  lab.reset('standing',42,false,'grid');sound.reset(lab);
+  const match=new BoxingMatch(lab,true),at=lab.get('right hand').body.translation();
+  const spring=match.spawnLoose('fist',at);
+  assert.ok(spring&&!spring.joint);
+  sound.acceptedLooseHandoff(spring.body);
+  let emitted=[];sound.collect(lab,e=>emitted.push(e));
+  assert.equal(emitted.some(e=>e.cue==='pickup'),false,'intent alone never sends an audible event');
+  assert.ok(match.commitPickup(0,spring,true)&&spring.joint);
+  const pickup=tick(lab,sound,5).filter(e=>e.object===spring.body.handle&&e.cue==='pickup');
+  assert.equal(pickup.length,1);
+  assert.deepEqual(tick(lab,sound,3).filter(e=>e.cue==='pickup'),[]);
+ }finally{lab.dispose();}
+});

@@ -86,6 +86,10 @@ export class ObjectAudio{
    this.terrain.set(c.handle,mapMaterial(block));if(block.tag)this.tags.set(c.handle,block.tag);
   }
  }
+ // The accepted handoff observed a genuinely loose body even if the
+ // editor grabbed it before the next fixed audio sample. Keep the actual
+ // mounted transition, not the user gesture, as the pickup cue.
+ acceptedLooseHandoff(body:Body){this.mounts.set(body,false);}
  capture(lab:RagdollLab,audible:(point:V,range:number)=>boolean){
   if(this.world!==lab.world)this.reset(lab);
   this.before.clear();this.pendingEquipment.length=0;

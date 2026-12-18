@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.136
+Version: 0.9.137
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Play the recorded release only when the player lets go (v0.9.137 candidate)
+
+A deliberate mouse or touch release of a loose bat or Spring Fist has the same quiet recorded foley as a prop release. Pointer cancellation is silent. Successful handoffs play their actual mounted pickup cue even if the loose weapon was grabbed before the next simulation sample and a later physical landing remains a separate event.
 
 ## Fold the same balance samples without intermediate vectors (v0.9.136 candidate)
 
