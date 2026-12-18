@@ -538,7 +538,11 @@ export class BoxingMatch{
   const torso=this.lab.get('torso',i),q=torso.body.rotation(),p=torso.body.translation(),n=Math.min(1,draw*2.7);
   const a=this.lab.get('left hand',i),b=this.lab.get('right hand',i);
   this.pullHand(a,torso,add(p,rotate(v(-.30,-.04,.42+.19*n),q)),130*strength,280,16);
-  this.pullHand(b,torso,add(p,rotate(v(.04+.16*n+.11*release,-.16+.14*n-.035*release,.46-.34*n-.34*release),q)),(release>0?136:105)*strength,release>0?325:260,16);
+  // Raise and tuck the draw palm as tension builds. Preserve the
+  // established reachable shoulder arc and bounded reaction impulses.
+  const tuck=.095*n*(1-release),lift=.065*n*(1-release);
+  const palm=v(.04+.16*n+.11*release-tuck,-.16+.14*n-.035*release+lift,.46-.34*n-.34*release);
+  this.pullHand(b,torso,add(p,rotate(palm,q)),(release>0?136:105)*strength,release>0?325:260,16);
   // Down-facing drawing palm. Preserve the physical orientation at the wrist
   // with bounded torque rather than rotating the rendered hand independently.
   const current=rotate(v(0,-1,0),b.body.rotation()),desired=rotate(v(-.72,-.63,.18),q);

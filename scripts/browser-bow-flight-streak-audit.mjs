@@ -36,41 +36,29 @@ try{
    await page.waitForFunction(n=>window.__streakAudit.lab.dummyCount===n,n);
   }
   const r=await page.evaluate(()=>{
-   const {view,lab,step,audio,match}=window.__streakAudit,m=match(),bow=view.bowmen,streak=bow.streaks.mesh;
-   let before=true,screen=null,flight=0,stuck=null,armed=false;
-   for(let i=0;i<550;i++){
+   const {view,lab,step,audio,match}=window.__streakAudit,m=match(),bow=view.bowmen;
+   let before=true,flight=0,stuck=null,armed=false,glow=false,flightMeshes=0;
+   for(let i=0;i<650;i++){
     step();view.sync(lab,1,null);
-    if(!m.bows.arrows.length&&flight===0)before&&=!streak.visible;
+    glow||=!!view.scene.getObjectByName('bow-flight-streaks')?.visible;
+    if(!m.bows.arrows.length&&flight===0)before&&=bow.flight.children.every(o=>!o.count);
     armed||=[...m.bows.units.values()].some(s=>s.draw>.65);
     const moving=m.bows.arrows.find(a=>!a.stuck&&a.flightFrom);
-    if(moving){
-     flight++;
-     if(!screen||screen.pixels<8){
-      const p=moving.point;view.camera.position.set(p.x+2.35,p.y+1.25,p.z+.85);view.controls.target.set(p.x,p.y,p.z);view.controls.update();
-      function capture(){
-       view.renderer.render(view.scene,view.camera);const gl=view.renderer.getContext(),buffer=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);
-       gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,buffer);
-       return {buffer,draws:view.renderer.info.render.calls};
-      }
-      const on=capture();streak.visible=false;const off=capture();streak.visible=true;
-      let pixels=0;for(let j=0;j<on.buffer.length;j+=4)if(Math.max(Math.abs(on.buffer[j]-off.buffer[j]),Math.abs(on.buffer[j+1]-off.buffer[j+1]),Math.abs(on.buffer[j+2]-off.buffer[j+2]))>6)pixels++;
-      if(!screen||pixels>screen.pixels)screen={pixels,extra:on.draws-off.draws,vertices:streak.geometry.drawRange.count};
-     }
-    }
+    if(moving){flight++;flightMeshes=bow.flight.children.filter(o=>o.count>0).length;}
     const lodged=m.bows.arrows.find(a=>a.stuck&&a.anchor?.isValid());
-    if(lodged&&screen?.pixels>=8){
-     bow.streaks.sync([lodged]);stuck={valid:lodged.anchor.isValid(),previous:!!lodged.flightFrom,traces:streak.geometry.drawRange.count,visible:streak.visible,lodgedDraws:bow.flight.children.filter(o=>o.count>0).length};
+    if(lodged&&flight>0){
+     stuck={valid:lodged.anchor.isValid(),previous:!!lodged.flightFrom,lodgedDraws:bow.flight.children.filter(o=>o.count>0).length};
      break;
     }
    }
-   return {before,armed,screen,flight,stuck,muted:!audio.active,shots:[...m.bows.units.values()].reduce((s,w)=>s+w.shots,0),repairs:lab.integrityRepairs};
+   return {before,armed,flight,flightMeshes,stuck,glow,muted:!audio.active,shots:[...m.bows.units.values()].reduce((s,w)=>s+w.shots,0),repairs:lab.integrityRepairs};
   });
-  assert.ok(r.before&&r.armed&&r.muted&&r.shots>0&&r.flight>0&&r.screen?.pixels>=8,JSON.stringify(r));
-  assert.equal(r.screen.extra,1);
-  assert.deepEqual(r.stuck,{valid:true,previous:false,traces:0,visible:false,lodgedDraws:3});
+  assert.ok(r.before&&r.armed&&r.muted&&r.shots>0&&r.flight>0&&r.flightMeshes===3,JSON.stringify(r));
+  assert.equal(r.glow,false);
+  assert.deepEqual(r.stuck,{valid:true,previous:false,lodgedDraws:3});
   assert.equal(r.repairs,0);
-  await click('reset');await page.waitForFunction(()=>window.__streakAudit.lab.dummyCount===0&&!window.__streakAudit.view.bowmen.streaks.mesh.visible);
-  console.log('BOW_FLIGHT_STREAK_BROWSER',JSON.stringify({touch,...r}));
+  await click('reset');await page.waitForFunction(()=>window.__streakAudit.lab.dummyCount===0&&!window.__streakAudit.view.bowmen.flight.parent);
+  console.log('ORDINARY_BOW_NO_STREAK_BROWSER',JSON.stringify({touch,...r}));
   await page.close();
  }
  assert.deepEqual(errors,[]);

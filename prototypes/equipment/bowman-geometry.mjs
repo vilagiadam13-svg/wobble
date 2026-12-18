@@ -176,7 +176,10 @@ function quiver(t,accent){
 }
 function bow(left){
  const g=new THREE.Group();g.name='bow';left.add(g);
- const points=[[0,-.79,-.19],[0,-.63,-.042],[0,-.41,.054],[0,-.18,.035],[0,0,0],[0,.18,.035],[0,.41,.054],[0,.63,-.042],[0,.79,-.19]];
+ // A slim sideways riser creates clearance beside the hand at the
+ // center shooting line, while both limb tips and the string stay centered.
+ const riser=.058;
+ const points=[[0,-.79,-.19],[0,-.63,-.042],[.021,-.41,.054],[.049,-.18,.035],[riser,0,0],[.049,.18,.035],[.021,.41,.054],[0,.63,-.042],[0,.79,-.19]];
  // Continuous faceted limb silhouette: one indexed swept tube, no visible segment seams.
  const vertices=[],indices=[],n=8;
  for(let i=0;i<points.length;i++){
@@ -186,8 +189,8 @@ function bow(left){
  for(let i=0;i<points.length-1;i++)for(let j=0;j<n;j++){const a=i*n+j,b=i*n+(j+1)%n,c=b+n,d=a+n;indices.push(a,b,d,b,c,d);}
  for(let j=1;j<n-1;j++){indices.push(0,j+1,j);const a=(points.length-1)*n;indices.push(a,a+j,a+j+1);}
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.setIndex(indices);geo.computeVertexNormals();const limb=solid(g,'bow-wood-limbs',geo,palette.wood);limb.material.side=THREE.DoubleSide;
- cylinder(g,'bow-grip',[0,0,0],.22,.047,.047,[1,1,.8],palette.dark,8);
- for(const y of [-.086,-.043,0,.043,.086])cylinder(g,'grip-wrap-'+y,[0,y,0],.012,.050,.050,[1,1,.8],palette.light,8);
+ cylinder(g,'bow-grip',[riser,0,0],.22,.047,.047,[1,1,.8],palette.dark,8);
+ for(const y of [-.086,-.043,0,.043,.086])cylinder(g,'grip-wrap-'+y,[riser,y,0],.012,.050,.050,[1,1,.8],palette.light,8);
  return g;
 }
 function solveArm(m,side,handTarget,bendHint,anatomical=false){
@@ -262,7 +265,8 @@ export function createBowman(team='blue',stance='extended'){
   weapon.quaternion.copy(leftHand.quaternion).invert().multiply(bowQ);
   mounts.get('head').rotation.y=draw?(original?-.72:-.83):0;
   root.updateMatrixWorld(true);disposeChildren(stringGroup);
-  const notch=draw?weapon.worldToLocal(mounts.get('right hand').getWorldPosition(new THREE.Vector3())).toArray():[0,0,-.19];
+  const depth=draw?weapon.worldToLocal(mounts.get('right hand').getWorldPosition(new THREE.Vector3())).z:-.19;
+  const notch=[0,0,Math.min(-.19,depth)];
   for(let i=0;i<2;i++)segment(stringGroup,'bow-string-'+i,BOW_TIPS[i],notch,.0055,.0055,palette.string,5);
   if(draw){
    segment(stringGroup,'nocked-arrow-shaft',notch,[0,0,.13],.010,.010,palette.woodLight,6);

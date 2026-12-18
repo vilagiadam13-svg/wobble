@@ -7,7 +7,6 @@ import {interpolateRotation} from './render-pose.ts';
 import type {Part,RagdollLab,Team} from './ragdoll.ts';
 import {MAX_BOW_ARROWS,bowReleaseProgress,type BowmanCombat} from './bowman.ts';
 import {markActiveInstances} from './active-instance-upload.ts';
-import {BowFlightStreaks} from './bow-flight-streaks.ts';
 
 const bodyNames=new Set(createKnight().pieces.filter(p=>p.kind==='body').map(p=>p.id));
 const cache=new Map<Team,ReturnType<typeof createBowman>>();
@@ -101,7 +100,6 @@ export class BowmanVisuals{
  readonly root=new THREE.Group();
  private units=new Map<number,ReturnType<typeof makeKit>>();
  private readonly flight=new THREE.Group();
- readonly streaks=new BowFlightStreaks();
  private readonly flightBatches=[flightBatch('flying-arrow-shafts',shaft,wood),flightBatch('flying-arrow-tips',point,metal),flightBatch('flying-arrow-feathers',featherBatchGeometry,white)];
  private readonly flightPose=new THREE.Object3D();
  private readonly flightFrames=new Float64Array(MAX_BOW_ARROWS*6);
@@ -115,7 +113,7 @@ export class BowmanVisuals{
   return mountClothingSurfaces(kit.mounts.get(part.def.name),kit.weapon);
  }
  sync(lab:RagdollLab,state:BowmanCombat|null,alpha:number){
-  if(this.state!==state){this.state=state;this.root.clear();this.units.clear();this.loose.clear();this.lastFlightCount=0;this.streaks.clear();for(const batch of this.flightBatches)batch.count=0;}
+  if(this.state!==state){this.state=state;this.root.clear();this.units.clear();this.loose.clear();this.lastFlightCount=0;for(const batch of this.flightBatches)batch.count=0;}
   if(!state)return;
   for(const [i,kit] of this.units)if(!state.units.has(i)){kit.root.removeFromParent();this.units.delete(i);}
   for(const [i,bow] of state.units){
@@ -146,10 +144,19 @@ export class BowmanVisuals{
    // These aiming helpers already refresh the hand and bow ancestor
    // paths. The renderer updates all other gear on its normal pass.
    const notch=b.set(0,0,-.19);
-   if(aiming){kit.weapon.worldToLocal(rhs.getWorldPosition(notch));notch.z=Math.min(-.20,notch.z);}
+   if(aiming){
+    kit.weapon.worldToLocal(rhs.getWorldPosition(notch));
+    // Keep tension legible when the physical fingers lag behind the
+    // draw, and use the actual pull depth when the hand tracks it.
+    const cross=Math.hypot(notch.x,notch.y),depth=THREE.MathUtils.clamp(notch.z,-.72,-.19);
+    // Keep a stumble from drawing the string across a limb.
+    const connected=1-THREE.MathUtils.smoothstep(cross,.22,.71);
+    const poseDepth=-.19-.26*THREE.MathUtils.clamp(bow.draw,0,1);
+    notch.set(0,0,Math.min(poseDepth,THREE.MathUtils.lerp(poseDepth,depth,connected)));
+   }
    for(let j=0;j<2;j++){a.set(...BOW_TIPS[j]);delta.subVectors(notch,a);const string=kit.strings[j];string.position.copy(a).lerp(notch,.5);string.scale.y=delta.length();string.quaternion.setFromUnitVectors(up,delta.normalize());}
    kit.arrow.visible=aiming;
-   if(aiming){kit.arrow.position.copy(notch).add(a.set(0,0,.91));kit.arrow.position.y+=.034;}
+   if(aiming)kit.arrow.position.copy(notch).add(a.set(0,0,.91));
   }
   const looseIds=new Set(state.drops.loose.map(w=>w.id));
   for(const [id,{mesh}] of this.loose)if(!looseIds.has(id)){mesh.removeFromParent();this.loose.delete(id);}
@@ -162,10 +169,8 @@ export class BowmanVisuals{
   }
   // The world arrows share equipment geometry and materials. Keep the
   // solved flight/lodged pose per arrow but submit three draws total.
-  this.streaks.sync(state.arrows);
-  if(this.streaks.mesh.visible){
-   if(this.streaks.mesh.parent!==this.root)this.root.add(this.streaks.mesh);
-  }else if(this.streaks.mesh.parent)this.streaks.mesh.removeFromParent();
+  // Ordinary arrows are unlit wood and steel. Leave colored travel
+  // effects for distinct elemental equipment, not every projectile.
   const count=state.arrows.length;
   if(count>MAX_BOW_ARROWS)throw Error('Arrow visual pool exceeds the physics cap');
   if(count===0)this.flight.removeFromParent();
