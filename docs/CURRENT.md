@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.110
+Version: 0.9.111
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Reuse opponents’ torso positions within one AI step (v0.9.111 candidate)
+
+Synchronous targeting during the fixed pre-solver phase now shares a fresh torso position. The cache expires before the world moves, invalidates a reused fighter slot, and doesn’t change committed Ram aim, target selection or damage.
 
 ## Reuse natural ground samples while choosing fight routes (v0.9.110 candidate)
 

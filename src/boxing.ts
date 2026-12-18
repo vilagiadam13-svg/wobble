@@ -45,13 +45,14 @@ export class BoxingMatch{
  private readonly batGrasps=new Map<number,BatGrasp>();
  private opponentPoseTick:number|null=null;
  private readonly opponentPelves:V[]=[];
+ private readonly opponentTorsos:V[]=[];
  private readonly opponentDistances=new Float64Array(MAX_DUMMIES*MAX_DUMMIES);
  private readonly opponentDistanceStamps=new Uint32Array(MAX_DUMMIES*MAX_DUMMIES);
  private opponentDistanceStamp=0;
  private readonly enableKnightParry:boolean;
  private readonly parriedSwordClang=new WeakMap<FootmanItem,{shield:FootmanItem;serial:number}>();
  constructor(lab:RagdollLab,continuous=false,enableKnightParry=continuous){this.enableKnightParry=enableKnightParry;this.lab=lab;this.bows=new BowmanCombat(lab);this.powder=new PowderJugglerCombat(lab);this.corpseCleanup=new CorpseCleanup(lab.sceneSeed);this.continuous=continuous;for(let i=0;i<lab.units.length;i++)if(lab.units[i].size)this.addFighter(i);}
- addFighter(i:number){if(!this.lab.units[i]?.size)return;delete this.opponentPelves[i];if(this.opponentPoseTick!==null)this.advanceOpponentDistanceStamp();this.fighters[i]={hp:100,phase:i*.27,side:i%2,striking:false,hit:false,cooldown:0,action:'approach',defense:0,defenseCooldown:0,counterWindow:0,countering:false,dodgeSign:i%2?1:-1,seenThreat:-1,serial:0,deadAge:0,targetId:null,move:punches[(i+this.serialSeed++)%punches.length],aim:null,launchDir:null,launchAt:-1,lunge:false,stun:0,knightMove:null,knightStep:null,knightCycle:i%3};this.finished=false;this.winner=null;this.winningTeam=null;for(const f of this.fighters)if(f){f.targetId=null;f.seenThreat=-1;}}
+ addFighter(i:number){if(!this.lab.units[i]?.size)return;delete this.opponentPelves[i];delete this.opponentTorsos[i];if(this.opponentPoseTick!==null)this.advanceOpponentDistanceStamp();this.fighters[i]={hp:100,phase:i*.27,side:i%2,striking:false,hit:false,cooldown:0,action:'approach',defense:0,defenseCooldown:0,counterWindow:0,countering:false,dodgeSign:i%2?1:-1,seenThreat:-1,serial:0,deadAge:0,targetId:null,move:punches[(i+this.serialSeed++)%punches.length],aim:null,launchDir:null,launchAt:-1,lunge:false,stun:0,knightMove:null,knightStep:null,knightCycle:i%3};this.finished=false;this.winner=null;this.winningTeam=null;for(const f of this.fighters)if(f){f.targetId=null;f.seenThreat=-1;}}
  equipFootmanWeapons(i:number,ram=false){if(!this.alive(i)||this.lab.weapons.has(i)||this.lab.fists.has(i)||this.lab.footmanWeapons.has(i))return null;const w=new FootmanWeapons(this.lab,i,ram);this.lab.footmanWeapons.set(i,w);return w;}
  returnReleasedBow(part:Part,controllers:readonly ActiveRagdollController[]){
   return this.bows.returnReleasedBow(part,i=>{
@@ -251,8 +252,8 @@ export class BoxingMatch{
  // attack locks and the exact nearest/tie logic still read live state.
  withOpponentPosePhase(commands:()=>void){
   if(this.opponentPoseTick!==null){commands();return;}
-  this.opponentPoseTick=this.lab.simulationTick;this.opponentPelves.length=0;this.advanceOpponentDistanceStamp();
-  try{commands();}finally{this.opponentPoseTick=null;this.opponentPelves.length=0;}
+  this.opponentPoseTick=this.lab.simulationTick;this.opponentPelves.length=0;this.opponentTorsos.length=0;this.advanceOpponentDistanceStamp();
+  try{commands();}finally{this.opponentPoseTick=null;this.opponentPelves.length=0;this.opponentTorsos.length=0;}
  }
  private advanceOpponentDistanceStamp(){
   if(++this.opponentDistanceStamp===0xffffffff){this.opponentDistanceStamps.fill(0);this.opponentDistanceStamp=1;}
@@ -280,7 +281,10 @@ export class BoxingMatch{
  target(i:number,faceCommitted=false){
   const f=this.fighters[i],kit=this.lab.footmanWeapons.get(i);
   if(faceCommitted&&kit?.ram&&kit.shield.joint&&f?.action==='strike'&&f.launchDir)return add(this.lab.get('torso',i).body.translation(),mul(f.launchDir,3));
-  const j=this.opponent(i);return j===null?null:this.lab.get('torso',j).body.translation();
+  const j=this.opponent(i);if(j===null)return null;
+  if(this.opponentPoseTick!==this.lab.simulationTick)return this.lab.get('torso',j).body.translation();
+  // Target snapshots are valid only before this synchronous solver step.
+  return this.opponentTorsos[j]??=this.lab.get('torso',j).body.translation();
  }
  private navigationFloor(p:V,clearance:number,y:number){
   return this.lab.arena==='timber'&&this.lab.staticColliders.length&&p.y-y>clearance+1.05?this.lab.supportHeight(p.x,p.z,p.y-clearance):y;
