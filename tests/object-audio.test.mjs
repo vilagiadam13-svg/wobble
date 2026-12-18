@@ -204,12 +204,33 @@ test('a same-frame intentional handoff waits for a fixed physical mount and play
   const match=new BoxingMatch(lab,true),at=lab.get('right hand').body.translation();
   const spring=match.spawnLoose('fist',at);
   assert.ok(spring&&!spring.joint);
-  sound.acceptedLooseHandoff(spring.body);
+  sound.acceptedLooseHandoff(spring.body,lab.simulationTick);
   let emitted=[];sound.collect(lab,e=>emitted.push(e));
   assert.equal(emitted.some(e=>e.cue==='pickup'),false,'intent alone never sends an audible event');
   assert.ok(match.commitPickup(0,spring,true)&&spring.joint);
   const pickup=tick(lab,sound,5).filter(e=>e.object===spring.body.handle&&e.cue==='pickup');
   assert.equal(pickup.length,1);
   assert.deepEqual(tick(lab,sound,3).filter(e=>e.cue==='pickup'),[]);
+ }finally{lab.dispose();}
+});
+
+test('equipment mount and detach while muted do not replay when sound resumes',()=>{
+ const lab=new RagdollLab(),sound=new ObjectAudio();
+ try{
+  lab.reset('standing',42,false,'grid');
+  const match=new BoxingMatch(lab,true),w=match.equipFist(0);
+  assert.ok(w?.joint);
+  const own=(ticks=1)=>tick(lab,sound,ticks).filter(e=>e.object===w.body.handle&&['pickup','drop'].includes(e.cue)).map(e=>e.cue);
+  assert.deepEqual(own(),[]);
+  w.drop();
+  for(let i=0;i<6;i++)lab.step();
+  assert.deepEqual(own(),[],'missed audio samples are not a queue of old mount transitions');
+  assert.ok(w.attach(0));
+  assert.deepEqual(own(),['pickup'],'newly audible physical mount still gets its cue');
+  sound.suspendEquipmentFoley();
+  w.drop();
+  assert.deepEqual(own(),[],'explicit mute/unmute within a single simulation tick is also silent');
+  assert.ok(w.attach(0));assert.deepEqual(own(),['pickup']);
+  w.drop();assert.deepEqual(own(),['drop'],'newly audible detach still gets its cue');
  }finally{lab.dispose();}
 });

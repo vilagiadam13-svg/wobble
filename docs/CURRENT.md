@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.137
+Version: 0.9.138
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Don’t replay muted gear events on unmute (v0.9.138 candidate)
+
+A gear pickup or detach that happened while muted or hidden is not queued for later. When sound resumes, the current mount is the new baseline. Newly audible physical transitions still use their original recordings, and water effects are unaffected.
 
 ## Play the recorded release only when the player lets go (v0.9.137 candidate)
 

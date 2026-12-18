@@ -76,9 +76,10 @@ export class ObjectAudio{
  private status=new WeakMap<Body,Status>();
  private mounts=new WeakMap<Body,boolean>();
  private springSound=new WeakMap<Body,{shots:number;waiting:boolean;seen:number}>();
+ private lastAudibleTick:number|null=null;
  private pendingEquipment:GameEvent[]=[];
  reset(lab:RagdollLab){
-  this.world=lab.world;this.before.clear();this.terrain.clear();this.tags.clear();this.status=new WeakMap();this.mounts=new WeakMap();this.springSound=new WeakMap();this.pendingEquipment.length=0;
+  this.world=lab.world;this.before.clear();this.terrain.clear();this.tags.clear();this.status=new WeakMap();this.mounts=new WeakMap();this.springSound=new WeakMap();this.pendingEquipment.length=0;this.lastAudibleTick=null;
   if(lab.ground)this.terrain.set(lab.ground.handle,lab.arena==='grid'?'stone':'earth');
   if(lab.terrain)this.terrain.set(lab.terrain.handle,'earth');
   for(let i=0;i<lab.staticColliders.length;i++){
@@ -89,9 +90,22 @@ export class ObjectAudio{
  // The accepted handoff observed a genuinely loose body even if the
  // editor grabbed it before the next fixed audio sample. Keep the actual
  // mounted transition, not the user gesture, as the pickup cue.
- acceptedLooseHandoff(body:Body){this.mounts.set(body,false);}
+ acceptedLooseHandoff(body:Body,tick:number){
+  this.resumeEquipmentFoley(tick);
+  this.mounts.set(body,false);
+ }
+ // Turning the mix off must not defer an equipment edge into a later
+ // unmute. Contact history and independent water visuals remain untouched.
+ suspendEquipmentFoley(){
+  this.mounts=new WeakMap();this.springSound=new WeakMap();this.pendingEquipment.length=0;this.lastAudibleTick=null;
+ }
+ private resumeEquipmentFoley(tick:number){
+  if(this.lastAudibleTick!==null&&tick>this.lastAudibleTick+1)this.suspendEquipmentFoley();
+  this.lastAudibleTick=tick;
+ }
  capture(lab:RagdollLab,audible:(point:V,range:number)=>boolean){
   if(this.world!==lab.world)this.reset(lab);
+  this.resumeEquipmentFoley(lab.simulationTick);
   this.before.clear();this.pendingEquipment.length=0;
   const sample=(model:Model,body:Body,cols:readonly Collider[],ripple?:number,knownVelocity?:V)=>{
    if(body.isSleeping()||!body.isDynamic())return;
