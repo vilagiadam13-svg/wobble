@@ -88,9 +88,22 @@ test('a genuinely thrown defeated rig can still inflict real impact damage',()=>
   l.reset('standing',42,true,'grid');l.setGravity(0);l.addDummyAt(v(0,0,0));l.addDummyAt(v(0,0,-3));
   l.makeLimp(1);const m=new BoxingMatch(l,true);m.fighters[1].hp=0;
   for(const p of l.units[1].values())p.body.setLinvel(v(0,0,10),true);
-  const hits=[],read=m.physical.read.bind(m.physical);m.physical.read=lab=>{const result=read(lab);for(const h of result)if(h.part.unit===0&&h.key.includes('unit:1'))hits.push({zone:h.part.def.name,speed:h.speed,impulse:h.impulse,damage:h.damage});return result;};
+  const hits=[],visited=new Set(),contacts=m.physical,read=contacts.read.bind(contacts);
+  const own=new Map(l.parts.map(p=>[p.collider.handle,p.unit]));
+  const original=l.world.contactPairsWith.bind(l.world);let scanning=false;
+  l.world.contactPairsWith=(c,visit)=>{if(scanning)visited.add(own.get(c.handle));return original(c,visit);};
+  contacts.read=(lab,recipients)=>{
+   assert.equal(recipients.has(1),false);
+   scanning=true;
+   try{
+    const result=read(lab,recipients);
+    for(const h of result)if(h.part.unit===0&&h.key.includes('unit:1'))hits.push({zone:h.part.def.name,speed:h.speed,impulse:h.impulse,damage:h.damage});
+    return result;
+   }finally{scanning=false;}
+  };
   for(let k=0;k<60;k++){m.manualStep();m.capturePhysics();l.step();m.afterStep();}
   console.log('THROWN_CORPSE',JSON.stringify({health:m.health[0],hits}));
+  assert.deepEqual([...visited],[0],'defeated bodies are sources but never scanned as victim colliders');
   assert.ok(hits.some(h=>h.damage>0&&h.speed>=3.2&&h.impulse>=2),'real high-speed corpse contact still damages');
   assert.ok(m.health[0]<100);
  }finally{l.dispose();}

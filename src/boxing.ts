@@ -1094,11 +1094,16 @@ export class BoxingMatch{
   }
   return blocked;
  }
+ private readonly physicalRecipients=new Set<number>();
  private resolvePhysical(controllers?:ActiveRagdollController[]){
   if(!this.physicalEnabled)return;
   const best=new Map<number,PhysicalImpact>();
   const electrical=new Map<ThunderBat,PhysicalImpact>();
-  for(const h of this.physical.read(this.lab)){
+  // Neither health nor scored victims can change during the read.
+  // Stop scanning victims whose reports we would immediately discard.
+  const recipients=this.physicalRecipients;recipients.clear();
+  for(let i=0;i<this.fighters.length;i++)if(this.alive(i)&&!this.scored.has(i))recipients.add(i);
+  for(const h of this.physical.read(this.lab,recipients)){
    const i=h.part.unit;if(!this.alive(i)||this.scored.has(i))continue;
    if(h.bat?.charged&&h.impulse>=.65&&h.speed>=.8&&h.damage+1>(electrical.get(h.bat)?.damage??-1))electrical.set(h.bat,h);
    if(h.damage>(best.get(i)?.damage??0)||(h.fist?.wasOutgoing&&!h.fist.hit&&!best.has(i)))best.set(i,h);

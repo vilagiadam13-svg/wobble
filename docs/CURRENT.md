@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.210
+Version: 0.9.211
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Skip collision searches for fighters that cannot receive a hit (v0.9.211 candidate)
+
+Only living fighters that have not already scored an incoming hit this tick are read as impact recipients. Knocked-out fighters, held equipment and loose props are still full physical sources. Actual Desktop Timber and touch Grid 16-fighter replays retain exact sampled physical states, with about 30% fewer victim collider scans.
 
 ## Give a loaded Knight more clearance over the highest settled ragdolls (v0.9.210 candidate)
 

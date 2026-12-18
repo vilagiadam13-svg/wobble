@@ -94,11 +94,13 @@ export class PhysicalContacts{
   }
   this.entryRecords.length=recordIndex;
  }
- read(lab:RagdollLab):PhysicalImpact[]{
+ read(lab:RagdollLab,recipients?:ReadonlySet<number>):PhysicalImpact[]{
   const results:PhysicalImpact[]=[];
   const floorHits=new Map<number,{work:number;impulse:number;speed:number;part:Part;direction:V;key:string}>();
   for(const a of this.entries.values()){
-   if(!a.part)continue;
+   // Filter only victims. Every captured body stays available as a
+   // source, including a fast-moving defeated ragdoll or loose gear.
+   if(!a.part||recipients&&!recipients.has(a.part.unit))continue;
    lab.world.contactPairsWith(a.collider,col=>{
     const b=this.entries.get(col.handle)??this.fixedEntries.get(col.handle);if(!b||a.body===b.body)return;
     // Internal rig contacts are joint/pose corrections, not external impacts.
