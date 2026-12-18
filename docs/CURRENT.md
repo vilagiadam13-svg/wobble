@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.115
+Version: 0.9.116
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Pass a ready Spring Fist to a free right hand (v0.9.116 candidate)
+
+The same deliberate release works for a loose Spring Fist when its launcher is oriented near the hand and both pieces have room. The launcher and glove keep their existing rail; a firing, extended or fast-moving glove cannot be equipped by release.
 
 ## Pass a Thunder Bat directly to a Wobbler (v0.9.115 candidate)
 
