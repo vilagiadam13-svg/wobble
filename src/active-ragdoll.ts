@@ -26,7 +26,7 @@ const up=(p:Part)=>rotate(v(0,1,0),p.body.rotation());
 
 export class ActiveRagdollController{
  readonly unit:number;
- state:BalanceState='balancing';strength=1;supportCount=0;bracing=false;
+ state:BalanceState='balancing';strength=1;supportCount=0;footGroundMask=0;bracing=false;
  private navigation=new ArenaNavigation();private hopCooldown=0;hops=0;private lab:RagdollLab;private pelvis:Part;private torso:Part;private feet:Part[];private hands:Part[];private members:Part[];
  private motors:Motor[];private downTime=0;private phaseTime=0;private stableTime=0;private lastGain=-1;private age=0;private idleWeight=0;private gaze=0;private gazePitch=0;private held:Part|null=null;private reaching=false;handSupportCount=0;private idleEnabled=true;walking=false;catchingStep=false;private catchTime=0;private catchGoal:V|null=null;private gait=0;private walkWeight=0;private swingIndex=-1;private heading=0;private walkSpeed=0;private boxing=false;private brawlPose:Options['brawlPose']=null;private swingNormal:V=v(0,1,0);private swingStart:V|null=null;private swingEnd:V|null=null;private stepFoot:V|null=null;private stepPhase=0;private swingClearance=0;private swingPlanPhase=-1;private swingSupportLost=0;private settleFoot=-1;private settleTime=0;
  constructor(lab:RagdollLab,unitIndex=0){
@@ -47,13 +47,13 @@ export class ActiveRagdollController{
  }
  get label(){if(this.bracing)return 'Bracing';if(this.catchingStep)return 'Catching balance';return this.state==='passive'?'Passive':this.state==='fallen'?'Down':this.state==='recovering'?'Trying to stand':this.supportCount?'Balancing':'Airborne';}
  get tiltDegrees(){return Math.acos(clamp(Math.min(up(this.pelvis).y,up(this.torso).y),-1,1))*180/Math.PI;}
- reset(){this.navigation.reset();this.hopCooldown=0;this.settleFoot=-1;this.settleTime=0;this.bracing=false;this.catchingStep=false;this.catchTime=0;this.catchGoal=null;this.state='balancing';this.downTime=this.phaseTime=this.stableTime=0;this.supportCount=0;this.walking=false;this.gait=0;this.walkWeight=0;this.swingIndex=-1;}
+ reset(){this.navigation.reset();this.hopCooldown=0;this.settleFoot=-1;this.settleTime=0;this.bracing=false;this.catchingStep=false;this.catchTime=0;this.catchGoal=null;this.state='balancing';this.downTime=this.phaseTime=this.stableTime=0;this.supportCount=0;this.footGroundMask=0;this.walking=false;this.gait=0;this.walkWeight=0;this.swingIndex=-1;}
  // Switch permanently to passive anatomical constraints on defeat.
  goLimp(){
   this.bracing=false;this.catchingStep=false;this.catchTime=0;this.catchGoal=null;
   this.boxing=false;this.brawlPose=null;this.walking=false;this.walkWeight=0;this.walkSpeed=0;this.swingIndex=-1;this.idleWeight=0;
   this.lab.makeLimp(this.unit);
-  this.lastGain=0;this.state='passive';this.supportCount=0;this.handSupportCount=0;this.reaching=false;this.held=null;this.settleFoot=-1;this.settleTime=0;this.navigation.reset();
+  this.lastGain=0;this.state='passive';this.supportCount=0;this.footGroundMask=0;this.handSupportCount=0;this.reaching=false;this.held=null;this.settleFoot=-1;this.settleTime=0;this.navigation.reset();
  }
  private contact(p:Part){
   const g=this.lab.ground;if(!g)return false;
@@ -276,11 +276,11 @@ export class ActiveRagdollController{
   if(this.lab.limpUnits.has(this.unit)){if(this.state!=='passive')this.goLimp();return;}
   this.boxing=!!options.combatTarget&&!options.grabbed&&!options.grabbedPart&&this.state==='balancing'&&enabled;this.held=options.grabbedPart??null;this.idleEnabled=options.idle??true;this.age+=FIXED_DT;
   const strength=clamp(options.strength??this.strength,.25,2);this.strength=strength;
-  if(!enabled){this.catchingStep=false;this.catchTime=0;this.catchGoal=null;this.walking=false;this.walkWeight=0;this.walkSpeed=0;this.swingIndex=-1;this.idleWeight=0;if(this.state!=='passive'||this.lastGain!==0)this.pose('stand',0);this.lastGain=0;this.state='passive';this.supportCount=0;return;}
+  if(!enabled){this.catchingStep=false;this.catchTime=0;this.catchGoal=null;this.walking=false;this.walkWeight=0;this.walkSpeed=0;this.swingIndex=-1;this.idleWeight=0;if(this.state!=='passive'||this.lastGain!==0)this.pose('stand',0);this.lastGain=0;this.state='passive';this.supportCount=0;this.footGroundMask=0;return;}
   if(this.state==='passive')this.reset();
   this.lastGain=strength;
   const heldChain=this.chain(this.held),legHeld=heldChain.endsWith(' leg');
-  let feet=this.feet.filter(f=>this.contact(f)&&this.chain(f)!==heldChain);this.supportCount=feet.length;this.handSupportCount=0;
+  let feet=this.feet.filter(f=>this.contact(f)&&this.chain(f)!==heldChain);this.supportCount=feet.length;this.footGroundMask=(feet.includes(this.feet[0])?1:0)|(feet.includes(this.feet[1])?2:0);this.handSupportCount=0;
   const pelvis=this.pelvis.body.translation(),torso=this.torso.body.translation();
   const floor=this.lab.arena==='timber'?(feet.length?feet.reduce((sum,f)=>{const p=f.body.translation();return sum+this.lab.supportHeight(p.x,p.z,p.y+.10);},0)/feet.length:this.lab.supportHeight(pelvis.x,pelvis.z,pelvis.y+.15)):0;
   const terrain=this.lab.arena==='timber';

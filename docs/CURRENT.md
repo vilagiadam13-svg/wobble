@@ -1,8 +1,15 @@
 # Current checkpoint — start here
 
-Version: 0.9.34
+Version: 0.9.35
 State: Director playtest candidate — cumulative live UI, mobile placement, persistent graphics, mobility, free grab, reusable marked impact log with moderated cartoon recoil and compact VFX, exact shadow caching, dormant visual pool matrix traversal optimization, exact static support query acceleration, exact cursor placement, local corpse probe optimization, bounded real-contact punch recoil, adaptive obstacle segment index, face query locality and active-prefix GPU uploads, occupied weapon visual slots, route-grid reuse and destruction capture locality, synchronous navigation pose locality and shared fist bandage geometry, shared static bat palette and corrected body instance color invalidation; playable armored Footman with physical sword/shield and breakable armor; Bowman visual-only model workshop accessible from the sandbox (not playable), debris cleanup; staircase log clearance corrected; Knight stance/guard, held CCD, overhead attack and stronger breakable armor candidate; HP/Royal Riposte pending
 Updated: 2026-12-17
+
+## Helmet clearance and original audio foundation (v0.9.35)
+- Comic text is now Spring Fist-exclusive. The CLANG texture and all parry-triggered comic overlays are gone; actual solver parries and non-comic effects remain.
+- Detached helmet shells/visors peel away with a bounded physical impulse and keep owner-only collision grace until clear. Live bodies are not repositioned; debris falls and collides normally with the world.
+- Enable sound beside Reset camera. The mix is opt-in before any Web Audio context is opened, respects mute after refresh, goes quiet when hidden, and caps simultaneous effects.
+- First-pass original Foley, voices and ambience: Timber wind/birds, footfalls and armor movement, body hits, steel/plate/shield, armor breaking, Spring and Thunder cues, and sparse synthesized idle/effort/hurt/battle cries. All sounds are generated from Wobble code, not copied from another game. First tuning priority after playtest: voice character and crowd mix on actual speakers.
+- Review with a two-Knight Grid duel, Spring vs Thunder for visual contrast, and a quiet Timber scene for wind/birds. Confirm helmet removal on a real break.
 
 ## Knight combat revamp (v0.9.34 candidate)
 - Cumulative base: v0.9.33 Heavy Stone / Timber finish, preserving v0.9.32 Knight armor, stance, fixed grips, and all prior playtest paths.

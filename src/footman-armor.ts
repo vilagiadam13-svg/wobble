@@ -68,6 +68,19 @@ export type ArmorContact={unit:number;id:ArmorId;part:Part;source:RAPIER.Collide
 type Motion={com:V;vel:V;omega:V};
 type ColliderPose={p:V;q:Q};
 const MAX_DEBRIS=40,DEBRIS_TICKS=1800,GRACE_TICKS=10;
+const headArmor=(id:ArmorId)=>id==='bucket-shell'||id==='faceplate';
+function helmetRelease(id:ArmorId,q:Q,impact:V,unitId:number){
+ const local=rotate(impact,inv(q));
+ if(id==='faceplate'){
+  // The faceplate exits the front opening, rather than back into the shell.
+  return mul(rotate(unit(v(-local.x*.23,.18,1)),q),2.02);
+ }
+ // Treat the crown as a fitted bucket. Pop it up off its opening and
+ // sideways so it won't simply fall straight back onto the same head.
+ // For a centered strike, pick a stable side independent of random state.
+ const side=Math.abs(local.x)>.12?(local.x>0?-1:1):unitId%2===0?1:-1;
+ return mul(rotate(unit(v(.66*side,.78,-local.z*.23)),q),2.46);
+}
 // Resolve the nominal dimensions lazily: ragdoll.ts imports this manager
 // when the lifecycle hooks are integrated, so do not read its exports at
 // module evaluation time.
@@ -113,6 +126,26 @@ export class FootmanArmor{
   for(const d of this.debris)if(d.unit===unit&&d.graceUntil>0)this.endGrace(d);
  }
  private endGrace(d:ArmorDebris){if(d.graceUntil===0)return;for(const c of d.colliders){this.unregister(c);c.setCollisionGroups((0x4000<<16)|0xffff);}d.graceUntil=0;}
+ private clearHelmetOwner(d:ArmorDebris){
+  const first=d.members[0],rig=this.rigs.get(d.unit);
+  if(!rig||this.lab.units[d.unit]!==rig||rig.get('head')!==first.part)return true;
+  const p=d.body.translation(),head=first.part.body;
+  const rel=rotate(sub(p,head.translation()),inv(head.rotation()));
+  // The shell can surround a head without its thin lobes actually
+  // overlapping. Require lateral clearance from above as well, so it
+  // cannot perch on the very next falling step.
+  const scale=Math.max(first.scale.x,first.scale.y,first.scale.z);
+  if(rel.y>-.51*scale&&Math.hypot(rel.x,rel.z)<.55*scale)return false;
+  const close=(other:RAPIER.Collider)=>{
+   const at=other.translation();if(len(sub(p,at))>1.30)return false;
+   return d.colliders.some(c=>c.contactShape(other.shape,at,other.rotation(),.035)!==null);
+  };
+  for(const part of rig.values())if(close(part.collider))return false;
+  for(const piece of this.units.get(d.unit)??[])if(piece.attached&&piece.colliders.some(close))return false;
+  const gear=this.lab.footmanWeapons.get(d.unit);
+  if(gear)for(const item of [gear.sword,gear.shield])if(item.joint&&item.colliders.some(close))return false;
+  return true;
+ }
  private removeDebris(d:ArmorDebris){this.endGrace(d);this.world.removeRigidBody(d.body);const i=this.debris.indexOf(d);if(i>=0)this.debris.splice(i,1);}
  capture(){
   this.syncWorld();this.contacts.length=0;this.captureTick=this.lab.simulationTick;this.motions.clear();this.poses.clear();this.owners.clear();
@@ -164,12 +197,26 @@ export class FootmanArmor{
   for(const m of members){const spec=ARMOR_SPECS[m.id];for(const proxy of spec.proxies){const c=this.world.createCollider(desc(proxy,m.scale).setMass(spec.mass/spec.proxies.length).setFriction(.66).setRestitution(.24).setCollisionGroups(this.mountedGroups(m.unit)),b);colliders.push(c);this.register(c,m.unit);}}
   b.recomputeMassPropertiesFromColliders();
   const inherited=cap(velocity(old,b.worldCom()),20);b.setLinvel(inherited,true);b.setAngvel(cap(old.omega,15),true);
-  // A bounded separation impulse uses the measured impact normal, not a
-  // random direction. Equal and opposite reaction preserves momentum;
-  // existing solver momentum is inherited rather than applied a second time.
-  const push=mul(unit(hit.normal),Math.min(mass*1.8,hit.impulse*.16));b.applyImpulseAtPoint(push,hit.point,true);
-  if(parent.isDynamic())parent.applyImpulseAtPoint(mul(push,-1),hit.point,true);
-  b.setAngvel(cap(b.angvel(),18),true);
+  if(headArmor(p.id)){
+   // Both bodies keep their actual pose. Apply a bounded relative kick
+   // along an anatomical exit from the helmet rather than along a blow
+   // that could have come straight down the crown or into the visor.
+   const push=mul(helmetRelease(p.id,origin.q,hit.normal,p.unit),mass);
+   b.applyImpulse(push,true);
+   if(parent.isDynamic()){
+    // Preserve the measured hit's existing head twist. Put only the
+    // added peeling component through the center, not around the neck.
+    const impact=mul(unit(hit.normal),Math.min(mass*1.8,hit.impulse*.16));
+    parent.applyImpulseAtPoint(mul(impact,-1),hit.point,true);
+    parent.applyImpulse(mul(sub(push,impact),-1),true);
+   }
+   b.setAngvel(cap(b.angvel(),11),true);
+  }else{
+   // Other plates keep the original impact-normal separation.
+   const push=mul(unit(hit.normal),Math.min(mass*1.8,hit.impulse*.16));b.applyImpulseAtPoint(push,hit.point,true);
+   if(parent.isDynamic())parent.applyImpulseAtPoint(mul(push,-1),hit.point,true);
+   b.setAngvel(cap(b.angvel(),18),true);
+  }
   const pose=snapshot(b);this.debris.push({unit:p.unit,members,body:b,colliders,previous:pose,current:pose,born:this.lab.simulationTick,graceUntil:this.lab.simulationTick+GRACE_TICKS,serial:++this.serial});hit.broken=true;
  }
  resolve(){
@@ -196,7 +243,7 @@ export class FootmanArmor{
    p.marks.push({point:localPoint(p,h.point),normal:unit(rotate(h.normal,inv(p.part.body.rotation()))),impulse:h.impulse});if(p.marks.length>3)p.marks.shift();
    if(p.damage>=p.strength)this.release(p,h);
   }
-  for(const d of [...this.debris]){if(d.graceUntil>0&&tick>=d.graceUntil)this.endGrace(d);d.current=snapshot(d.body);
+  for(const d of [...this.debris]){if(d.graceUntil>0&&tick>=d.graceUntil&&(!headArmor(d.members[0].id)||this.clearHelmetOwner(d)))this.endGrace(d);d.current=snapshot(d.body);
    const p=d.current.p;if(!finite(p)||p.y< -6||Math.abs(p.x)>30||Math.abs(p.z)>30||tick-d.born>=DEBRIS_TICKS)this.removeDebris(d);
   }
  }

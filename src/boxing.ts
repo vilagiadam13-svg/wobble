@@ -10,6 +10,7 @@ import {footmanArmor} from './footman-armor.ts';
 import {captureShieldContact,readShieldContact,type ShieldContactFrame} from './knight-shield-contact.ts';
 import {knightCycle,knightReach,knightTiming,type KnightMove} from './knight-moves.ts';
 import {PhysicalContacts,type PhysicalImpact} from './physical-contacts.ts';
+import type {WobbleImpactSound} from './wobble-audio.ts';
 import {applyPunchReaction} from './punch-reaction.ts';
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
 const len=(p:V)=>Math.hypot(p.x,p.y,p.z);
@@ -32,7 +33,7 @@ type Candidate={attacker:number;victim:number;hand:Part;part:Part;speed:number;d
 export class BoxingMatch{
  fighters:Fighter[]=[];hits=0;blocks=0;dodgeAttempts=0;blockAttempts=0;counters=0;defensiveReactions=0;lastDamage=0;lastImpulse=0;lastSpeed=0;lastZone='';winner:number|null=null;winningTeam:Team|null=null;finished=false;private pending:Candidate[]=[];private lab:RagdollLab;private corpseCleanup:CorpseCleanup;
  private physical=new PhysicalContacts();private knightShoves:KnightShoveFrame[]=[];knightShoveHits=0;knightSteelHits=0;private physicalEnabled=false;private scored=new Set<number>();physicalHits=0;
- private continuous:boolean;eliminations=0;electricHits=0;batHits=0;fistHits=0;parries=0;splashHits=0;parryAttempts=0;impactSerial=0;launches=0;heavyHits=0;comboAttempts=0;staggerEvents=0;repositions=0;moveCounts:Record<Punch,number>={jab:0,hook:0,uppercut:0,haymaker:0};lastImpact:{point:V;direction:V;power:number;electric?:boolean;comic?:boolean;parry?:boolean}|null=null;private serialSeed=0;pickups=0;private pickupClaims=new Map<number,LooseWeapon>();private roamClock=0;private roamPlans=new Map<number,{goal:V|null;until:number}>();
+ private continuous:boolean;eliminations=0;electricHits=0;batHits=0;fistHits=0;parries=0;splashHits=0;parryAttempts=0;impactSerial=0;launches=0;heavyHits=0;comboAttempts=0;staggerEvents=0;repositions=0;moveCounts:Record<Punch,number>={jab:0,hook:0,uppercut:0,haymaker:0};lastImpact:{point:V;direction:V;power:number;electric?:boolean;springFx?:boolean;sound:WobbleImpactSound;victim?:number;parry?:boolean}|null=null;private serialSeed=0;pickups=0;private pickupClaims=new Map<number,LooseWeapon>();private roamClock=0;private roamPlans=new Map<number,{goal:V|null;until:number}>();
  constructor(lab:RagdollLab,continuous=false){this.lab=lab;this.corpseCleanup=new CorpseCleanup(lab.sceneSeed);this.continuous=continuous;for(let i=0;i<lab.units.length;i++)if(lab.units[i].size)this.addFighter(i);}
  addFighter(i:number){if(!this.lab.units[i]?.size)return;this.fighters[i]={hp:100,phase:i*.27,side:i%2,striking:false,hit:false,cooldown:0,action:'approach',defense:0,defenseCooldown:0,counterWindow:0,countering:false,dodgeSign:i%2?1:-1,seenThreat:-1,serial:0,deadAge:0,targetId:null,move:punches[(i+this.serialSeed++)%punches.length],aim:null,launchDir:null,launchAt:-1,lunge:false,stun:0,knightMove:null,knightStep:null,knightCycle:i%3};this.finished=false;this.winner=null;this.winningTeam=null;for(const f of this.fighters)if(f){f.targetId=null;f.seenThreat=-1;}}
  equipFootmanWeapons(i:number){if(!this.alive(i)||this.lab.weapons.has(i)||this.lab.fists.has(i)||this.lab.footmanWeapons.has(i))return null;const w=new FootmanWeapons(this.lab,i);this.lab.footmanWeapons.set(i,w);return w;}
@@ -359,7 +360,7 @@ export class BoxingMatch{
    foe.stun=Math.max(foe.stun,clamp(.10+hit.impulse*.026,.13,.28));
    this.staggerEvents++;
    this.fighters[i].hit=true;this.knightShoveHits++;this.impactSerial++;
-   this.lastImpact={point:hit.point,direction:n,power:19,parry:true};
+   this.lastImpact={point:hit.point,direction:n,power:19,sound:'shield'};
   }
   // Armor already proved this was real plate contact. A clang makes the
   // stopped blade readable without granting any compensating health damage.
@@ -372,7 +373,7 @@ export class BoxingMatch{
   }
   for(const [i,h] of hits){
    this.fighters[i].hit=true;this.knightSteelHits++;this.impactSerial++;
-   this.lastImpact={point:h.point,direction:mul(h.normal,-1),power:clamp(12+h.impulse,14,30),parry:true};
+   this.lastImpact={point:h.point,direction:mul(h.normal,-1),power:clamp(12+h.impulse,14,30),sound:'steel'};
   }
  }
  private brawl(i:number,j:number,f:Fighter,torso:Part,enemy:Part,dir:V,d:number,strength:number,c:ActiveRagdollController){
@@ -554,7 +555,7 @@ export class BoxingMatch{
     // A real weapon contact wins over simultaneous body contact. No arcade
     // damage, stun or launch is awarded; the small solver reaction remains.
     w.finishHit(true);blocked.add(i);this.parries++;this.impactSerial++;
-    this.lastImpact={point:w.glove.translation(),direction:mul(w.axis,-1),power:18,parry:true};
+    this.lastImpact={point:w.glove.translation(),direction:mul(w.axis,-1),power:18,parry:true,sound:'steel'};
     break;
    }
   }
@@ -582,7 +583,7 @@ export class BoxingMatch{
    this.physical.consume(h.key);
    const victim=this.fighters[i];victim.hp=Math.max(0,victim.hp-damage);
    this.physicalHits++;this.hits++;this.impactSerial++;this.lastDamage=damage;this.lastImpulse=h.impulse;this.lastSpeed=h.speed;this.lastZone=h.part.def.name;
-   const point=h.part.body.translation();this.lastImpact={point,direction:h.direction,power:damage,electric,comic:spring};
+   const point=h.part.body.translation();this.lastImpact={point,direction:h.direction,power:damage,electric,springFx:spring,sound:electric?'electric':spring?'spring':'body',victim:i};
    if(electric||spring){
     if(electric){this.electricHits++;this.batHits++;}
     if(spring&&h.fist){h.fist.finishHit();this.fistHits++;}
@@ -637,7 +638,7 @@ export class BoxingMatch{
    this.scored.add(h.victim);const previousHp=victim.hp;victim.hp=Math.max(0,victim.hp-h.damage);if(previousHp>0&&victim.hp===0){this.eliminations++;victim.action='down';victim.deadAge=0;}f.hit=true;f.cooldown=.25;this.hits++;this.impactSerial++;
    this.lastDamage=h.damage;this.lastImpulse=h.impulse;this.lastSpeed=h.speed;this.lastZone=h.zone;
    if(this.continuous){
-    const point=h.part.body.translation();this.lastImpact={point,direction:h.direction,power:h.damage,electric,comic:!!h.fist};
+    const point=h.part.body.translation();this.lastImpact={point,direction:h.direction,power:h.damage,electric,springFx:!!h.fist,sound:electric?'electric':h.fist?'spring':'body',victim:h.victim};
     if(h.fist||electric||(h.impulse>=1.8&&h.damage>=7)||victim.hp===0){
      // Arcade amplification only AFTER a genuine damaging collision. It changes
      // physical velocity, never HP, and is capped to avoid explosive instability.
