@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.147
+Version: 0.9.148
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Show when the Spring Fist is ready while muted (v0.9.148 candidate)
+
+The launcher’s existing enamel lightens when it can really fire, and the stars dim during the physical recharge. Both mounted and loose launchers use the same readiness rule as the fire control. No light, extra mesh or new draw call is added.
 
 ## Keep a dragged prop with its owning finger (v0.9.147 candidate)
 

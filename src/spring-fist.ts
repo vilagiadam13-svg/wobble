@@ -41,8 +41,9 @@ export class SpringFist{
  }
  get axis(){return rotate(v(0,0,1),this.body.rotation());}
  get extension(){return Math.max(0,Math.min(TRAVEL,dot(sub(this.glove.translation(),this.body.translation()),this.axis)-REST));}
- get ready(){return this.age<=0&&this.extension<.12&&!!this.joint;}
- fire(dir:V,manual=false){if(!(manual?this.age<=0&&this.extension<.12:this.ready))return false;this.manual=manual;this.age=SHOT_TIME;this.aim=unit(dir);this.hit=false;this.boingDone=false;this.boingAge=BOING_TIME;this.shots++;this.aimTime=0;this.firing=true;return true;}
+ isReadyAt(extension?:number){return this.age<=0&&(extension??this.extension)<.12;}
+ get ready(){return this.isReadyAt()&&!!this.joint;}
+ fire(dir:V,manual=false){if(!(manual?this.isReadyAt():this.ready))return false;this.manual=manual;this.age=SHOT_TIME;this.aim=unit(dir);this.hit=false;this.boingDone=false;this.boingAge=BOING_TIME;this.shots++;this.aimTime=0;this.firing=true;return true;}
  get outgoing(){return (!!this.joint||this.manual)&&this.age>0&&SHOT_TIME-this.age<FIRE_TIME&&!this.hit;}
  get scale(){return gloveScale(this.extension);}
  startBoing(){if(this.boingDone)return;this.boingDone=true;this.boingAge=0;this.boingStart=this.extension;}

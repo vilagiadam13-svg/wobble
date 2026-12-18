@@ -72,7 +72,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
    if(button.disabled!==!rotatable)button.disabled=!rotatable;
   }
   const w=springTouchMedia.matches?heldSpring():null,visible=!!w;
-  const ready=visible&&w!.age<=0&&w!.extension<.12;
+  const ready=w?.isReadyAt()??false;
   const detachable=springTouchMedia.matches&&!!heldDetachable();
   if(detachButton.hidden!==!detachable)detachButton.hidden=!detachable;
   if(detachButton.disabled!==!detachable)detachButton.disabled=!detachable;

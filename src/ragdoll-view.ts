@@ -261,10 +261,11 @@ export class RagdollView{
  this.activeFists.sync(this.fists,lab.fists,(m,w)=>{
  m.housing.visible=m.glove.visible=true;
  for(const [obj,a,b] of [[m.housing,w.previous,w.current],[m.glove,w.glovePrevious,w.gloveCurrent]] as const){obj.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);interpolateRotation(obj.quaternion,a.q,b.q,alpha,this.q);}
- const scale=w.previousScale+(w.currentScale-w.previousScale)*alpha;const bounce=boingShape(w.boingAge),flight=w.outgoing?Math.sin(Math.PI*Math.min(1,w.extension/.65))*.11:0;
+ const extension=w.extension;m.showReady(w.isReadyAt(extension));
+ const scale=w.previousScale+(w.currentScale-w.previousScale)*alpha;const bounce=boingShape(w.boingAge),flight=w.outgoing?Math.sin(Math.PI*Math.min(1,extension/.65))*.11:0;
  const stretch=1+flight+.15*bounce;m.glove.scale.set(scale/Math.sqrt(stretch),scale/Math.sqrt(stretch),scale*stretch);if(w.boingAge<BOING_TIME)m.glove.rotateZ(.18*bounce);
  const start=new THREE.Vector3(0,0,.19).applyQuaternion(m.housing.quaternion).add(m.housing.position),end=new THREE.Vector3(0,0,-.16*scale*stretch).applyQuaternion(m.glove.quaternion).add(m.glove.position),delta=end.sub(start),n=delta.length();
- m.spring.visible=w.extension>.04&&n>.035;m.spring.position.copy(start);m.spring.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),delta.normalize());m.spring.scale.set(1,1,Math.max(.01,n));
+ m.spring.visible=extension>.04&&n>.035;m.spring.position.copy(start);m.spring.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),delta.normalize());m.spring.scale.set(1,1,Math.max(.01,n));
  },m=>{m.housing.visible=m.glove.visible=m.spring.visible=false;});
  this.activeBats.sync(this.bats,lab.weapons,(model,w)=>{model.group.visible=true;const a=w.previous,b=w.current;model.group.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);interpolateRotation(model.group.quaternion,a.q,b.q,alpha,this.q);
  // A fixed grip shares its hand anchor. Interpolate that anchor directly
