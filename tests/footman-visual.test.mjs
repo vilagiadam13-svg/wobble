@@ -23,17 +23,21 @@ test('Footman uses exact approved team geometry and a separate placement ghost',
 });
 test('contact marks clone only the worn plate, stay bounded, and do not damage a pristine unit',()=>{
  const a=makeFootmanPiece('red','faceplate'),b=makeFootmanPiece('red','faceplate'),wear=makeFootmanWear(a),base=a.geometry;
- const vertices=arr(base.attributes.position),colors=arr(base.attributes.color);
+ const vertices=arr(base.attributes.position),colors=arr(base.attributes.color),material=a.material;
  const p=new THREE.Vector3().fromBufferAttribute(base.attributes.position,0),n=new THREE.Vector3().fromBufferAttribute(base.attributes.normal,0).normalize();
  assert.ok(updateFootmanWear(a,wear,[{point:p,normal:n,impulse:3.2}]));
  assert.notEqual(a.geometry,base);assert.equal(b.geometry,base);assert.deepEqual(arr(base.attributes.position),vertices);assert.deepEqual(arr(base.attributes.color),colors);
- assert.ok(wear.maxDent>0&&wear.maxDent<=.040001);assert.ok(wear.maxDarkening>0&&wear.maxDarkening<=.580001);
+ assert.ok(wear.maxDent>0&&wear.maxDent<=.040001);assert.ok(wear.maxDarkening>0&&wear.maxDarkening<=.340001);
  const first=wear.marks[0],before=arr(a.geometry.attributes.position);
  assert.equal(updateFootmanWear(a,wear,[first]),false);assert.deepEqual(arr(a.geometry.attributes.position),before);
  for(let i=0;i<10;i++)updateFootmanWear(a,wear,[{point:p,normal:n,impulse:5+i}]);
  assert.equal(wear.marks.length,6);assert.ok(wear.maxDent<=.040001);
- const scuffs=a.getObjectByName('impact-scuffs');if(scuffs){assert.ok(scuffs.geometry.attributes.position.count/3<=240);assert.equal(scuffs.castShadow,false);}
- a.geometry.dispose();scuffs?.geometry.dispose();
+ assert.equal(b.material,material);assert.notEqual(a.material,material);
+ assert.equal(a.getObjectByName('impact-scuffs'),undefined,'worn steel must not require a separate decal mesh');
+ assert.deepEqual(wear.uniforms.armorWearCenter.value[0].toArray().slice(0,3),[p.x,p.y,p.z]);
+ assert.ok(wear.uniforms.armorWearCenter.value.every(u=>u.w>0&&u.w<=.92));
+ assert.ok(wear.uniforms.armorWearGrain.value.every(u=>Math.abs(u.length()-1)<1e-8&&Math.abs(u.dot(n))<1e-8));
+ a.geometry.dispose();a.material.dispose();
 });
 test('actual armor contacts and compound release keep the same rendered pieces; reset clears visuals',()=>{
  const lab=new RagdollLab(),visuals=new FootmanVisuals();try{

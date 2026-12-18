@@ -14,7 +14,6 @@ const models=new Map<Team,Map<string,Model>>();
 const nominal=new Map(RIG.map(([name,,,size])=>[name,size]));
 const metal=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.67,metalness:.13,flatShading:true});
 const trim=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.86,flatShading:true});
-const scratchMaterial=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.82,metalness:.1,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
 function geometry(piece:KnightPiece){
  const positions:number[]=[],colors:number[]=[];
  piece.faces.forEach((face,i)=>{const c=new THREE.Color(piece.colors[i]);for(const idx of face){positions.push(...piece.vertices[idx]);colors.push(c.r,c.g,c.b);}});
@@ -40,51 +39,99 @@ function pose(mesh:THREE.Mesh,a:Pose,b:Pose,alpha:number){
  mesh.quaternion.copy(a.q).slerp(quat.copy(b.q),alpha);
 }
 function partScale(part:Part):V{const s=nominal.get(part.def.name);return s?v(part.def.size.x/s[0],part.def.size.y/s[1],part.def.size.z/s[2]):v(1,1,1);}
-type Wear={base:THREE.BufferGeometry;owned:boolean;seen:WeakSet<ArmorMark>;marks:ArmorMark[];maxDent:number;maxDarkening:number};
+const MAX_WEAR_MARKS=6;
+type WearUniforms={
+ armorWearCenter:{value:THREE.Vector4[]};armorWearNormal:{value:THREE.Vector4[]};armorWearGrain:{value:THREE.Vector3[]};
+};
+type Wear={base:THREE.BufferGeometry;owned:boolean;material:THREE.MeshStandardMaterial|null;uniforms:WearUniforms|null;seen:WeakSet<ArmorMark>;marks:ArmorMark[];maxDent:number;maxDarkening:number};
 type ArmorVisual={mesh:THREE.Mesh;wear:Wear;team:Team};
-function newWear(mesh:THREE.Mesh):Wear{return {base:mesh.geometry,owned:false,seen:new WeakSet(),marks:[],maxDent:0,maxDarkening:0};}
+function newWear(mesh:THREE.Mesh):Wear{return {base:mesh.geometry,owned:false,material:null,uniforms:null,seen:new WeakSet(),marks:[],maxDent:0,maxDarkening:0};}
 const vec=(p:V)=>new THREE.Vector3(p.x,p.y,p.z);
-function clearScratches(mesh:THREE.Mesh){const old=mesh.getObjectByName('impact-scuffs') as THREE.Mesh|undefined;if(old){old.removeFromParent();old.geometry.dispose();}}
-// Project thin scuff ribbons onto the already-dented surface in nominal
-// part-local space. No extra physics object or shadow caster.
-function scuffs(mesh:THREE.Mesh,marks:ArmorMark[]){
- clearScratches(mesh);
- const proxy=new THREE.Mesh(mesh.geometry,metal),ray=new THREE.Raycaster(),positions:number[]=[],colors:number[]=[];
- proxy.updateMatrixWorld(true);
- const project=(p:THREE.Vector3,n:THREE.Vector3)=>{ray.set(p.clone().addScaledVector(n,.30),n.clone().negate());ray.near=0;ray.far=.48;const h=ray.intersectObject(proxy,false)[0];return h&&h.point.distanceTo(p)<.16?h.point.addScaledVector(n,.0017):null;};
- const dark=new THREE.Color(0x282e31),light=new THREE.Color(0xe4e5d7);
- const emit=(a:THREE.Vector3,b:THREE.Vector3,c:THREE.Vector3,color:THREE.Color)=>{for(const p of [a,b,c]){positions.push(p.x,p.y,p.z);colors.push(color.r,color.g,color.b);}};
- // At most six marks, two dark/highlight ribbons per mark, five segments.
- for(const mark of marks){const n=vec(mark.normal).normalize(),u=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),n);if(u.lengthSq()<.001)u.crossVectors(new THREE.Vector3(1,0,0),n);u.normalize();const along=u.clone().multiplyScalar(.86).addScaledVector(n.clone().cross(u),.51).normalize(),across=n.clone().cross(along).normalize();
-  for(let j=0;j<2;j++){const center=vec(mark.point).addScaledVector(across,(j-.5)*.021),length=.10+j*.03+Math.min(.035,mark.impulse*.003);
-   for(const [offset,width,color] of [[0,.010,dark],[.006,.0035,light]] as const)for(let k=0;k<5;k++){
-    const taper=(t:number)=>.28+.72*Math.sin(Math.PI*t),a=center.clone().addScaledVector(along,length*(k/5-.5)).addScaledVector(across,offset),b=center.clone().addScaledVector(along,length*((k+1)/5-.5)).addScaledVector(across,offset),aw=width*taper(k/5),bw=width*taper((k+1)/5);
-    const q=[project(a.clone().addScaledVector(across,-aw/2),n),project(b.clone().addScaledVector(across,-bw/2),n),project(b.clone().addScaledVector(across,bw/2),n),project(a.clone().addScaledVector(across,aw/2),n)];
-    if(q.some(p=>!p))continue;const [p0,p1,p2,p3]=q as THREE.Vector3[];if(p0.distanceTo(p1)>.055||p2.distanceTo(p3)>.055||p0.distanceTo(p3)>.035||p1.distanceTo(p2)>.035)continue;emit(p0,p1,p2,color);emit(p0,p2,p3,color);
-   }
-  }
+
+// Shade the original plate itself. Paint can't float above a dent or
+// turn into a black, subpixel decal at the overview camera.
+function brushedPlate(mesh:THREE.Mesh,wear:Wear){
+ if(wear.uniforms)return wear.uniforms;
+ const uniforms:WearUniforms={
+  armorWearCenter:{value:Array.from({length:MAX_WEAR_MARKS},()=>new THREE.Vector4())},
+  armorWearNormal:{value:Array.from({length:MAX_WEAR_MARKS},()=>new THREE.Vector4())},
+  armorWearGrain:{value:Array.from({length:MAX_WEAR_MARKS},()=>new THREE.Vector3())},
+ };
+ const material=(mesh.material as THREE.MeshStandardMaterial).clone();
+ material.customProgramCacheKey=()=> 'wobble-brushed-armor-wear-v1';
+ material.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,uniforms);
+  shader.vertexShader=shader.vertexShader
+   .replace('#include <common>','#include <common>\nvarying vec3 vArmorWearPosition;\nvarying vec3 vArmorWearNormal;')
+   .replace('#include <begin_vertex>','#include <begin_vertex>\nvArmorWearPosition = position;\nvArmorWearNormal = normal;');
+  shader.fragmentShader=shader.fragmentShader
+   .replace('#include <common>',`#include <common>
+varying vec3 vArmorWearPosition;
+varying vec3 vArmorWearNormal;
+uniform vec4 armorWearCenter[${MAX_WEAR_MARKS}];
+uniform vec4 armorWearNormal[${MAX_WEAR_MARKS}];
+uniform vec3 armorWearGrain[${MAX_WEAR_MARKS}];
+`)
+   .replace('#include <color_fragment>',`#include <color_fragment>
+float armorBurnish=0.0, armorBruise=0.0;
+vec3 surfaceNormal=normalize(vArmorWearNormal);
+for(int i=0;i<${MAX_WEAR_MARKS};i++){
+ vec4 mark=armorWearCenter[i], plane=armorWearNormal[i];
+ if(mark.w<=0.0)continue;
+ vec3 along=armorWearGrain[i], offset=vArmorWearPosition-mark.xyz;
+ vec3 across=cross(plane.xyz,along);
+ float x=dot(offset,along), y=dot(offset,across), depth=abs(dot(offset,plane.xyz));
+ // Keep long soft tapers and a slight dogleg, not regular parallel lines.
+ y-=x*(0.14+plane.w*0.28);
+ float shape=length(vec2(x/(0.104+0.052*plane.w),y/(0.037+0.017*plane.w)));
+ float aa=clamp(fwidth(shape)*0.75,0.07,0.52);
+ float facing=smoothstep(0.10,0.75,abs(dot(surfaceNormal,plane.xyz)));
+ float surface=(1.0-smoothstep(0.052,0.112,depth))*facing*mark.w;
+ float brush=1.0-smoothstep(0.63-aa,0.92+aa,shape);
+ // Central polish is wider than a thin etched line and fades smoothly.
+ armorBurnish=max(armorBurnish,brush*surface);
+ armorBruise=max(armorBruise,(1.0-smoothstep(0.57,1.52,shape))*surface);
+}
+diffuseColor.rgb*=1.0-0.18*armorBruise;
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.73,0.80,0.86),armorBurnish*0.82);
+`);
+ };
+ wear.material=material;wear.uniforms=uniforms;mesh.material=material;
+ return uniforms;
+}
+function brushMarks(mesh:THREE.Mesh,wear:Wear){
+ const u=brushedPlate(mesh,wear);
+ for(let i=0;i<MAX_WEAR_MARKS;i++){
+  const m=wear.marks[i];
+  if(!m){u.armorWearCenter.value[i].set(0,0,0,0);continue;}
+  const n=vec(m.normal).normalize(),side=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),n);
+  if(side.lengthSq()<.001)side.crossVectors(new THREE.Vector3(1,0,0),n);
+  side.normalize();
+  const turn=(m.point.x<0?-1:1)*(.35+Math.min(.33,m.impulse*.025));
+  u.armorWearGrain.value[i].copy(side).addScaledVector(n.clone().cross(side),turn).normalize();
+  u.armorWearCenter.value[i].set(m.point.x,m.point.y,m.point.z,Math.min(.92,.44+m.impulse*.075));
+  u.armorWearNormal.value[i].set(n.x,n.y,n.z,Math.min(1,m.impulse*.078));
  }
- if(positions.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();const m=new THREE.Mesh(g,scratchMaterial);m.name='impact-scuffs';m.castShadow=false;mesh.add(m);}
 }
 // Called only when the actual armor manager supplies a new contact mark.
 // Shared pristine geometry is never mutated. Dents stay on the same visual
 // across attachment, detachment, and compound shell/visor motion.
 export function updateFootmanWear(mesh:THREE.Mesh,wear:Wear,marks:ArmorMark[]){
  let changed=false;for(const m of marks)if(!wear.seen.has(m)){wear.seen.add(m);wear.marks.push(m);changed=true;}
- if(!changed)return false;if(wear.marks.length>6)wear.marks.splice(0,wear.marks.length-6);
+ if(!changed)return false;if(wear.marks.length>MAX_WEAR_MARKS)wear.marks.splice(0,wear.marks.length-MAX_WEAR_MARKS);
  if(!wear.owned){mesh.geometry=wear.base.clone();wear.owned=true;}
  const g=mesh.geometry,p=g.getAttribute('position'),c=g.getAttribute('color'),original=wear.base.getAttribute('position'),originalColors=wear.base.getAttribute('color'),a=new THREE.Vector3(),delta=new THREE.Vector3();
  wear.maxDent=wear.maxDarkening=0;
  const prepared=wear.marks.map(m=>({point:vec(m.point),normal:vec(m.normal).normalize(),impulse:m.impulse}));
  for(let i=0;i<p.count;i++){
   a.fromBufferAttribute(original,i);delta.set(0,0,0);let darkening=0;
-  for(const m of prepared){const d=a.distanceTo(m.point),weight=Math.max(0,1-d/.25)**2;delta.addScaledVector(m.normal,-Math.min(.032,.009+m.impulse*.003)*weight);darkening=Math.max(darkening,Math.min(.58,.30+m.impulse*.025)*Math.max(0,1-d/.25));}
+  for(const m of prepared){const d=a.distanceTo(m.point),weight=Math.max(0,1-d/.25)**2;delta.addScaledVector(m.normal,-Math.min(.032,.009+m.impulse*.003)*weight);darkening=Math.max(darkening,Math.min(.34,.20+m.impulse*.017)*Math.max(0,1-d/.25));}
   if(delta.length()>.040)delta.setLength(.040);wear.maxDent=Math.max(wear.maxDent,delta.length());wear.maxDarkening=Math.max(wear.maxDarkening,darkening);a.add(delta);p.setXYZ(i,a.x,a.y,a.z);c.setXYZ(i,originalColors.getX(i)*(1-darkening),originalColors.getY(i)*(1-darkening),originalColors.getZ(i)*(1-darkening));
  }
- p.needsUpdate=c.needsUpdate=true;g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();scuffs(mesh,wear.marks);return true;
+ p.needsUpdate=c.needsUpdate=true;g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();brushMarks(mesh,wear);return true;
 }
 export function makeFootmanWear(mesh:THREE.Mesh){return newWear(mesh);}
-function disposeArmor(visual:ArmorVisual){clearScratches(visual.mesh);if(visual.wear.owned)visual.mesh.geometry.dispose();visual.mesh.removeFromParent();}
+function disposeArmor(visual:ArmorVisual){visual.wear.material?.dispose();if(visual.wear.owned)visual.mesh.geometry.dispose();visual.mesh.removeFromParent();}
 type Pick={pick:{part:Part;point:THREE.Vector3;label:string};distance:number};
 type Pickable=
  {mesh:THREE.Mesh;label:string;part:Part}|

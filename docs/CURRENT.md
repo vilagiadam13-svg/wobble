@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.186
+Version: 0.9.187
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Make real Knight armor wear read like brushed steel (v0.9.187 candidate)
+
+Actual plate contacts leave a broad silver burnish and shallow dents instead of black floating scratches. The original plate still carries every mark through breakage and drops, and the renderer no longer needs a separate scratch mesh.
 
 ## Help a stalled Grid walker clear a low corpse (v0.9.186 candidate)
 
