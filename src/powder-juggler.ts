@@ -3,7 +3,7 @@ import {FIXED_DT} from './clock.ts';
 import {add,sub,mul,v,rotate,snapshot,rigCollisionBit,type V,type RagdollLab,type Pose,type Part} from './ragdoll.ts';
 import {footmanArmor} from './footman-armor.ts';
 
-export const TOY_CAP=12,TOY_RADIUS=1.75,TOY_RANGE=6.2,TOY_MIN=.60;
+export const TOY_CAP=12,TOY_RADIUS=2.05,TOY_RANGE=6.2,TOY_MIN=.60;
 const WINDUP=.62,FUSE=84,SHORT_FUSE=66,TIGHT_FUSE=56,NEAR_LOB=2.75;
 const length=(d:V)=>Math.hypot(d.x,d.y,d.z);
 const normal=(d:V)=>mul(d,1/Math.max(.00001,length(d)));
@@ -145,21 +145,23 @@ export class PowderJugglerCombat{
    const shoulder=plates.some(p=>p.id==='breastplate'||p.id==='backplate')?.72:1;
    const solid=new Set(kit?.shield.joint?kit.shield.colliders.map(c=>c.handle):[]);
    const shield=solid.size&&!this.clearPath(start,p,c=>solid.has(c.handle))?.44:1;
-   // Keep the warning, hard cover and shield behavior. The compact inner
-   // burst moves a real rig; the edge falls away without enlarging the toy.
-   const proximity=1-d/TOY_RADIUS,factor=proximity**1.40;
-   // Damage fades steadily, avoiding nearly zero damage at a legitimate
-   // partial hit, while the actual launch still drops off more sharply.
-   const damage=28*proximity*shoulder*shield;
-   const radial=Math.max(.30,horizontal),dir=normal(v(p.x-point.x,.53*radial,p.z-point.z));
-   hit(i,point,dir,damage,(69*Math.sqrt(factor)+75*factor*factor)*shield);
+   // Stronger local hit, with a soft edge and the same hard cover/armor checks.
+   const proximity=1-d/TOY_RADIUS,swell=proximity*proximity*(3-2*proximity);
+   const damage=(11*proximity+32*swell)*shoulder*shield;
+   const radial=Math.max(.32,horizontal),dir=normal(v(p.x-point.x,.52*radial,p.z-point.z));
+   hit(i,point,dir,damage,(105*Math.sqrt(proximity)+180*swell)*shield);
   }
   for(const prop of this.lab.props){
-   const p=prop.body.translation(),d=length(sub(p,point));
-   if(d>=TOY_RADIUS||!prop.body.isDynamic()||!this.clearPath(start,p,c=>this.fixed(c)))continue;
-   // Nearby physical props receive a bounded game push. The log mechanic
-   // remains solely responsible for any later contact-driven response.
-   prop.body.applyImpulse(mul(normal(add(sub(p,point),v(0,.2,0))),12*(1-d/TOY_RADIUS)),true);
+   const kind=prop.def.name,p=prop.body.worldCom(),delta=sub(p,point);
+   if(!prop.body.isDynamic()||kind==='Log'&&!this.lab.destruction.logsReleased)continue;
+   const d=Math.hypot(delta.x,delta.z,Math.max(0,Math.abs(delta.y)-.35));
+   if(d>=TOY_RADIUS||!this.clearPath(start,p,c=>this.fixed(c)))continue;
+   const proximity=1-d/TOY_RADIUS,swell=proximity*proximity*(3-2*proximity);
+   const kick=normal(v(delta.x,Math.max(.32,.44*Math.hypot(delta.x,delta.z)),delta.z));
+   // Inherit this motion if the ordinary prop fracture system sheds panels.
+   prop.body.applyImpulse(mul(kick,Math.min(96,prop.body.mass()*(.65*proximity+4.4*swell))),true);
+   this.lab.destruction.addPowderStress(prop,85*swell);
+
   }
  }
 }

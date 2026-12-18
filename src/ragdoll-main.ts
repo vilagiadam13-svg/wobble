@@ -219,6 +219,14 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
     }
    }
   }
+  view.powderVisuals.stepEffects(1/60);
+  for(const e of match?.powder.takeEvents()??[]){
+   const cue=POWDER_FOLEY[e.cue];
+   if(e.cue==='pop'){
+    audio.powderBlast(e.point,e.id);
+    view.powderVisuals.burst(lab,e.point,e.velocity??{x:0,y:0,z:0});
+   }else audio.prop(cue,e.point,e.cue==='bounce'?.13:.10,e.id);
+  }
   const broken=lab.destruction.cratesBroken,barrels=lab.destruction.barrelsBroken,released=lab.destruction.logsReleased,propCount=lab.props.length;lab.resolveDestruction(held,audio.active);
   for(const fx of lab.destruction.drainEffects()){
    view.timberImpact(fx);
@@ -241,14 +249,6 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
    view.stepBlood(lab,lab.simulationTick,impacts);
    for(const hit of impacts)if(hit.parry&&hit.sound==='knight-parry')view.knightParryFX.emit(hit.point,hit.direction);
    if(audio.active)audio.impactFrame(impacts,lab.simulationTick);
-  }
-  view.powderVisuals.stepEffects(1/60);
-  for(const e of match?.powder.takeEvents()??[]){
-   const cue=POWDER_FOLEY[e.cue];
-   if(e.cue==='pop'){
-    audio.powderBlast(e.point,e.id);
-    view.powderVisuals.burst(lab,e.point,e.velocity??{x:0,y:0,z:0});
-   }else audio.prop(cue,e.point,e.cue==='bounce'?.13:.10,e.id);
   }
   for(const e of match?.bows.takeEvents()??[]){
    if('normal' in e)view.arrowContact(e);

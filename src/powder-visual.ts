@@ -1,6 +1,6 @@
 import {mountClothingSurfaces} from './blood-clothing.ts';
 import * as THREE from 'three';
-import {createPowderJuggler,makeCartoonProp} from '../prototypes/equipment/powder-juggler-geometry.mjs';
+import {createPowderJuggler,makeCartoonProp,makeCartoonStem} from '../prototypes/equipment/powder-juggler-geometry.mjs';
 import {createKnight} from '../prototypes/equipment/knight-geometry.mjs';
 import {interpolateRotation} from './render-pose.ts';
 import type {Part,RagdollLab,Team,V} from './ragdoll.ts';
@@ -11,29 +11,24 @@ import {markActiveInstances} from './active-instance-upload.ts';
 const bodyNames=new Set(createKnight().pieces.filter(p=>p.kind==='body').map(p=>p.id));
 const kits=new Map<Team,THREE.Group>(),toyTemplate=makeCartoonProp();
 const quat=new THREE.Quaternion();
-// A compact camera-facing countdown, not a projected impact radius.
-// The ring stays legible on a phone without filling the toy's center.
-export function makePowderWarningTexture(){
- const size=48,data=new Uint8Array(size*size*4);
- const edge=(x:number,lo:number,hi:number)=>Math.max(0,Math.min(1,(x-lo)/(hi-lo)));
- for(let j=0;j<size;j++)for(let i=0;i<size;i++){
-  const x=(i+.5-size*.5)/(size*.5),y=(j+.5-size*.5)/(size*.5),r=Math.hypot(x,y);
-  const a=edge(r,.63,.70)*(1-edge(r,.79,.86))*.94;
-  const notch=edge(r,.82,.86)*(1-edge(r,.92,.97))*(1-edge(Math.min(Math.abs(x),Math.abs(y)),.067,.105))*.53;
-  const k=(i+j*size)*4;
-  data[k]=data[k+1]=data[k+2]=255;data[k+3]=Math.round(255*Math.max(a,notch));
- }
- const map=new THREE.DataTexture(data,size,size);map.magFilter=map.minFilter=THREE.LinearFilter;map.needsUpdate=true;
- return map;
+const stem=makeCartoonStem(),STEM_STEPS=7;
+const stemPoints=stem.getSpacedPoints(STEM_STEPS);
+const stemGeometry=new THREE.CylinderGeometry(.017,.017,1,6,1);
+const cordMaterial=new THREE.MeshStandardMaterial({color:0xc2a47e,roughness:.96,flatShading:true});
+const emberGeometry=new THREE.IcosahedronGeometry(.034,0);
+const emberMaterial=new THREE.MeshBasicMaterial({color:0xffae3e,toneMapped:false});
+const stemUp=new THREE.Vector3(0,1,0);
+function fuseBatch(name:string,g:THREE.BufferGeometry,m:THREE.Material,cap:number){
+ const mesh=new THREE.InstancedMesh(g,m,cap);
+ mesh.name=name;mesh.count=0;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.frustumCulled=false;
+ return mesh;
 }
-const warningMaterial=new THREE.SpriteMaterial({map:makePowderWarningTexture(),color:0xffb95c,transparent:true,depthWrite:false,toneMapped:false});
-export function powderWarningDiameter(age:number,fuse:number,alpha:number){
- const remaining=Math.max(0,Math.min(1,(fuse-age+1-alpha)/22));
- return .43+.27*remaining;
+export function powderFuseRemaining(age:number,fuse:number,alpha:number){
+ return THREE.MathUtils.clamp((fuse-age+1-alpha)/22,0,1);
 }
 function makeFlightBatches(){
  return toyTemplate.children.flatMap(source=>{
-  if(!(source instanceof THREE.Mesh))return [];
+  if(!(source instanceof THREE.Mesh)||source.name==='curled-stem'||source.name==='fuse-knot')return [];
   source.updateMatrix();
   const mesh=new THREE.InstancedMesh(source.geometry,source.material,TOY_CAP);
   mesh.name='flying-powder-'+source.name;mesh.count=0;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -57,18 +52,25 @@ export class PowderVisuals{
  readonly root=new THREE.Group();
  private readonly characters=new THREE.Group();
  private readonly projectiles=new THREE.Group();
+ private readonly cord=fuseBatch('flying-powder-cord',stemGeometry,cordMaterial,TOY_CAP*STEM_STEPS);
+ private readonly ember=fuseBatch('flying-powder-ember',emberGeometry,emberMaterial,TOY_CAP);
+ private readonly flightPose=new THREE.Object3D();
+ private readonly fusePose=new THREE.Object3D();
+ private readonly fuseEnd=new THREE.Vector3();
+ private readonly fuseDirection=new THREE.Vector3();
  private readonly flight=new THREE.Group();
  private readonly batches=makeFlightBatches();
  private readonly instance=new THREE.Matrix4();
  private readonly effects=new THREE.Group();
  private readonly units=new Map<number,ReturnType<typeof getKit>>();
- private readonly toys=new Map<number,THREE.Group>();
+
  private arenaLab:RagdollLab|null=null;
  readonly blast=new LogTrapBlastFX(true,(x,z)=>this.arenaLab?.groundHeight(x,z)??0);
  private state:PowderJugglerCombat|null=null;
  constructor(){
   this.flight.add(...this.batches.map(x=>x.mesh));
   this.root.add(this.characters,this.flight,this.projectiles,this.effects);
+  this.projectiles.add(this.cord,this.ember);
   this.effects.add(this.blast.group);
  }
  burst(lab:RagdollLab,p:V,velocity:V){
@@ -83,7 +85,7 @@ export class PowderVisuals{
  }
  sync(lab:RagdollLab,state:PowderJugglerCombat|null,alpha:number){
   if(this.state!==state){
-   this.state=state;this.units.clear();this.toys.clear();this.characters.clear();this.projectiles.clear();
+   this.state=state;this.units.clear();this.characters.clear();this.cord.count=this.ember.count=0;
    for(const {mesh} of this.batches)mesh.count=0;
    this.blast.clear();this.arenaLab=lab;
   }
@@ -98,20 +100,35 @@ export class PowderVisuals{
    kit.toy.visible=s.wind>0&&s.rig.size>0;
    if(kit.toy.visible)kit.toy.position.copy(state.handPoint(i));
   }
-  const live=new Set(state.toys.map(t=>t.id));
-  for(const [id,obj] of this.toys)if(!live.has(id)){obj.removeFromParent();this.toys.delete(id);}
   const count=state.toys.length;
   if(count>TOY_CAP)throw Error('Powder visual pool exceeds the physics cap');
+  let cords=0,embers=0;
   for(const [index,t] of state.toys.entries()){
-   // Keep transparent warning sprites individually sortable (and identical
-   // through reset) while the four opaque parts share draw calls.
-   let mesh=this.toys.get(t.id);if(!mesh){mesh=new THREE.Group();mesh.add(new THREE.Sprite(warningMaterial));this.toys.set(t.id,mesh);this.projectiles.add(mesh);}
-   mesh.position.copy(t.previous.p).lerp(t.current.p,alpha);interpolateRotation(mesh.quaternion,t.previous.q,t.current.q,alpha,quat);
-   mesh.updateMatrix();
-   for(const {mesh:batch,local} of this.batches)batch.setMatrixAt(index,this.instance.multiplyMatrices(mesh.matrix,local));
-   const halo=mesh.children.at(-1)! as THREE.Sprite;
-   halo.visible=t.warned;halo.scale.setScalar(powderWarningDiameter(t.age,t.fuse,alpha));
+   const flight=this.flightPose,pose=this.fusePose;
+   flight.position.copy(t.previous.p).lerp(t.current.p,alpha);
+   interpolateRotation(flight.quaternion,t.previous.q,t.current.q,alpha,quat);
+   flight.updateMatrix();
+   for(const {mesh:batch,local} of this.batches)batch.setMatrixAt(index,this.instance.multiplyMatrices(flight.matrix,local));
+   const tail=t.warned?powderFuseRemaining(t.age,t.fuse,alpha)*STEM_STEPS:STEM_STEPS;
+   // Cord and ember share the exact same moving endpoint in the toy frame.
+   this.fuseEnd.copy(stemPoints[0]);
+   for(let j=0;j<STEM_STEPS&&j<tail;j++){
+    const start=stemPoints[j];
+    this.fuseEnd.lerpVectors(start,stemPoints[j+1],Math.min(1,tail-j));
+    const delta=this.fuseDirection.subVectors(this.fuseEnd,start);
+    pose.position.lerpVectors(start,this.fuseEnd,.5);
+    pose.scale.set(1,delta.length()+.002,1);
+    pose.quaternion.setFromUnitVectors(stemUp,delta.normalize());pose.updateMatrix();
+    this.cord.setMatrixAt(cords++,this.instance.multiplyMatrices(flight.matrix,pose.matrix));
+   }
+   if(t.warned){
+    pose.position.copy(this.fuseEnd);pose.quaternion.identity();pose.scale.set(.90,1.15,.90);pose.updateMatrix();
+    this.ember.setMatrixAt(embers++,this.instance.multiplyMatrices(flight.matrix,pose.matrix));
+   }
   }
+  this.cord.count=cords;this.ember.count=embers;
+  if(cords)markActiveInstances(this.cord.instanceMatrix,cords);
+  if(embers)markActiveInstances(this.ember.instanceMatrix,embers);
   for(const {mesh} of this.batches){
    mesh.count=count;
    if(count)markActiveInstances(mesh.instanceMatrix,count);

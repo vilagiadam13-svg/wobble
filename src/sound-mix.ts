@@ -1,8 +1,9 @@
-export type SoundBus='foley'|'steel'|'voice'|'prop'|'ambience';
+export type SoundBus='foley'|'steel'|'voice'|'prop'|'ambience'|'burst';
 export const BUS_RULES:Record<SoundBus,{gain:number;limit:number;near:number;range:number;floor:number}>={
  foley:{gain:.79,limit:6,near:1.6,range:9.0,floor:1550},
  steel:{gain:1.13,limit:5,near:3.0,range:14.6,floor:2200},
  voice:{gain:1.20,limit:4,near:2.8,range:14.0,floor:2300},
+ burst:{gain:1.04,limit:2,near:5.0,range:19.0,floor:3400},
  prop:{gain:.93,limit:5,near:2.1,range:14.0,floor:1800},
  ambience:{gain:.32,limit:2,near:3.3,range:10.4,floor:1750},
 };

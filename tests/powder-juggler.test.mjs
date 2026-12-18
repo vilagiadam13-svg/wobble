@@ -46,7 +46,7 @@ function payout({wall=false,armor=false}={}){
  return {near:hits.find(h=>h[0]===i),far:hits.find(h=>h[0]===j)};
 }
 test('self and an ally react once, falloff and real cover apply, armor cuts damage',()=>{
- const {near,far}=payout();assert.ok(near&&far);assert.ok(near[3]>far[3]&&near[3]<=28&&near[4]>far[4]);
+ const {near,far}=payout();assert.ok(near&&far);assert.ok(near[3]>far[3]&&near[3]<=43&&near[4]>far[4]);
  const blocked=payout({wall:true});assert.equal(blocked.near,undefined);assert.equal(blocked.far,undefined);
  const protected_=payout({armor:true});assert.ok(protected_.near[3]<near[3]*.80);
 });
@@ -66,7 +66,7 @@ test('grounded sandbox AI releases one visible lob and finishes a bounded produc
   if(m.powderHits>0)break;
  }
  assert.ok(sounds.has('prepare')&&sounds.has('lob')&&sounds.has('warning')&&sounds.has('pop'));
- assert.ok(m.powderHits>0&&m.health.some(h=>h<100&&h>=72));assert.equal(lab.integrityRepairs,0);
+ assert.ok(m.powderHits>0&&m.health.some(h=>h<100&&h>=57));assert.equal(lab.integrityRepairs,0);
  lab.dispose();
 });
 
@@ -157,11 +157,39 @@ test('one solved Powder burst gives a nearby rig a real radial and upward shove,
    if(wall)assert.deepEqual(after,before);
    else{
     const upper=t.linvel();
-    assert.ok(after.x-before.x>.58&&after.y-before.y>.30);
+    assert.ok(after.x-before.x>1.55&&after.y-before.y>.85);
     assert.ok(upper.x-upperBefore.x-(after.x-before.x)>.25,'upper body visibly tips away');
-    assert.ok(m.health[i]>=72&&m.health[i]<86);assert.ok(m.fighters[i].stun>.08);
+    assert.ok(m.health[i]>=57&&m.health[i]<67);assert.ok(m.fighters[i].stun>.08);
    }
    before=p.linvel();m.capturePhysics(true);m.afterStep();assert.deepEqual(p.linvel(),before);
+  }finally{lab.dispose();}
+ }
+});
+
+test('a compact burst fractures nearby wooden props and moves loose cargo, never through fixed cover',()=>{
+ for(const wall of [false,true]){
+  const lab=new RagdollLab();
+  try{
+   lab.reset('standing',42,true,'grid');lab.setGravity(0);
+   const crate=lab.spawnProp('crate',v(.59,.43,-.45),.70),barrel=lab.spawnProp('barrel',v(.52,.46,.39),.72),far=lab.spawnProp('block',v(3.1,.42,.02),.70);
+   if(wall)lab.world.createCollider(RAPIER.ColliderDesc.cuboid(.04,1.4,2).setTranslation(.23,1.2,0));
+   lab.world.propagateModifiedBodyPositionsToColliders();lab.step();
+   const powder=new PowderJugglerCombat(lab);
+   const shot=powder.launch(-1,v(0,.35,0),v(0,0,0));shot.fuse=1;
+   const before=[crate,barrel,far].map(p=>p.body.linvel());
+   powder.advance(()=>{});
+   const after=[crate,barrel,far].map(p=>p.body.linvel());
+   assert.deepEqual(after[2],before[2]);
+   if(wall)assert.deepEqual(after,before);
+   else assert.ok(after[0].x-before[0].x>1&&after[1].x-before[1].x>1);
+   lab.resolveDestruction(null,true);
+   assert.equal(lab.destruction.cratesBroken,wall?0:1);
+   assert.equal(lab.destruction.barrelsBroken,wall?0:1);
+   if(!wall){
+    assert.ok(lab.props.some(p=>p.def.name==='Wood fragment'&&p.body.linvel().x>.6));
+    assert.ok(lab.props.some(p=>p.def.name==='Barrel fragment'&&p.body.linvel().x>.6));
+    assert.deepEqual(lab.destruction.drainPropAudio().map(e=>e.kind).sort(),['barrelbreak','cratebreak']);
+   }
   }finally{lab.dispose();}
  }
 });

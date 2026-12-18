@@ -34,6 +34,11 @@ export class ArenaDestruction{
  drainEffects(){return this.effects.splice(0);}
  drainPropAudio(){return this.propAudio.splice(0);}
  cratesBroken=0;barrelsBroken=0;logsReleased=false;blastTriggered=false;blastCount=0;
+ // Uses the same fracture limits and held-object guard as impact damage.
+ addPowderStress(part:Part,amount:number){
+  if(!(amount>0)||!(part.def.name==='Barrel'||part.def.name==='Crate'&&part.shell))return;
+  this.stress.set(part,Math.min(180,(this.stress.get(part)??0)+amount));
+ }
  isImpactLog(part:Part){return this.logs.length===5&&this.logs[1]===part;}
  reset(){this.effects=[];this.propAudio=[];this.lastPropAudio=new WeakMap();this.effectTick=0;this.lastSlam.clear();this.lastRoll.clear();this.motion.clear();this.colliderPose.clear();this.motionRecords.length=this.poseRecords.length=0;this.groundSources.clear();this.stress.clear();this.logs=[];this.bindings=[];this.logStress=0;this.cratesBroken=0;this.barrelsBroken=0;this.logsReleased=false;this.blastTriggered=false;this.blastCount=0;this.impactEpisodes.clear();this.lastBlast=-100;this.recoilChain=0;this.landingSolvers.clear();}
  releaseLogs(lab:RagdollLab){

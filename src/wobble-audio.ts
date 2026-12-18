@@ -16,6 +16,7 @@ export type StepSurface='dirt'|'grass'|'gravel'|'stone'|'wood'|'water'|'body';
 const hash=(n:number)=>{let x=Math.imul(n^0x9e3779b9,0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);return (x^(x>>>16))>>>0;};
 const dueIdle=(i:number,t:number)=>t+1000+hash(i+t)%1440;
 const busFor=(cue:string):SoundBus=>{
+ if(cue==='powder-thump')return 'burst';
  if(cue.startsWith('footstep-')||/^(gear|gear-detail|foliage|whoosh|pickup|drop|grip|release|thunder-ready|spring-ready|ram-launch|arrow-draw|arrow-flyby|arrow-water|powder-prepare|powder-lob)$/.test(cue))return 'foley';
  if(/^(idle|effort|hurt)$/.test(cue))return 'voice';
  if(/^(bird|wind|stream|fallwater)$/.test(cue))return 'ambience';
@@ -194,7 +195,7 @@ export class WobbleAudio{
   const position=point?this.spatial(point,bus==='ambience'):{dist:0,pan:0};
   const {gain:attenuation,lowpass}=acousticDistance(position.dist,bus);
   const tone=contact?CONTACT_TONES[contact]:null;
-  const level=gain*attenuation*(tone?.gain??1)*(bus==='ambience'?this.ambient:this.zoomGain);
+  const level=gain*attenuation*(tone?.gain??1)*(bus==='ambience'?this.ambient:bus==='burst'?Math.sqrt(this.zoomGain):this.zoomGain);
   if(level<.016||!target)return false;
   const score=level*(.65+rank*.40);
   const replace=voiceAdmission(this.playing,bus,score);
@@ -360,11 +361,9 @@ export class WobbleAudio{
   const previous=this.perPropCue.get(nowKey)??-10;
   if(t-previous<((kind==='blast'||kind==='log-blast')?.14:kind.endsWith('roll')||kind.endsWith('slide')?.14:.042))return false;
   const cue=recordings[kind]?.length?kind:kind==='log'||kind==='logroll'||kind==='crateslide'||kind==='cratebreak'?'crate':kind==='blast'||kind==='rockslide'?'rock':kind==='barrelbreak'?'barrel':kind==='pickup'||kind==='drop'||kind==='metalcontact'?'gear':kind;
-  // The short pop supplies the crack; the separately mixed low body
-  // still remains quieter than the Timber trap.
   const powder=kind.startsWith('powder-');
-  const level=kind==='thunder-ready'?.36:kind==='spring-ready'?.28:kind==='arrow-water'?.25:kind==='bow-string'?.17:kind==='bow-wood'?clamp(.24+energy*.32,.24,.46):powder?((kind==='powder-pop'||kind==='powder-thump')?.91:kind==='powder-warning'?.45:.38):clamp(.34+energy*.50,.34,.92);
-  const rank=kind==='thunder-ready'||kind==='spring-ready'?0:(kind==='blast'||kind==='log-blast'||kind==='powder-thump')?5:kind==='powder-pop'||kind==='ram-launch'||kind.endsWith('break')?4:kind==='powder-warning'?3:powder?1:2;
+  const level=kind==='thunder-ready'?.36:kind==='spring-ready'?.28:kind==='arrow-water'?.25:kind==='bow-string'?.17:kind==='bow-wood'?clamp(.24+energy*.32,.24,.46):powder?(kind==='powder-thump'?1.12:kind==='powder-pop'?.91:kind==='powder-warning'?.45:.38):clamp(.34+energy*.50,.34,.92);
+  const rank=kind==='thunder-ready'||kind==='spring-ready'?0:kind==='powder-thump'?7:(kind==='blast'||kind==='log-blast')?5:kind==='powder-pop'||kind==='ram-launch'||kind.endsWith('break')?4:kind==='powder-warning'?3:powder?1:2;
   const delivered=this.play(cue,level,rank,point,undefined,contact);
   if(delivered){
    this.perPropCue.set(nowKey,t);

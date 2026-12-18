@@ -39,42 +39,29 @@ try{
    const {view,lab,step,audio,match}=window.__powderWarningAudit,m=match(),p=m.powder,state=view.powderVisuals;
    const take=p.takeEvents.bind(p);let emitted=[];
    p.takeEvents=function(){const events=take();for(const e of events)emitted.push([e.cue,e.id,lab.simulationTick]);return events;};
-   let id=null,first=null,last=null,draw=null,before=0,ended=false,staticOutside=true;
+   let id=null,first=null,last=null,before=0,ended=false,staticOutside=true;
    for(let i=0;i<850;i++){
     step();view.sync(lab,1,null);
     for(const t of p.toys){
-     const halo=state.toys.get(t.id)?.children[0];
-     if(!halo)throw Error('missing toy visual');
-     if(!t.warned){before++;staticOutside&&=!halo.visible;}
-     if(!t.warned||(id!==null&&t.id!==id))continue;
-     id=t.id;
-     if(!first){
-      first={age:t.age,fuse:t.fuse,size:halo.scale.x,visible:halo.visible,sprite:halo.isSprite};
-      const o=t.current.p;
-      view.camera.position.set(o.x+.55,o.y+1.23,o.z+4.1);view.controls.target.set(o.x,o.y,o.z);view.controls.update();
-      function capture(){
-       view.renderer.render(view.scene,view.camera);
-       const gl=view.renderer.getContext(),buffer=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);
-       gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,buffer);
-       return {buffer,draws:view.renderer.info.render.calls};
-      }
-      const on=capture();halo.visible=false;const off=capture();halo.visible=true;
-      let pixels=0;for(let j=0;j<on.buffer.length;j+=4)if(Math.max(Math.abs(on.buffer[j]-off.buffer[j]),Math.abs(on.buffer[j+1]-off.buffer[j+1]),Math.abs(on.buffer[j+2]-off.buffer[j+2]))>10)pixels++;
-      draw={pixels,extra:on.draws-off.draws};
+     if(!t.warned){
+      if(p.toys.every(t=>!t.warned)){before++;staticOutside&&=state.ember.count===0;}continue;
      }
-     last={age:t.age,size:halo.scale.x,visible:halo.visible};
+     if(id!==null&&t.id!==id)continue;
+     id=t.id;
+     if(!first)first={age:t.age,fuse:t.fuse,cord:state.cord.count,embers:state.ember.count};
+     last={age:t.age,cord:state.cord.count,embers:state.ember.count};
     }
-    if(id!==null&&!p.toys.some(t=>t.id===id)){ended=!state.toys.has(id);break;}
+    if(id!==null&&!p.toys.some(t=>t.id===id)){ended=state.ember.count===p.toys.filter(t=>t.warned).length;break;}
    }
-   return {first,last,draw,before,staticOutside,ended,muted:!audio.active,events:emitted.filter(x=>x[1]===id&&['warning','pop'].includes(x[0])),repairs:lab.integrityRepairs};
+   return {first,last,before,staticOutside,ended,muted:!audio.active,events:emitted.filter(x=>x[1]===id&&['warning','pop'].includes(x[0])),repairs:lab.integrityRepairs};
   });
-  assert.ok(r.muted&&r.before>0&&r.staticOutside&&r.first?.sprite&&r.first.visible&&r.ended,JSON.stringify(r));
+  assert.ok(r.muted&&r.before>0&&r.staticOutside&&r.first?.embers&&r.ended,JSON.stringify(r));
   assert.equal(r.first.fuse-r.first.age,22);
-  assert.ok(r.first.size>.68&&r.last.size<.45&&r.last.visible,JSON.stringify(r));
+  assert.ok(r.last.cord<r.first.cord&&r.last.embers>0,JSON.stringify(r));
   assert.deepEqual(r.events.map(x=>x[0]),['warning','pop']);assert.equal(r.events[1][2]-r.events[0][2],22);
-  assert.ok(r.draw.pixels>=20&&r.draw.extra===1,JSON.stringify(r));assert.equal(r.repairs,0);
+  assert.equal(r.repairs,0);
   await click('reset');
-  await page.waitForFunction(()=>window.__powderWarningAudit.view.powderVisuals.projectiles.children.length===0);
+  await page.waitForFunction(()=>window.__powderWarningAudit.view.powderVisuals.cord.count===0&&window.__powderWarningAudit.view.powderVisuals.ember.count===0);
   console.log('POWDER_WARNING_FEEDBACK_BROWSER',JSON.stringify({touch,...r}));
   await page.close();
  }

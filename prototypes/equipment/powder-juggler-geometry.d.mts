@@ -1,3 +1,4 @@
-import type {Group} from 'three';
+import type {CatmullRomCurve3,Group} from 'three';
 export function makeCartoonProp():Group;
+export function makeCartoonStem():CatmullRomCurve3;
 export function createPowderJuggler(team?:'red'|'blue'):{root:Group;mounts:Map<string,Group>;prop:Group;socket:Group;setPose:(pose?:'ready'|'throw')=>void};

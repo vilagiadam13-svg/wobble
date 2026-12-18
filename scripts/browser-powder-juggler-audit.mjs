@@ -51,8 +51,8 @@ try {
    a.step();max=Math.max(max,m.powder.toys.length);
    if(i%2===0){a.lab.collapse();a.view.sync(a.lab,1,null);
     held ||= [...a.view.powderVisuals.units.values()].some(k=>k.toy.visible);
-    flight ||= a.view.powderVisuals.projectiles.children.length>0;
-    warning ||= a.view.powderVisuals.projectiles.children.some(k=>k.children.at(-1)?.visible);
+    flight ||= a.view.powderVisuals.cord.count>0;
+    warning ||= a.view.powderVisuals.ember.count>0;
     puff ||= a.view.powderVisuals.effects.children.some(k=>k.visible);}
    if(m.powderHits>0&&puff)break;
    if(i%18===17)await new Promise(r=>setTimeout(r,45));
@@ -83,7 +83,7 @@ try {
  assert.ok(res.held&&res.flight&&res.warning&&res.puff&&res.render>0);
  assert.ok(res.hits>0&&res.health.some(h=>h<=97.5)&&res.max<=2);assert.equal(res.repairs,0);
  for(const cue of ['prepare','lob','warning','pop'])assert.ok(res.cues.includes(cue),cue);
- await page.locator('#reset').click();await page.waitForFunction(()=>window.__powderAudit.lab.dummyCount===0&&window.__powderAudit.match().powder.toys.length===0&&window.__powderAudit.view.powderVisuals.projectiles.children.length===0);
+ await page.locator('#reset').click();await page.waitForFunction(()=>window.__powderAudit.lab.dummyCount===0&&window.__powderAudit.match().powder.toys.length===0&&window.__powderAudit.view.powderVisuals.cord.count===0&&window.__powderAudit.view.powderVisuals.ember.count===0);
  const [viewer]=await Promise.all([page.waitForEvent('popup'),page.locator('#powder-preview').click()]);
  viewer.on('pageerror',e=>errors.push(String(e)));
  await viewer.waitForLoadState('networkidle');assert.equal(new URL(viewer.url()).pathname,'/prototypes/equipment/powder-juggler.html');

@@ -1192,7 +1192,7 @@ export class BoxingMatch{
    this.lab.get('pelvis',i).body.applyImpulse(mul(lean,-1),true);
    if(!this.physicalEnabled||damage<.35)return;
    const f=this.fighters[i];f.hp=Math.max(0,f.hp-damage);
-   if(impulse>47)f.stun=Math.max(f.stun,Math.min(.25,impulse/550));
+   if(impulse>62)f.stun=Math.max(f.stun,Math.min(.39,impulse/510));
    this.powderHits++;this.hits++;this.physicalHits++;this.impactSerial++;
    this.lastDamage=damage;this.lastImpulse=impulse;this.lastSpeed=0;this.lastZone='Powder puff';
    this.recordImpact({point,direction:dir,power:damage,sound:'powder',victim:i});

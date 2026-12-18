@@ -65,14 +65,17 @@ function outfit(m,accent){
  patch(satchel,'pouch-flap',[[-.132,.12,.112],[.132,.12,.112],[.102,-.017,.148],[-.102,-.017,.148]],color.hide);
  box(satchel,'pouch-clasp',[0,-.01,.158],[.056,.045,.02],color.brass);
 }
+// A deliberately exaggerated cartoon fuse path, shared with the flight art.
+export function makeCartoonStem(){
+ return new THREE.CatmullRomCurve3([[0,.191,0],[.041,.239,0],[.109,.247,.006],[.138,.300,.014]].map(v));
+}
 export function makeCartoonProp(){
  const g=new THREE.Group();g.name='round-cartoon-prop';
  solid(g,'round-shell',new THREE.IcosahedronGeometry(.176,2),color.clay,[0,0,0],[1,1,1]);
  cuff(g,'cartoon-top',[0,.163,0],.08,.044,.058,color.slate);
- // An exaggerated short curved graphic stem and orange star, solely fictional art.
- const curve=new THREE.CatmullRomCurve3([[0,.19,0],[.025,.23,0],[.074,.243,0],[.084,.283,0]].map(v));
+ const curve=makeCartoonStem(),tip=curve.getPoint(1);
  solid(g,'curled-stem',new THREE.TubeGeometry(curve,8,.014,5,false),color.linen);
- solid(g,'orange-star',new THREE.OctahedronGeometry(.037),0xffb64c,[.084,.283,0],[.85,1.2,.85],[0,0,.2],{emissive:0xff9a32,emissiveIntensity:.35});
+ solid(g,'fuse-knot',new THREE.OctahedronGeometry(.021),color.edge,tip.toArray(),[.90,1.18,.90]);
  return g;
 }
 function arm(m,side,handTarget,bendHint){
