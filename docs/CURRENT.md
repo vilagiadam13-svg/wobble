@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.182
+Version: 0.9.183
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Reuse the real head positions during controller updates (v0.9.183 candidate)
+
+Balance, neck aiming and idle glances share the exact same Rapier head-position read during one uninterrupted controller pass. After a physics step, reset or standalone call, these positions are read fresh. No aiming or physics changes.
 
 ## Make the existing Timber log trap easy to find (v0.9.182 candidate)
 

@@ -3,6 +3,25 @@ import {FIXED_DT} from './clock.ts';
 import {ArenaNavigation,lowObstacleAhead,lowObstacleHeightAhead} from './arena-navigation.ts';
 import {add,inv,mul,rotate,sub,v,type Connection,type Part,type RagdollLab,type V} from './ragdoll.ts';
 
+type ControllerHeadPhase={world:RagdollLab['world'];tick:number;active:boolean;positions:(V|undefined)[]};
+const controllerHeadPhases=new WeakMap<RagdollLab,ControllerHeadPhase>();
+// A controller applies loads and joint targets, but does not solve or
+// move a rig. Only share these original Rapier samples across that loop.
+export function withControllerHeadPositions<T>(lab:RagdollLab,stepControllers:()=>T):T{
+ let phase=controllerHeadPhases.get(lab);
+ if(!phase||phase.world!==lab.world){
+  phase={world:lab.world,tick:lab.simulationTick,active:false,positions:[]};
+  controllerHeadPhases.set(lab,phase);
+ }
+ if(phase.active)return stepControllers();
+ phase.active=true;phase.tick=lab.simulationTick;
+ try{return stepControllers();}finally{phase.active=false;phase.positions.length=0;}
+}
+function controllerHeadPosition(lab:RagdollLab,head:Part){
+ const phase=controllerHeadPhases.get(lab);
+ if(!phase?.active||phase.world!==lab.world||phase.tick!==lab.simulationTick)return head.body.translation();
+ return phase.positions[head.unit]??(phase.positions[head.unit]=head.body.translation());
+}
 export type BalanceState='passive'|'balancing'|'fallen'|'recovering';
 type Phase='stand'|'tuck'|'rise';
 type Options={combatFootSupport?:boolean;enabled?:boolean;recoveryEnabled?:boolean;strength?:number;grabbed?:boolean;grabbedPart?:Part|null;idle?:boolean;goal?:V|null;manualGoal?:boolean;combatTarget?:V|null;defensiveLean?:V|null;pickup?:V|null;brawlPose?:'ready'|'engaged'|'stagger'|null};
@@ -29,11 +48,11 @@ const up=(p:Part)=>rotate(v(0,1,0),p.body.rotation());
 export class ActiveRagdollController{
  readonly unit:number;
  state:BalanceState='balancing';strength=1;supportCount=0;footGroundMask=0;bracing=false;
- private navigation=new ArenaNavigation();private hopCooldown=0;hops=0;private lab:RagdollLab;private pelvis:Part;private torso:Part;private feet:Part[];private hands:Part[];private members:Part[];
+ private navigation=new ArenaNavigation();private hopCooldown=0;hops=0;private lab:RagdollLab;private pelvis:Part;private torso:Part;private head:Part;private feet:Part[];private hands:Part[];private members:Part[];
  private motors:Motor[];private downTime=0;private phaseTime=0;private stableTime=0;private lastGain=-1;private age=0;private idleWeight=0;private gaze=0;private gazePitch=0;private held:Part|null=null;private reaching=false;handSupportCount=0;private idleEnabled=true;walking=false;catchingStep=false;private catchTime=0;private catchGoal:V|null=null;private gait=0;private walkWeight=0;private swingIndex=-1;private heading=0;private walkSpeed=0;private boxing=false;private brawlPose:Options['brawlPose']=null;private swingNormal:V=v(0,1,0);private swingStart:V|null=null;private swingEnd:V|null=null;private stepFoot:V|null=null;private stepPhase=0;private swingClearance=0;private swingPlanPhase=-1;private swingSupportLost=0;private settleFoot=-1;private settleTime=0;
  constructor(lab:RagdollLab,unitIndex=0){
   this.lab=lab;this.unit=unitIndex;
-  this.pelvis=lab.get('pelvis',unitIndex);this.torso=lab.get('torso',unitIndex);
+  this.pelvis=lab.get('pelvis',unitIndex);this.torso=lab.get('torso',unitIndex);this.head=lab.get('head',unitIndex);
   this.feet=[lab.get('left foot',unitIndex),lab.get('right foot',unitIndex)];
   this.hands=[lab.get('left hand',unitIndex),lab.get('right hand',unitIndex)];
   this.members=lab.parts.filter(p=>p.unit===unitIndex);
@@ -96,7 +115,7 @@ export class ActiveRagdollController{
   let yaw=.43*Math.sin(time*.49)+.12*Math.sin(time*.19+1.1),pitch=.065*Math.sin(time*.71);
   if((this.walking||this.boxing)&&goal){
    // During directed movement the goal completely overrides idle glances.
-   const head=this.lab.get('head',this.unit).body.translation(),d=rotate(v(goal.x-head.x,0,goal.z-head.z),inv(q));
+   const head=controllerHeadPosition(this.lab,this.head),d=rotate(v(goal.x-head.x,0,goal.z-head.z),inv(q));
    yaw=clamp(Math.atan2(d.x,d.z),-.94,.94);
    pitch=clamp(-Math.atan2(d.y,Math.hypot(d.x,d.z))+.045,-.38,.38);
   }else{
@@ -104,11 +123,11 @@ export class ActiveRagdollController{
    let nearest:V|null=null,best=36;
    for(const map of this.lab.units){
     const other=map.get('head');if(!other||other.unit===this.unit)continue;
-    const position=other.body.translation(),d=sub(position,p),dist=d.x*d.x+d.y*d.y+d.z*d.z;
+    const position=controllerHeadPosition(this.lab,other),x=position.x-p.x,y=position.y-p.y,z=position.z-p.z,dist=x*x+y*y+z*z;
     if(dist<best){best=dist;nearest=position;}
    }
    if(nearest){
-    const head=this.lab.get('head',this.unit).body.translation(),d=rotate(sub(nearest,head),inv(q));
+    const head=controllerHeadPosition(this.lab,this.head),d=rotate(sub(nearest,head),inv(q));
     const glance=.85+.15*Math.sin(time*.31);
     yaw=clamp(Math.atan2(d.x,d.z),-.82,.82)*glance;
     pitch=clamp(-Math.atan2(d.y,Math.hypot(d.x,d.z)),-.24,.24);
@@ -244,7 +263,7 @@ export class ActiveRagdollController{
  private steadyHead(goal:V,strength:number){
   // Head orientation is defined in world space: eyes forward, horizon level.
   // Counteract the body reaction with an equal and opposite angular impulse.
-  const h=this.lab.get('head',this.unit),q=h.body.rotation(),p=h.body.translation();
+  const h=this.head,q=h.body.rotation(),p=controllerHeadPosition(this.lab,h);
   const yaw=Math.atan2(goal.x-p.x,goal.z-p.z);
   const desired=normalized(v(Math.sin(yaw),-.045,Math.cos(yaw)));
   const forward=rotate(v(0,0,1),q),headUp=up(h);
@@ -262,7 +281,7 @@ export class ActiveRagdollController{
   let mass=0,x=0,y=0,z=0,vx=0,vy=0,vz=0;
   for(const part of this.members){
    const b=part.body,m=b.mass();mass+=m;
-   const p=b.translation();x+=p.x*m;y+=p.y*m;z+=p.z*m;
+   const p=part===this.head?controllerHeadPosition(this.lab,part):b.translation();x+=p.x*m;y+=p.y*m;z+=p.z*m;
    const vel=b.linvel();vx+=vel.x*m;vy+=vel.y*m;vz+=vel.z*m;
   }
   // Armor already contributes to the owning body; attached weapons retain
