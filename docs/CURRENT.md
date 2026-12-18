@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.189
+Version: 0.9.190
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Draw broken crates and barrels together where supported (v0.9.190 candidate)
+
+Unique moving splinters and staves can share a draw submission on browsers with multi-draw. Their original geometry stays in place for grabbing, physics, browsers without the extension and the shadowed render path.
 
 ## Let the shield meet the incoming sword (v0.9.189 candidate)
 

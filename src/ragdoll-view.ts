@@ -42,6 +42,7 @@ import {StaticMeshOcclusion} from './static-mesh-occlusion.ts';
 import {SandboxPreview} from './sandbox-preview.ts';
 import {makePunchFlash} from './punch-flash.ts';
 import {BodyFrustumBatch} from './body-frustum-batch.ts';
+import {FragmentRenderBatch} from './fragment-render-batch.ts';
 import {cursorSurface,timberDragSupportDistance,evaluatePlacement,type CatalogKind} from './sandbox-catalog.ts';
 import {renderPixelRatio,type RenderQuality} from './sandbox-config.ts';
 import {MAX_DUMMIES,MAX_PROPS,MAX_WEAPON_SLOTS,TEAM_COLORS,v,snapshot,type RagdollLab,type Part,type Form,type V,type Connection,type Team} from './ragdoll.ts';
@@ -53,7 +54,7 @@ export class RagdollView{
  renderer=new THREE.WebGLRenderer({antialias:!matchMedia('(pointer:coarse)').matches,powerPreference:'high-performance'});
  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(42,1,.05,100);controls:OrbitControls;
  private renderQuality:RenderQuality='100';private coarsePointer=matchMedia('(pointer:coarse)');
- private readonly bodyFrustum=new BodyFrustumBatch();
+ private readonly bodyFrustum=new BodyFrustumBatch();private readonly fragmentBatch=new FragmentRenderBatch();
  private readonly eyeVisibility=new EyeVisibilityFrame();private eyePoseRevision=0;
  private readonly reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
  private sunlight=new THREE.DirectionalLight(0xffefd7,2.5);private shadowInvalidation=new ShadowInvalidation();
@@ -101,7 +102,7 @@ export class RagdollView{
  // before its shadow pass. Keep the global shadow system enabled; cache
  // only this fixed sun, and respect explicit renderer/light invalidations.
  this.sunlight.shadow.autoUpdate=false;
- this.scene.onBeforeRender=(_renderer,_scene,camera)=>{if(this.eyeVisibility.changed(camera,this.eyePoseRevision)){this.eyeWhites.sync(camera);this.eyePupils.sync(camera);}this.batShells.sync(camera,r.shadowMap.enabled);this.bodyFrustum.sync(this.scene,camera,this.batches,this.lookup,this.bodySyncStamp,this.controls.getDistance()<22,r.shadowMap.enabled);if(r.shadowMap.enabled&&this.sunlight.castShadow&&!this.sunlight.shadow.autoUpdate&&this.shadowInvalidation.changed(this.scene,camera))this.sunlight.shadow.needsUpdate=true;};
+ this.scene.onBeforeRender=(_renderer,_scene,camera)=>{if(this.eyeVisibility.changed(camera,this.eyePoseRevision)){this.eyeWhites.sync(camera);this.eyePupils.sync(camera);}this.batShells.sync(camera,r.shadowMap.enabled);this.bodyFrustum.sync(this.scene,camera,this.batches,this.lookup,this.bodySyncStamp,this.controls.getDistance()<22,r.shadowMap.enabled);this.fragmentBatch.show(!r.shadowMap.enabled);if(r.shadowMap.enabled&&this.sunlight.castShadow&&!this.sunlight.shadow.autoUpdate&&this.shadowInvalidation.changed(this.scene,camera))this.sunlight.shadow.needsUpdate=true;};
  r.domElement.addEventListener('webglcontextrestored',()=>{this.eyeVisibility.invalidate();this.shadowInvalidation.invalidate();this.sunlight.shadow.needsUpdate=true;});
  this.scene.add(this.propBatches.root);
  this.floor=new THREE.Mesh(new THREE.BoxGeometry(24,1,24),new THREE.MeshStandardMaterial({color:0x9eb59a,roughness:.98}));this.floor.position.y=-.5;this.floor.receiveShadow=true;this.scene.add(this.floor);const td=terrainMeshData(),tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(td.vertices,3));tg.setIndex(new THREE.BufferAttribute(td.indices,1));tg.computeVertexNormals();paintGround(tg);this.terrainSurface=new THREE.Mesh(tg,makeTimberGroundMaterial(THREE.DoubleSide,.98));this.terrainSurface.receiveShadow=true;this.terrainSurface.castShadow=false;this.terrainSurface.visible=false;this.grassTiles=new FortFrustumTiles(this.referenceGround.getObjectByName('batched-grass') as THREE.Mesh,'timber-meadow-visible-triangles',1400);const wd=waterMeshData(),wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.BufferAttribute(wd.vertices,3));wg.setIndex(new THREE.BufferAttribute(wd.indices,1));wg.computeVertexNormals();this.creekFinish=makeCreekFinish(wg);this.streamSurface=new THREE.Mesh(wg,this.creekFinish.material);this.streamSurface.receiveShadow=true;this.streamSurface.visible=false;this.scene.add(this.terrainSurface,this.streamSurface,this.creekRipples.mesh,this.referenceGround);this.goalMarker.rotation.x=-Math.PI/2;this.goalMarker.visible=false;this.scene.add(this.goalMarker,this.placement.root);this.grid=new THREE.GridHelper(24,48,0x6f9587,0x88aa99);this.grid.position.y=.006;this.fort.group.visible=false;this.scene.add(this.grid,this.fort.group,this.timberFX.group,this.spawnFX.mesh,this.thunderFX.mesh,this.knightParryFX.mesh,this.swordSweeps.mesh,this.footmen.root,this.bowmen.root,this.powderVisuals.root);
@@ -347,11 +348,15 @@ export class RagdollView{
   if(fragment&&part.shell)mesh.scale.setScalar(1);else mesh.scale.copy(part.def.size);
   mesh.updateMatrixWorld(true);
   if(frame){frame.a=a;frame.b=b;frame.alpha=alpha;}else this.propFrames.set(part,{a,b,alpha});
-  if(!fragment)this.propBatches.moved(mesh);
+  if(fragment)this.fragmentBatch.moved(mesh);else this.propBatches.moved(mesh);
  }
  if(propsChanged){
   this.propBatches.begin();
-  for(const [part,mesh] of this.propMeshes)if(part.def.name!=='Wood fragment'&&part.def.name!=='Barrel fragment')this.propBatches.instance(mesh);
+  const fragments:THREE.Mesh[]=[];
+  for(const [part,mesh] of this.propMeshes){
+   if(part.def.name==='Wood fragment'||part.def.name==='Barrel fragment')fragments.push(mesh);else this.propBatches.instance(mesh);
+  }
+  this.fragmentBatch.configure(this.scene,fragments,this.renderer.extensions.has('WEBGL_multi_draw'));
  }
  const socketsChanged=this.armSocketTopology(lab.joints),poseFrame=++this.armPoseFrame;
  this.bars.begin();let suitCount=0,springCount=0;
