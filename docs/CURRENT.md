@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.206
+Version: 0.9.207
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Reuse exact rig centers through destruction capture (v0.9.207 candidate)
+
+Only the same known active or defeated rig gets its pre-solver center reused across the impulse-only phase boundary. Unknown, changed, and Spring-glove bodies still read the world. Collider topology reads happen once per body and every dynamic collider sample remains.
 
 ## Keep Joker and Bomber faces eyes-only (v0.9.206 candidate)
 

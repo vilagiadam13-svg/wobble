@@ -63,12 +63,19 @@ export class ArenaDestruction{
   lab.world.forEachRigidBody(b=>{
    if(!b.isDynamic())return;
    const fresh=checked?.get(b.handle);
-   const p=groundSources.has(b.handle)?b.translation():undefined,com=b.worldCom(),vel=fresh?.vel??b.linvel(),omega=fresh?.omega??b.angvel();
+   // Normal rig limbs have the same pose and mass properties through the
+   // intervening impulses. The Spring glove can change collider radius,
+   // so it (and all unowned objects) must still read its actual center.
+   const rig=geometry?lab.rigPartOfBody(b.handle):undefined;
+   const priorBody=rig?geometry?.get(rig.collider.handle):undefined;
+   const center=priorBody?.part===rig&&priorBody?.body===b?priorBody?.com:undefined;
+   const p=groundSources.has(b.handle)?b.translation():undefined,com=center??b.worldCom(),vel=fresh?.vel??b.linvel(),omega=fresh?.omega??b.angvel();
    let motion=this.motionRecords[bodyIndex];
    if(motion){motion.p=p;motion.com=com;motion.vel=vel;motion.omega=omega;}
    else this.motionRecords[bodyIndex]=motion={p,com,vel,omega};
    this.motion.set(b.handle,motion);bodyIndex++;
-   for(let i=0;i<b.numColliders();i++){
+   const colliders=b.numColliders();
+   for(let i=0;i<colliders;i++){
     const c=b.collider(i),handle=c.handle,sample=geometry?.get(handle),prior=sample?.collider===c?sample:undefined;
     const p=prior?.pos??c.translation(),q=prior?.rot??c.rotation();
     let pose=this.poseRecords[colliderIndex];

@@ -12,7 +12,7 @@ function inverseMassAt(body:RAPIER.RigidBody|null,offset:V,normal:V){
  const frame=mulQ(body.rotation(),body.principalInertiaLocalFrame()),r=rotate(cross(offset,normal),inv(frame)),I=body.principalInertia();
  return 1/body.mass()+(I.x>1e-8?r.x*r.x/I.x:0)+(I.y>1e-8?r.y*r.y/I.y:0)+(I.z>1e-8?r.z*r.z/I.z:0);
 }
-export type CapturedColliderGeometry=Readonly<Pick<ObjectInfo,'collider'|'pos'|'rot'>>;
+export type CapturedColliderGeometry=Readonly<Pick<ObjectInfo,'collider'|'pos'|'rot'>&Partial<Pick<ObjectInfo,'part'|'body'|'com'>>>;
 type ObjectInfo={collider:RAPIER.Collider;body:RAPIER.RigidBody|null;part?:Part;bat?:ThunderBat;fist?:SpringFist;barrel?:boolean;glove?:boolean;footmanItem?:FootmanItem;blade?:boolean;pos:V;com:V;vel:V;omega:V;rot:{x:number;y:number;z:number;w:number}};
 export type PhysicalImpact={part:Part;impulse:number;speed:number;direction:V;damage:number;bat?:ThunderBat;fist?:SpringFist;knightStrike?:FootmanItem;floor?:boolean;key:string};
 // E = 1/2 mu v_n²; also cap by actual solver work J*v_n/2.
