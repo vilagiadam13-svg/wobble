@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.157
+Version: 0.9.158
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Keep archer draw poses while submitting fewer pieces (v0.9.158 candidate)
+
+Nocked arrows reuse the same joined feathers as flying ones. Bow and string positioning still follows the actual drawing hand, without traversing unrelated clothing during each pose update. The arrow path, hits and bow grip are unchanged.
 
 ## Draw the Spring Fist launcher with fewer pieces (v0.9.157 candidate)
 

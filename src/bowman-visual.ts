@@ -16,8 +16,7 @@ const feather=new THREE.BoxGeometry(.061,.007,.13).translate(0,0,-.80);
 const wood=new THREE.MeshStandardMaterial({color:0xc1965d,roughness:.88}),metal=new THREE.MeshStandardMaterial({color:0xbac1bc,roughness:.47,metalness:.27}),white=new THREE.MeshStandardMaterial({color:0xf0dfb9,roughness:.91}),cord=new THREE.CylinderGeometry(.0055,.0055,1,5);
 const forward=new THREE.Vector3(0,0,1),up=new THREE.Vector3(0,1,0),rev=new THREE.Quaternion(),a=new THREE.Vector3(),b=new THREE.Vector3(),delta=new THREE.Vector3();
 function makeArrow(){
- const g=new THREE.Group();g.add(new THREE.Mesh(shaft,wood),new THREE.Mesh(point,metal));
- for(let k=0;k<3;k++){const f=new THREE.Mesh(feather,white);f.rotation.z=Math.PI*k/3;g.add(f);}
+ const g=new THREE.Group();g.add(new THREE.Mesh(shaft,wood),new THREE.Mesh(point,metal),new THREE.Mesh(featherBatchGeometry,white));
  return g;
 }
 function flightBatch(name:string,g:THREE.BufferGeometry,m:THREE.Material){
@@ -110,7 +109,8 @@ export class BowmanVisuals{
     const q=kit.weapon.quaternion.setFromUnitVectors(forward,a.copy(bow.aim));
     q.premultiply(rev.copy(lhs.quaternion).invert());
    }else kit.weapon.quaternion.identity();
-   kit.root.updateMatrixWorld(true);
+   // These aiming helpers already refresh the hand and bow ancestor
+   // paths. The renderer updates all other gear on its normal pass.
    const notch=b.set(0,0,-.19);
    if(aiming){kit.weapon.worldToLocal(rhs.getWorldPosition(notch));notch.z=Math.min(-.20,notch.z);}
    for(let j=0;j<2;j++){a.set(...BOW_TIPS[j]);delta.subVectors(notch,a);const string=kit.strings[j];string.position.copy(a).lerp(notch,.5);string.scale.y=delta.length();string.quaternion.setFromUnitVectors(up,delta.normalize());}
