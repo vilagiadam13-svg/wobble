@@ -2,7 +2,7 @@ import {bowFiringAnchor} from './bow-firing-anchor.ts';
 import {mountClothingSurfaces} from './blood-clothing.ts';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {createBowman,BOW_TIPS} from '../prototypes/equipment/bowman-geometry.mjs';
+import {createBowman,BOW_TIPS,BOW_RISER_X} from '../prototypes/equipment/bowman-geometry.mjs';
 import {createKnight} from '../prototypes/equipment/knight-geometry.mjs';
 import {interpolateRotation} from './render-pose.ts';
 import type {Part,RagdollLab,Team} from './ragdoll.ts';
@@ -43,6 +43,18 @@ function flightFeathers(){
  return geometry;
 }
 const featherBatchGeometry=flightFeathers();
+const gripStart=new THREE.Vector3(),gripEnd=new THREE.Vector3(),gripPickOnRay=new THREE.Vector3(),gripPickPoint=new THREE.Vector3();
+export function looseBowGripPick(mesh:THREE.Object3D,rays:THREE.Raycaster){
+ // Thin rounded grip wrap leaves a few pixels of apparent space from
+ // ground level. Use a short target around the actual grip only; a ray
+ // through blank space between the brace and the limbs is still a miss.
+ gripStart.set(BOW_RISER_X,-.108,0).applyMatrix4(mesh.matrixWorld);
+ gripEnd.set(BOW_RISER_X,.108,0).applyMatrix4(mesh.matrixWorld);
+ if(rays.ray.distanceSqToSegment(gripStart,gripEnd,gripPickOnRay,gripPickPoint)>.084**2)return null;
+ const distance=gripPickOnRay.distanceTo(rays.ray.origin);
+ if(distance<rays.near||distance>rays.far)return null;
+ return {distance,point:gripPickPoint};
+}
 const baked=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.88,flatShading:true});
 function bakeGroup(group:THREE.Group,preserve:THREE.Object3D|null,name:string){
  const bindInv=group.matrixWorld.clone().invert(),geometries:THREE.BufferGeometry[]=[];
@@ -235,7 +247,7 @@ export class BowmanVisuals{
   for(const {mesh,part} of this.loose.values()){
    if(!part.body.isValid())continue;
    mesh.updateMatrixWorld(true);
-   const hit=rays.intersectObject(mesh,true)[0];
+   const hit=rays.intersectObject(mesh,true)[0]??looseBowGripPick(mesh,rays);
    if(hit&&(!nearest||hit.distance<nearest.distance))nearest={pick:{part,point:hit.point.clone(),label:'Loose Bow'},distance:hit.distance};
   }
   return nearest;

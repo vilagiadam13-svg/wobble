@@ -70,6 +70,7 @@ export class BodyFrustumBatch{
     m.renderOrder=from.renderOrder;m.instanceMatrix.setUsage(from.instanceMatrix.usage);
     this.copied.set(k,m);scene.add(m);
    }
+   if(m.geometry!==from.geometry)m.geometry=from.geometry;
    m.visible=true;m.count=selected.length;
    for(let i=0;i<selected.length;i++){
     const slot=selected[i];from.getMatrixAt(slot,this.matrix);m.setMatrixAt(i,this.matrix);

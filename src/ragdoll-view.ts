@@ -39,6 +39,7 @@ import {KnightParryEffects} from './knight-parry-effects.ts';
 import {ThunderStrikeEffects} from './thunder-strike-effects.ts';
 import type {TimberEffect} from './arena-destruction.ts';
 import {configureArenaSun,createOutdoorEnvironment} from './arena-lighting.ts';
+import {RigRenderTier} from './rig-render-tier.ts';
 import {ShadowInvalidation} from './shadow-invalidation.ts';
 import {interpolateRotation,sameInterpolationFrame,type InterpolationFrame} from './render-pose.ts';
 import {setPooledMatrixGuard} from './pooled-matrix.ts';
@@ -101,7 +102,7 @@ export class RagdollView{
   return result;
  }
  private sunlight=new THREE.DirectionalLight(0xffefd7,2.5);private shadowInvalidation=new ShadowInvalidation();
- private batches:Record<Form|'shoe',THREE.InstancedMesh>;private armJoints:THREE.InstancedMesh;
+ private batches:Record<Form|'shoe',THREE.InstancedMesh>;private armJoints:THREE.InstancedMesh;private rigTier:RigRenderTier;
  private armSource:Connection[]|null=null;private armSourceCount=-1;
  private armSockets:{j:Connection;radius:number;shoulderOffset:number;a:ArmRenderPose;b:ArmRenderPose}[]=[];
  private readonly armPoses=new Map<Part,ArmRenderPose>();private armPoseFrame=0;
@@ -155,6 +156,7 @@ export class RagdollView{
  for(const m of Object.values(this.batches)){m.count=0;m.castShadow=true;m.receiveShadow=true;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;this.scene.add(m);}
  for(const m of Object.values(this.batches))m.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,3,0),100);
  this.armJoints=new THREE.InstancedMesh(new THREE.SphereGeometry(1,12,8),mat,MAX_DUMMIES*6);this.armJoints.count=0;this.armJoints.castShadow=true;this.armJoints.receiveShadow=true;this.armJoints.frustumCulled=false;this.armJoints.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.scene.add(this.armJoints);
+ this.rigTier=new RigRenderTier(this.batches,this.armJoints);
  
  this.bars=new HealthBillboards(this.scene,MAX_DUMMIES);this.scene.add(this.eyeWhites.mesh,this.eyePupils.root);
  for(let i=0;i<MAX_DUMMIES;i++){const e=new WobblerEyes();this.eyes.push(e);this.eyeWhites.register(e);this.eyePupils.register(e);setPooledMatrixGuard(e.root);this.scene.add(e.root);}
@@ -351,7 +353,13 @@ export class RagdollView{
  resetCamera(){this.endLook();this.release();this.keys.clear();if(this.arena==='timber'){this.camera.position.set(-1.05,28.33,57.96);this.controls.target.set(.02,-.40,3.72);}else{this.camera.position.set(4.5,3.3,5.7);this.controls.target.set(0,1.2,0);}this.updateReferenceFov();this.controls.update();}
  private updateReferenceFov(){this.camera.fov=this.arena==='timber'?2*Math.atan(Math.tan(24*Math.PI/360)*Math.max(1,(16/9)/this.camera.aspect))*180/Math.PI:42;this.camera.updateProjectionMatrix();}
  private refreshPixelRatio(){const ratio=renderPixelRatio(this.renderQuality,window.devicePixelRatio,this.coarsePointer.matches);if(this.renderer.getPixelRatio()!==ratio)this.renderer.setPixelRatio(ratio);}
- setRenderQuality(quality:RenderQuality){this.renderQuality=quality;this.refreshPixelRatio();}
+ setRenderQuality(quality:RenderQuality){
+  if((this.renderQuality==='50')!==(quality==='50')){
+   this.bodyFrustum.restore(this.batches);
+   this.shadowInvalidation.invalidate();this.sunlight.shadow.needsUpdate=true;
+  }
+  this.renderQuality=quality;this.refreshPixelRatio();
+ }
  resize(){this.refreshPixelRatio();const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight);this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.updateReferenceFov();}
  setAnchors(b:boolean){this.dots.visible=b;}setDebug(b:boolean){this.debug.visible=b;}
  setShadows(b:boolean){this.shadowInvalidation.invalidate();this.sunlight.shadow.needsUpdate=true;this.renderer.shadowMap.enabled=b;this.sunlight.castShadow=b;this.scene.traverse(o=>{if(o instanceof THREE.Mesh){const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)m.needsUpdate=true;}});}
@@ -506,5 +514,5 @@ export class RagdollView{
  // instance submissions only for the normal no-shadow render path.
  if(this.arena==='timber'){this.fort.tiles.sync(this.camera,this.renderer.shadowMap.enabled);this.grassTiles.sync(this.camera,this.renderer.shadowMap.enabled);}
  this.propBatches.finish(this.renderer.shadowMap.enabled?undefined:this.camera);
- this.renderer.render(this.scene,this.camera);if(this.held===null){this.camera.position.sub(offset);this.camera.updateMatrixWorld(true);}}
+ this.rigTier.render(this.renderer,this.scene,this.camera,this.renderQuality==='50');if(this.held===null){this.camera.position.sub(offset);this.camera.updateMatrixWorld(true);}}
 }

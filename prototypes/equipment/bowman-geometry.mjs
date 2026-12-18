@@ -2,6 +2,7 @@
 // Reuses the accepted Footman body and eye geometry, never its steel plates.
 import * as THREE from 'three';
 import {createKnight,RIG} from './knight-geometry.mjs';
+export const BOW_RISER_X=.058;
 export const BOW_TIPS=[[0,-.79,-.19],[0,.79,-.19]];
 const palette={leather:0x805031,light:0xa26b40,dark:0x4d3023,edge:0xc38a51,cloth:0x605447,boot:0x49382d,metal:0xa6a098,wood:0x9b6840,woodLight:0xc49a61,string:0xd9ccb1};
 const vec=a=>new THREE.Vector3(...a);
@@ -178,7 +179,7 @@ function bow(left){
  const g=new THREE.Group();g.name='bow';left.add(g);
  // A slim sideways riser creates clearance beside the hand at the
  // center shooting line, while both limb tips and the string stay centered.
- const riser=.058;
+ const riser=BOW_RISER_X;
  const points=[[0,-.79,-.19],[0,-.63,-.042],[.021,-.41,.054],[.049,-.18,.035],[riser,0,0],[.049,.18,.035],[.021,.41,.054],[0,.63,-.042],[0,.79,-.19]];
  // Continuous faceted limb silhouette: one indexed swept tube, no visible segment seams.
  const vertices=[],indices=[],n=8;

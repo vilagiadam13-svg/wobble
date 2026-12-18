@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.231
+Version: 0.9.232
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
 Active work continues from the exact v0.9.222 audio audit checkpoint ([2102906d](https://github.com/vilagiadam13-svg/wobble/commit/2102906d2cfeecf623c7a336a6866bb688f719a7)). The existing [playtest](https://wobble-warfare-foundation.vercel.app/ragdoll.html) remains v0.9.222; the new candidate is not deployed. The [Timber alpha roadmap](TIMBER-ALPHA-ROADMAP.md) supersedes older release and priority notes below.
+
+## Lower generic ragdoll geometry in Performance graphics (v0.9.232 candidate)
+
+The 50% Performance setting uses a lighter tessellation for common rounded parts and joints. The full original geometry remains in place for picking, and normal/Balanced visuals are untouched. No solver or collision setting changes; costumes, effect detail policy, and shadow preference remain intact. A dropped bow also keeps a small grab margin around the actual wooden handle, without an invisible box around the whole bow.
 
 ## Put weight behind a clean committed Knight hit (v0.9.231 candidate)
 
