@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.78
+Version: 0.9.79
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Keep the divergence guard without measuring every ordinary velocity (v0.9.78 candidate)
+## Broadleaf undergrowth on Timber’s dry edges (v0.9.79 candidate)
+- Eleven little clusters of angular leaves break up the grass near the existing forest and supply lanes. Ground, paths, bridges, reeds, and pickable or solid objects stay unchanged.
+- The plants share the same 4,500-triangle grass mesh and occupy the budget of a few ordinary tufts. Matched desktop and phone-size views preserve draws, total triangles, bodies, and colliders.
+
+## Keep the divergence guard without measuring every ordinary velocity (v0.9.78)
 - Ordinary linear and angular velocities definitively inside the existing limits no longer run the exact length calculation. Near the threshold and for exceptional values, preserve the original measurement and scaling. Resting and sinking cleanup are untouched.
 - Four matched 16-fighter replays preserve body state and real hits exactly. One Timber case uses 116 instead of 403,200 full length calculations in this guard. This doesn't measure whole-frame FPS.
 

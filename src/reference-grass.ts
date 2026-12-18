@@ -45,9 +45,12 @@ export function makeReferenceGrass(pathDistance:(x:number,z:number)=>number){
    }
   }
  }
- // Spend existing meadow triangles on the more legible foreground
- // reeds instead of adding GPU work or another batch.
- const tuftBudget=Math.floor((4500-positions.length/9)/3);
+ // Small forest-floor clumps at the dry edges. A few broad leaf
+ // silhouettes break up the grass without changing the route or adding
+ // meshes, textures, animation or shadow casters.
+ const undergrowth=makeFernPatches(pathDistance,obstructed);
+ // Both bank reeds and dry understory use part of the existing meadow budget.
+ const tuftBudget=Math.floor((4500-(positions.length+undergrowth.positions.length)/9)/3);
  let tufts=0;
  for(let i=0;i<11500&&tufts<tuftBudget;i++){
   const x=-19.65+rand()*39.3,z=-19.65+rand()*39.3,y=terrainHeight(x,z);
@@ -64,7 +67,45 @@ export function makeReferenceGrass(pathDistance:(x:number,z:number)=>number){
    const c=palette[Math.floor(rand()*palette.length)];for(let j=0;j<3;j++){const f=j===2?1.12:.84;colors.push(c.r*f,c.g*f,c.b*f);}
   }
  }
+ const fernStart=positions.length/3;
+ positions.push(...undergrowth.positions);colors.push(...undergrowth.colors);
  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.computeVertexNormals();geometry.computeBoundingSphere();
  const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:1,flatShading:true}));
- mesh.name='batched-grass';mesh.userData.reedRoots=reedRoot;mesh.userData.reedVertices=reedRoot.length*13;mesh.receiveShadow=true;mesh.castShadow=false;return mesh;
+ mesh.name='batched-grass';mesh.userData.reedRoots=reedRoot;mesh.userData.reedVertices=reedRoot.length*13;mesh.userData.fernRoots=undergrowth.roots;mesh.userData.fernStart=fernStart;mesh.receiveShadow=true;mesh.castShadow=false;return mesh;
+}
+
+const FERN_CENTRES=[
+ [-16,-12],[-14,-8],[-13,-2],[-16,2],[-16,6],[-12,6],[-16,10],[-13,11],
+ [12,-13],[15,-8],[11,-6],[15,-3],[16,5],[17,8],[15,11],[11,12],
+] as const;
+function makeFernPatches(pathDistance:(x:number,z:number)=>number,obstructed:(x:number,z:number)=>boolean){
+ const positions:number[]=[],colors:number[]=[],roots:number[]=[];
+ const base=new THREE.Color(0x536e3c),edge=new THREE.Color(0x84934e),bud=new THREE.Color(0x9ca65c);
+ const tri=(a:number[],b:number[],c:number[],ca:THREE.Color,cb:THREE.Color,cc:THREE.Color)=>{
+  positions.push(...a,...b,...c);colors.push(ca.r,ca.g,ca.b,cb.r,cb.g,cb.b,cc.r,cc.g,cc.b);
+ };
+ for(const [i,[ox,oz]] of FERN_CENTRES.entries())for(let j=0;j<2;j++){
+  const heading=i*2.399963+j*1.13;
+  const x=ox+Math.cos(heading)*(j?.48:.12),z=oz+Math.sin(heading)*(j?.48:.12),h=terrainHeight(x,z);
+  if(h<WATER_Y+.24||pathDistance(x,z)<2.06||obstructed(x,z)||z>10.9&&CROSSINGS.some(c=>Math.abs(x-c)<BRIDGE_WIDTH/2+.92))continue;
+  const anchors=[-.45,.45].flatMap(dx=>[-.45,.45].map(dz=>terrainHeight(x+dx,z+dz)));
+  if(Math.max(...anchors)-Math.min(...anchors)>.25)continue;
+  const y=h-.025,scale=(j?.72:1)*(1+i%3*.15),root=[x,y,z];roots.push(x,y,z);
+  for(let f=0;f<5;f++){
+   const a=heading+f*Math.PI*2/5,dx=Math.cos(a),dz=Math.sin(a);
+   const length=(.31+f%3*.034)*scale, rise=(.26+(f+1)%3*.043)*scale, width=(.052+f%2*.013)*scale;
+   const shoulder=[x+dx*length*.44,y+rise*.74,z+dz*length*.44];
+   const rib=[x+dx*length*.64,y+rise,z+dz*length*.64],tip=[x+dx*length,y+rise*.95,z+dz*length];
+   const left=[shoulder[0]-dz*width,shoulder[1]-.015,shoulder[2]+dx*width];
+   const right=[shoulder[0]+dz*width,shoulder[1]-.015,shoulder[2]-dx*width];
+   tri(root,left,rib,base,edge,bud);tri(root,rib,right,base,bud,edge);
+   tri(left,tip,rib,edge,bud,bud);tri(right,rib,tip,edge,bud,bud);
+   // One small paired notch makes the frond read as foliage rather than a broad grass blade.
+   const leaf=[x+dx*length*.27,y+rise*.61,z+dz*length*.27];
+   const leftLeaf=[leaf[0]-dz*width*1.13,leaf[1]+.016,leaf[2]+dx*width*1.13];
+   const rightLeaf=[leaf[0]+dz*width*1.13,leaf[1]+.016,leaf[2]-dx*width*1.13];
+   tri(root,leftLeaf,shoulder,base,edge,bud);tri(root,shoulder,rightLeaf,base,bud,edge);
+  }
+ }
+ return {positions,colors,roots};
 }

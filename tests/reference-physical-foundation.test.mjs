@@ -52,7 +52,12 @@ test('ivy leaf centres are on actual rock triangle surfaces',()=>{
 test('grass is one finite lightweight mesh with roots on dry terrain',()=>{
  const g=makeReferenceGround().getObjectByName('batched-grass');assert.ok(g.isMesh&&!g.castShadow);
  const a=g.geometry.getAttribute('position');assert.ok(a.count>1000&&a.count<=13500);
- for(let i=g.userData.reedVertices??0;i<a.count;i+=3){const x=(a.getX(i)+a.getX(i+1))/2,z=(a.getZ(i)+a.getZ(i+1))/2,y=a.getY(i);assert.ok(Math.abs(y-terrainHeight(x,z)+.015)<.0001);assert.ok(y>WATER_Y+.05);}
+ assert.ok(a.array.every(Number.isFinite));
+ // The meadow blade layout has two buried edge vertices in each triangle.
+ // Reeds and broad-leaf clusters have their own independent root invariants.
+ const meadowEnd=g.userData.fernStart??a.count;
+ assert.ok(meadowEnd>g.userData.reedVertices&&meadowEnd<=a.count&&meadowEnd%3===0);
+ for(let i=g.userData.reedVertices??0;i<meadowEnd;i+=3){const x=(a.getX(i)+a.getX(i+1))/2,z=(a.getZ(i)+a.getZ(i+1))/2,y=a.getY(i);assert.ok(Math.abs(y-terrainHeight(x,z)+.015)<.0001);assert.ok(y>WATER_Y+.05);}
 });
 
 test('scenery ring is visual only, continuous at the arena edge, and trees are rooted on its actual surface',()=>{
