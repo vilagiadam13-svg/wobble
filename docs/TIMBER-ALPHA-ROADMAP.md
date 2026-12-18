@@ -70,3 +70,5 @@ Numbers in the stages are provisional budgets, not measured current performance.
 ## Pitching new mechanics and models
 
 Treat optional new wobblers, fantasy equipment, props, and mechanics as sketches alongside the alpha backlog, not new requirements for alpha. Make the model or a visible in-engine mock-up first. Show an actual picture with one clear gameplay hook and what it would cost in readability, balance, or performance; get the director's feedback before committing the concept to the playable roster. Existing polish, physics, and bug fixes can keep moving between pitches.
+
+Current evidence and remaining gaps are tracked in the [Timber alpha verification log](TIMBER-ALPHA-VERIFICATION.md).
