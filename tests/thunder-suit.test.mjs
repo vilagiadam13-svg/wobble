@@ -1,35 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {makeThunderSuitDetail,makeThunderNinjaHead,thunderSuitColor} from '../src/thunder-suit.ts';
-
-test('Thunder techwear has team cloth accents, bare hands and head, and one lightweight batch',()=>{
- for(const team of ['red','blue']){
-  assert.equal(thunderSuitColor('head',team),undefined);
-  assert.equal(thunderSuitColor('left hand',team),undefined);
-  assert.notEqual(thunderSuitColor('torso',team),thunderSuitColor('right foot',team));
+import {thunderSuitColor} from '../src/thunder-suit.ts';
+import {createNeoNinjaWardrobe} from '../src/neo-ninja-wardrobe.ts';
+import {SpringWardrobe} from '../src/spring-wardrobe.ts';
+test('the deeper Neo Ninja garment fits around the full torso and uses a single skinned draw',()=>{
+ const layers=createNeoNinjaWardrobe('red'),torso=layers.get('torso');
+ const ray=new THREE.Raycaster(),front=new THREE.Vector3(0,0,-1),back=new THREE.Vector3(0,0,1),side=new THREE.Vector3(-1,0,0);
+ for(const y of [-.25,-.12,.02,.17,.24])for(const x of [-.25,-.12,0,.12,.25]){
+  ray.set(new THREE.Vector3(x,y,1),front);
+  assert.ok(ray.intersectObject(torso,true)[0]?.point.z>.151,`front ${x} ${y}`);
+  ray.set(new THREE.Vector3(x,y,-1),back);
+  assert.ok(ray.intersectObject(torso,true)[0]?.point.z<-.151,`back ${x} ${y}`);
  }
+ for(const y of [-.24,0,.24])for(const z of [-.135,0,.135]){
+  ray.set(new THREE.Vector3(1,y,z),side);assert.ok(ray.intersectObject(torso,true)[0]?.point.x>.285);
+ }
+ assert.equal(thunderSuitColor('head','red'),undefined);
  assert.notEqual(thunderSuitColor('torso','red'),thunderSuitColor('torso','blue'));
- const detail=makeThunderSuitDetail(32);
- assert.ok(detail.isInstancedMesh);
- assert.equal(detail.count,0);assert.equal(detail.visible,false);assert.equal(detail.castShadow,false);
- assert.equal(detail.instanceMatrix.count,32);
- const g=detail.geometry,p=g.getAttribute('position');
- assert.ok(p.count/3<=82);assert.ok([...p.array].every(Number.isFinite));
- assert.equal(p.count,g.getAttribute('normal').count);
- assert.equal(p.count,g.getAttribute('color').count);
+ const outfit=new SpringWardrobe(8,{prefix:'thunder-neo-ninja',bone:'ninja',create:createNeoNinjaWardrobe});
+ const p=new THREE.Vector3(1,2,3),q=new THREE.Quaternion();
+ outfit.begin();for(const name of layers.keys())outfit.push('red',1,name,p,q);
+ outfit.finish();assert.equal(outfit.root.children.length,1);
+ const mesh=outfit.root.children[0];assert.ok(mesh.isSkinnedMesh&&!mesh.castShadow);
+ assert.ok(mesh.geometry.getAttribute('position').count/3<=1200);
+ assert.deepEqual(mesh.skeleton.getBoneByName('ninja-torso').position,p);
+ outfit.begin();outfit.finish();assert.equal(outfit.root.children.length,0);
 });
-
-test('fabric ninja wrap covers nose and chin but leaves both physical eye lines open',()=>{
- const m=makeThunderNinjaHead(16),g=m.geometry,r=new THREE.Raycaster(),direct=new THREE.Vector3(0,0,-1);
- assert.ok(g.getAttribute('position').count/3<220);
- const face=new THREE.Mesh(g,m.material);face.updateMatrixWorld(true);
- for(const x of [-.20,.20]){
-  r.set(new THREE.Vector3(x,.095,1),direct);
-  assert.ok(r.intersectObject(face).every(h=>h.point.z<.24));
+test('original Wobbler eyes have an open sightline over the face wrap',()=>{
+ const head=createNeoNinjaWardrobe('blue').get('head');
+ const r=new THREE.Raycaster(),ahead=new THREE.Vector3(0,0,-1);
+ for(const x of [-.098,.098]){
+  r.set(new THREE.Vector3(x,.045,1),ahead);
+  assert.ok(r.intersectObject(head,true).every(hit=>hit.point.z<.18));
  }
- r.set(new THREE.Vector3(0,-.20,1),direct);
- assert.ok(r.intersectObject(face).some(h=>h.point.z>.38));
- assert.equal(m.castShadow,false);
- assert.equal(m.count,0);
+ r.set(new THREE.Vector3(0,-.12,1),ahead);
+ assert.ok(r.intersectObject(head,true).some(hit=>hit.point.z>.24));
 });

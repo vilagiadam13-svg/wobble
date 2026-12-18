@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.208
+Version: 0.9.209
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Rebuild Neo Ninja as real fitted cloth (v0.9.209 candidate)
+
+The jacket decals are gone. A complete garment shell, overlapping cloth collar and sash, deep cowl, padded sleeves, shin wraps and shoe covers follow the original solved rig. Style note: low-poly is a geometry budget, not an excuse for flat decoration; fit the silhouette and recesses from all sides and keep the Wobbler eyes. The recovered darker bat and gameplay are unchanged.
 
 ## Replace the mine’s grassy threshold with packed stone (v0.9.208 candidate)
 
