@@ -1,5 +1,6 @@
 import {v,rotate,add,MAX_DUMMIES,MAX_PROPS,MAX_WEAPON_SLOTS,type V,type RagdollLab,type PropKind} from './ragdoll.ts';
 import RAPIER from '@dimforge/rapier3d-compat';
+import {TIMBER} from './arena-layout.ts';
 export type CatalogKind='plain'|'thunder'|'fist'|'footman'|'ram'|'bowman'|'powder'|'crate'|'barrel'|'block'|'loose-bat'|'loose-fist';
 export type CatalogEntry={kind:CatalogKind;label:string;hint:string;category:'Wobblers'|'Weapons'|'Props';radius:number;height:number;offset:number;size:V;button:string};
 export const CATALOG:CatalogEntry[]=[
@@ -28,6 +29,30 @@ export function capacity(lab:RagdollLab,kind:CatalogKind){
 }
 type Placement={point:V|null;reason:string|null};
 const solid=(c:RAPIER.Collider)=>c.isEnabled()&&!c.isSensor();
+// These authoring bounds contain the exact immutable Timber colliders at
+// every orientation. The margin covers conversion to Rapier's float32.
+type StaticBound={p:V;radius:number;distance2:number};
+const staticBounds=new WeakMap<RagdollLab['world'],Map<number,StaticBound>>();
+function placementBounds(lab:RagdollLab){
+ if(lab.arena!=='timber'||lab.staticColliders.length!==TIMBER.blocks.length)return null;
+ let bounds=staticBounds.get(lab.world);if(bounds)return bounds;
+ bounds=new Map();
+ for(const [i,c] of lab.staticColliders.entries()){
+  const b=TIMBER.blocks[i],radius=Math.hypot(b.size.x,b.size.y,b.size.z)/2+.025;
+  bounds.set(c.handle,{p:b.p,radius,distance2:radius*radius});
+ }
+ staticBounds.set(lab.world,bounds);return bounds;
+}
+function canReachSphere(bound:StaticBound,o:V,d:V,max:number){
+ const x=bound.p.x-o.x,y=bound.p.y-o.y,z=bound.p.z-o.z;
+ const t=Math.max(0,Math.min(max,x*d.x+y*d.y+z*d.z));
+ const dx=x-t*d.x,dy=y-t*d.y,dz=z-t*d.z;
+ return dx*dx+dy*dy+dz*dz<=bound.distance2;
+}
+function canOverlapSphere(bound:StaticBound,p:V,radius:number){
+ const x=bound.p.x-p.x,y=bound.p.y-p.y,z=bound.p.z-p.z,r=bound.radius+radius;
+ return x*x+y*y+z*z<=r*r;
+}
 // Pick the actual first solid surface along the cursor ray, including non-walkable
 // roofs and loose bodies. Direct collider queries also see newly spawned bodies
 // before the next fixed step; never reuse the AI walkable-only ray for spawning.
@@ -36,7 +61,12 @@ export function cursorSurface(lab:RagdollLab,origin:V,direction:V,maxDistance:nu
  const n=Math.hypot(direction.x,direction.y,direction.z);if(n<1e-8)return null;
  const d=v(direction.x/n,direction.y/n,direction.z/n),ray=new RAPIER.Ray(origin,d);
  let nearest=maxDistance,found=false;
- lab.world.forEachCollider(c=>{if(!solid(c))return;const t=c.castRay(ray,nearest,true);if(t>=0&&t<=nearest){nearest=t;found=true;}});
+ const bounds=placementBounds(lab);
+ lab.world.forEachCollider(c=>{
+  const box=bounds?.get(c.handle);
+  if(box&&!canReachSphere(box,origin,d,nearest)||!solid(c))return;
+  const t=c.castRay(ray,nearest,true);if(t>=0&&t<=nearest){nearest=t;found=true;}
+ });
  return found?v(origin.x+d.x*nearest,origin.y+d.y*nearest,origin.z+d.z*nearest):null;
 }
 // The cursor is authoritative. A small vertical sole/footprint correction on
@@ -59,7 +89,13 @@ export function evaluatePlacement(lab:RagdollLab,kind:CatalogKind,point:V|null,y
  const fighter=isFighter(kind),half=v(Math.max(.02,e.size.x/2-.025),Math.max(.02,e.size.y/2-.035),Math.max(.02,e.size.z/2-.025));
  const centre=v(base.x,base.y+(fighter?e.size.y/2+.035:e.height),base.z),shape=new RAPIER.Cuboid(half.x,half.y,half.z);
  let blocked=false;
- lab.world.forEachCollider(c=>{if(blocked||!solid(c)||c.handle===lab.ground?.handle||c.handle===lab.terrain?.handle)return;if(c.intersectsShape(shape,centre,q))blocked=true;});
+ const bounds=placementBounds(lab),radius=bounds?Math.hypot(half.x,half.y,half.z):0;
+ lab.world.forEachCollider(c=>{
+  if(blocked)return;
+  const box=bounds?.get(c.handle);
+  if(box&&!canOverlapSphere(box,centre,radius)||!solid(c)||c.handle===lab.ground?.handle||c.handle===lab.terrain?.handle)return;
+  if(c.intersectsShape(shape,centre,q))blocked=true;
+ });
  return blocked?{point:null,reason:'Blocked at cursor'}:{point:base,reason:null};
 }
 export function placementStatus(lab:RagdollLab,kind:CatalogKind,point:V|null,yaw=0):string|null{return evaluatePlacement(lab,kind,point,yaw).reason;}
