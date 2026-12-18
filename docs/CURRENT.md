@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.131
+Version: 0.9.132
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Give Timber’s footpaths and verges a ground finish (v0.9.132 candidate)
+
+Compacted earth and grass now have different restrained detail on the existing yard and creek-bank meshes. One small shared mipmapped texture adds variation without new geometry, draws, height changes, collision or sound-material changes. Grid stays unchanged.
 
 ## Help loaded Knights descend steep galleries (v0.9.131 candidate)
 

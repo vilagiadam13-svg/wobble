@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import {yardMeshData,sceneryTerrainMeshData} from './timber-terrain.ts';
+import {makeTimberGroundMaterial} from './timber-ground-finish.ts';
 import {makeReferenceGrass} from './reference-grass.ts';
 // Broad continuous dirt routes, rather than randomly scattered patches.
 // These are layout colours, not final grass or terrain materials.
 import {pathDistance} from './reference-paths.ts';
 export function paintGround(g:THREE.BufferGeometry){
- const p=g.getAttribute('position'),colors=new Float32Array(p.count*3);
+ const p=g.getAttribute('position'),colors=new Float32Array(p.count*3),turfMix=new Float32Array(p.count);
  const grass=new THREE.Color(0x899f50),moss=new THREE.Color(0x657d46),dirt=new THREE.Color(0xb78d62),
   wear=new THREE.Color(0xd0ae81),shoulder=new THREE.Color(0x9e8659),bed=new THREE.Color(0x7b795e),c=new THREE.Color();
  for(let i=0;i<p.count;i++){
@@ -17,18 +18,19 @@ export function paintGround(g:THREE.BufferGeometry){
   const grain=.25*Math.sin(x*1.73+z*.81)+.17*Math.cos(z*2.7-x*.93);
   const edge=dist+grain*.65;
   const turf=THREE.MathUtils.smoothstep(edge,1.08,2.18);
+  turfMix[i]=turf;
   const verge=THREE.MathUtils.smoothstep(edge,.78,1.60);
   c.copy(wear).lerp(dirt,verge).lerp(shoulder,verge*.38);
   c.lerp(grass,turf).lerp(moss,turf*broad*.47);
   if(z>8&&y<-.03)c.lerp(bed,THREE.MathUtils.smoothstep(-y,.025,.52));
   c.multiplyScalar(1+grain*.12);
   colors.set([c.r,c.g,c.b],i*3);
- }g.setAttribute('color',new THREE.BufferAttribute(colors,3));return g;
+ }g.setAttribute('color',new THREE.BufferAttribute(colors,3));g.setAttribute('timberTurf',new THREE.BufferAttribute(turfMix,1));return g;
 }
 export function makeReferenceGround(){
  const group=new THREE.Group(),data=yardMeshData(),g=new THREE.BufferGeometry();
  g.setAttribute('position',new THREE.BufferAttribute(data.vertices,3));g.setIndex(new THREE.BufferAttribute(data.indices,1));g.computeVertexNormals();paintGround(g);
- const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true});
+ const mat=makeTimberGroundMaterial();
  const yard=new THREE.Mesh(g,mat);yard.name='physical-yard-surface';yard.receiveShadow=true;// The shallow terrain receives structure/character shadows but must not
  // cast a low-resolution shadow onto its own triangles or the creek seam.
  yard.castShadow=false;group.add(yard);
