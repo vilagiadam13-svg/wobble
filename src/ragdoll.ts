@@ -45,6 +45,15 @@ for(const side of ['left','right']){
 }
 export function rotate(p:V,q:Q):V{const x=2*(q.y*p.z-q.z*p.y),y=2*(q.z*p.x-q.x*p.z),z=2*(q.x*p.y-q.y*p.x);return v(p.x+q.w*x+q.y*z-q.z*y,p.y+q.w*y+q.z*x-q.x*z,p.z+q.w*z+q.x*y-q.y*x);}
 export function snapshot(b:RAPIER.RigidBody):Pose{const p=b.translation(),q=b.rotation();return {p:{x:p.x,y:p.y,z:p.z},q:{x:q.x,y:q.y,z:q.z,w:q.w}};}
+// Identical rotate-then-add ordering to endpoints(), but the internal
+// integrity scan does not need to publish either endpoint as an object.
+function writeJointAnchor(out:V,pose:Pose,local:V){
+ const {p,q}=pose,{x:a,y:b,z:c}=local;
+ const x=2*(q.y*c-q.z*b),y=2*(q.z*a-q.x*c),z=2*(q.x*b-q.y*a);
+ out.x=p.x+(a+q.w*x+q.y*z-q.z*y);
+ out.y=p.y+(b+q.w*y+q.z*x-q.x*z);
+ out.z=p.z+(c+q.w*z+q.x*y-q.y*x);
+}
 export type Part={def:PartDef;body:RAPIER.RigidBody;collider:RAPIER.Collider;previous:Pose;current:Pose;unit:number;colliders?:RAPIER.Collider[];shell?:CratePanel[];rig?:Map<string,Part>};
 export type Connection={def:JointDef;a:Part;b:Part;la:V;lb:V;joint:RAPIER.ImpulseJoint};
 export const adjacentContacts=(name:string)=>name==='neck'||name.endsWith('shoulder');
@@ -274,6 +283,12 @@ export class RagdollLab{
    }
   }
  }
+ private readonly gapA=v(0,0,0);private readonly gapB=v(0,0,0);
+ private jointGap(j:Connection){
+  const a=this.gapA,b=this.gapB;
+  writeJointAnchor(a,j.a.current,j.la);writeJointAnchor(b,j.b.current,j.lb);
+  return Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+ }
  private repairSeparatedRigs(){
   // After the solver, body poses do not change unless the integrity check
   // actually repairs a rig. Read each pose once for both the snapshot and
@@ -281,7 +296,7 @@ export class RagdollLab{
   for(const p of this.parts)p.current=snapshot(p.body);
   let gap=0,affected:Set<number>|undefined;
   for(const j of this.joints){
-   const [a,b]=this.endpoints(j),distance=Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+   const distance=this.jointGap(j);
    gap=Math.max(gap,distance);
    if(!this.sinkingUnits.has(j.a.unit)&&distance>(this.limpUnits.has(j.a.unit)?.32:.48))(affected??=new Set()).add(j.a.unit);
   }
@@ -314,7 +329,7 @@ export class RagdollLab{
   if(equipped){this.ownerEvents??=new RAPIER.EventQueue(true);this.world.step(this.ownerEvents,this.hooks);}else this.world.step(undefined,this.hooks);this.capRigVelocity();this.repairSeparatedRigs();for(const w of this.footmanWeapons.values())w.sync();for(const w of this.fists.values()){w.current=snapshot(w.body);w.gloveCurrent=snapshot(w.glove);w.tick();}for(const w of this.weapons.values()){w.current=snapshot(w.body);w.tick();}for(const p of this.props)p.current=snapshot(p.body);this.updateFaces();this.simulationTick++;footmanArmor(this).resolve();}
  collapse(){footmanArmor(this).collapse();for(const w of this.footmanWeapons.values()){w.sync();w.capture();}for(const w of this.fists.values()){w.previous=w.current;w.glovePrevious=w.gloveCurrent;}for(const p of [...this.parts,...this.props])p.previous=p.current;for(const w of this.weapons.values())w.previous=w.current;}
  endpoints(j:Connection):[V,V]{return [add(j.a.current.p,rotate(j.la,j.a.current.q)),add(j.b.current.p,rotate(j.lb,j.b.current.q))];}
- measure(){this.currentGap=0;for(const j of this.joints){const [a,b]=this.endpoints(j);this.currentGap=Math.max(this.currentGap,Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z));}this.peakGap=Math.max(this.peakGap,this.currentGap);}
+ measure(){this.currentGap=0;for(const j of this.joints)this.currentGap=Math.max(this.currentGap,this.jointGap(j));this.peakGap=Math.max(this.peakGap,this.currentGap);}
  nudge(name:string){const p=this.get(name),c=p.body.translation();p.body.applyImpulseAtPoint(v(0,0,-p.body.mass()*3),v(c.x,c.y+.08,c.z),true);}
  setGravity(g:number){this.gravity=g;this.world.gravity=v(0,-g,0);for(const p of this.parts)p.body.wakeUp();for(const w of this.weapons.values())w.body.wakeUp();for(const w of this.footmanWeapons.values()){w.sword.body.wakeUp();w.shield.body.wakeUp();}}
  setIterations(n:number){this.iterations=n;this.world.numSolverIterations=n;for(const p of this.parts)p.body.wakeUp();}

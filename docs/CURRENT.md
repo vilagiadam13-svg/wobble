@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.82
+Version: 0.9.83
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Reuse exact opponent distances within each AI phase (v0.9.82 candidate)
+## Keep exact joint checks without rebuilding endpoint objects (v0.9.83 candidate)
+- The private joint-gap scan uses two reusable vectors with the original rotate/add arithmetic. The public exact anchor points, threshold, telemetry, and real repair path stay unchanged.
+- Four matched 16-fighter replays over 420 ticks each have identical poses, peak gap, and scored hits. A busy run replaced 94,080 temporary endpoint pairs with reused scratch values. This is measured work avoided, not measured FPS.
+
+## Reuse exact opponent distances within each AI phase (v0.9.82)
 - The same fighter-to-fighter distances are no longer recomputed for idle, chase and combat queries in one fixed step. Every query still checks current enemy eligibility and committed targets. Distances expire before another solver step or a replacement rig.
 - In one 16-fighter matched replay, opponent distance calculations went from 327,416 to 53,760 without changing hits, poses, or choices. This is measured work avoided, not measured FPS.
 
