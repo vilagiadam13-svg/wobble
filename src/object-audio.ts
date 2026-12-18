@@ -34,8 +34,8 @@ function waterProbe(lab:RagdollLab,body:Body,cols:readonly Collider[]):V|undefin
  const from={x:p.x,y:WATER_Y-12,z:p.z};
  let best:V|undefined;
  for(const c of cols)if(c.isValid()){
-  const q=c.projectPoint(from,false).point;
-  if(!best||q.y<best.y)best=q;
+  const q=c.projectPoint(from,false)?.point;
+  if(q&&(!best||q.y<best.y))best=q;
  }
  return best;
 }
@@ -76,10 +76,9 @@ export class ObjectAudio{
  private status=new WeakMap<Body,Status>();
  private mounts=new WeakMap<Body,boolean>();
  private springShots=new WeakMap<Body,number>();
- private charge=new WeakMap<Body,boolean>();
  private pendingEquipment:GameEvent[]=[];
  reset(lab:RagdollLab){
-  this.world=lab.world;this.before.clear();this.terrain.clear();this.tags.clear();this.status=new WeakMap();this.mounts=new WeakMap();this.springShots=new WeakMap();this.charge=new WeakMap();this.pendingEquipment.length=0;
+  this.world=lab.world;this.before.clear();this.terrain.clear();this.tags.clear();this.status=new WeakMap();this.mounts=new WeakMap();this.springShots=new WeakMap();this.pendingEquipment.length=0;
   if(lab.ground)this.terrain.set(lab.ground.handle,lab.arena==='grid'?'stone':'earth');
   if(lab.terrain)this.terrain.set(lab.terrain.handle,'earth');
   for(let i=0;i<lab.staticColliders.length;i++){
@@ -108,8 +107,9 @@ export class ObjectAudio{
   }
   for(const w of lab.weapons.values()){
    equip('bat',w.body,[w.collider,w.handleCollider],!!w.joint);
-   const previous=this.charge.get(w.body);this.charge.set(w.body,w.charged);
-   if(previous===false&&w.charged&&w.joint&&audible(w.body.translation(),25))this.pendingEquipment.push({cue:'thunder-ready',point:w.body.translation(),strength:.22,object:w.body.handle,surface:'stone'});
+   // capture runs immediately before the physics step that ticks recharge.
+   // Observing the last recharge tick cannot replay an old ready event on unmute.
+   if(w.remaining===1&&w.joint&&audible(w.body.translation(),25))this.pendingEquipment.push({cue:'thunder-ready',point:w.body.translation(),strength:.22,object:w.body.handle,surface:'stone'});
   }
   for(const w of lab.fists.values()){
    equip('spring',w.body,[w.housingCollider],!!w.joint);
