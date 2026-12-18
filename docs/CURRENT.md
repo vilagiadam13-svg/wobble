@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.171
+Version: 0.9.172
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Reuse pelvis and torso velocities from the same pre-solver pass (v0.9.172 candidate)
+
+Damage contacts reuse the identical pelvis and torso velocity samples already read for falling and floor impact. Other bodies, angular velocity and world geometry still use their original reads. Physics, damage and directional impact cues are unchanged.
 
 ## Measure the real game over ten seconds (v0.9.171 candidate)
 

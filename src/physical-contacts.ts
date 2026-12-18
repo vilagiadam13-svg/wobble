@@ -59,13 +59,17 @@ export class PhysicalContacts{
    this.groundMotion.set(i,{down:-velocity.y,torsoDown:-torsoVelocity.y,upright:rotate(v(0,1,0),torso.body.rotation()).y,velocity,torsoVelocity});
   }
   const motion=(body:RAPIER.RigidBody)=>({com:body.worldCom(),vel:body.linvel(),omega:body.angvel()});
-  const addEntry=(collider:RAPIER.Collider,body:RAPIER.RigidBody|null,extra?:Partial<ObjectInfo>,target=this.entries,shared?:ReturnType<typeof motion>)=>{
+  const addEntry=(collider:RAPIER.Collider,body:RAPIER.RigidBody|null,part?:Part,extra?:Partial<ObjectInfo>,shared?:ReturnType<typeof motion>,target=this.entries)=>{
+   // The ground/fall check already read the pelvis and torso linear
+   // velocity earlier in this same unsolved pass; nothing moves in between.
+   const name=part?.def.name,root=part&&(name==='pelvis'||name==='torso')?this.groundMotion.get(part.unit):undefined;
+   const linear=root&&(name==='pelvis'?root.velocity:root.torsoVelocity);
    const pos=collider.translation(),com=shared?.com??body?.worldCom()??pos,
-    vel=shared?.vel??body?.linvel()??v(0,0,0),omega=shared?.omega??body?.angvel()??v(0,0,0),rot=collider.rotation();
+    vel=shared?.vel??linear??body?.linvel()??v(0,0,0),omega=shared?.omega??body?.angvel()??v(0,0,0),rot=collider.rotation();
    let record=target===this.entries?this.entryRecords[recordIndex]:undefined;
    if(record){record.collider=collider;record.body=body;record.pos=pos;record.com=com;record.vel=vel;record.omega=omega;record.rot=rot;}
    else record={collider,body,pos,com,vel,omega,rot};
-   record.part=extra?.part;record.bat=extra?.bat;record.fist=extra?.fist;record.barrel=extra?.barrel;
+   record.part=part;record.bat=extra?.bat;record.fist=extra?.fist;record.barrel=extra?.barrel;
    record.glove=extra?.glove;record.footmanItem=extra?.footmanItem;record.blade=extra?.blade;
    if(target===this.entries)this.entryRecords[recordIndex++]=record;
    target.set(collider.handle,record);
@@ -74,19 +78,19 @@ export class PhysicalContacts{
   // Avoid thousands of repeated JS/WASM snapshots as the map gains colliders.
   if(this.fixedWorld!==lab.world||this.fixedList!==lab.staticColliders||this.fixedCount!==lab.staticColliders.length||this.fixedGround!==lab.ground||this.fixedTerrain!==lab.terrain){
    this.fixedEntries.clear();this.fixedWorld=lab.world;this.fixedList=lab.staticColliders;this.fixedCount=lab.staticColliders.length;this.fixedGround=lab.ground;this.fixedTerrain=lab.terrain;
-   if(lab.ground)addEntry(lab.ground,null,{},this.fixedEntries);if(lab.terrain)addEntry(lab.terrain,null,{},this.fixedEntries);
-   for(const collider of lab.staticColliders)addEntry(collider,collider.parent(),{},this.fixedEntries);
+   if(lab.ground)addEntry(lab.ground,null,undefined,undefined,undefined,this.fixedEntries);if(lab.terrain)addEntry(lab.terrain,null,undefined,undefined,undefined,this.fixedEntries);
+   for(const collider of lab.staticColliders)addEntry(collider,collider.parent(),undefined,undefined,undefined,this.fixedEntries);
   }
-  for(const p of lab.parts)if(!lab.sinkingUnits.has(p.unit))addEntry(p.collider,p.body,{part:p});
+  for(const p of lab.parts)if(!lab.sinkingUnits.has(p.unit))addEntry(p.collider,p.body,p);
   // Compound colliders have different local poses, but share the same
   // rigid-body kinematics before the solver. Sample the body only once.
   for(const p of lab.props){const state=motion(p.body);for(const c of p.colliders??[p.collider])addEntry(c,p.body,undefined,undefined,state);}
-  for(const w of lab.weapons.values()){const state=motion(w.body);addEntry(w.collider,w.body,{bat:w,barrel:true},undefined,state);addEntry(w.handleCollider,w.body,undefined,undefined,state);}
-  for(const w of lab.fists.values()){addEntry(w.housingCollider,w.body);addEntry(w.collider,w.glove,{fist:w,glove:true});}
+  for(const w of lab.weapons.values()){const state=motion(w.body);addEntry(w.collider,w.body,undefined,{bat:w,barrel:true},state);addEntry(w.handleCollider,w.body,undefined,undefined,state);}
+  for(const w of lab.fists.values()){addEntry(w.housingCollider,w.body);addEntry(w.collider,w.glove,undefined,{fist:w,glove:true});}
   for(const w of lab.footmanWeapons.values())for(const item of [w.sword,w.shield]){
    if(!item.available)continue;
    const state=motion(item.body);
-   for(const c of item.colliders)addEntry(c,item.body,{footmanItem:item,blade:item.kind==='sword'&&c===item.collider},undefined,state);
+   for(const c of item.colliders)addEntry(c,item.body,undefined,{footmanItem:item,blade:item.kind==='sword'&&c===item.collider},state);
   }
   this.entryRecords.length=recordIndex;
  }

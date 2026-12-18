@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,v,sub} from '../src/ragdoll.ts';
 import {BoxingMatch} from '../src/boxing.ts';
-import {collisionDamage} from '../src/physical-contacts.ts';
+import {collisionDamage,PhysicalContacts} from '../src/physical-contacts.ts';
 import {ActiveRagdollController} from '../src/active-ragdoll.ts';
 import {MouseGrab} from '../src/grab.ts';
 await RAPIER.init();
@@ -93,5 +93,31 @@ test('a genuinely thrown defeated rig can still inflict real impact damage',()=>
   console.log('THROWN_CORPSE',JSON.stringify({health:m.health[0],hits}));
   assert.ok(hits.some(h=>h.damage>0&&h.speed>=3.2&&h.impulse>=2),'real high-speed corpse contact still damages');
   assert.ok(m.health[0]<100);
+ }finally{l.dispose();}
+});
+
+test('contact roots reuse this pre-solver velocity and refresh after physics or a new world',()=>{
+ const l=new RagdollLab(),contacts=new PhysicalContacts();try{
+  for(const arena of ['grid','timber']){
+   l.reset('standing',42,false,arena);
+   const get=n=>l.get(n,0),owners=[get('pelvis'),get('torso'),get('left foot')],reads=[0,0,0];
+   for(const [i,p] of owners.entries()){
+    const lin=p.body.linvel.bind(p.body);
+    p.body.linvel=()=>{reads[i]++;return lin();};
+    p.body.setLinvel(v(i+1,2*i+1,-2*i-1),true);
+   }
+   contacts.capture(l);
+   const map=contacts.colliderGeometry(l);
+   assert.deepEqual(reads,[1,1,1]);
+   const original=owners.map(p=>map.get(p.collider.handle).vel);
+   assert.deepEqual(original.map(p=>({...p})),[v(1,1,-1),v(2,3,-3),v(3,5,-5)]);
+   owners[0].body.setLinvel(v(12,13,14),true);
+   assert.deepEqual({...original[0]},v(1,1,-1),'the unchanged pre-solver sample remains owned by the earlier capture');
+   l.step();assert.equal(contacts.colliderGeometry(l),undefined);
+   reads.fill(0);const expected={...owners[0].body.linvel()};reads.fill(0);
+   contacts.capture(l);
+   assert.deepEqual(reads,[1,1,1]);
+   assert.deepEqual({...contacts.colliderGeometry(l).get(owners[0].collider.handle).vel},expected);
+  }
  }finally{l.dispose();}
 });
