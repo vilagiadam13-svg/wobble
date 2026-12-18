@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.164
+Version: 0.9.165
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Read body inertia only for the contact that can use it (v0.9.165 candidate)
+
+Resting contacts and aggregate floor impacts avoid unneeded inertia reads. The strongest real contact still uses the original body and blade work rules; damage, parries, charged hits and trap effects remain unchanged.
 
 ## Keep offscreen blades and reeds out of close meadow draws (v0.9.164 candidate)
 

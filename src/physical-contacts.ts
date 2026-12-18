@@ -4,6 +4,7 @@ import type {ThunderBat} from './thunder-bat.ts';
 import type {SpringFist} from './spring-fist.ts';
 import type {FootmanItem} from './footman-weapons.ts';
 const dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z;
+const zero=v(0,0,0);
 const cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
 // Normal effective mass includes the leverage of the contact relative to COM.
 function inverseMassAt(body:RAPIER.RigidBody|null,offset:V,normal:V){
@@ -98,7 +99,8 @@ export class PhysicalContacts{
     const b=this.entries.get(col.handle)??this.fixedEntries.get(col.handle);if(!b||a.body===b.body)return;
     // Internal rig contacts are joint/pose corrections, not external impacts.
     if(b.part?.unit===a.part!.unit)return;
-    if(!b.body||b.body.isFixed()){
+    const fixed=!b.body||b.body.isFixed();
+    if(fixed){
      const motion=this.groundMotion.get(a.part!.unit);if(!motion)return;
      // A fast-moving foot during active balance is not a falling body.
      // Use descent of the central mass, or a tumbling upper body, as well.
@@ -109,7 +111,7 @@ export class PhysicalContacts{
     if(b.footmanItem?.joint&&b.footmanItem.owner===a.part!.unit)return;
     const source=b.footmanItem?'footman:'+b.footmanItem.owner+':'+b.footmanItem.kind:b.part?'unit:'+b.part.unit:b.bat?'bat:'+b.bat.owner:b.fist?'fist:'+b.fist.owner:'object:'+b.collider.handle;
     const key=a.part!.unit+'/'+source;if(this.cooling.has(key))return;
-    let impulse=0,speed=0,effectiveMass=0,sourceApproach=0,direction=v(0,1,0);
+    let impulse=0,speed=0,sourceApproach=0,direction=v(0,1,0),bestA=zero,bestB=zero,bestNormal=zero;
     lab.world.contactPair(a.collider,b.collider,(m,flipped)=>{
      const n=m.normal(),normal=flipped?mul(n,-1):n;
      for(let k=0;k<m.numContacts();k++){
@@ -119,9 +121,10 @@ export class PhysicalContacts{
       const la=flipped?pb:pa,lb=flipped?pa:pb;
       const pointA=la?add(a.pos,rotate(la,a.rot)):a.pos;
       const pointB=lb?add(b.pos,rotate(lb,b.rot)):b.pos;
-      const va=add(a.vel,cross(a.omega,sub(pointA,a.com))),vb=add(b.vel,cross(b.omega,sub(pointB,b.com)));
+      const offsetA=sub(pointA,a.com),offsetB=sub(pointB,b.com);
+      const va=add(a.vel,cross(a.omega,offsetA)),vb=add(b.vel,cross(b.omega,offsetB));
       const rel=sub(va,vb),closing=Math.max(0,dot(rel,normal));
-      if(closing>speed){speed=closing;sourceApproach=Math.max(0,-dot(vb,normal));direction=mul(normal,-1);const inverse=inverseMassAt(a.body,sub(pointA,a.com),normal)+inverseMassAt(b.body,sub(pointB,b.com),normal);effectiveMass=inverse>0?1/inverse:0;}
+      if(closing>speed){speed=closing;sourceApproach=Math.max(0,-dot(vb,normal));direction=mul(normal,-1);bestA=offsetA;bestB=offsetB;bestNormal=normal;}
      }
     });
     // A low passive corpse is a movable stepping surface, not an
@@ -137,7 +140,7 @@ export class PhysicalContacts{
       if(!fall&&bodyClosing<4.5&&sourceApproach<3.2&&sourceSpeed<2.6)return;
      }
     }
-    if((!b.body||b.body.isFixed())&&(b.collider===lab.ground||b.collider===lab.terrain||direction.y>.45)){
+    if(fixed&&(b.collider===lab.ground||b.collider===lab.terrain||direction.y>.45)){
      const motion=this.groundMotion.get(a.part!.unit);if(!motion)return;
      const fall=motion.down>2.6||motion.torsoDown>2.6&&motion.upright<.72;
      if(!fall||a.vel.y> -3.2)return;
@@ -152,17 +155,27 @@ export class PhysicalContacts{
     // A linked rig has additional effective inertia at impact which the single
     // rigid-body estimate cannot see. For hard external impacts use solver
     // work as an upper bound and allow a fraction of that coupled mass.
-    if(!b.body||b.body.isFixed()){
+    if(fixed){
      const motion=this.groundMotion.get(a.part!.unit);
      if(!motion||speed<4.5||Math.max(-dot(motion.velocity,direction),-dot(motion.torsoVelocity,direction))<4.5)return;
     }
-    const coupled=Math.max(effectiveMass, .25*(a.body?.mass()??0));
+    const bladeWork=!!b.blade&&impulse>=.8&&speed>=2.2;
+    const bodyWork=Number.isFinite(impulse)&&Number.isFinite(speed)&&impulse>=2&&speed>=3.2;
+    let coupled=0;
+    // Inertia is only used for body/edge work and only at the winning
+    // manifold point. Resting pairs and the floor's separate aggregate
+    // need no rigid body inertia queries.
+    if(bladeWork||bodyWork){
+     const inverse=inverseMassAt(a.body,bestA,bestNormal)+inverseMassAt(b.body,bestB,bestNormal);
+     const effectiveMass=inverse>0?1/inverse:0;
+     coupled=Math.max(effectiveMass,.25*(a.body?.mass()??0));
+    }
     let damage=collisionDamage(impulse,speed,a.part!.def.name,coupled);
     // Blade geometry alone receives the modest sword edge calibration;
     // actual solver work and closing speed are still necessary. Shield,
     // pommel and grip remain ordinary blunt collisions.
     let knightStrike:FootmanItem|undefined;
-    if(b.blade&&impulse>=.8&&speed>=2.2){
+    if(bladeWork){
      const work=Math.min(.5*coupled*speed*speed,.5*impulse*speed);
      if(b.footmanItem?.committedEdge&&sourceApproach>=1.8&&lab.enemies(b.footmanItem.owner,a.part!.unit))knightStrike=b.footmanItem;
      damage=Math.max(damage,Math.min(42,Math.max(0,work-(knightStrike?2.45:3))*(knightStrike?2.45:1.25)));
