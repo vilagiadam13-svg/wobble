@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.113
+Version: 0.9.114
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Use the local trail bands for Timber footsteps (v0.9.114 candidate)
+
+Ground material classification ignores paths that cannot touch the dirt or gravel band. The actual distance boundaries, bridge/corpse/water overrides, visual ground colors and recorded audio stay unchanged.
 
 ## Look up nearby brush before playing foliage sounds (v0.9.113 candidate)
 

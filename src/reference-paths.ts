@@ -17,3 +17,30 @@ export function pathDistance(x:number,z:number){
   best=Math.min(best,Math.hypot(x-ax-dx*t,z-az-dz*t));
  }return best;
 }
+
+// The continuous distance above still controls visual color. Footstep
+// materials only depend on two bands; any segment outside their union
+// cannot change what the shoe sounds like.
+const DIRT_EDGE=1.17,GRAVEL_EDGE=1.77,PATH_CELL=2.5;
+type Segment={x:number;z:number;dx:number;dz:number;len2:number};
+const bandCells=new Map<string,Segment[]>();
+for(const path of paths)for(let i=1;i<path.length;i++){
+ const [x,z]=path[i-1],[bx,bz]=path[i],dx=bx-x,dz=bz-z,segment={x,z,dx,dz,len2:dx*dx+dz*dz};
+ const x0=Math.floor((Math.min(x,bx)-GRAVEL_EDGE)/PATH_CELL),x1=Math.floor((Math.max(x,bx)+GRAVEL_EDGE)/PATH_CELL);
+ const z0=Math.floor((Math.min(z,bz)-GRAVEL_EDGE)/PATH_CELL),z1=Math.floor((Math.max(z,bz)+GRAVEL_EDGE)/PATH_CELL);
+ for(let a=x0;a<=x1;a++)for(let b=z0;b<=z1;b++){
+  const key=a+','+b,list=bandCells.get(key);
+  if(list)list.push(segment);else bandCells.set(key,[segment]);
+ }
+}
+export function terrainPathBand(x:number,z:number):'dirt'|'gravel'|'grass'{
+ const segments=bandCells.get(Math.floor(x/PATH_CELL)+','+Math.floor(z/PATH_CELL));
+ let gravel=false;
+ if(segments)for(const s of segments){
+  const px=x-s.x,pz=z-s.z,t=Math.max(0,Math.min(1,(px*s.dx+pz*s.dz)/s.len2));
+  const d=Math.hypot(px-s.dx*t,pz-s.dz*t);
+  if(d<DIRT_EDGE)return 'dirt';
+  if(d<GRAVEL_EDGE)gravel=true;
+ }
+ return gravel?'gravel':'grass';
+}

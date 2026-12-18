@@ -1,5 +1,5 @@
 import {TIMBER,type ArenaId} from './arena-layout.ts';
-import {pathDistance} from './reference-paths.ts';
+import {terrainPathBand} from './reference-paths.ts';
 import {timberBrushContains} from './timber-brush-index.ts';
 import {creekCenter,creekWidthScale,WATER_Y} from './timber-terrain.ts';
 import type {BoxingMatch} from './boxing.ts';
@@ -13,8 +13,7 @@ export function terrainStep(arena:ArenaId,point:V,supportY:number,material?:'woo
  if(arena==='grid')return 'stone';
  const {x,z}=point;
  if(supportY<WATER_Y-.025&&Math.abs(z-creekCenter(x))<=2.1*creekWidthScale(x))return 'water';
- const path=pathDistance(x,z);
- return path<1.17?'dirt':path<1.77?'gravel':'grass';
+ return terrainPathBand(x,z);
 }
 const hasBrush=timberBrushContains(TIMBER.decor.filter(d=>d.shape==='scrub'||d.shape==='rock'&&d.color===0x718747));
 export class WorldAudio{
