@@ -29,6 +29,10 @@ const coherentVoices=voices.filter(p=>allVoices.filter(k=>(recordings[k]??[]).so
 // usual mix uses the bespoke take, and never layers both for one strike.
 const essentialFallback:Readonly<Record<string,string>>={'thunder-strike':'electric','ram-hit':'shield','knight-shove':'shield','knight-parry':'shield'};
 const ambientBanks=['wind','stream','birds','waterfall','timber-contacts'] as const;
+const creekStations=Array.from({length:20},(_,i)=>{const x=-19+i*2;return {x,y:WATER_Y,z:creekCenter(x)};});
+const creekFallback={x:0,y:WATER_Y,z:creekCenter(0)};
+const waterfallStation={x:-18.95,y:1.10,z:creekCenter(-19.1)};
+
 
 export class WobbleAudio{
  private ctx:AudioContext|null=null;
@@ -36,6 +40,7 @@ export class WobbleAudio{
  private buses=new Map<SoundBus,GainNode>();
  private fixed=new RecordedAudio();
  private loops=new Map<'wind'|'stream'|'fallwater',Run>();
+ private readonly mixTargets=new WeakMap<AudioParam,{value:number;timeConstant:number}>();
  private bags=new Map<string,TakeBag>();
  private playing:Voice[]=[];
  private fighters=new Map<number,FighterAudio>();
@@ -134,9 +139,19 @@ export class WobbleAudio{
   }
   this.loops.clear();
  }
+ // The browser is already gliding to this exact target. Reasserting
+ // it every rendered frame (or for each unrelated voice) adds a Web Audio
+ // automation event without changing the mix.
+ private mixTarget(param:AudioParam,value:number,t:number,timeConstant:number){
+  const was=this.mixTargets.get(param);
+  if(was?.value===value&&was.timeConstant===timeConstant)return;
+  param.setTargetAtTime(value,t,timeConstant);
+  if(was){was.value=value;was.timeConstant=timeConstant;}
+  else this.mixTargets.set(param,{value,timeConstant});
+ }
  private mix(){
   const c=this.ctx;if(!c||!this.master)return;
-  this.master.gain.setTargetAtTime(this.active?Math.pow(this.volume,1.06)*.96:0,c.currentTime,.055);
+  this.mixTarget(this.master.gain,this.active?Math.pow(this.volume,1.06)*.96:0,c.currentTime,.055);
  }
  private startAmbience(){
   const c=this.ctx;if(!this.active||this.arena!=='timber'||!c||this.ambientLoading||this.loops.size>=3)return;
@@ -165,9 +180,9 @@ export class WobbleAudio{
   const count:Partial<Record<SoundBus,number>>={};
   for(const v of this.playing)count[v.bus]=(count[v.bus]??0)+1;
   for(const [bus,node] of this.buses){
-   if(bus==='ambience'){const foreground=this.playing.some(v=>v.bus!=='ambience'&&v.bus!=='foley'&&v.score>.33);node.gain.setTargetAtTime(BUS_RULES[bus].gain*environmentDucking(foreground),now,foreground?.042:.38);continue;}
+   if(bus==='ambience'){const foreground=this.playing.some(v=>v.bus!=='ambience'&&v.bus!=='foley'&&v.score>.33);this.mixTarget(node.gain,BUS_RULES[bus].gain*environmentDucking(foreground),now,foreground?.042:.38);continue;}
    const n=count[bus]??0,blend=n>2?1/Math.sqrt(1+(n-2)*.40):1;
-   node.gain.setTargetAtTime(BUS_RULES[bus].gain*blend,now,.045);
+   this.mixTarget(node.gain,BUS_RULES[bus].gain*blend,now,.045);
   }
  }
  private play(cue:string,gain:number,rank:number,point?:V,performer?:string,contact?:ContactTone){
@@ -212,19 +227,20 @@ export class WobbleAudio{
  }
  private ambienceGains(){
   const t=this.ctx?.currentTime??0;if(!this.active||this.arena!=='timber')return;
-  this.loops.get('wind')?.gain.gain.setTargetAtTime(windLevel(this.ambient),t,.20);
-  // Nearest actual part of the creek, not a stereo bed or camera target.
-  let p={x:0,y:WATER_Y,z:creekCenter(0)},d=Infinity;
-  for(let x=-19;x<=19;x+=2){
-   const z=creekCenter(x),n=Math.hypot(x-this.camera.x,z-this.camera.z);
-   if(n<d){d=n;p={x,y:WATER_Y,z};}
+  const wind=this.loops.get('wind');if(wind)this.mixTarget(wind.gain.gain,windLevel(this.ambient),t,.20);
+  // The same nearest sampled part of the actual creek. Terrain does not
+  // move, so compute the station positions once, not every rendered frame.
+  let p=creekFallback,d=Infinity;
+  for(const q of creekStations){
+   const n=Math.hypot(q.x-this.camera.x,q.z-this.camera.z);
+   if(n<d){d=n;p=q;}
   }
-  for(const [name,q,scale] of [['stream',p,1],['fallwater',{x:-18.95,y:1.10,z:creekCenter(-19.1)},.75]] as const){
+  for(const [name,q,scale] of [['stream',p,1],['fallwater',waterfallStation,.75]] as const){
    const run=this.loops.get(name);if(!run)continue;
    const distance=Math.hypot(q.x-this.camera.x,q.z-this.camera.z),water=localWater(distance,this.camera.y-q.y);
-   run.gain.gain.setTargetAtTime(scale*creekLevel(this.ambient,water.gain),t,.18);
-   run.pan?.pan.setTargetAtTime(this.spatial(q,true).pan*.7,t,.26);
-   run.filter?.frequency.setTargetAtTime(water.lowpass,t,.20);
+   this.mixTarget(run.gain.gain,scale*creekLevel(this.ambient,water.gain),t,.18);
+   if(run.pan)this.mixTarget(run.pan.pan,this.spatial(q,true).pan*.7,t,.26);
+   if(run.filter)this.mixTarget(run.filter.frequency,water.lowpass,t,.20);
   }
  }
  updateMap(){
