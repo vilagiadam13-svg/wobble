@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.167
+Version: 0.9.168
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Keep exact rig alarms without measuring already smaller gaps (v0.9.168 candidate)
+
+The solver still measures all joint anchors. It skips exact length math only where a conservative squared-distance bound proves that the gap cannot be the largest or require a repair. Max/peak telemetry, limp and active repair thresholds and outcomes are unchanged.
 
 ## Aim and place with the keyboard (v0.9.167 candidate)
 

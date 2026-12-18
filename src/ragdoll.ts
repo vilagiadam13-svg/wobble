@@ -328,21 +328,34 @@ export class RagdollLab{
   }
  }
  private readonly gapA=v(0,0,0);private readonly gapB=v(0,0,0);
- private jointGap(j:Connection){
+ private jointGap(j:Connection,dominatedBelow=0){
   const a=this.gapA,b=this.gapB;
   writeJointAnchor(a,j.a.current,j.la);writeJointAnchor(b,j.b.current,j.lb);
-  return Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+  const x=a.x-b.x,y=a.y-b.y,z=a.z-b.z;
+  // Only rule out obvious losers. The rounded hypot still decides both
+  // the exact visible maximum and all potential repairs. An invalid or
+  // huge offset fails this comparison and follows the original path.
+  if(dominatedBelow>0&&x*x+y*y+z*z<dominatedBelow)return 0;
+  return Math.hypot(x,y,z);
  }
  private repairSeparatedRigs(){
   // After the solver, body poses do not change unless the integrity check
   // actually repairs a rig. Read each pose once for both the snapshot and
   // the anchor scan, not once per end of each joint and again for rendering.
   for(const p of this.parts)p.current=snapshot(p.body);
-  let gap=0,affected:Set<number>|undefined;
+  let gap=0,dominatedBelow=0,affected:Set<number>|undefined;
   for(const j of this.joints){
-   const distance=this.jointGap(j);
-   gap=Math.max(gap,distance);
-   if(!this.sinkingUnits.has(j.a.unit)&&distance>(this.limpUnits.has(j.a.unit)?.32:.48))(affected??=new Set()).add(j.a.unit);
+   const distance=this.jointGap(j,dominatedBelow);
+   const max=Math.max(gap,distance);
+   if(max!==gap){
+    gap=max;
+    // Never use the shortcut for tiny (underflow-prone) distances or
+    // above the smallest existing repair threshold. Retain margin for
+    // rounding in both the squared sum and Math.hypot.
+    const safe=Math.min(gap,.32);
+    dominatedBelow=safe>1e-12?safe*safe*.999999999:0;
+   }
+   if(distance>.32&&!this.sinkingUnits.has(j.a.unit)&&distance>(this.limpUnits.has(j.a.unit)?.32:.48))(affected??=new Set()).add(j.a.unit);
   }
   if(!affected){
    this.currentGap=gap;this.peakGap=Math.max(this.peakGap,gap);

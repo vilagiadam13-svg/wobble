@@ -37,3 +37,23 @@ test('private integrity scans use exact anchor arithmetic without changing owned
   assert.equal(steps,480);
  }finally{l.dispose();}
 });
+
+test('dominance shortcut retains both original live and limp repair thresholds',()=>{
+ const l=new RagdollLab();
+ try{
+  l.reset('standing',42,true,'grid');
+  for(const [i,x] of [-3,0,3].entries())assert.equal(l.addDummyAt(v(x,0,0),0,100+i,'red'),i);
+  l.limpUnits.add(2);
+  const displaced=[.57,.37,.37],feet=[];
+  for(const [i,dx] of displaced.entries()){
+   const foot=l.get('left foot',i),p=foot.body.translation();
+   foot.body.setTranslation(v(p.x+dx,p.y,p.z),true);
+   feet.push([foot,foot.body.translation()]);
+  }
+  l.repairSeparatedRigs();
+  assert.equal(l.integrityRepairs,2);
+  assert.notDeepEqual(feet[0][0].body.translation(),feet[0][1],'live over .48 still repairs');
+  assert.deepEqual(feet[1][0].body.translation(),feet[1][1],'live under .48 is untouched');
+  assert.notDeepEqual(feet[2][0].body.translation(),feet[2][1],'limp over .32 still repairs even after larger live gap');
+ }finally{l.dispose();}
+});
