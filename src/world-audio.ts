@@ -1,14 +1,13 @@
 import {TIMBER,type ArenaId} from './arena-layout.ts';
 import {pathDistance} from './reference-paths.ts';
 import {creekCenter,creekWidthScale,WATER_Y} from './timber-terrain.ts';
-import {footmanArmor} from './footman-armor.ts';
 import type {BoxingMatch} from './boxing.ts';
 import type {Part,RagdollLab,V} from './ragdoll.ts';
 import type {StepSurface,WobbleAudio} from './wobble-audio.ts';
 
 // Keeps footsteps on the actual material under the shoe. A bridge does
 // not splash just because there is creek water lower on the same X/Z.
-export function terrainStep(arena:ArenaId,point:V,supportY:number,material?:'wood'|'stone'):StepSurface{
+export function terrainStep(arena:ArenaId,point:V,supportY:number,material?:'wood'|'stone'|'body'):StepSurface{
  if(material)return material;
  if(arena==='grid')return 'stone';
  const {x,z}=point;
@@ -16,6 +15,7 @@ export function terrainStep(arena:ArenaId,point:V,supportY:number,material?:'woo
  const path=pathDistance(x,z);
  return path<1.17?'dirt':path<1.77?'gravel':'grass';
 }
+const foliage=TIMBER.decor.filter(d=>d.shape==='rock'&&d.color===0x718747);
 export class WorldAudio{
  private world:RagdollLab['world']|null=null;
  private solids=new Map<number,'wood'|'stone'>();
@@ -30,12 +30,13 @@ export class WorldAudio{
  }
  foot(lab:RagdollLab,part:Part){
   const point=part.body.translation();let best=0;
-  let kind:'wood'|'stone'|undefined;
+  let kind:'wood'|'stone'|'body'|undefined;
   const floor=lab.groundHeight(point.x,point.z);
   lab.world.contactPairsWith(part.collider,other=>{
    const scenery=this.solids.get(other.handle),body=other.parent();
    const prop=body?.isDynamic()?lab.props.find(p=>p.body.handle===body.handle):undefined;
-   const material=scenery??(prop?(/Crate|Barrel|fragment|Log/.test(prop.def.name)?'wood':'stone'):undefined);
+   const loose=body?.isDynamic()&&!prop?lab.parts.find(p=>p.body.handle===body.handle&&lab.limpUnits.has(p.unit)):undefined;
+   const material=scenery??(prop?(/Crate|Barrel|fragment|Log/.test(prop.def.name)?'wood':'stone'):loose?'body':undefined);
    if(other.handle!==lab.ground?.handle&&other.handle!==lab.terrain?.handle&&!material)return;
    lab.world.contactPair(part.collider,other,(man,flip)=>{
     const normal=man.normal(),up=flip?normal.y:-normal.y;
@@ -46,22 +47,15 @@ export class WorldAudio{
     }
    });
   });
-  return {point,kind:terrainStep(lab.arena,point,floor,kind)};
+  const surface=terrainStep(lab.arena,point,floor,kind);
+  const brush=lab.arena==='timber'&&surface==='grass'&&foliage.some(d=>Math.abs(d.p.y-point.y)<.6&&Math.hypot(d.p.x-point.x,d.p.z-point.z)<.55+Math.max(d.size.x,d.size.z)*.35);
+  return {point,kind:surface,brush};
  }
  // Use only post-solver impacts. Does not set combat flags, create hits
  // or award any damage. Cooldown is per detached armor object or sword.
  impacts(lab:RagdollLab,match:BoxingMatch,audio:WobbleAudio){
   if(this.world!==lab.world)this.reset(lab);
-  const tick=lab.simulationTick,manager=footmanArmor(lab);
-  for(const d of manager.debris){
-   if(tick-d.born<6||tick-(this.metalContact.get(d)??-100)<16||d.body.isSleeping())continue;
-   let peak=0;
-   for(const c of d.colliders)lab.world.contactPairsWith(c,other=>{
-    if(other.parent()?.handle===d.body.handle)return;
-    lab.world.contactPair(c,other,m=>{for(let k=0;k<m.numContacts();k++)peak=Math.max(peak,m.contactImpulse(k));});
-   });
-   if(peak>1.3){this.metalContact.set(d,tick);audio.prop('gear',d.body.translation(),Math.min(.70,peak*.15));}
-  }
+  const tick=lab.simulationTick;
   for(const [i,w] of lab.footmanWeapons){
    const f=match.fighters[i],j=f?.targetId;
    if(!f?.striking||f.knightMove==='shove'||!w.sword.joint||j==null||!lab.enemies(i,j)||tick-(this.metalContact.get(w.sword)??-100)<12)continue;

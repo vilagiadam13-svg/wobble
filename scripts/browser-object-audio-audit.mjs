@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:4173');
+assert.ok(base.protocol==='http:'&&['127.0.0.1','localhost'].includes(base.hostname));
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
+try {
+ const page=await browser.newPage({viewport:{width:1150,height:850}}),errors=[];
+ page.on('pageerror',e=>errors.push(String(e)));
+ await page.route('**/src/ragdoll-main.ts*',async route=>{
+  const r=await route.fetch(),source=await r.text();
+  assert.ok(source.includes('function controls()'));
+  await route.fulfill({response:r,body:source.replace('function controls()','window.__soundWorld={lab,clock,view,audio,objectAudio,step,match:()=>match,armor:()=>footmanArmor(lab)};function controls()')});
+ });
+ await page.goto(new URL('/ragdoll.html?debug=1',base).href);
+ await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
+ await page.selectOption('#arena','timber');await page.selectOption('#render-quality','50');
+ await page.locator('#audio-toggle').click();
+ await page.waitForFunction(()=>window.__soundWorld?.audio.active&&window.__soundWorld.audio.loops.size>=3);
+ await page.evaluate(()=>{
+  const a=window.__soundWorld.audio, get=a.option.bind(a),play=a.play.bind(a);
+  window.__played=[];
+  let last=null;
+  a.option=(cue,who)=>{const r=get(cue,who);if(r)last=r.take;return r;};
+  a.play=(cue,...args)=>{last=null;const ok=play(cue,...args);if(ok&&last)window.__played.push({cue,id:last.id,bank:last.bank});return ok;};
+ });
+ const overview=await page.evaluate(()=>{
+  const a=window.__soundWorld,{audio,view}=a;
+  view.resetCamera();audio.listener(view.camera.position,view.controls.target);audio.updateMap();
+  const near=view.controls.target.clone();near.y+=1;
+  const previous=audio.playing.length,audible=audio.play('hurt',.85,3,near);
+  return {audible,m:audio.playing.at(-1)?.gain.gain.value,before:previous,after:audio.playing.length};
+ });
+ assert.ok(overview.audible&&overview.after>overview.before&&overview.m>.18,JSON.stringify(overview));
+ await page.waitForTimeout(700);
+ const far=await page.evaluate(()=>{
+  const a=window.__soundWorld.audio;return {wind:a.loops.get('wind').gain.gain.value,river:a.loops.get('stream').gain.gain.value};
+ });
+ assert.ok(far.wind<.16&&far.river<.004,JSON.stringify(far));
+ await page.evaluate(async()=>{
+  const {audio,view}=window.__soundWorld,{creekCenter}=await import('/src/timber-terrain.ts');const z=creekCenter(-2);
+  view.camera.position.set(-2,1.8,z);view.controls.target.set(-2,.4,z-3);view.controls.update();
+  audio.listener(view.camera.position,view.controls.target);audio.updateMap();
+ });
+ await page.waitForTimeout(950);
+ const close=await page.evaluate(()=>window.__soundWorld.audio.loops.get('stream').gain.gain.value);
+ assert.ok(close>.12&&close>far.river*22,JSON.stringify({far,close}));
+ await page.locator('#audio-ambience').evaluate(x=>{x.value='0';x.dispatchEvent(new Event('input',{bubbles:true}));});
+ await page.waitForTimeout(1000);
+ assert.ok(await page.evaluate(()=>[...window.__soundWorld.audio.loops.values()].every(r=>r.gain.gain.value<.004)));
+ await page.locator('#audio-ambience').evaluate(x=>{x.value='25';x.dispatchEvent(new Event('input',{bubbles:true}));});
+ // Physical props, bench gear and log effects use the same production
+ // step on an actual map, with HP-specific scoring explicitly disabled.
+ await page.locator('#physical-damage').uncheck();
+ const result=await page.evaluate(async()=>{
+  const {lab,clock,step,view,audio}=window.__soundWorld;
+  clock.setPaused(true);
+  view.camera.position.set(1,5,7);view.controls.target.set(1,1,1);view.controls.update();audio.listener(view.camera.position,view.controls.target);
+  const logs=lab.props.filter(p=>p.def.name==='Log'),marked=logs.find(p=>lab.destruction.isImpactLog(p));
+  if(!marked||!view.events.releaseTrap())throw new Error('ordinary catalog trap must release');
+  clock.setPaused(true);
+  marked.body.setGravityScale(0,true);marked.body.setTranslation({x:-10,y:15,z:-3},true);
+  const at=(x,z,h)=>({x,y:lab.groundHeight(x,z)+h,z});
+  const rock=lab.spawnProp('block',at(0,-1,1.7)),crate=lab.spawnProp('crate',at(1.7,-1,1.7)),barrel=lab.spawnProp('barrel',at(3.2,-1,1.8));
+  for(const p of [rock,crate,barrel])p.body.setLinvel({x:0,y:-1.6,z:0},true);
+  const ordinary=logs.find(p=>p!==marked);ordinary.body.setTranslation(at(-2,-1,1.0),true);ordinary.body.setLinvel({x:0,y:-2.2,z:0},true);
+  async function simulate(n){for(let i=0;i<n;i++){step();if(i%10===9)await new Promise(r=>setTimeout(r,36));}}
+  await simulate(75);
+  ordinary.body.setLinvel({x:0,y:0,z:3.7},true);ordinary.body.setAngvel({x:8.1,y:0,z:0},true);
+  await simulate(46);
+  marked.body.setTranslation(at(-2.2,1.9,3.8),true);marked.body.setGravityScale(1,true);marked.body.setLinvel({x:0,y:-15,z:0},true);
+  await simulate(90);
+  return {cues:[...new Set(window.__played.map(x=>x.cue))],takes:window.__played,actualBlasts:lab.destruction.blastCount,active:audio.active,damage:document.getElementById('physical-damage').checked};
+ });
+ assert.equal(result.damage,false);
+ assert.ok(result.active&&result.actualBlasts>0);
+ for(const cue of ['rope','rock','log','blast'])assert.ok(result.takes.some(x=>x.cue===cue&&x.id.startsWith(cue+'-')),JSON.stringify(result));
+ assert.ok(result.takes.some(x=>x.cue==='logroll'||x.cue==='logslide'),JSON.stringify(result));
+ assert.ok(result.takes.some(x=>x.cue==='crate'||x.cue==='cratebreak'),'crate should actually sound: '+JSON.stringify(result));
+ assert.ok(result.takes.some(x=>x.cue==='barrel'||x.cue==='barrelbreak'||x.cue==='barrelroll'),'barrel should actually sound: '+JSON.stringify(result));
+ const blast=result.takes.find(x=>x.cue==='blast');assert.equal(blast.bank,'contact-props');
+ const errorsFound=[...errors];
+ assert.deepEqual(errorsFound,[]);
+ console.log('FIGHTER_FIRST_OBJECT_AUDIO_OK',JSON.stringify({overview,far,close,cues:result.cues,blast,actualBlasts:result.actualBlasts}));
+} finally {await browser.close();}

@@ -1,19 +1,26 @@
-import {RecordedAudio,recordings,type AudioBankName} from './recorded-audio.ts';
-import {acousticDistance,BUS_RULES,clamp,limiterCurve,TakeBag,voiceAdmission,type SoundBus} from './sound-mix.ts';
+import {RecordedAudio,recordings} from './recorded-audio.ts';
+import {acousticDistance,actionListener,BUS_RULES,clamp,creekLevel,DEFAULT_AMBIENCE,DEFAULT_VOLUME,environmentDucking,limiterCurve,localWater,TakeBag,voiceAdmission,windLevel,type SoundBus} from './sound-mix.ts';
 import {creekCenter,WATER_Y} from './timber-terrain.ts';
 import type {V} from './ragdoll.ts';
 import type {ArenaId} from './arena-layout.ts';
 
 type Voice={body:AudioBufferSourceNode;gain:GainNode;bus:SoundBus;score:number};
-type Run={body:AudioBufferSourceNode;gain:GainNode;pan:StereoPannerNode|null};
+type Run={body:AudioBufferSourceNode;gain:GainNode;pan:StereoPannerNode|null;filter:BiquadFilterNode|null};
 type FighterAudio={mask:number;air:[number,number];step:number;voice:number;serial:number;strike:number;enemy:boolean;idle:number;performer?:string};
 export const AUDIO_PREFERENCE='wobble.sound.enabled.v1';
 export const AUDIO_VOLUME='wobble.sound.volume.v1';
+export const AUDIO_AMBIENCE='wobble.sound.ambience.v1';
 export type WobbleImpactSound='body'|'steel'|'shield'|'spring'|'electric'|'plate'|'fall';
-export type StepSurface='dirt'|'grass'|'gravel'|'stone'|'wood'|'water';
+export type StepSurface='dirt'|'grass'|'gravel'|'stone'|'wood'|'water'|'body';
 const hash=(n:number)=>{let x=Math.imul(n^0x9e3779b9,0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);return (x^(x>>>16))>>>0;};
 const dueIdle=(i:number,t:number)=>t+1000+hash(i+t)%1440;
-const busFor=(cue:string):SoundBus=>cue.startsWith('footstep-')||cue==='gear'||cue==='whoosh'?'foley':/^(idle|effort|hurt|cry)$/.test(cue)?'voice':/^(bird|wind|stream)$/.test(cue)?'ambience':/^(crate|cratebreak|barrel|barrelbreak|barrelroll|rock|log|blast|break)$/.test(cue)?'prop':'steel';
+const busFor=(cue:string):SoundBus=>{
+ if(cue.startsWith('footstep-')||/^(gear|gear-detail|foliage|whoosh|pickup|drop|grip|release)$/.test(cue))return 'foley';
+ if(/^(idle|effort|hurt|cry)$/.test(cue))return 'voice';
+ if(/^(bird|wind|stream|wheel|fallwater)$/.test(cue))return 'ambience';
+ if(/^(steel|shield|plate|body|fall|electric|spring|bodycontact|swing|springfire)$/.test(cue))return 'steel';
+ return 'prop';
+};
 const allVoices=['idle','effort','hurt','cry'];
 const voices=[...new Set(allVoices.flatMap(k=>(recordings[k]??[]).map(x=>x.performer).filter((x):x is string=>!!x)))];
 const coherentVoices=voices.filter(p=>allVoices.filter(k=>(recordings[k]??[]).some(t=>t.performer===p)).length>=3);
@@ -24,16 +31,20 @@ export class WobbleAudio{
  private master:GainNode|null=null;
  private buses=new Map<SoundBus,GainNode>();
  private fixed=new RecordedAudio();
- private loops=new Map<'wind'|'stream',Run>();
+ private loops=new Map<'wind'|'stream'|'fallwater',Run>();
  private bags=new Map<string,TakeBag>();
  private playing:Voice[]=[];
  private fighters=new Map<number,FighterAudio>();
  private camera:V={x:0,y:0,z:0};
  private right:V={x:1,y:0,z:0};
+ private ear:V={x:0,y:0,z:0};
+ private zoomGain=1;
  private arena:ArenaId='grid';
  private hidden=false;
  private enabled=false;
- private volume=.66;
+ private volume=DEFAULT_VOLUME;
+ private ambient=DEFAULT_AMBIENCE;
+ private perPropCue=new Map<string,number>();
  private ambientLoading=false;
  private nextBird=0;
  private serial=0;
@@ -43,7 +54,7 @@ export class WobbleAudio{
  private nextImpact=0;
  private nextBreak=0;
  private nextSwing=0;
- private nextProp=0;
+
  get active(){return this.enabled&&!this.hidden&&this.ctx?.state==='running';}
  get requested(){return this.enabled;}
  get wind(){return this.loops.get('wind')?.body??null;}
@@ -79,7 +90,11 @@ export class WobbleAudio{
    this.enabled=true;this.mix();this.startAmbience();return true;
   }catch{return false;}
  }
- setVolume(value:number){this.volume=Number.isFinite(value)?clamp(value,0,1):.66;this.mix();}
+ setVolume(value:number){this.volume=Number.isFinite(value)?clamp(value,0,1):DEFAULT_VOLUME;this.mix();}
+ setAmbience(value:number){this.ambient=Number.isFinite(value)?clamp(value,0,1):DEFAULT_AMBIENCE;this.ambienceGains();}
+ get listenerPoint(){return this.ear;}
+ nearby(point:V,range:number){return this.spatial(point).dist<range;}
+
  mute(){this.enabled=false;this.clearTransient();this.stopAmbience();this.mix();}
  visibility(hidden:boolean){
   this.hidden=hidden;
@@ -89,16 +104,16 @@ export class WobbleAudio{
  scene(arena:ArenaId){
   this.clearTransient();this.fighters.clear();
   if(arena!==this.arena)this.stopAmbience();
-  this.arena=arena;this.nextBird=0;
-  this.nextVocal=this.nextIdle=this.nextBattle=this.nextImpact=this.nextBreak=this.nextSwing=this.nextProp=0;this.mix();this.startAmbience();
+  this.arena=arena;this.nextBird=0;this.perPropCue.clear();
+  this.nextVocal=this.nextIdle=this.nextBattle=this.nextImpact=this.nextBreak=this.nextSwing=0;this.mix();this.startAmbience();
  }
  forget(i:number){this.fighters.delete(i);}
- private spatial(point:V){
-  const x=point.x-this.camera.x,y=point.y-this.camera.y,z=point.z-this.camera.z,dist=Math.hypot(x,y,z);
+ private spatial(point:V,actual=false){
+  const ear=actual?this.camera:this.ear;const x=point.x-ear.x,y=point.y-ear.y,z=point.z-ear.z,dist=Math.hypot(x,y,z);
   return {dist,pan:clamp((x*this.right.x+z*this.right.z)/Math.max(4,dist),-.85,.85)};
  }
  listener(camera:V,focus:V){
-  this.camera=camera;const x=focus.x-camera.x,z=focus.z-camera.z,n=Math.hypot(x,z);
+  this.camera=camera;const {point,zoomGain}=actionListener(camera,focus);this.ear=point;this.zoomGain=zoomGain;const x=focus.x-camera.x,z=focus.z-camera.z,n=Math.hypot(x,z);
   if(n>.01)this.right={x:-z/n,y:0,z:x/n};
  }
  private retire(v:Voice,t=.026){
@@ -116,26 +131,28 @@ export class WobbleAudio{
  }
  private mix(){
   const c=this.ctx;if(!c||!this.master)return;
-  this.master.gain.setTargetAtTime(this.active?Math.pow(this.volume,1.3)*.95:0,c.currentTime,.055);
+  this.master.gain.setTargetAtTime(this.active?Math.pow(this.volume,1.06)*.96:0,c.currentTime,.055);
  }
  private startAmbience(){
-  const c=this.ctx;if(!this.active||this.arena!=='timber'||!c||this.ambientLoading||this.loops.size===2)return;
+  const c=this.ctx;if(!this.active||this.arena!=='timber'||!c||this.ambientLoading||this.loops.size>=3)return;
   this.ambientLoading=true;
   void Promise.all(ambientBanks.map(b=>this.fixed.load(c,b))).then(result=>{
    if(!this.active||this.arena!=='timber')return;
    if(result[0]&&!this.loops.has('wind'))this.loop('wind');
    if(result[1]&&!this.loops.has('stream'))this.loop('stream');
+   if(result[1]&&!this.loops.has('fallwater'))this.loop('fallwater');
   }).finally(()=>{this.ambientLoading=false;});
  }
- private loop(cue:'wind'|'stream'){
-  const c=this.ctx!,clip=this.option(cue),bus=this.buses.get('ambience');
+ private loop(cue:'wind'|'stream'|'fallwater'){
+  const c=this.ctx!,clip=this.option(cue==='fallwater'?'stream':cue),bus=this.buses.get('ambience');
   if(!clip||!bus)return;
-  const body=c.createBufferSource(),gain=c.createGain(),pan=cue==='stream'&&typeof c.createStereoPanner==='function'?c.createStereoPanner():null;
+  const body=c.createBufferSource(),gain=c.createGain(),pan=cue!=='wind'&&typeof c.createStereoPanner==='function'?c.createStereoPanner():null,filter=cue!=='wind'?c.createBiquadFilter():null;
   body.buffer=clip.buffer;body.loop=true;body.loopStart=clip.start;body.loopEnd=clip.start+clip.duration;
-  gain.gain.value=0;body.connect(gain);if(pan){gain.connect(pan);pan.connect(bus);}else gain.connect(bus);
-  body.onended=()=>{body.disconnect();gain.disconnect();pan?.disconnect();};
-  body.start(c.currentTime,clip.start);this.loops.set(cue,{body,gain,pan});
-  if(cue==='wind')gain.gain.setTargetAtTime(.55,c.currentTime,.60);
+  gain.gain.value=0;body.connect(gain);const tail=filter??gain;
+  if(filter){filter.type='lowpass';filter.frequency.value=2400;filter.Q.value=.15;gain.connect(filter);}
+  if(pan){tail.connect(pan);pan.connect(bus);}else tail.connect(bus);
+  body.onended=()=>{body.disconnect();gain.disconnect();pan?.disconnect();filter?.disconnect();};
+  body.start(c.currentTime,clip.start);this.loops.set(cue,{body,gain,pan,filter});this.ambienceGains();
  }
  private rebalance(){
   if(!this.ctx)return;
@@ -143,7 +160,7 @@ export class WobbleAudio{
   const count:Partial<Record<SoundBus,number>>={};
   for(const v of this.playing)count[v.bus]=(count[v.bus]??0)+1;
   for(const [bus,node] of this.buses){
-   if(bus==='ambience')continue;
+   if(bus==='ambience'){const foreground=this.playing.some(v=>v.bus!=='ambience'&&v.bus!=='foley'&&v.score>.33);node.gain.setTargetAtTime(BUS_RULES[bus].gain*environmentDucking(foreground),now,foreground?.042:.38);continue;}
    const n=count[bus]??0,blend=n>2?1/Math.sqrt(1+(n-2)*.40):1;
    node.gain.setTargetAtTime(BUS_RULES[bus].gain*blend,now,.045);
   }
@@ -151,9 +168,9 @@ export class WobbleAudio{
  private play(cue:string,gain:number,rank:number,point?:V,performer?:string){
   if(!this.active||!this.ctx)return false;
   const c=this.ctx,bus=busFor(cue),target=this.buses.get(bus);
-  const position=point?this.spatial(point):{dist:0,pan:0};
+  const position=point?this.spatial(point,bus==='ambience'):{dist:0,pan:0};
   const {gain:attenuation,lowpass}=acousticDistance(position.dist,bus);
-  const level=gain*attenuation;
+  const level=gain*attenuation*(bus==='ambience'?this.ambient:this.zoomGain);
   if(level<.016||!target)return false;
   const score=level*(.65+rank*.40);
   const replace=voiceAdmission(this.playing,bus,score);
@@ -186,22 +203,35 @@ export class WobbleAudio{
   }
   return s;
  }
+ private ambienceGains(){
+  const t=this.ctx?.currentTime??0;if(!this.active||this.arena!=='timber')return;
+  this.loops.get('wind')?.gain.gain.setTargetAtTime(windLevel(this.ambient),t,.20);
+  // Nearest actual part of the creek, not a stereo bed or camera target.
+  let p={x:0,y:WATER_Y,z:creekCenter(0)},d=Infinity;
+  for(let x=-19;x<=19;x+=2){
+   const z=creekCenter(x),n=Math.hypot(x-this.camera.x,z-this.camera.z);
+   if(n<d){d=n;p={x,y:WATER_Y,z};}
+  }
+  for(const [name,q,scale] of [['stream',p,1],['fallwater',{x:-19.1,y:.3,z:creekCenter(-19.1)},.50]] as const){
+   const run=this.loops.get(name);if(!run)continue;
+   const distance=Math.hypot(q.x-this.camera.x,q.z-this.camera.z),water=localWater(distance,this.camera.y-q.y);
+   run.gain.gain.setTargetAtTime(scale*creekLevel(this.ambient,water.gain),t,.18);
+   run.pan?.pan.setTargetAtTime(this.spatial(q,true).pan*.7,t,.26);
+   run.filter?.frequency.setTargetAtTime(water.lowpass,t,.20);
+  }
+ }
  updateMap(){
   const t=this.ctx?.currentTime??0;if(!this.active||this.arena!=='timber')return;
-  const stream=this.loops.get('stream');
-  if(stream){
-   const x=clamp(this.camera.x,-18,18),p={x,y:WATER_Y,z:creekCenter(x)},{dist,pan}=this.spatial(p);
-   stream.gain.gain.setTargetAtTime(.54*acousticDistance(dist,'ambience').gain,t,.28);
-   stream.pan?.pan.setTargetAtTime(pan*.6,t,.30);
-  }
+  this.ambienceGains();
   if(this.nextBird===0){this.nextBird=t+2.7;return;}
   if(t>this.nextBird){
    const s=++this.serial,side=hash(s)%2?1:-1;
-   this.play('bird',.39,0,{x:side*(9+hash(s+7)%7),y:2,z:-10+hash(s+8)%29});
+   this.play('bird',.42,0,{x:side*(9+hash(s+7)%7),y:2,z:-10+hash(s+8)%29});
    this.nextBird=t+4.4+(hash(s)%910)/100;
   }
+
  }
- gait(i:number,tick:number,mask:number,walking:boolean,surface:(foot:number)=>{point:V;kind:StepSurface},armored:boolean){
+ gait(i:number,tick:number,mask:number,walking:boolean,surface:(foot:number)=>{point:V;kind:StepSurface;brush?:boolean},armored:boolean){
   if(!this.active)return;
   const s=this.getFighter(i,tick,mask);
   for(let foot=0;foot<2;foot++){
@@ -210,7 +240,8 @@ export class WobbleAudio{
    if(now&&!was&&walking&&tick-s.air[foot]>=5&&tick-s.step>=12){
     const where=surface(foot);
     s.step=tick;
-    if(this.play('footstep-'+where.kind,armored?.61:.51,1,where.point)&&armored&&hash(i+tick)%3!==0)this.play('gear',.25,0,where.point);
+    if(where.brush&&hash(i+tick)%3!==0)this.play('foliage',.40,0,where.point);
+    if(this.play(where.kind==='body'?'bodycontact':'footstep-'+where.kind,armored?.65:.55,1,where.point)&&armored&&hash(i+tick)%3!==0)this.play('gear',.25,0,where.point);
    }
   }
   s.mask=mask;
@@ -219,12 +250,12 @@ export class WobbleAudio{
   if(!this.active)return;
   const s=this.getFighter(i,tick),t=this.ctx!.currentTime;
   if(enemy&&!s.enemy){
-   if(t>=this.nextBattle&&s.voice<=t&&(this.play('cry',.49,1,point,s.performer)||this.play('effort',.39,1,point,s.performer))){this.nextBattle=t+2.4;s.voice=t+1.15;}
+   if(t>=this.nextBattle&&s.voice<=t&&(this.play('cry',.74,2,point,s.performer)||this.play('effort',.63,2,point,s.performer))){this.nextBattle=t+2.1;s.voice=t+1.15;s.enemy=true;}
   }
-  s.enemy=enemy;
+  if(!enemy)s.enemy=false;
   if(windup&&s.serial!==serial){
    s.serial=serial;
-   if(hash(i+serial*439)%3===0&&t>=this.nextVocal&&s.voice<=t&&this.play('effort',.39,2,point,s.performer)){s.voice=t+.72;this.nextVocal=t+.25;}
+   if(hash(i+serial*439)%2===0&&t>=this.nextVocal&&s.voice<=t&&this.play('effort',.61,2,point,s.performer)){s.voice=t+.72;this.nextVocal=t+.16;}
   }
   if(striking&&armed&&s.strike!==serial){
    s.strike=serial;
@@ -239,21 +270,28 @@ export class WobbleAudio{
   if(!this.active)return;const t=this.ctx!.currentTime;
   if(t>=this.nextImpact){
    const cue=recordings[kind]?.length?kind:kind==='plate'?'steel':'body';
-   if(this.play(cue,clamp(.24+power*.009,.24,.70),3,point))this.nextImpact=t+.057;
+   if(this.play(cue,clamp(.44+power*.010,.44,.91),3,point))this.nextImpact=t+.057;
   }
-  if(victim!==undefined&&power>=4&&t>=this.nextVocal){
+  if(victim!==undefined&&power>=2.6&&t>=this.nextVocal){
    const s=this.getFighter(victim,tick);
-   if(s.voice<=t&&this.play('hurt',clamp(.38+power*.006,.38,.65),2,point,s.performer)){s.voice=t+.82;this.nextVocal=t+.22;}
+   if(s.voice<=t&&this.play('hurt',clamp(.56+power*.007,.57,.88),2,point,s.performer)){s.voice=t+.82;this.nextVocal=t+.15;}
   }
  }
  armorBreak(point:V){
   if(!this.active)return;const t=this.ctx!.currentTime;
   if(t>=this.nextBreak&&this.play('break',.58,3,point))this.nextBreak=t+.12;
  }
- prop(kind:'rock'|'barrel'|'barrelbreak'|'barrelroll'|'crate'|'cratebreak'|'log'|'blast'|'gear',point:V,energy:number){
-  if(!this.active)return;const t=this.ctx!.currentTime;
-  if(t<this.nextProp)return;
-  const cue=recordings[kind]?.length?kind:kind==='log'?'crate':kind==='blast'?'rock':kind==='cratebreak'?'crate':kind==='barrelbreak'?'barrel':kind;
-  if(this.play(cue,clamp(.24+energy*.46,.24,.71),kind==='blast'?4:2,point))this.nextProp=t+(kind==='blast'?.20:.072);
+ prop(kind:string,point:V,energy:number,object?:number){
+  if(!this.active)return false;const t=this.ctx!.currentTime;
+  const nowKey=object===undefined?kind:kind+':'+object;
+  const previous=this.perPropCue.get(nowKey)??-10;
+  if(t-previous<(kind==='blast'?.14:kind.endsWith('roll')||kind.endsWith('slide')?.14:.042))return false;
+  const cue=recordings[kind]?.length?kind:kind==='log'||kind==='logroll'||kind==='crateslide'||kind==='cratebreak'?'crate':kind==='blast'||kind==='rockslide'?'rock':kind==='barrelbreak'?'barrel':kind==='pickup'||kind==='drop'||kind==='metalcontact'?'gear':kind;
+  const delivered=this.play(cue,clamp(.34+energy*.50,.34,.92),kind==='blast'?5:kind.endsWith('break')?4:2,point);
+  if(delivered){
+   this.perPropCue.set(nowKey,t);
+   if(this.perPropCue.size>256)for(const [k,seen] of this.perPropCue)if(t-seen>4)this.perPropCue.delete(k);
+  }
+  return delivered;
  }
 }

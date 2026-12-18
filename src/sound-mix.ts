@@ -1,12 +1,12 @@
 export type SoundBus='foley'|'steel'|'voice'|'prop'|'ambience';
 export const BUS_RULES:Record<SoundBus,{gain:number;limit:number;near:number;range:number;floor:number}>={
- foley:{gain:.71,limit:6,near:1.6,range:7.0,floor:1300},
- steel:{gain:.86,limit:5,near:3.0,range:12.9,floor:1680},
- voice:{gain:.63,limit:3,near:2.8,range:11.5,floor:1420},
- prop:{gain:.66,limit:4,near:2.1,range:13.6,floor:1500},
- ambience:{gain:.56,limit:3,near:3.3,range:14.5,floor:1750},
+ foley:{gain:.79,limit:6,near:1.6,range:9.0,floor:1550},
+ steel:{gain:1.13,limit:5,near:3.0,range:14.6,floor:2200},
+ voice:{gain:1.20,limit:4,near:2.8,range:14.0,floor:2300},
+ prop:{gain:.93,limit:5,near:2.1,range:14.0,floor:1800},
+ ambience:{gain:.32,limit:2,near:3.3,range:10.4,floor:1750},
 };
-export const MAX_TRANSIENTS=17;
+export const MAX_TRANSIENTS=18;
 export const MAX_OUTPUT=.84;
 export const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n));
 export function acousticDistance(metres:number,bus:SoundBus){
@@ -19,6 +19,28 @@ export function acousticDistance(metres:number,bus:SoundBus){
  const tail=clamp(1-(distance-r.range*3.0)/(r.range*1.1),0,1);
  return {gain:gain*tail,lowpass:r.floor+(15000-r.floor)/(1+d*d*2.7)};
 }
+// An overhead camera is not an overhead microphone: keep one ear toward
+// the arena we're actually looking at, with separate zoom attenuation.
+// Near free-camera views still use the real camera as the ear.
+export function actionListener(camera:{x:number;y:number;z:number},target:{x:number;y:number;z:number}){
+ const dx=camera.x-target.x,dy=camera.y-target.y,dz=camera.z-target.z;
+ const distance=Math.hypot(dx,dy,dz),offset=Math.max(0,distance-11);
+ const blend=offset<=0?0:Math.min(.84,offset/Math.max(1,distance));
+ return {point:{x:camera.x-dx*blend,y:camera.y-dy*blend,z:camera.z-dz*blend},zoomGain:1/(1+(offset/66)**1.55)};
+}
+export function localWater(distance:number,heightAbove:number){
+ const d=Math.max(0,distance),h=Math.max(0,heightAbove);
+ const t=clamp((d-7)/6,0,1),out=1-t*t*(3-2*t);
+ // River must vanish as a point source when the camera is off the bank
+ // or high above the map, never become a quiet always-on stereo bed.
+ const gain=out/(1+(d/3.5)**2)/(1+(h/3.5)**2);
+ return {gain,lowpass:780+5600/(1+(d/3.8)**2+(h/3.5)**2)};
+}
+export const DEFAULT_AMBIENCE=.25;
+export const DEFAULT_VOLUME=.66;
+export const windLevel=(amount:number)=>clamp(amount,0,1)*.52;
+export const creekLevel=(amount:number,gain:number)=>clamp(amount,0,1)*.86*gain;
+export const environmentDucking=(foreground:boolean)=>foreground?.67:1;
 export type MixerVoice={bus:SoundBus;score:number};
 export function voiceAdmission(playing:readonly MixerVoice[],bus:SoundBus,score:number){
  const local=playing.map((v,i)=>({v,i})).filter(x=>x.v.bus===bus);

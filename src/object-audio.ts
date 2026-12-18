@@ -1,0 +1,155 @@
+import type RAPIER from '@dimforge/rapier3d-compat';
+import {TIMBER} from './arena-layout.ts';
+import {footmanArmor} from './footman-armor.ts';
+import {add,sub,mul,rotate,v,type RagdollLab,type V} from './ragdoll.ts';
+
+type Body=RAPIER.RigidBody;
+type Collider=RAPIER.Collider;
+type Material='stone'|'wood'|'scrub'|'earth';
+export type CueProfile={hit:string;roll?:string;slide?:string;threshold:number};
+export const modelAudioProfiles:Readonly<Record<string,CueProfile>>={
+ crate:{hit:'crate',slide:'crateslide',threshold:.56},
+ barrel:{hit:'barrel',roll:'barrelroll',slide:'barrelroll',threshold:.58},
+ rock:{hit:'rock',roll:'rockroll',slide:'rockslide',threshold:.63},
+ log:{hit:'log',roll:'logroll',slide:'logslide',threshold:.60},
+ woodDebris:{hit:'woodchip',slide:'crateslide',threshold:.72},
+ barrelDebris:{hit:'barrelstave',slide:'crateslide',threshold:.70},
+ sword:{hit:'sworddrop',slide:'metalscrape',threshold:.52},
+ shield:{hit:'shielddrop',slide:'metalscrape',threshold:.54},
+ bat:{hit:'batdrop',roll:'metalscrape',slide:'metalscrape',threshold:.55},
+ spring:{hit:'fistdrop',roll:'gear',slide:'metalscrape',threshold:.57},
+ armor:{hit:'armordrop',slide:'metalscrape',threshold:.52},
+ torso:{hit:'bodycontact',slide:'foliage',threshold:1.55},
+};
+type Model=keyof typeof modelAudioProfiles;
+type Motion={model:Model;body:Body;colliders:readonly Collider[];p:V;vel:V;omega:V};
+type GameEvent={cue:string;point:V;strength:number;object:number;surface:Material};
+type Status={hit:number;move:number;ground:number};
+const dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z;
+const cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
+const magnitude=(a:V)=>Math.hypot(a.x,a.y,a.z);
+const vAt=(m:Motion,p:V)=>add(m.vel,cross(m.omega,sub(p,m.p)));
+const strength=(energy:number)=>Math.max(.18,Math.min(1,Math.sqrt(Math.max(0,energy)/50)));
+
+export function profileForProp(name:string):Model{
+ if(name==='Log')return 'log';
+ if(name==='Wood fragment')return 'woodDebris';
+ if(name==='Barrel fragment')return 'barrelDebris';
+ if(name==='Barrel')return 'barrel';
+ if(name==='Crate')return 'crate';
+ if(/wood|timber|board/i.test(name))return 'woodDebris';
+ return 'rock';
+}
+export function mapMaterial(block:{bridge?:boolean;footMaterial?:'wood'|'stone';tag?:string;walkable:boolean}):Material{
+ if(block.bridge||block.footMaterial==='wood')return 'wood';
+ const tag=block.tag??'';
+ if(/foliage|tree|bush|grass|branch/i.test(tag))return 'scrub';
+ if(/gate|door|wood|deck|gallery|stair|wheel|log|roof|shelf|shed|palisade|rail|brace|post|crane|camp|strap|trough/i.test(tag)&&!/stone|rock|cliff|waterfall/.test(tag))return 'wood';
+ return 'stone';
+}
+export class ObjectAudio{
+ private world:RagdollLab['world']|null=null;
+ private terrain=new Map<number,Material>();
+ private tags=new Map<number,string>();
+ private before=new Map<number,Motion>();
+ private status=new WeakMap<Body,Status>();
+ private mounts=new WeakMap<Body,boolean>();
+ private springShots=new WeakMap<Body,number>();
+ private charge=new WeakMap<Body,boolean>();
+ private pendingEquipment:GameEvent[]=[];
+ reset(lab:RagdollLab){
+  this.world=lab.world;this.before.clear();this.terrain.clear();this.tags.clear();this.status=new WeakMap();this.mounts=new WeakMap();this.springShots=new WeakMap();this.charge=new WeakMap();this.pendingEquipment.length=0;
+  if(lab.ground)this.terrain.set(lab.ground.handle,lab.arena==='grid'?'stone':'earth');
+  if(lab.terrain)this.terrain.set(lab.terrain.handle,'earth');
+  for(let i=0;i<lab.staticColliders.length;i++){
+   const c=lab.staticColliders[i],block=TIMBER.blocks[i];if(!block)continue;
+   this.terrain.set(c.handle,mapMaterial(block));if(block.tag)this.tags.set(c.handle,block.tag);
+  }
+ }
+ capture(lab:RagdollLab,audible:(point:V,range:number)=>boolean){
+  if(this.world!==lab.world)this.reset(lab);
+  this.before.clear();this.pendingEquipment.length=0;
+  const sample=(model:Model,body:Body,cols:readonly Collider[])=>{
+   if(body.isSleeping()||!body.isDynamic())return;
+   const vel=body.linvel(),omega=body.angvel(),p=body.worldCom();
+   if(magnitude(vel)<.21&&magnitude(omega)<.62||!audible(p,model==='rock'||model==='log'?45:36))return;
+   this.before.set(body.handle,{model,body,colliders:cols,p,vel,omega});
+  };
+  const equip=(model:Model,b:Body,cols:readonly Collider[],held:boolean)=>{
+   const was=this.mounts.get(b);this.mounts.set(b,held);
+   if(was!==undefined&&was!==held&&audible(b.translation(),28))this.pendingEquipment.push({cue:held?'pickup':'drop',point:b.translation(),strength:.46,object:b.handle,surface:'stone'});
+   if(!held)sample(model,b,cols);
+  };
+  for(const p of lab.props)sample(profileForProp(p.def.name),p.body,p.colliders??[p.collider]);
+  for(const w of lab.footmanWeapons.values()){
+   equip('sword',w.sword.body,w.sword.colliders,!!w.sword.joint);
+   equip('shield',w.shield.body,w.shield.colliders,!!w.shield.joint);
+  }
+  for(const w of lab.weapons.values()){
+   equip('bat',w.body,[w.collider,w.handleCollider],!!w.joint);
+   const previous=this.charge.get(w.body);this.charge.set(w.body,w.charged);
+   if(previous===false&&w.charged&&w.joint&&audible(w.body.translation(),25))this.pendingEquipment.push({cue:'electric',point:w.body.translation(),strength:.22,object:w.body.handle,surface:'stone'});
+  }
+  for(const w of lab.fists.values()){
+   equip('spring',w.body,[w.housingCollider],!!w.joint);
+   const previous=this.springShots.get(w.body)??0;this.springShots.set(w.body,w.shots);
+   if(w.shots>previous&&audible(w.body.translation(),38))this.pendingEquipment.push({cue:'springfire',point:w.body.translation(),strength:.72,object:w.body.handle,surface:'stone'});
+   if(!w.joint)sample('spring',w.glove,[w.collider]);
+  }
+  for(const a of footmanArmor(lab).debris)if(lab.simulationTick-a.born>=4)sample('armor',a.body,a.colliders);
+  for(const unit of lab.units){
+   const torso=unit.get('torso');
+   if(torso&&magnitude(torso.body.linvel())>1.8)sample('torso',torso.body,[torso.collider]);
+  }
+ }
+ collect(lab:RagdollLab,emit:(event:GameEvent)=>void){
+  if(this.world!==lab.world)return;
+  for(const e of this.pendingEquipment)emit(e);
+  this.pendingEquipment.length=0;
+  const tick=lab.simulationTick;
+  for(const m of this.before.values()){
+   if(!m.body.isValid())continue;
+   const p=m.body.translation(),profile=modelAudioProfiles[m.model];
+   let state=this.status.get(m.body);
+   if(!state){state={hit:-100,move:-100,ground:-100};this.status.set(m.body,state);}
+   const hit={energy:0,point:p,surface:'earth' as Material,tag:''};
+   let grounded=false, floor:'stone'|'wood'|'scrub'|'earth'='earth';
+   for(const c of m.colliders)if(c.isValid())lab.world.contactPairsWith(c,other=>{
+    const b=other.parent();if(b?.handle===m.body.handle)return;
+    const om=b?this.before.get(b.handle):undefined;
+    const fixed=this.terrain.get(other.handle);
+    const surface:Material=fixed??(om&&/crate|barrel|log|woodDebris/i.test(om.model)?'wood':'stone');
+    const at=other.translation(), rot=other.rotation();
+    lab.world.contactPair(c,other,(man,flip)=>{
+     const n=flip?mul(man.normal(),-1):man.normal();
+     for(let k=0;k<man.numContacts();k++){
+      const impulse=Math.max(0,man.contactImpulse(k));if(!(impulse>.095))continue;
+      if(n.y<-.36&&!!fixed){grounded=true;floor=surface;}
+      if(impulse<profile.threshold)continue;
+      const local=flip?man.localContactPoint1(k):man.localContactPoint2(k);
+      const contact=local?add(at,rotate(local,rot)):p;
+      const theirs=om?vAt(om,contact):b?.isDynamic()?b.linvel():v(0,0,0);
+      const closing=dot(sub(vAt(m,contact),theirs),n);
+      // A settled contact supports mass every tick. Only a genuine
+      // incoming impact earns a sound, independent of HP damage.
+      if(closing<(m.model==='torso'?.95:.53))continue;
+      const energy=.5*impulse*closing;
+      if(energy>hit.energy){hit.energy=energy;hit.point=contact;hit.surface=surface;hit.tag=this.tags.get(other.handle)??'';}
+     }
+    });
+   });
+   if(hit.energy>.22&&tick-state.hit>=8){
+    state.hit=tick;state.move=tick;
+    emit({cue:profile.hit,point:hit.point,strength:strength(hit.energy),object:m.body.handle,surface:hit.surface});
+    if(hit.tag.includes('gate')||hit.tag.includes('waterwheel'))emit({cue:hit.tag.includes('gate')?'gate':'wheel',point:hit.point,strength:strength(hit.energy)*.58,object:m.body.handle,surface:hit.surface});
+   }
+   if(!grounded)continue;
+   state.ground=tick;
+   const speed=Math.hypot(m.vel.x,m.vel.z);
+   if(tick-state.move<19||speed<.58)continue;
+   const rolling=magnitude(m.omega)>1.35;
+   const cue=rolling&&profile.roll?profile.roll:profile.slide;
+   if(cue){state.move=tick;emit({cue,point:p,strength:Math.min(.78,.20+speed*.10),object:m.body.handle,surface:floor});}
+  }
+ }
+}

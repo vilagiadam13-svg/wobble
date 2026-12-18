@@ -1,6 +1,7 @@
 import {RECORDINGS} from './recorded-audio-index.ts';
+import {CONTACT_RECORDINGS} from './recorded-contact-index.ts';
 export type AudioTake={id:string;bank:AudioBankName;start:number;duration:number;performer?:string};
-export type AudioBankName='voices'|'steps'|'impacts'|'birds'|'wind'|'stream';
+export type AudioBankName='voices'|'steps'|'impacts'|'birds'|'wind'|'stream'|'contact-props'|'contact-details';
 const assets:Record<AudioBankName,URL>={
  voices:new URL('../audio/voices.mp3',import.meta.url),
  steps:new URL('../audio/steps.mp3',import.meta.url),
@@ -8,8 +9,12 @@ const assets:Record<AudioBankName,URL>={
  birds:new URL('../audio/birds.mp3',import.meta.url),
  wind:new URL('../audio/wind.mp3',import.meta.url),
  stream:new URL('../audio/stream.mp3',import.meta.url),
+ 'contact-props':new URL('../audio/contact-props.mp3',import.meta.url),
+ 'contact-details':new URL('../audio/contact-details.mp3',import.meta.url),
 };
-export const recordings:Readonly<Record<string,readonly AudioTake[]>>=RECORDINGS;
+const all:Record<string,readonly AudioTake[]>={...RECORDINGS};
+for(const [cue,takes] of Object.entries(CONTACT_RECORDINGS))all[cue]=[...(all[cue]??[]),...takes];
+export const recordings:Readonly<Record<string,readonly AudioTake[]>>=all;
 export class RecordedAudio{
  private decoded=new Map<AudioBankName,AudioBuffer>();
  private inflight=new Map<AudioBankName,Promise<boolean>>();
@@ -28,7 +33,7 @@ export class RecordedAudio{
   })();
   this.inflight.set(name,work);return work;
  }
- async prime(ctx:AudioContext){const states=await Promise.all((['voices','steps','impacts'] as const).map(name=>this.load(ctx,name)));return states.every(Boolean);}
+ async prime(ctx:AudioContext){const states=await Promise.all((['voices','steps','impacts','contact-props','contact-details'] as const).map(name=>this.load(ctx,name)));return states.every(Boolean);}
  take(id:string){
   const t=this.byId.get(id);if(!t)return null;
   const buffer=this.decoded.get(t.bank);

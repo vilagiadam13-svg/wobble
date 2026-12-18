@@ -11,7 +11,7 @@ try{
  await page.route('**/src/ragdoll-main.ts*',async route=>{
   const response=await route.fetch(),source=await response.text(),anchor='function controls()';
   assert.ok(source.includes(anchor));
-  await route.fulfill({response,body:source.replace(anchor,'window.__duelAudit={view,lab,clock,step,audio,armor:()=>footmanArmor(lab),match:()=>match}; '+anchor)});
+  await route.fulfill({response,body:source.replace(anchor,'window.__duelAudit={view,lab,clock,step,audio,objectAudio,armor:()=>footmanArmor(lab),match:()=>match}; '+anchor)});
  });
  await page.addInitScript(()=>{
   window.__drawnWords=[];
@@ -45,7 +45,7 @@ try{
  });
  assert.ok(distance.stats[0].gain>distance.stats[1].gain&&distance.stats[1].gain>distance.stats[2].gain);
  assert.equal(distance.stats[4].gain,0);
- assert.ok(distance.ceiling<.85&&distance.beds===2&&distance.assets===6);
+ assert.ok(distance.ceiling<.85&&distance.beds===3&&distance.assets===8);
  await page.locator('#audio-volume').evaluate(e=>{e.value='43';e.dispatchEvent(new Event('input',{bubbles:true}));});
  const sprites=await page.evaluate(()=>{
   const {view}=window.__duelAudit,p={x:0,y:1,z:0},d={x:0,y:0,z:1};
@@ -85,7 +85,7 @@ try{
    a.lab.collapse();a.view.sync(a.lab,1,null);a.view.render(performance.now());
    return {sounds:[...window.__heard],clock:a.audio.ctx.state,shoves:m.knightShoveHits,steel:m.knightSteelHits,live:a.audio.playing.length,repairs:a.lab.integrityRepairs};
   });
-  assert.equal(result.repairs,0);assert.ok(result.live<=17);
+  assert.equal(result.repairs,0);assert.ok(result.live<=18);
   if(['bird','cry','plate','shield','footstep-stone','gear'].every(k=>result.sounds.includes(k)))break;
  }
  console.log('WOBBLE_SOUND_BROWSER',JSON.stringify(result));

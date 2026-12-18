@@ -9,21 +9,23 @@ import {pathDistance} from '../src/reference-paths.ts';
 
 test('banks contain independent recorded variants with CC0 provenance and disjoint time bounds',()=>{
  const sources=JSON.parse(readFileSync(new URL('../audio/SOURCES.json',import.meta.url)));
+ const more=JSON.parse(readFileSync(new URL('../audio/CONTACT-SOURCES.json',import.meta.url)));
  const all=Object.values(recordings).flat();
- assert.ok(all.length>=220);
+ assert.ok(all.length>=425);
  assert.equal(new Set(all.map(t=>t.id)).size,all.length);
  for(const cue of ['grass','dirt','stone','gravel','wood','water'])assert.ok(recordings['footstep-'+cue].length>=9);
  for(const cue of ['idle','effort','hurt','cry','steel','shield','plate','body','fall','break','gear','crate','barrel','rock','whoosh','bird'])assert.ok(recordings[cue]?.length>=5,cue);
  assert.equal(recordings.wind.length,2);assert.equal(recordings.stream.length,2);
- for(const name of ['birds','wind','stream','steps','voices','impacts']){
+ for(const name of ['birds','wind','stream','steps','voices','impacts','contact-props','contact-details']){
   const bank=all.filter(t=>t.bank===name).sort((a,b)=>a.start-b.start);
   assert.ok(statSync(new URL('../audio/'+name+'.mp3',import.meta.url)).size>5000);
   let edge=0;
   for(const t of bank){
    assert.ok(t.start>=edge+.059,t.id+' must not read any neighboring take');
    assert.ok(t.duration>.035,t.id);edge=t.start+t.duration;
-   assert.equal(sources[t.id].license,'https://creativecommons.org/publicdomain/zero/1.0/');
-   assert.match(sources[t.id].source,/^https:\/\/freesound\.org\//);
+   const layers=more[t.id]??[sources[t.id]];assert.ok(layers.length>0,t.id);
+   for(const base of layers){assert.equal(base.license,'https://creativecommons.org/publicdomain/zero/1.0/');assert.match(base.source,/^https:\/\/freesound\.org\//);}
+
   }
  }
 });
@@ -39,8 +41,8 @@ test('farther hits and footsteps get quieter, duller, and eventually silent',()=
 });
 
 test('crowd priority trades a weak voice only for a stronger mix and master has a ceiling',()=>{
- const voices=Array.from({length:3},()=>({bus:'voice',score:.4}));
- assert.equal(voiceAdmission(voices,'voice',.42),-2,'another weak shout cannot bypass the 3 voice budget');
+ const voices=Array.from({length:4},()=>({bus:'voice',score:.4}));
+ assert.equal(voiceAdmission(voices,'voice',.42),-2,'another weak shout cannot bypass the 4 voice budget');
  assert.equal(voiceAdmission(voices,'voice',.55),0);
  const stack=Array.from({length:MAX_TRANSIENTS},()=>({bus:'foley',score:.2}));
  assert.equal(voiceAdmission(stack,'steel',.6),0);

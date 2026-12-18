@@ -66,7 +66,7 @@ export function timberLayout(){
  const visual=(shape:ArenaDecoration['shape'],p:V,size:V,color:number,q=identity)=>decor.push({shape,p,size,color,q});
  const box=(x:number,y:number,z:number,w:number,h:number,d:number,c:number,q=identity)=>visual('box',v(x,y,z),v(w,h,d),c,q);
  const solidBox=(x:number,y:number,z:number,w:number,h:number,d:number,c:number,tag:string,q=identity,navIgnore=false)=>{box(x,y,z,w,h,d,c,q);decor[decor.length-1].solid={tag,navIgnore};};
- const collider=(p:V,size:V,walkable=false,q=identity,footMaterial?:'wood'|'stone')=>blocks.push({p,size,q,walkable,...(footMaterial?{footMaterial}:{})});
+ const collider=(p:V,size:V,walkable=false,q=identity,footMaterial?:'wood'|'stone',tag?:string)=>blocks.push({p,size,q,walkable,...(footMaterial?{footMaterial}:{}),...(tag?{tag}:{})});
  // Keep decks, roofs and rails level. Extend each supporting post down
  // into the local surface, with a small embedded footing.
  const supportPost=(x:number,z:number,top:number,w:number,d:number,color:number)=>{
@@ -94,7 +94,7 @@ export function timberLayout(){
   for(const y of [.64,2.1])segment(ax,az,bx,bz,y,.21,.76,dark,false);
  }
  // Main gate fills the actual opening in the wall, not a second wall overlay.
- collider(v(0,1.7,-13.55),v(5.3,3.4,.36));
+ collider(v(0,1.7,-13.55),v(5.3,3.4,.36),false,identity,'wood','main-gate');
  for(let i=0;i<13;i++)box(-2.4+i*.4,1.70,-13.55,.38,3.4,.22,wood[(i+2)%5]);
  for(const x of [-2.7,2.7]){solidBox(x,2,-13.48,.46,4,.65,dark,'gate-post');solidBox(x,4.05,-13.48,.65,.25,.78,wood[4],'gate-cap',identity,true);box(x,2.8,-13.05,.62,1.3,.07,0x426db0);}
  solidBox(0,3.73,-13.48,6.1,.48,.60,dark,'gate-lintel',identity,true);
