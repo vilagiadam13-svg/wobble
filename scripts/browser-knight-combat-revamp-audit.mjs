@@ -1,0 +1,68 @@
+// Browser integration of actual catalog placement and production fighter decisions.
+// Read-only audit hook exposes deterministic stepping; it does not edit the fighters.
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:4173');
+assert.ok(base.protocol==='http:'&&['127.0.0.1','localhost'].includes(base.hostname)&&!base.username&&!base.password);
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
+try{
+ const page=await browser.newPage({viewport:{width:1440,height:950},deviceScaleFactor:1}),errors=[];
+ page.on('pageerror',e=>errors.push(String(e)));
+ await page.route('**/src/ragdoll-main.ts*',async route=>{
+  const response=await route.fetch(),source=await response.text(),anchor='function controls()';
+  assert.ok(source.includes(anchor));
+  await route.fulfill({response,body:source.replace(anchor,'window.__duelAudit={view,lab,clock,step,armor:()=>footmanArmor(lab),match:()=>match}; '+anchor)});
+ });
+ await page.goto(new URL('/ragdoll.html?debug=1',base).href,{waitUntil:'networkidle'});
+ await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
+ await page.selectOption('#arena','grid');
+ await page.locator('#advanced').evaluate(el=>el.open=true);
+ await page.locator('#randomize').uncheck();
+ await page.locator('#seed').fill('1640531537'); // first production spawn seed 42
+ await page.locator('#reset').click();
+ await page.locator('#ffa').check();
+ await page.locator('#physical-damage').check();
+ await page.locator('#remove-corpses').uncheck();
+ async function spawn(team,z,yaw,count){
+  await page.locator('#team-'+team).click();await page.locator('#add-footman').click();
+  await page.locator('#viewport canvas').scrollIntoViewIfNeeded();
+  const point=await page.evaluate(z=>{const a=window.__duelAudit,r=a.view.renderer.domElement.getBoundingClientRect();a.view.camera.updateMatrixWorld(true);const p=a.view.camera.position.clone().set(0,0,z).project(a.view.camera);return {x:Math.round(r.left+(p.x+1)*r.width/2),y:Math.round(r.top+(1-p.y)*r.height/2)};},z);
+  await page.mouse.click(point.x,point.y);
+  for(let i=0;i<yaw;i++)await page.keyboard.press('KeyE');
+  await page.keyboard.press('KeyF');await page.waitForFunction(n=>window.__duelAudit.lab.dummyCount===n,count);
+ }
+ await spawn('red',-2.5,0,1);await spawn('blue',2.5,12,2);
+ const start=await page.evaluate(()=>{const a=window.__duelAudit;a.clock.setPaused(true);return {teams:[a.lab.team(0),a.lab.team(1)],equipment:[...a.lab.footmanWeapons.values()].map(w=>!!w.sword.joint&&!!w.shield.joint),armor:[a.armor().attached(0).length,a.armor().attached(1).length]};});
+ assert.deepEqual(start,{teams:['red','blue'],equipment:[true,true],armor:[10,10]});
+
+ const actions = new Set(), moves = new Set();
+ let result;
+ for(let i=0;i<60;i++){
+  result=await page.evaluate(()=>{
+   const a=window.__duelAudit,m=a.match(),seen=new Set(),moves=new Set();
+   let peakGrip=0;
+   for(let j=0;j<30;j++){
+    a.step();
+    for(const f of m.fighters){if(!f)continue;seen.add(f.action);if(f.striking&&f.knightMove)moves.add(f.knightMove);}
+    for(const w of a.lab.footmanWeapons.values())for(const item of [w.sword,w.shield])if(item.joint){
+     const x=item.body.translation(),y=item.hand.body.translation();peakGrip=Math.max(peakGrip,Math.hypot(x.x-y.x,x.y-y.y,x.z-y.z));
+    }
+   }
+   a.lab.collapse();a.view.sync(a.lab,1,null);a.view.render(performance.now());
+   return {seen:[...seen],moves:[...moves],health:m.health,shoves:m.knightShoveHits,steel:m.knightSteelHits,hits:m.hits,duelFinished:m.finished,
+    tick:a.lab.simulationTick,repairs:a.lab.integrityRepairs,peakGrip,draws:a.view.renderer.info.render.calls};
+  });
+  assert.equal(result.repairs,0);
+  assert.ok(result.peakGrip<.12);
+  for(const name of result.seen)actions.add(name);
+  for(const name of result.moves)moves.add(name);
+  if(result.duelFinished||moves.size===4&&actions.has('dodge')&&result.shoves>0&&result.steel>0&&result.hits>0)break;
+ }
+ assert.deepEqual([...moves].sort(),['overhead','shove','slash','thrust']);
+ assert.ok(actions.has('dodge'),'a real duel triggers lateral defense');
+ assert.ok(result.shoves>0&&result.steel>0&&result.hits>0,'actual solver contacts trigger shove, steel, and HP scoring');
+ assert.ok(result.draws>0);
+ console.log('KNIGHT_REVAMP_BROWSER_OK',JSON.stringify({...result,actions:[...actions],moves:[...moves]}));
+ await page.locator('#reset').click();await page.waitForFunction(()=>window.__duelAudit.lab.dummyCount===0&&window.__duelAudit.lab.footmanWeapons.size===0&&window.__duelAudit.view.footmen.root.children.length===0);
+ assert.deepEqual(errors,[]);
+}finally{await browser.close();}

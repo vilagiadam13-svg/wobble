@@ -12,7 +12,7 @@ function inverseMassAt(body:RAPIER.RigidBody|null,offset:V,normal:V){
  return 1/body.mass()+(I.x>1e-8?r.x*r.x/I.x:0)+(I.y>1e-8?r.y*r.y/I.y:0)+(I.z>1e-8?r.z*r.z/I.z:0);
 }
 type ObjectInfo={collider:RAPIER.Collider;body:RAPIER.RigidBody|null;part?:Part;bat?:ThunderBat;fist?:SpringFist;barrel?:boolean;glove?:boolean;footmanItem?:FootmanItem;blade?:boolean;pos:V;com:V;vel:V;omega:V;rot:{x:number;y:number;z:number;w:number}};
-export type PhysicalImpact={part:Part;impulse:number;speed:number;direction:V;damage:number;bat?:ThunderBat;fist?:SpringFist;key:string};
+export type PhysicalImpact={part:Part;impulse:number;speed:number;direction:V;damage:number;bat?:ThunderBat;fist?:SpringFist;knightStrike?:FootmanItem;key:string};
 // E = 1/2 mu v_n²; also cap by actual solver work J*v_n/2.
 // Limb contacts tolerate considerably more energy than head/torso contacts.
 // Values are arcade injury calibration, not medical injury thresholds.
@@ -131,14 +131,19 @@ export class PhysicalContacts{
     // Blade geometry alone receives the modest sword edge calibration;
     // actual solver work and closing speed are still necessary. Shield,
     // pommel and grip remain ordinary blunt collisions.
-    if(b.blade&&impulse>=.8&&speed>=2.2){const work=Math.min(.5*coupled*speed*speed,.5*impulse*speed);damage=Math.max(damage,Math.min(42,Math.max(0,work-3)*1.25));}
+    let knightStrike:FootmanItem|undefined;
+    if(b.blade&&impulse>=.8&&speed>=2.2){
+     const work=Math.min(.5*coupled*speed*speed,.5*impulse*speed);
+     if(b.footmanItem?.committedEdge&&sourceApproach>=1.8&&lab.enemies(b.footmanItem.owner,a.part!.unit))knightStrike=b.footmanItem;
+     damage=Math.max(damage,Math.min(42,Math.max(0,work-(knightStrike?2.45:3))*(knightStrike?2.45:1.25)));
+    }
     if(b.body?.isDynamic()&&!b.part&&!b.bat&&!b.fist&&b.body.mass()>100){
      const rigMass=[...lab.units[a.part!.unit].values()].reduce((sum,p)=>sum+p.body.mass(),0);
      damage=Math.max(damage,heavyImpactDamage(impulse,speed,a.part!.def.name,b.body.mass(),rigMass));
     }
     const electric=b.barrel&&b.bat?.charged&&impulse>=.65&&speed>=.8;
     const spring=b.glove&&b.fist?.wasOutgoing&&!b.fist.hit&&impulse>=1&&speed>=2.2;
-    if(damage>0||electric||spring)results.push({part:a.part!,impulse,speed,direction,damage,bat:b.barrel?b.bat:undefined,fist:b.glove?b.fist:undefined,key});
+    if(damage>0||electric||spring)results.push({part:a.part!,impulse,speed,direction,damage,bat:b.barrel?b.bat:undefined,fist:b.glove?b.fist:undefined,knightStrike,key});
    });
   }
   for(const [i,h] of floorHits){const rig=lab.units[i],mass=[...rig.values()].reduce((sum,p)=>sum+p.body.mass(),0),motion=this.groundMotion.get(i)!;

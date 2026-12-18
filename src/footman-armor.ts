@@ -185,7 +185,14 @@ export class FootmanArmor{
    if(!p.attached)continue;
    const h=[...map.values()].filter(h=>h.impulse>=.8&&h.speed>=1.15).sort((a,b)=>b.impulse*b.speed-a.impulse*a.speed)[0];
    if(!h||tick-p.lastWearTick<7)continue;
-   p.lastWearTick=tick;p.damage=Math.min(p.strength,p.damage+h.impulse*Math.min(1.7,.65+h.speed*.12));
+   p.lastWearTick=tick;
+   // A deliberate enemy cut works the plate more than an incidental rub.
+   // Preserve the actual solver-contact threshold and at most one wear
+   // event per piece in the existing refractory interval; no HP overflow.
+   const blade=h.sourceUnit===null?null:this.lab.footmanWeapons.get(h.sourceUnit)?.sword;
+   const committed=blade?.committedEdge&&blade.collider===h.source&&h.sourceUnit!==null&&this.lab.enemies(h.sourceUnit,p.unit);
+   const concentrated=committed?1+Math.min(1.5,Math.max(0,h.speed-2.0)*.24+Math.max(0,h.impulse-1.6)*.12):1;
+   p.damage=Math.min(p.strength,p.damage+h.impulse*Math.min(1.7,.65+h.speed*.12)*concentrated);
    p.marks.push({point:localPoint(p,h.point),normal:unit(rotate(h.normal,inv(p.part.body.rotation()))),impulse:h.impulse});if(p.marks.length>3)p.marks.shift();
    if(p.damage>=p.strength)this.release(p,h);
   }

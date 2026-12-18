@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import {FIXED_DT} from './clock.ts';
+import {knightGrip,knightShield,type KnightMove} from './knight-moves.ts';
 import {footmanArmor} from './footman-armor.ts';
 import {add,sub,mul,v,rotate,mulQ,inv,snapshot,rigCollisionBit,type V,type Pose,type Part,type RagdollLab} from './ragdoll.ts';
 
@@ -23,7 +24,7 @@ export type FootmanItemKind='sword'|'shield';
 export class FootmanItem{
  readonly body:RAPIER.RigidBody;readonly collider:RAPIER.Collider;readonly colliders:RAPIER.Collider[];
  readonly hand:Part;readonly kind:FootmanItemKind;readonly owner:number;readonly lab:RagdollLab;
- joint:RAPIER.ImpulseJoint|null;previous:Pose;current:Pose;
+ joint:RAPIER.ImpulseJoint|null;previous:Pose;current:Pose;committedEdge=false;
  private disposed=false;
  constructor(lab:RagdollLab,owner:number,kind:FootmanItemKind){
   this.lab=lab;this.owner=owner;this.kind=kind;this.hand=lab.get(kind==='sword'?'right hand':'left hand',owner);
@@ -95,7 +96,7 @@ export class FootmanItem{
  }
  drop(){
   if(!this.joint||this.disposed)return;
-  this.lab.world.removeImpulseJoint(this.joint,true);this.joint=null;
+  this.lab.world.removeImpulseJoint(this.joint,true);this.joint=null;this.committedEdge=false;
   // Retain original owner exclusion while the grip overlaps the hand.
   // Other units and ground stay solid, with original release velocity.
   for(const c of this.colliders)c.setCollisionGroups((0x4000<<16)|(this.owner<12?0xffff^rigCollisionBit(this.owner):0xffff));
@@ -140,6 +141,53 @@ export class FootmanWeapons{
   this.guardTarget=null;let best=-Infinity,want:V|null=null;
   for(const c of candidates){const d=direction(c);if(!d)continue;const score=dot(axis,d);if(score>best){best=score;want=d;this.guardTarget=c;}}
   return want;
+ }
+ // Use a committed local attack line. The torso may turn, but an active
+ // edge no longer snaps to the currently nearest piece of enemy armor.
+ driveCommitted(target:V,strength:number,move:KnightMove,phase:number,lock:V|null,diagonal:boolean){
+  if(this.disposed)return;
+  const torso=this.lab.get('torso',this.unit),p=torso.body.translation();
+  const live=unit(v(target.x-p.x,0,target.z-p.z)),dir=lock??live,right=v(dir.z,0,-dir.x);
+  const local=(t:readonly[number,number,number])=>add(add(mul(dir,t[0]),mul(right,t[1])),v(0,t[2],0));
+  const active=phase>=0&&phase<=1;
+  const pull=(item:FootmanItem,goal:V,cap:number)=>{
+   if(!item.joint)return;
+   const hand=item.hand.body,h=hand.translation(),vel=sub(hand.linvel(),torso.body.linvel());
+   const impulse=mul(bound(sub(mul(sub(goal,h),active?660:440),mul(vel,active?19:25)),cap*strength),FIXED_DT);
+   hand.applyImpulse(impulse,true);torso.body.applyImpulse(mul(impulse,-1),true);
+  };
+  if(move==='shove'){
+   pull(this.shield,add(p,local(knightShield(phase))),active?395:155);
+   this.shield.steer(dir,strength,active);
+   pull(this.sword,add(p,local([.14,.42,-.39])),100);
+   this.sword.steer(local([.80,.24,.63]),strength);
+   return;
+  }
+  const pose=knightGrip(move,phase,diagonal);
+  const handGoal=add(p,local(pose.grip));
+  pull(this.sword,handGoal,active?(move==='overhead'?390:365):205);
+  if(this.sword.joint&&phase<1.10){
+   // Put the upper arm and forearm into the cut as well. A soft two-link
+   // target guides the elbow; joint limits, inertia and contacts still
+   // decide the actual position and follow-through.
+   const shoulder=add(p,rotate(v(.39,.16,0),torso.body.rotation())),offset=sub(handGoal,shoulder);
+   const length=Math.max(.31,Math.min(.86,norm(offset))),aim=unit(offset);
+   const along=(.45*.45-.46*.46+length*length)/(2*length);
+   const bias=v(right.x*.24,-1,right.z*.24);
+   const elbow=add(shoulder,add(mul(aim,along),mul(unit(sub(bias,mul(aim,dot(bias,aim)))),Math.sqrt(Math.max(0,.45*.45-along*along)))));
+   const arm=this.lab.get('right upper arm',this.unit),fore=this.lab.get('right forearm',this.unit);
+   for(const [part,goal,cap] of [[arm,mul(add(shoulder,elbow),.5),active?145:90],[fore,add(elbow,mul(sub(handGoal,elbow),.40)),active?125:75]] as const){
+    const body=part.body,at=body.translation(),relative=sub(body.linvel(),add(torso.body.linvel(),cross(torso.body.angvel(),sub(at,p))));
+    const impulse=mul(bound(sub(mul(sub(goal,at),active?350:275),mul(relative,16)),cap*strength),FIXED_DT);
+    body.applyImpulse(impulse,true);torso.body.applyImpulseAtPoint(mul(impulse,-1),at,true);
+   }
+  }
+  this.sword.steer(local(pose.axis),strength,active||phase<0);
+  // One arm commits while the other retracts. No simultaneous forward
+  // bracing that wedges the two shield faces together between swings.
+  const tuck=phase<=1?1:Math.max(0,2-phase);
+  pull(this.shield,add(p,local([.35-.20*tuck,-.32-.19*tuck,-.23-.05*tuck])),120);
+  this.shield.steer(unit(local([1,-.28*tuck,0])),strength*.8);
  }
  drive(target:V,strength:number,phase?:number,guarded=false,variant=0,enemy?:number){
   if(this.disposed)return;

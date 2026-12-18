@@ -1,8 +1,15 @@
 # Current checkpoint — start here
 
-Version: 0.9.33
+Version: 0.9.34
 State: Director playtest candidate — cumulative live UI, mobile placement, persistent graphics, mobility, free grab, reusable marked impact log with moderated cartoon recoil and compact VFX, exact shadow caching, dormant visual pool matrix traversal optimization, exact static support query acceleration, exact cursor placement, local corpse probe optimization, bounded real-contact punch recoil, adaptive obstacle segment index, face query locality and active-prefix GPU uploads, occupied weapon visual slots, route-grid reuse and destruction capture locality, synchronous navigation pose locality and shared fist bandage geometry, shared static bat palette and corrected body instance color invalidation; playable armored Footman with physical sword/shield and breakable armor; Bowman visual-only model workshop accessible from the sandbox (not playable), debris cleanup; staircase log clearance corrected; Knight stance/guard, held CCD, overhead attack and stronger breakable armor candidate; HP/Royal Riposte pending
 Updated: 2026-12-17
+
+## Knight combat revamp (v0.9.34 candidate)
+- Cumulative base: v0.9.33 Heavy Stone / Timber finish, preserving v0.9.32 Knight armor, stance, fixed grips, and all prior playtest paths.
+- New Knight AI: committed high and low cuts, shoulder-driven overhead, chambered thrust, occasional defensive sidestep, and one shove per verified shield-face contact. Uses real impulses, no target snaps, no dodge immunity, no contact-free damage.
+- Actual committed enemy blade impacts can wear armor more quickly; armor continues to take protected hits with no HP overflow. Existing HP value and Royal Riposte are unchanged.
+- Shove uses the same real frontal-contact proof from #123 with a moving-plate rather than incoming-strike gate. This is not a timed parry integration.
+- Review gate: repeat the catalog/browser duel, inspect the attack and recovery readability in play, and run independent review before moving the stable alias.
 
 ## Stone finish checkpoint (candidate)
 - Exact reviewed Producer #116 palette-only port ddce3e85. No new geometry, physics, placement, draw batches or texture assets. Current-base validation pending.
