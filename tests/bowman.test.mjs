@@ -26,6 +26,7 @@ test('first actual collider catches the arrow; a lodged arrow follows a moving p
  const box=lab.spawnProp('crate',v(1,1.3,1),0);init(lab);
  const {a,hits,sound}=shoot(bow,v(1,1.3,-4),v(1,1.3,1));
  assert.equal(a.stuck,true);assert.equal(hits.length,0);assert.equal(sound.at(-1).cue,'wood');assert.ok(sqDist(a.point,box.body.translation())<.35);
+ assert.deepEqual(sound.at(-1).normal,v(0,0,-1));
  const p=a.point;box.body.setTranslation(add(box.body.translation(),v(.8,0,0)),true);init(lab);bow.advance(()=>{});
  assert.ok(sqDist(add(p,v(.8,0,0)),a.point)<.00003);
  lab.world.removeRigidBody(box.body);bow.advance(()=>{});assert.equal(bow.arrows.length,0);

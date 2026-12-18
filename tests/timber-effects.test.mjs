@@ -66,3 +66,20 @@ test('visual debris is 3D, bounded, decays, and camera shake is capped',()=>{
  fx.clear();assert.equal(fx.shakeOffset(offset).length(),0);
  fx.emit({kind:'roll',point:v(0,0,0),strength:.5,velocity:v(0,0,4)},camera);fx.update(.016);assert.equal(fx.shakeOffset(offset).length(),0);
 });
+
+test('arrow material chips stay on the struck face, reuse the pool, and never shake the camera',()=>{
+ const fx=new TimberEffects(),camera=new THREE.Vector3(2,3,4),offset=new THREE.Vector3(),mat=new THREE.Matrix4(),color=new THREE.Color();
+ const event={cue:'wood',point:v(0,-.3,1),normal:v(0,0,-1),id:10};
+ fx.arrowContact(event,camera);fx.update(1/60);
+ assert.equal(fx.dirt.count,2);assert.equal(fx.dust.count,0);assert.equal(fx.group.children.length,2);
+ for(let i=0;i<fx.dirt.count;i++){fx.dirt.getMatrixAt(i,mat);assert.ok(mat.elements[14]<.965&&mat.elements[13]<0,'chips start outward from the exact contact face, not at a flat y=0');}
+ fx.dirt.getColorAt(0,color);const wood=color.clone();
+ fx.clear();fx.arrowContact({...event,cue:'metal'},camera);fx.update(1/60);
+ assert.equal(fx.dirt.count,3);fx.dirt.getColorAt(0,color);assert.notEqual(wood.getHex(),color.getHex());
+ fx.clear();fx.arrowContact({...event,cue:'stone'},camera);fx.update(1/60);
+ assert.equal(fx.dirt.count,2);fx.dirt.getColorAt(0,color);assert.notEqual(wood.getHex(),color.getHex());
+ for(let i=0;i<300;i++)fx.arrowContact({...event,id:i},camera);
+ fx.update(.02);assert.equal(fx.dirt.count,DIRT_CAP);assert.equal(fx.shakeOffset(offset).length(),0);
+ fx.update(.35);assert.equal(fx.dirt.count,0);
+ fx.arrowContact(event,new THREE.Vector3(0,0,66.1));fx.update(.016);assert.equal(fx.dirt.count,0);
+});

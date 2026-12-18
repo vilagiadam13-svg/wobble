@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.57
+Version: 0.9.58
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Return a lost bow by hand (v0.9.57 candidate)
+## Readable arrow impacts (v0.9.58 candidate)
+- The exact first surface an arrow hits produces a tiny brown wood splinter, pale stone chip, or warm metal spark. The surface normal sends the chips outward; a bridge still blocks the arrow and no separate contact can replay FX.
+- Reuses the existing capped cosmetic chip mesh with no physics bodies, damage, extra audio, or camera shake. Flesh retains the independent combat feedback. Arrow physics and lodged models are unchanged. In Chromium, real swept hits on a crate, ground, and a shield each played one visual burst. Flesh and repeated lodged ticks produced no surface debris.
+
+## Return a lost bow by hand (v0.9.57)
 - Drag and release the center grip of a dropped bow within the original Bowman’s left-hand reach. He must be alive, grounded and free to take it, with a clear path between grip and palm. Wrong fighter, wrong hand, obstructed return, fast throws, pointer cancellation and recycled slots do not rearm the fighter.
 - The pickup removes the one loose rigid body and its six colliders, then restores the held kit. Lost bows are not automatically retrieved. Browser mouse and touch drags physically returned the bow; Escape and touch cancel did not. The rearmed desktop Bowman fired a fresh lodged arrow with zero rig repairs.
 

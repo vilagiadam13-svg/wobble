@@ -13,7 +13,8 @@ export const BOW_RANGE=12;
 export const bowDirection=(d:V)=>mul(d,1/Math.max(.00001,len(d)));
 export type BowState={rig:Map<string,Part>;ownColliders:ReadonlySet<number>;draw:number;cooldown:number;shots:number;aim:V;target:number|null;armed:boolean;down:number};
 export type Arrow={id:number;owner:number;ownColliders:ReadonlySet<number>;point:V;direction:V;velocity:V;age:number;wet:boolean;stuck:boolean;anchor:RAPIER.Collider|null;local:V;localDir:V};
-export type BowEvent={cue:'draw'|'release'|'fly'|'flesh'|'metal'|'wood'|'stone'|'water';point:V;id:number};
+export type BowSurfaceEvent={cue:'metal'|'wood'|'stone';point:V;id:number;normal:V};
+export type BowEvent=BowSurfaceEvent|{cue:'draw'|'release'|'fly'|'flesh'|'water';point:V;id:number};
 export class BowmanCombat{
  units=new Map<number,BowState>();
  arrows:Arrow[]=[];
@@ -72,7 +73,7 @@ export class BowmanCombat{
   return this.lab.world.castRayAndGetNormal(new RAPIER.Ray(origin,direction),range,true,undefined,undefined,undefined,undefined,c=>!c.isSensor()&&!ownColliders.has(c.handle));
  }
  private bodyTarget(c:RAPIER.Collider){ return this.lab.parts.find(p=>p.collider.handle===c.handle); }
- private cue(c:RAPIER.Collider,part:Part|undefined):BowEvent['cue']{
+ private cue(c:RAPIER.Collider,part:Part|undefined):BowSurfaceEvent['cue']|'flesh'{
   if(part)return 'flesh';
   if(this.drops.loose.some(w=>w.part.colliders?.some(k=>k.handle===c.handle)))return 'wood';
   for(const w of this.lab.footmanWeapons.values())if(w.shield.colliders.some(k=>k.handle===c.handle)||w.sword.colliders.some(k=>k.handle===c.handle))return 'metal';
@@ -140,7 +141,8 @@ export class BowmanCombat{
    a.point=add(point,mul(a.direction,part ? .16 : .085));
    a.age=0;a.stuck=true;a.anchor=c;
    const inverse=inv(c.rotation());a.local=rotate(sub(a.point,c.translation()),inverse);a.localDir=rotate(a.direction,inverse);
-   this.events.push({cue:this.cue(c,part),point,id:a.id});
+   const cue=this.cue(c,part);
+   this.events.push(cue==='flesh'?{cue,point,id:a.id}:{cue,point,id:a.id,normal:v(h.normal.x,h.normal.y,h.normal.z)});
    if(part)apply(a.owner,part,point,a.direction,len(a.velocity));
   }
  }

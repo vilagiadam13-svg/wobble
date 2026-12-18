@@ -1,3 +1,4 @@
+import type {BowSurfaceEvent} from './bowman.ts';
 import {PowderVisuals} from './powder-visual.ts';
 import type {PowderJugglerCombat} from './powder-juggler.ts';
 import {BowmanVisuals} from './bowman-visual.ts';
@@ -146,6 +147,7 @@ export class RagdollView{
  private refreshPlacement(){if(!this.placing||!this.lab)return;const p=this.placementPoint(),result=evaluatePlacement(this.lab,this.placing,p,this.placementYaw);this.placement.show(this.placing,result.point??p,this.placementYaw,!result.reason);this.events.placementHint(result.reason);}
  confirmPlacement(){if(!this.placing||!this.lab)return;const p=this.placementPoint(),result=evaluatePlacement(this.lab,this.placing,p,this.placementYaw);if(p&&result.point)this.events.place(p,this.placementYaw);else this.events.placementHint(result.reason);this.refreshPlacement();}
  timberImpact(e:TimberEffect){this.timberFX.emit(e,this.camera.position);}
+ arrowContact(e:BowSurfaceEvent){this.timberFX.arrowContact(e,this.camera.position);}
  spawnEffect(point:V,radius:number,color:number){this.spawnFX.emit(point,radius,color);}
  clearImpacts(){this.spawnFX.clear();this.timberFX.clear();for(const b of this.bursts){b.age=1;b.mesh.visible=false;}for(const c of this.springComics){c.age=1;c.sprite.visible=false;}}
  impact(p:V,d:V,power:number,electric=false,springFx=false,metal=false){if(springFx){const c=this.springComics.find(c=>!c.sprite.visible)??this.springComics.reduce((a,b)=>a.age>b.age?a:b);c.age=0;c.sprite.visible=true;c.sprite.position.set(p.x,p.y+.32,p.z);c.sprite.scale.set(.5,.25,1);c.sprite.material.opacity=1;}const b=this.bursts.find(b=>!b.mesh.visible)??this.bursts.reduce((a,b)=>a.age>b.age?a:b);b.age=0;b.power=electric?Math.max(power,35):power;b.mesh.visible=true;b.mesh.position.set(p.x+d.x*.08,p.y+d.y*.08,p.z+d.z*.08);b.mesh.scale.setScalar(.3);b.mesh.material.color.setHex(metal?0xe1e1dc:electric?0x45dcff:power>=18?0xffad43:0xffebbd);b.mesh.material.opacity=.95;}

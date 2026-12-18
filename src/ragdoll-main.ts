@@ -94,6 +94,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
    if(e.cue==='pop')view.powderVisuals.puff(e.point);
   }
   for(const e of match?.bows.takeEvents()??[]){
+   if('normal' in e)view.arrowContact(e);
    const cue='arrow-'+(e.cue==='fly'?'flyby':e.cue);
    audio.prop(cue,e.point,e.cue==='release'?.26:e.cue==='draw'?.10:.17,e.id);
   }
