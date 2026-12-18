@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.178
+Version: 0.9.179
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Share the same solved eye-distance work between fighters (v0.9.179 candidate)
+
+Read each living head’s solved position once and check each pair’s separation once. Looking direction, ties, dead faces, range and rendering remain the same.
 
 ## Let the Bowman hold when an ally is in the actual arrow arc (v0.9.178 candidate)
 

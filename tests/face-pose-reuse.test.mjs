@@ -58,3 +58,20 @@ test('face poses match raw post-solver reads, including death and same-slot repl
   assert.equal(frames,200);assert.ok(movingEyes>160);
  }finally{l.dispose();}
 });
+
+test('shared eye distances retain first-slot ties, the eight metre cutoff, and reset reuse',()=>{
+ const l=new RagdollLab();try{
+  l.reset('standing',42,true,'grid');
+  for(let i=0;i<3;i++)assert.equal(l.addDummyAt(v(i*3,0,0),0,42+i,'red'),i);
+  const own=l.get('head',0),f=l.faces.get(0);
+  own.current={p:v(0,1,0),q:{x:0,y:0,z:0,w:1}};
+  l.get('head',1).current={p:v(-1,1,1),q:own.current.q};
+  l.get('head',2).current={p:v(1,1,1),q:own.current.q};
+  l.updateFaces();assert.ok(f.x<0,'equal-distance left slot is used first');
+  l.makeLimp(1);f.x=0;f.y=0;l.updateFaces();assert.ok(f.x>0,'defeated slot is ignored');
+  l.get('head',2).current={p:v(8,1,0),q:own.current.q};
+  f.x=0;f.y=0;l.updateFaces();assert.equal(f.x,0,'exactly eight metres is outside reach');
+  l.reset('standing',42,true,'grid');
+  assert.equal(l.faceHeads.length,0);assert.ok(l.facePoints.every(x=>x===null));
+ }finally{l.dispose();}
+});

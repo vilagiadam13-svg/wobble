@@ -98,7 +98,7 @@ export class RagdollLab{
  constructor(){this.world=this.makeWorld();}
  private makeWorld(){const w=new RAPIER.World(v(0,-this.gravity,0));w.timestep=FIXED_DT;w.numSolverIterations=this.iterations;return w;}
  get dummyCount(){return this.units.filter(m=>m.size>0).length;}
- reset(mode:DropPose='upright',variationSeed?:number,empty=false,arena:ArenaId='grid'){this.ownerEvents?.free();this.ownerEvents=null;this.world.free();this.world=this.makeWorld();this.arena=arena;this.staticColliders=[];this.destruction.reset();this.propSerial=0;this.sceneSeed=variationSeed??0;this.limpUnits.clear();this.sinkingUnits.clear();this.teams.clear();this.rigOwners.clear();this.rigBodies.clear();this.propBodies.clear();this.weaponOwners.clear();this.protectedBowColliders.clear();this.props=[];this.weapons.clear();this.fists.clear();this.footmanWeapons.clear();this.faces.clear();this.parts=[];this.joints=[];this.necks=[];this.units=[];this.currentGap=0;this.peakGap=0;this.simulationTick=0;this.integrityRepairs=0;this.terrain=null;const timber=arena==='timber',half=arenaHalf(arena);
+ reset(mode:DropPose='upright',variationSeed?:number,empty=false,arena:ArenaId='grid'){this.ownerEvents?.free();this.ownerEvents=null;this.world.free();this.world=this.makeWorld();this.arena=arena;this.staticColliders=[];this.destruction.reset();this.propSerial=0;this.sceneSeed=variationSeed??0;this.limpUnits.clear();this.sinkingUnits.clear();this.teams.clear();this.rigOwners.clear();this.rigBodies.clear();this.propBodies.clear();this.weaponOwners.clear();this.protectedBowColliders.clear();this.props=[];this.weapons.clear();this.fists.clear();this.footmanWeapons.clear();this.faces.clear();this.faceHeads.length=0;this.facePoints.fill(null);this.parts=[];this.joints=[];this.necks=[];this.units=[];this.currentGap=0;this.peakGap=0;this.simulationTick=0;this.integrityRepairs=0;this.terrain=null;const timber=arena==='timber',half=arenaHalf(arena);
  const g=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,timber?0:-.5,0));
  const yard=timber?collisionTerrainMeshData():null;
  this.ground=this.world.createCollider((yard?RAPIER.ColliderDesc.trimesh(yard.vertices,yard.indices,RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES):RAPIER.ColliderDesc.cuboid(half,.5,half)).setFriction(.85),g);
@@ -269,25 +269,36 @@ export class RagdollLab{
   return h+size.y/2+.008;
  }
  get(name:string,unit=0){const p=this.units[unit]?.get(name);if(!p)throw new Error('Unknown body '+name);return p;}
+ private readonly faceHeads:Part[]=[];
+ private readonly facePoints:(V|null)[]=new Array(MAX_DUMMIES).fill(null);
+ private readonly faceDistance=new Float64Array(MAX_DUMMIES);
+ private readonly faceNearest=new Int16Array(MAX_DUMMIES);
  private updateFaces(){
   // The solver and any integrity repair have already captured every rig
   // pose. The intervening equipment ticks update only their own state.
   // Read those same poses without taking another trip through Rapier.
-  const heads:Part[]=[];
+  const heads=this.faceHeads,points=this.facePoints,distances=this.faceDistance,near=this.faceNearest;
+  heads.length=0;points.fill(null);distances.fill(64);near.fill(-1);
   for(const [i,rig] of this.units.entries()){
    if(this.limpUnits.has(i))continue;
-   const head=rig.get('head');if(head)heads.push(head);
+   const head=rig.get('head');if(head){heads.push(head);points[i]=head.current.p;}
+  }
+  // Squared separation is symmetric. Visit each pair once in slot order;
+  // strict comparisons retain the same first neighbor on exact ties.
+  for(let a=0;a<heads.length;a++){
+   const i=heads[a].unit,p=points[i]!;
+   for(let b=a+1;b<heads.length;b++){
+    const j=heads[b].unit,g=points[j]!;
+    const dx=g.x-p.x,dy=g.y-p.y,dz=g.z-p.z,n=dx*dx+dy*dy+dz*dz;
+    if(n<distances[i]){distances[i]=n;near[i]=b;}
+    if(n<distances[j]){distances[j]=n;near[j]=a;}
+   }
   }
   for(const [i,f] of this.faces){
    if(this.limpUnits.has(i)){beginDeathFace(f);f.death!.age=Math.min(f.style.deathDuration,f.death!.age+FIXED_DT);continue;}
    f.age+=FIXED_DT;
-   const {p,q}=this.get('head',i).current;
-   let best=64,nearest:V|null=null;
-   for(const head of heads){
-    if(head.unit===i)continue;
-    const g=head.current.p,dx=g.x-p.x,dy=g.y-p.y,dz=g.z-p.z,n=dx*dx+dy*dy+dz*dz;
-    if(n<best){best=n;nearest=g;}
-   }
+   const pose=this.get('head',i).current,p=points[i]??pose.p,q=pose.q,k=near[i];
+   const nearest=k>=0?points[heads[k].unit]:null;
    let x=0,y=0;
    if(nearest){
     const d=rotate(sub(nearest,p),inv(q)),n=Math.max(.35,Math.hypot(d.x,d.z));
@@ -420,5 +431,5 @@ export class RagdollLab{
  nudge(name:string){const p=this.get(name),c=p.body.translation();p.body.applyImpulseAtPoint(v(0,0,-p.body.mass()*3),v(c.x,c.y+.08,c.z),true);}
  setGravity(g:number){this.gravity=g;this.world.gravity=v(0,-g,0);for(const p of this.parts)p.body.wakeUp();for(const w of this.weapons.values())w.body.wakeUp();for(const w of this.footmanWeapons.values())for(const item of [w.sword,w.shield])if(item.available)item.body.wakeUp();}
  setIterations(n:number){this.iterations=n;this.world.numSolverIterations=n;for(const p of this.parts)p.body.wakeUp();}
- dispose(){this.ownerEvents?.free();this.ownerEvents=null;this.world.free();this.terrain=null;this.staticColliders=[];this.destruction.reset();this.teams.clear();this.rigOwners.clear();this.rigBodies.clear();this.propBodies.clear();this.weaponOwners.clear();this.protectedBowColliders.clear();this.props=[];this.weapons.clear();this.fists.clear();this.footmanWeapons.clear();this.faces.clear();this.parts=[];this.joints=[];this.units=[];this.necks=[];}
+ dispose(){this.ownerEvents?.free();this.ownerEvents=null;this.world.free();this.terrain=null;this.staticColliders=[];this.destruction.reset();this.teams.clear();this.rigOwners.clear();this.rigBodies.clear();this.propBodies.clear();this.weaponOwners.clear();this.protectedBowColliders.clear();this.props=[];this.weapons.clear();this.fists.clear();this.footmanWeapons.clear();this.faces.clear();this.faceHeads.length=0;this.facePoints.fill(null);this.parts=[];this.joints=[];this.units=[];this.necks=[];}
 }
