@@ -60,7 +60,7 @@ try{
     const a=samples.subarray(Math.round(c.start*r),Math.round((c.start+c.duration)*r));
     const rms=(lo,hi)=>Math.sqrt(a.subarray(Math.round(lo*r),Math.round(hi*r)).reduce((sum,x)=>sum+x*x,0)/Math.round((hi-lo)*r));
     let peak=0,at=0;for(let i=0;i<a.length;i++)if(Math.abs(a[i])>peak){peak=Math.abs(a[i]);at=i/r;}
-    return {duration:c.duration,peak,at,early:rms(0,.05),tail:rms(.18,c.duration)};
+    return {duration:c.duration,peak,at,early:rms(0,.05),tail:rms(.42,c.duration)};
    });
    const quiet=matches(),effects=[],emit=view.timberImpact.bind(view);
    view.timberImpact=e=>{if(e.kind==='blast')effects.push(lab.simulationTick);return emit(e);};
@@ -72,7 +72,7 @@ try{
   assert.ok(proof.effects.length>=2);
   assert.deepEqual(proof.decoded,proof.effects,'one real decoded blast per qualified physics event; no premature booms');
   assert.deepEqual(proof.old,[],'the distant recorded tail is not layered onto the log');
-  for(const p of proof.profiles)assert.ok(p.duration<=.35&&p.peak>.44&&p.at<.045&&p.tail/p.early<.12,JSON.stringify(p));
+  for(const p of proof.profiles)assert.ok(p.duration<=.56&&p.peak>.44&&p.at<.095&&p.tail/p.early<.34,JSON.stringify(p));
   assert.equal(proof.repairs,0);
   await page.close();
  }

@@ -27,7 +27,7 @@ const voices=[...new Set(allVoices.flatMap(k=>(recordings[k]??[]).map(x=>x.perfo
 const coherentVoices=voices.filter(p=>allVoices.filter(k=>(recordings[k]??[]).some(t=>t.performer===p)).length>=3);
 // Temporary stand-ins only when a dedicated bank hasn't decoded. The
 // usual mix uses the bespoke take, and never layers both for one strike.
-const essentialFallback:Readonly<Record<string,string>>={'thunder-strike':'electric','ram-hit':'shield','knight-shove':'shield','knight-parry':'shield','log-blast':'blast','powder-thump':'blast'};
+const essentialFallback:Readonly<Record<string,string>>={'thunder-strike':'electric','ram-hit':'shield','knight-shove':'shield','knight-parry':'shield','log-blast':'rock','powder-thump':'powder-pop'};
 const ambientBanks=['wind','stream','birds','waterfall','timber-contacts'] as const;
 const creekStations=Array.from({length:20},(_,i)=>{const x=-19+i*2;return {x,y:WATER_Y,z:creekCenter(x)};});
 const creekFallback={x:0,y:WATER_Y,z:creekCenter(0)};
@@ -344,11 +344,9 @@ export class WobbleAudio{
   if(t>=this.nextBreak&&this.play('break',.58,3,point))this.nextBreak=t+.12;
  }
  powderBlast(point:V,id:number){
-  // The recorded short crack and a separate dry, low body keep the
-  // little Juggler explosion readable without borrowing the log tail.
-  const crack=this.prop('powder-pop',point,1,id);
-  const body=this.play('powder-thump',crack?.67:.82,5,point);
-  return crack||body;
+  // The dedicated licensed one-shot combines impact and body. Never
+  // stack a second pop or the old distant tail on the same explosion.
+  return this.prop('powder-thump',point,1,id);
  }
  prop(kind:string,point:V,energy:number,object?:number,contact?:ContactTone){
   if(!this.active)return false;const t=this.ctx!.currentTime;
@@ -359,8 +357,8 @@ export class WobbleAudio{
   // The short pop supplies the crack; the separately mixed low body
   // still remains quieter than the Timber trap.
   const powder=kind.startsWith('powder-');
-  const level=kind==='thunder-ready'?.36:kind==='spring-ready'?.28:kind==='arrow-water'?.25:kind==='bow-string'?.17:kind==='bow-wood'?clamp(.24+energy*.32,.24,.46):powder?(kind==='powder-pop'?.91:kind==='powder-warning'?.45:.38):clamp(.34+energy*.50,.34,.92);
-  const rank=kind==='thunder-ready'||kind==='spring-ready'?0:(kind==='blast'||kind==='log-blast')?5:kind==='powder-pop'||kind==='ram-launch'||kind.endsWith('break')?4:kind==='powder-warning'?3:powder?1:2;
+  const level=kind==='thunder-ready'?.36:kind==='spring-ready'?.28:kind==='arrow-water'?.25:kind==='bow-string'?.17:kind==='bow-wood'?clamp(.24+energy*.32,.24,.46):powder?((kind==='powder-pop'||kind==='powder-thump')?.91:kind==='powder-warning'?.45:.38):clamp(.34+energy*.50,.34,.92);
+  const rank=kind==='thunder-ready'||kind==='spring-ready'?0:(kind==='blast'||kind==='log-blast'||kind==='powder-thump')?5:kind==='powder-pop'||kind==='ram-launch'||kind.endsWith('break')?4:kind==='powder-warning'?3:powder?1:2;
   const delivered=this.play(cue,level,rank,point,undefined,contact);
   if(delivered){
    this.perPropCue.set(nowKey,t);

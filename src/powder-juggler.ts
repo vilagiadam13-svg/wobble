@@ -3,12 +3,13 @@ import {FIXED_DT} from './clock.ts';
 import {add,sub,mul,v,rotate,snapshot,rigCollisionBit,type V,type RagdollLab,type Pose,type Part} from './ragdoll.ts';
 import {footmanArmor} from './footman-armor.ts';
 
-export const TOY_CAP=12,TOY_RADIUS=1.75,TOY_RANGE=6.2,TOY_MIN=3.0;
-const WINDUP=.62,FUSE=84,TIGHT_FUSE=56;
+export const TOY_CAP=12,TOY_RADIUS=1.75,TOY_RANGE=6.2,TOY_MIN=.60;
+const WINDUP=.62,FUSE=84,SHORT_FUSE=66,TIGHT_FUSE=56,NEAR_LOB=2.75;
 const length=(d:V)=>Math.hypot(d.x,d.y,d.z);
 const normal=(d:V)=>mul(d,1/Math.max(.00001,length(d)));
 const clamp=(x:number,min:number,max:number)=>Math.min(max,Math.max(min,x));
-export type PowderState={rig:Map<string,Part>;wind:number;cooldown:number;shots:number;drops:number;aimTarget:number|null;redirects:number};
+type PowderAim={target:number;rig:Map<string,Part>;point:V;redirected:boolean};
+export type PowderState={rig:Map<string,Part>;wind:number;cooldown:number;shots:number;drops:number;aimTarget:number|null;committed?:PowderAim;redirects:number};
 export type PowderToy={id:number;owner:number;body:RAPIER.RigidBody;collider:RAPIER.Collider;previous:Pose;current:Pose;age:number;fuse:number;warned:boolean;lastBounce:number;velocity:V};
 export type PowderCue='prepare'|'lob'|'drop'|'bounce'|'warning'|'pop';
 export const POWDER_FOLEY:Readonly<Record<PowderCue,string>>={prepare:'powder-prepare',lob:'powder-lob',drop:'powder-drop',bounce:'powder-bounce',warning:'powder-warning',pop:'powder-pop'};
@@ -34,23 +35,47 @@ export class PowderJugglerCombat{
   const hand=this.lab.get('right hand',i).body,torso=this.lab.get('torso',i).body;
   return add(hand.translation(),rotate(v(.04,.16,.12),torso.rotation()));
  }
- step(i:number,target:number|null,enabled:boolean,facing:number){
+ private clearAim(state:PowderState){state.wind=0;state.aimTarget=null;state.committed=undefined;}
+ cancelWind(i:number){const state=this.units.get(i);if(state)this.clearAim(state);}
+ private windUp(i:number,state:PowderState,aim:PowderAim){
+  const rig=this.lab.units[aim.target];
+  if(rig===aim.rig&&rig.size&&!this.lab.limpUnits.has(aim.target)){
+   const pelvis=this.lab.get('pelvis',aim.target).body,next=add(pelvis.translation(),mul(pelvis.linvel(),.12));
+   const delta=sub(next,aim.point);
+   // Track one target gently after commitment, without new acquisition,
+   // range, facing or line-of-sight decisions during the animation.
+   aim.point=add(aim.point,mul(delta,Math.min(.22,.058/Math.max(.058,length(delta)))));
+  }
+  state.wind=Math.min(1,state.wind+FIXED_DT/WINDUP);
+  if(state.wind<1)return;
+  const from=this.handPoint(i),delta=sub(aim.point,from),reach=Math.hypot(delta.x,delta.z);
+  const own=this.zone(i),distance=Math.hypot(aim.point.x-own.x,aim.point.z-own.z);
+  const torso=this.lab.get('torso',i).body,ahead=rotate(v(0,0,1),torso.rotation());
+  const dir=reach>.08?normal(v(delta.x,0,delta.z)):normal(v(ahead.x,0,ahead.z));
+  const short=distance<NEAR_LOB,speed=short?clamp(reach/1.02,.58,3.8):clamp(reach/.76,3.4,7.6);
+  const rise=short?1.33+reach*.29:3.1;
+  const toy=this.launch(i,from,v(dir.x*speed,rise,dir.z*speed),false,short);
+  if(!toy)return; // A saturated global pool delays release, not the held pose.
+  state.shots++;if(aim.redirected)state.redirects++;
+  this.emit('lob',from,toy.id);state.cooldown=4.65+i%5*.19;this.clearAim(state);
+ }
+ step(i:number,target:number|null,enabled:boolean,facing:number,interrupted=!enabled){
   const state=this.units.get(i);if(!state)return;
   state.cooldown=Math.max(0,state.cooldown-FIXED_DT);
-  if(!enabled){this.interrupt(i);return;}
-  if(target===null||facing<.64){state.wind=0;return;}
-  const ready=state.cooldown===0&&this.toys.length<TOY_CAP&&!this.toys.some(t=>t.owner===i);
-  // A reloading unit with no held toy cannot wind up. Skip pose reads,
-  // teammate scans, and cover raycasts until it has a throw to decide on.
-  if(!ready&&state.wind===0)return;
+  if(interrupted){this.interrupt(i);return;}
+  if(state.committed){this.windUp(i,state,state.committed);return;}
+  if(!enabled||target===null||facing<.32||!this.lab.units[target]?.size||this.lab.limpUnits.has(target))return;
+  // Decide once when a free toy can actually be committed. Do not query
+  // teammates, hand transforms or cover on each frame of an existing windup.
+  if(state.cooldown>0||this.toys.length>=TOY_CAP||this.toys.some(t=>t.owner===i))return;
   const own=this.zone(i);
   let to=this.zone(target),chosen=target;
   const range=Math.hypot(own.x-to.x,own.z-to.z);
-  if(range<TOY_MIN||range>TOY_RANGE||Math.abs(own.y-to.y)>1.1){state.wind=0;return;}
+  if(range<TOY_MIN||range>TOY_RANGE||Math.abs(own.y-to.y)>1.1||range>=NEAR_LOB&&facing<.64)return;
   const allyNear=(except:number,p:V,radius=1.26)=>this.lab.units.some((rig,j)=>j!==i&&j!==except&&rig.size&&!this.lab.limpUnits.has(j)&&!this.lab.enemies(i,j)&&length(sub(this.zone(j),p))<radius);
   let from:V|undefined;
   const clear=(p:V)=>this.clearPath(from??=this.handPoint(i),p,c=>this.fixed(c));
-  if(allyNear(target,to)){state.wind=0;state.aimTarget=null;return;}
+  if(allyNear(target,to))return;
   if(!clear(to)){
    // Already-facing alternate lanes only. Preserve the same stand-off,
    // ally safety, fixed cover, charge time and single physical toy.
@@ -63,34 +88,27 @@ export class PowderJugglerCombat{
     if(allyNear(j,p,TOY_RADIUS)||!clear(p))continue;
     best=d;chosen=j;to=p;
    }
-   if(chosen===target){state.wind=0;return;}
+   if(chosen===target)return;
   }
-  if(!ready||!from)return;
-  const alternate=chosen===target?null:chosen;
-  if(state.aimTarget!==alternate){state.wind=0;state.aimTarget=alternate;}
-  if(state.wind===0)this.emit('prepare',from,-1-i);
-  state.wind=Math.min(1,state.wind+FIXED_DT/WINDUP);
-  if(state.wind<1)return;
-  const targetPoint=add(to,mul(this.lab.get('pelvis',chosen).body.linvel(),.16));
-  const delta=sub(targetPoint,from),scale=clamp(Math.hypot(delta.x,delta.z)/.76,3.8,7.6),dir=normal(v(delta.x,0,delta.z));
-  const toy=this.launch(i,from,v(dir.x*scale,3.1,dir.z*scale));
-  if(toy){state.shots++;if(chosen!==target)state.redirects++;this.emit('lob',from,toy.id);state.cooldown=4.65+i%5*.19;}
-  state.wind=0;
+  if(!from)return;
+  state.aimTarget=chosen===target?null:chosen;
+  state.committed={target:chosen,rig:this.lab.units[chosen],point:to,redirected:chosen!==target};
+  this.emit('prepare',from,-1-i);this.windUp(i,state,state.committed);
  }
  interrupt(i:number){
   const state=this.units.get(i);if(!state||state.wind<=0)return false;
-  const drop=state.wind>=.30;state.wind=0;
+  const drop=state.wind>=.30;this.clearAim(state);
   if(!drop)return false;
   state.cooldown=4.65+i%5*.19;
   const point=this.handPoint(i),toy=this.launch(i,point,mul(this.lab.get('right hand',i).body.linvel(),.22),true);
   if(!toy)return false;state.drops++;this.emit('drop',point,toy.id);return true;
  }
- cancel(){for(const j of this.units.values())j.wind=0;}
- launch(owner:number,p:V,velocity:V,dropped=false){
+ cancel(){for(const j of this.units.values())this.clearAim(j);}
+ launch(owner:number,p:V,velocity:V,dropped=false,short=false){
   if(this.toys.length>=TOY_CAP||this.toys.some(t=>t.owner===owner))return null;
   const body=this.lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setLinvel(velocity.x,velocity.y,velocity.z).setAngvel(v(2,4,1)).setCcdEnabled(true).setLinearDamping(.25).setAngularDamping(.35));
   const collider=this.lab.world.createCollider(RAPIER.ColliderDesc.ball(.176).setMass(.43).setFriction(.67).setRestitution(.5).setCollisionGroups((0x4000<<16)|(0xffff&~rigCollisionBit(owner))),body);
-  const pose=snapshot(body),id=++this.serial,toy={id,owner,body,collider,previous:pose,current:pose,velocity,age:0,fuse:dropped?TIGHT_FUSE:FUSE,warned:false,lastBounce:-60};
+  const pose=snapshot(body),id=++this.serial,toy={id,owner,body,collider,previous:pose,current:pose,velocity,age:0,fuse:dropped?TIGHT_FUSE:short?SHORT_FUSE:FUSE,warned:false,lastBounce:-60};
   this.toys.push(toy);return toy;
  }
  private emit(cue:PowderCue,point:V,id:number,velocity?:V){this.events.push(velocity?{cue,point,id,velocity}:{cue,point,id});}

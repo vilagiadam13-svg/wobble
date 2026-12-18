@@ -77,8 +77,9 @@ try {
   return [...['prepare','lob','drop','bounce','warning','pop'].map(phase=>'powder-'+phase),'powder-thump'].filter(cue=>recordings[cue].some(t=>window.__powderAudioStarts.some(x=>x.bank===mix.get(t.bank)&&Math.abs(x.offset-t.start)<.00001&&Math.abs(x.duration-t.duration)<.001)));
  });
  console.log('POWDER_AUDIO',JSON.stringify(starts));
- for(const cue of ['prepare','lob','bounce','warning','pop'])assert.ok(starts.includes('powder-'+cue),'dedicated toy bank played '+cue);
- assert.ok(starts.includes('powder-thump'),'real queued low blast layer');
+ for(const cue of ['prepare','lob','bounce','warning'])assert.ok(starts.includes('powder-'+cue),'dedicated toy bank played '+cue);
+ assert.ok(starts.includes('powder-thump'),'dedicated recorded blast played');
+ assert.ok(!starts.includes('powder-pop'),'no double layer on normal delivery');
  assert.ok(res.held&&res.flight&&res.warning&&res.puff&&res.render>0);
  assert.ok(res.hits>0&&res.health.some(h=>h<=97.5)&&res.max<=2);assert.equal(res.repairs,0);
  for(const cue of ['prepare','lob','warning','pop'])assert.ok(res.cues.includes(cue),cue);

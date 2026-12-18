@@ -75,3 +75,12 @@ test still delivered real substitute impact and hurt audio.
 These tests do not claim device FPS, real speaker quality, or that every
 role cue occurs in one fight. The v0.9.123 hosted playtest is distinct from
 these later tested candidates while publication is blocked.
+
+## Recorded-only policy (v0.9.215)
+
+David rejected the v0.9.214 generated blast bank. The generated bank and its synthesis script are removed from the current source, not muted or layered under new audio. The live v0.9.212 did not include that synthesized bank.
+
+- The replacement uses [qubodup's recorded Fire Explosion](https://freesound.org/people/qubodup/sounds/855898/) and [Rudmer Rotteveel's Sharp Explosion recordings](https://freesound.org/people/Rudmer_Rotteveel/sounds/336006/), CC0. The official HQ previews are approximately 191–197 kbps at 44.1/48 kHz. The current game bank is 48 kHz lossless PCM to avoid another lossy encode. See [field source hashes and edit ledger](../audio/LOG-BLAST-SOURCES.json). The source downloads are separate from the edited, credited game bank.
+- Timber gets the fuller recorded cue. The Juggler gets a tighter mixed recording, not an old pop on top of a generated body. If the optional bank misses decode, each gets a single existing recorded impact as fallback. No change to global distance or music levels.
+- The runtime uses decoded samples. The sampled Thunder and older Juggler source records were checked against their uploader descriptions, including [Sclolex's recorded electrical arc](https://freesound.org/people/Sclolex/sounds/210878/) and [RokZRooM's recorded rubber Foley](https://freesound.org/people/RokZRooM/sounds/417433/). The existing builders inspected for Thunder, Ram, the footsteps bank and shorter weapon layers trim and mix existing files; their Python extension is not evidence that the source audio was generated. The blast synthesis script was the one confirmed exception and is gone.
+- All existing runtime banks have source ledgers, but this pass did **not** independently review every upstream source page or every pack normalized in an older branch. Continue by cue family: review maker description, waveform, recorded origin, license, tail, and native near/far playback. An asset with uncertain source recording or usage rights does not enter a new release. Prioritize player-facing impacts, voices, footsteps and environmental landmarks. No synthesized, generated, or low-rate placeholder waveforms in new content.

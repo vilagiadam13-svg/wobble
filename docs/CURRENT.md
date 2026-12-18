@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.214
+Version: 0.9.215
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Commit Powder throws, replace the blast recordings, and plan the Timber alpha (v0.9.215 candidate)
+
+The log and Juggler now use distinct edits of licensed field recordings, with no synthesized blast layers. A ready Juggler can give a close opponent a short lob. Once an initially clear throw starts, small balance/facing changes and target changes do not reset it. Actual falls and large hits can still interrupt. The [Timber alpha roadmap](TIMBER-ALPHA-ROADMAP.md) defines the staged impact overhaul, the recorded-audio requirement, and the scope and acceptance gates for one finished map.
 
 ## Give the log and Powder explosions different, close game sounds (v0.9.214 candidate)
 

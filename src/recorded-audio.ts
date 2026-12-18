@@ -14,7 +14,7 @@ import {RAM_RECORDINGS} from './recorded-ram-index.ts';
 export type AudioTake={id:string;bank:AudioBankName;start:number;duration:number;performer?:string};
 export type AudioBankName='voices'|'steps'|'impacts'|'birds'|'wind'|'stream'|'contact-props'|'contact-details'|'thunder'|'bowman'|'ram'|'waterfall'|'timber-contacts'|'powder'|'loose-bow'|'spring-ready'|'knight-shove'|'knight-parry'|'arrow-water'|'log-blast';
 const assets:Record<AudioBankName,URL>={
- 'log-blast':new URL('../audio/log-blast.mp3',import.meta.url),
+ 'log-blast':new URL('../audio/log-blast.wav',import.meta.url),
  'arrow-water':new URL('../audio/arrow-water.mp3',import.meta.url),
  'knight-parry':new URL('../audio/knight-parry.mp3',import.meta.url),
  'knight-shove':new URL('../audio/knight-shove.mp3',import.meta.url),

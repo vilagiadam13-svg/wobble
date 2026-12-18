@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import {PowderJugglerCombat,TOY_RANGE,TOY_MIN} from './powder-juggler.ts';
+import {PowderJugglerCombat,TOY_RANGE} from './powder-juggler.ts';
 import {BowmanCombat,bowReleaseProgress,BOW_RANGE} from './bowman.ts';
 import {CorpseCleanup} from './corpse-cleanup.ts';
 import {FIXED_DT} from './clock.ts';
@@ -479,7 +479,6 @@ export class BoxingMatch{
   if(this.powder.units.has(i)){
    const state=this.powder.units.get(i)!;
    if(state.wind>0)return null;
-   if(d<TOY_MIN&&d>=1.15&&!elevated){const away=flat(sub(p,t)),dest=add(p,mul(away,.85));return v(clamp(dest.x,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),ownFloor,clamp(dest.z,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}
    return d>TOY_RANGE-.55?targetGoal:null;
   }
   if(this.bows.hasBow(i)){
@@ -596,8 +595,9 @@ export class BoxingMatch{
    if(powder){
     const torso=this.lab.get('torso',i),target=j===null?null:this.lab.get('torso',j),ahead=flat(rotate(v(0,0,1),torso.body.rotation()));
     const canAim=f.stun<=0&&!!c&&c.state==='balancing'&&c.tiltDegrees<38&&c.footGroundMask!==0&&held!==i,shots=powder.shots;
-    if(held===i)powder.wind=0;
-    this.powder.step(i,j,canAim,target?dot(ahead,flat(sub(target.body.translation(),torso.body.translation()))):0);
+    if(held===i)this.powder.cancelWind(i);
+    const interrupted=c?.state==='fallen';
+    this.powder.step(i,j,canAim,target?dot(ahead,flat(sub(target.body.translation(),torso.body.translation()))):0,interrupted);
     if(powder.wind>0){
      const n=powder.wind,p=torso.body.translation(),q=torso.body.rotation(),hand=this.lab.get('right hand',i);
      this.pullHand(hand,torso,add(p,rotate(n>.76?v(.42,.18+(1-n)*.42,(n-.76)*2.1):v(.44,.16+n*.11,.28-n*.50),q)),130*strength,290,16);
@@ -1173,7 +1173,7 @@ export class BoxingMatch{
    this.lab.get('pelvis',i).body.applyImpulse(mul(shove,.34),true);
    if(f.hp===0){this.eliminations++;this.defeat(i,controllers);}
   });
-  for(const [i,hp] of powderHealth)if(hp!==undefined&&this.fighters[i]?.hp<hp-.5)this.powder.interrupt(i);
+  for(const [i,hp] of powderHealth)if(hp!==undefined&&this.fighters[i]?.hp<=hp-12)this.powder.interrupt(i);
   this.powder.advance((i,point,dir,damage,impulse)=>{
    if(!this.alive(i))return;
    const rig=[...this.lab.units[i].values()],mass=rig.reduce((a,p)=>a+p.body.mass(),0);
@@ -1189,7 +1189,7 @@ export class BoxingMatch{
    this.powderHits++;this.hits++;this.physicalHits++;this.impactSerial++;
    this.lastDamage=damage;this.lastImpulse=impulse;this.lastSpeed=0;this.lastZone='Powder puff';
    this.recordImpact({point,direction:dir,power:damage,sound:'powder',victim:i});
-   if(damage>3)this.powder.interrupt(i);
+   if(damage>=12)this.powder.interrupt(i);
    if(f.hp===0){this.eliminations++;this.defeat(i,controllers);}
   });
   for(const [i] of this.bows.units){

@@ -1,19 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {recordings} from '../src/recorded-audio.ts';
 import {LogTrapBlastFX} from '../src/log-trap-blast-fx.ts';
 
 test('short, independent log and Powder body samples have a bounded decoded archive',()=>{
- const asset=readFileSync(new URL('../audio/log-blast.mp3',import.meta.url));
+ const asset=readFileSync(new URL('../audio/log-blast.wav',import.meta.url));
+ assert.equal(existsSync(new URL('../scripts/build-log-blast-audio.py',import.meta.url)),false);
+ assert.equal(existsSync(new URL('../audio/log-blast.mp3',import.meta.url)),false);
+ assert.equal(asset.subarray(0,4).toString(),'RIFF');
+ assert.equal(asset.readUInt32LE(24),48000);
  const provenance=JSON.parse(readFileSync(new URL('../audio/LOG-BLAST-SOURCES.json',import.meta.url),'utf8'));
  assert.equal(createHash('sha256').update(asset).digest('hex'),provenance.sha256);
- assert.ok(asset.length<50000);
+ assert.ok(asset.length<380000);
+ assert.ok(provenance.sources.every(x=>x.type==='recorded field audio'&&x.license.endsWith('/zero/1.0/')));
  const log=recordings['log-blast'],powder=recordings['powder-thump'];
- assert.equal(log.length,5);assert.equal(powder.length,4);
- assert.ok(log.every(t=>t.duration>=.28&&t.duration<.35));
- assert.ok(powder.every(t=>t.duration>=.20&&t.duration<=.24));
+ assert.equal(log.length,3);assert.equal(powder.length,3);
+ assert.ok(log.every(t=>t.duration>=.46&&t.duration<=.56));
+ assert.ok(powder.every(t=>t.duration>=.28&&t.duration<=.32));
  assert.ok(Math.max(...log.map(t=>t.start+t.duration))<Math.min(...powder.map(t=>t.start)));
  assert.ok(recordings.blast.every(t=>t.bank!=='log-blast'),'retained optional legacy fallback only');
 });
