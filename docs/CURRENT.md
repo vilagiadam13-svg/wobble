@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.98
+Version: 0.9.99
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Fire the Spring Fist on touch screens (v0.9.99 candidate)
+
+Hold the Spring Fist with one finger and press Fire spring with another. The button appears only while a valid spring grip is held, shows recharge, and never starts a grab. Desktop still uses F; physics, timing and damage stay the same.
 
 ## Reuse unchanged overhead health bar instances (v0.9.98 candidate)
 
