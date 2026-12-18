@@ -1,4 +1,4 @@
-import {planDemoBattle} from './demo-battle.ts';
+import {planCrowdTrial,planDemoBattle,type DemoPlacement} from './demo-battle.ts';
 import {POWDER_FOLEY} from './powder-juggler.ts';
 import './style.css';import RAPIER from '@dimforge/rapier3d-compat';import {FixedClock} from './clock.ts';import {RagdollLab,MAX_DUMMIES,type Team,type DropPose,type V} from './ragdoll.ts';import type {ArenaId} from './arena-layout.ts';
 import {WorldAudio} from './world-audio.ts';
@@ -108,7 +108,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
  function setMode(m:'grab'|'camera'|'goal'|'place'){mode=m;view.setMode(m);if(m!=='place'){selectedKind=null;for(const e of CATALOG){btn(e.button).classList.remove('selected');btn(e.button).setAttribute('aria-pressed','false');btn(e.button).removeAttribute('aria-describedby');}set('catalog-detail','');el('catalog-detail').hidden=true;set('placement-status','Choose an entity');set('catalog-selection','None selected');el('placement-status').classList.remove('blocked');el('placement-tools').hidden=true;}for(const id of ['grab','camera','goal']){const b=btn('mode-'+id);b.classList.toggle('selected',id===mode);b.setAttribute('aria-pressed',String(id===mode));}set('touch-hint',!debugMode&&touchInput()?(m==='place'?'Tap terrain to place · Swipe to orbit · Pinch to zoom':m==='camera'?'Swipe to orbit · Two fingers pan or zoom':m==='goal'?'Tap the ground to place a goal':'Drag a Wobbler or weapon · Pinch to zoom'):(m==='place'?'F / tap: place · drag: orbit · pinch: zoom · RMB: look':m==='goal'?'Tap the ground to place a goal':m==='camera'?'Drag: orbit · RMB: look · MMB: pan · WASD: move · wheel/pinch: zoom':'Drag body / weapon · RMB: look · MMB: pan · WASD: move · F fire · G detach'));}
  function selectedTeam():Team{return inp('spawn-team').value==='blue'?'blue':'red';}
  function teamControls(){for(const team of ['red','blue'] as const){const b=btn('team-'+team),selected=selectedTeam()===team;b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected));}const c=match?.teamCounts;set('red-count',String(c?.red??0));set('blue-count',String(c?.blue??0));}
- function controls(){teamControls();set('pause',clock.paused?'▶ Run':'Ⅱ Pause');btn('step').disabled=!clock.paused;set('status',clock.paused?'Paused':'Running');for(const b of speeds){const active=Number(b.dataset.speed)===clock.speed;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active));}for(const e of CATALOG)btn(e.button).disabled=!match||!capacity(lab,e.kind);btn('quick-battle').disabled=debugMode||!match||lab.dummyCount!==0;btn('mode-goal').disabled=inp('ffa').checked;btn('clear-goal').disabled=inp('ffa').checked;}
+ function controls(){teamControls();set('pause',clock.paused?'▶ Run':'Ⅱ Pause');btn('step').disabled=!clock.paused;set('status',clock.paused?'Paused':'Running');for(const b of speeds){const active=Number(b.dataset.speed)===clock.speed;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active));}for(const e of CATALOG)btn(e.button).disabled=!match||!capacity(lab,e.kind);btn('quick-battle').disabled=debugMode||!match||lab.dummyCount!==0;btn('crowd-trial').disabled=!debugMode||!match||lab.dummyCount!==0;btn('mode-goal').disabled=inp('ffa').checked;btn('clear-goal').disabled=inp('ffa').checked;}
  function metrics(){teamControls();set('fight-status',match?(!inp('ffa').checked?'Sandbox · '+match.physicalHits+' collision hits · '+match.eliminations+' KO':match.winningTeam&&match.eliminations>0?match.winningTeam.toUpperCase()+' wins · '+match.living+' survivors':match.teamCounts.red===0||match.teamCounts.blue===0?'Add the opposing team · '+match.eliminations+' KO':match.living+' alive · '+match.eliminations+' KO · '+match.hits+' hits · '+match.heavyHits+' heavy · '+match.blocks+' blocks'+(match.electricHits?' · '+match.electricHits+' ⚡':'')):'Sandbox');set('balance-state',controllers.some(c=>c?.walking)?'Walking':controllers[0]?.label??'—');set('balance-tilt',controllers[0]?'Body tilt: '+controllers[0].tiltDegrees.toFixed(0)+'°':'Body tilt: —');const fps=mean(frames)?(1000/mean(frames)).toFixed(0):'—';set('fps',fps);set('play-fps',fps);set('physics',costs.length?mean(costs).toFixed(2):'—');set('ai-cost',aiCosts.length?mean(aiCosts).toFixed(2):'—');set('contact-cost',contactCosts.length?mean(contactCosts).toFixed(2):'—');set('world-cost',worldCosts.length?mean(worldCosts).toFixed(2):'—');set('post-cost',postCosts.length?mean(postCosts).toFixed(2):'—');set('sync-cost',syncCosts.length?mean(syncCosts).toFixed(2):'—');set('render-cost',renderCosts.length?mean(renderCosts).toFixed(2):'—');set('bodies',String(lab.parts.length+lab.props.length+lab.weapons.size+lab.fists.size*2+[...lab.footmanWeapons.values()].reduce((n,w)=>n+Number(w.sword.available)+Number(w.shield.available),0)+footmanArmor(lab).debris.length));set('joints',String(lab.joints.length+[...lab.weapons.values()].filter(w=>w.joint).length+lab.fists.size+[...lab.fists.values()].filter(w=>w.joint).length+[...lab.footmanWeapons.values()].reduce((n,w)=>n+Number(!!w.sword.joint)+Number(!!w.shield.joint),0)));set('awake',lab.parts.filter(p=>!p.body.isSleeping()).length+' awake');set('dummy-count',lab.dummyCount+' / '+MAX_DUMMIES+' dummies · '+lab.limpUnits.size+' down · '+lab.props.length+' props');set('arena-status',lab.arena==='timber'?'Crates broken: '+lab.destruction.cratesBroken+' · Barrels: '+lab.destruction.barrelsBroken+' · Logs: '+(lab.destruction.logsReleased?'released':'lashed'):'Flat physics test arena');set('gap',(lab.currentGap*1000).toFixed(1)+' mm');set('peak','Peak '+(lab.peakGap*1000).toFixed(1)+' mm');set('simtime',clock.seconds.toFixed(2)+' s');set('ticks',clock.ticks+' ticks · '+clock.droppedSeconds.toFixed(3)+' s lost');}
  // Debris may expire or be evicted by the armor manager while grabbed.
  // Release the UI pointer without dereferencing any removed Rapier body.
@@ -188,7 +188,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
   sample(postCosts,performance.now()-postStart);sample(costs,performance.now()-tickStart);dirty=true;
  }
  function seedMode(){inp('seed').disabled=inp('randomize').checked;set('seed-note',inp('randomize').checked?'New seed on reset.':'Fixed seed: edit, then reset.');}
- function reset(empty=false){set('quick-battle-note','');spawnSerial=0;shownHit=0;view.clearImpacts();match=null;view.setHealth(null);goal=null;view.setGoal(null);setMode('grab');view.release();grab.release();controllers.length=0;if(inp('randomize').checked)inp('seed').value=String(crypto.getRandomValues(new Uint32Array(1))[0]);const n=Number(inp('seed').value);seed=Number.isFinite(n)?Math.max(0,Math.min(4294967295,Math.trunc(n))):42;inp('seed').value=String(seed);lab.reset(preset.value as DropPose,seed,empty,inp('arena').value as ArenaId);audio.scene(lab.arena);worldAudio.reset(lab);objectAudio.reset(lab);if(!empty){lab.teams.set(0,selectedTeam());controllers.push(new ActiveRagdollController(lab,0));applySeed(lab,seed);}match=new BoxingMatch(lab,true);view.bowmanCombat=match.bows;view.powderCombat=match.powder;clock.setPaused(debugMode);clock.reset();frames.length=costs.length=aiCosts.length=contactCosts.length=worldCosts.length=postCosts.length=syncCosts.length=renderCosts.length=0;last=null;dirty=true;set('last-hit','Drag a limb or weapon. Press F to fire a held Spring Fist.');controls();metrics();seedMode();if(debugMode)save();}
+ function reset(empty=false){set('quick-battle-note','');set('crowd-trial-note','');spawnSerial=0;shownHit=0;view.clearImpacts();match=null;view.setHealth(null);goal=null;view.setGoal(null);setMode('grab');view.release();grab.release();controllers.length=0;if(inp('randomize').checked)inp('seed').value=String(crypto.getRandomValues(new Uint32Array(1))[0]);const n=Number(inp('seed').value);seed=Number.isFinite(n)?Math.max(0,Math.min(4294967295,Math.trunc(n))):42;inp('seed').value=String(seed);lab.reset(preset.value as DropPose,seed,empty,inp('arena').value as ArenaId);audio.scene(lab.arena);worldAudio.reset(lab);objectAudio.reset(lab);if(!empty){lab.teams.set(0,selectedTeam());controllers.push(new ActiveRagdollController(lab,0));applySeed(lab,seed);}match=new BoxingMatch(lab,true);view.bowmanCombat=match.bows;view.powderCombat=match.powder;clock.setPaused(debugMode);clock.reset();frames.length=costs.length=aiCosts.length=contactCosts.length=worldCosts.length=postCosts.length=syncCosts.length=renderCosts.length=0;last=null;dirty=true;set('last-hit','Drag a limb or weapon. Press F to fire a held Spring Fist.');controls();metrics();seedMode();if(debugMode)save();}
  function on(id:string,f:()=>void){el(id).addEventListener('click',()=>{try{f();}catch(e){fail(e);}});}
  on('export-config',()=>{save();const url=URL.createObjectURL(new Blob([encodeConfig(preferences())],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='wobble-config.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});on('import-config',()=>inp('config-file').click());inp('config-file').addEventListener('change',async()=>{const file=inp('config-file').files?.[0];if(!file)return;try{const p=decodeConfig(await file.text());const previousArena=inp('arena').value;applyConfig(p);if(previousArena!==inp('arena').value)reset(true);for(const id of ['gravity','solver','muscle-strength'])el(id).dispatchEvent(new Event('input'));for(const id of ['active-balance','auto-recovery','colliders','anchors','shadows','render-quality','ffa','randomize'])el(id).dispatchEvent(new Event('change'));controls();metrics();save();set('config-status','✓ Imported and saved');dirty=true;}catch(e){set('config-status','Import failed: '+(e instanceof Error?e.message:String(e)));}finally{inp('config-file').value='';}});
  on('pause',()=>{view.release();clock.setPaused(!clock.paused);lab.collapse();dirty=true;controls();});on('step',()=>{if(clock.singleStep(step)){lab.collapse();dirty=true;metrics();}});el('arena').addEventListener('change',()=>reset(true));on('reset',()=>reset(true));on('reset-pose',()=>reset(false));
@@ -212,18 +212,26 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
    lab.spreadSpawn(unit);return unit;
   }catch(e){lab.removeDummy(unit);delete controllers[unit];throw e;}
  }
- function quickBattle(){
-  if(debugMode||!match||lab.dummyCount!==0)return;
-  const plan=planDemoBattle(lab);
-  if(!plan){set('quick-battle-note','A demo spot is blocked. Move the object or reset the arena.');return;}
+ function loadBattlePreset(plan:DemoPlacement[]|null,note:string,success:string){
+  if(!plan){set(note,'A spawn spot is blocked. Move the object or reset the arena.');return false;}
   const added:number[]=[],previousSerial=spawnSerial;
   try{
-   for(const e of plan){const unit=addCatalogFighter(e.kind,e.point,e.yaw,e.team,e.seed);if(unit===null)throw Error('Demo fighter placement failed');added.push(unit);}
+   for(const e of plan){const unit=addCatalogFighter(e.kind,e.point,e.yaw,e.team,e.seed);if(unit===null)throw Error('Preset fighter placement failed');added.push(unit);}
   }catch{
    for(const unit of added){lab.removeDummy(unit);delete controllers[unit];}
-   spawnSerial=previousSerial;set('quick-battle-note','The demo could not be placed. Your map is unchanged.');return;
+   spawnSerial=previousSerial;set(note,'The lineup could not be placed. Your map is unchanged.');return false;
   }
-  setMode('grab');lab.collapse();dirty=true;controls();metrics();set('quick-battle-note','Loaded three fighters per team.');
+  setMode('grab');lab.collapse();dirty=true;controls();metrics();set(note,success);return true;
+ }
+ function quickBattle(){
+  if(debugMode||!match||lab.dummyCount!==0)return;
+  loadBattlePreset(planDemoBattle(lab),'quick-battle-note','Loaded three fighters per team.');
+ }
+ function loadCrowdTrial(){
+  if(!debugMode||!match||lab.dummyCount!==0)return;
+  if(loadBattlePreset(planCrowdTrial(lab),'crowd-trial-note','Loaded 16 Wobblers. Enable Auto fight, press Run, then watch FPS and Sim tick below.')){
+   clock.setPaused(true);lab.collapse();controls();metrics();
+  }
  }
  function place(point:V,yaw:number){
   const kind=selectedKind;if(!match||!kind)return;
@@ -239,7 +247,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
   }
   view.spawnEffect(base,entry(kind).radius,isFighter(kind)?(selectedTeam()==='red'?0xd55444:0x367dd5):0xd8c39c);lab.collapse();dirty=true;controls();metrics();set('last-hit','Placed '+entry(kind).label);
  }
- on('quick-battle',quickBattle);
+ on('quick-battle',quickBattle);on('crowd-trial',loadCrowdTrial);
  for(const e of CATALOG)on(e.button,()=>selectKind(e.kind));
  for(const team of ['red','blue'] as const)on('team-'+team,()=>{inp('spawn-team').value=team;teamControls();save();if(selectedKind)view.focusArena();});
  // A real touch can deliver pointerdown/up on Place but no compatibility

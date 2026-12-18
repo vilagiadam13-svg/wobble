@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,v} from '../src/ragdoll.ts';
-import {planDemoBattle} from '../src/demo-battle.ts';
+import {planCrowdTrial,planDemoBattle} from '../src/demo-battle.ts';
 await RAPIER.init();
 for(const arena of ['grid','timber'])test('3v3 demo preflights every exact anchor without changing '+arena,()=>{
  const lab=new RagdollLab();
@@ -21,4 +21,24 @@ for(const arena of ['grid','timber'])test('3v3 demo preflights every exact ancho
   assert.notEqual(lab.addDummyAt(p,0,42),null);
   assert.equal(planDemoBattle(lab),null);
  }finally{lab.dispose();}
+});
+
+for(const arena of ['grid','timber'])test('8v8 crowd trial uses fixed clear anchors and is non-destructive in '+arena,()=>{
+ const l=new RagdollLab();
+ try{
+  l.reset('standing',42,true,arena);
+  const props=l.props.slice(),p=planCrowdTrial(l);
+  assert.equal(p?.length,16);
+  assert.deepEqual(p,planCrowdTrial(l));
+  assert.deepEqual(p.reduce((counts,e)=>({...counts,[e.team]:1+(counts[e.team]??0)}),{}),{red:8,blue:8});
+  assert.equal(new Set(p.map(x=>x.seed)).size,16);
+  assert.equal(new Set(p.map(x=>x.kind)).size,7);
+  for(const [i,e] of p.entries())for(const w of p.slice(i+1))assert.ok(Math.hypot(w.point.x-e.point.x,w.point.z-e.point.z)>1.9);
+  assert.equal(l.dummyCount,0);assert.deepEqual(l.props,props);
+  const first=p[0].point,prop=l.spawnProp('crate',v(first.x,first.y+.4,first.z));
+  assert.ok(prop);assert.equal(planCrowdTrial(l),null);
+  assert.equal(l.dummyCount,0);assert.equal(l.props.length,props.length+1);
+  assert.ok(l.removeProp(prop));assert.deepEqual(planCrowdTrial(l),p);
+  assert.notEqual(l.addDummyAt(first,0,42),null);assert.equal(planCrowdTrial(l),null);
+ }finally{l.dispose();}
 });

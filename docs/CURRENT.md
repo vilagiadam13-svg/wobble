@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.120
+Version: 0.9.121
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Load a fixed 8v8 crowd trial in debug (v0.9.121 candidate)
+
+Use the debug-only crowd trial to compare settings on the same roster. It takes an empty arena, leaves placed props and preferences alone, and starts paused. Enable Auto fight and use Run to measure FPS and physics tick time on the actual device. The regular 3v3 stays unchanged.
 
 ## Batch visible Wobbler eye whites (v0.9.120 candidate)
 
