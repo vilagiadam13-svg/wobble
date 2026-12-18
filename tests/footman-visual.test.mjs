@@ -64,3 +64,30 @@ test('actual armor contacts and compound release keep the same rendered pieces; 
   lab.reset('standing',42,true,'grid');visuals.sync(lab,1);assert.equal(visuals.root.children.length,0);assert.equal(visuals.armor.size,0);assert.equal(visuals.weapons.size,0);
  }finally{lab.dispose();}
 });
+
+test('pristine attached copies share a team batch, remain pickable, and split when dented or removed',()=>{
+ const lab=new RagdollLab(),visuals=new FootmanVisuals();
+ try{
+  lab.reset('standing',42,true,'grid');const a=footmanArmor(lab);
+  for(let i=0;i<4;i++){const u=lab.addDummyAt(v((i-1.5)*3,0,0),0,42+i,i===3?'blue':'red');assert.equal(u,i);assert.ok(a.equip(i));}
+  lab.collapse();visuals.sync(lab,1);visuals.root.updateMatrixWorld(true);
+  const visor=i=>a.pieces(i).find(p=>p.id==='faceplate'),v0=visor(0),v3=visor(3);
+  const original=visuals.armor.get(v0),blue=visuals.armor.get(v3);
+  const active=()=>visuals.root.children.filter(o=>o.isInstancedMesh);
+  assert.equal(active().length,ARMOR_IDS.length);
+  assert.ok(active().every(batch=>batch.count===3));
+  assert.equal(original.mesh.visible,false);assert.equal(blue.mesh.visible,true);
+  const batch=active().find(b=>b.geometry===original.mesh.geometry);
+  assert.ok(batch&&batch.castShadow&&batch.receiveShadow);
+  const mat=new THREE.Matrix4();batch.getMatrixAt(0,mat);
+  assert.ok(mat.elements.every((x,i)=>Math.abs(x-original.mesh.matrix.elements[i])<.00001));
+  const head=v0.part.current.p,ray=new THREE.Raycaster(new THREE.Vector3(head.x,head.y-.09,head.z+1),new THREE.Vector3(0,0,-1));
+  assert.equal(visuals.pick(ray)?.pick.part,v0.part,'hidden proxy still picks the actual visor');
+  v0.marks.push({point:v(0,-.12,.36),normal:v(0,0,1),impulse:3.2});
+  visuals.sync(lab,1);
+  assert.equal(batch.count,2);assert.equal(original.mesh.visible,true);assert.ok(original.wear.owned);assert.notEqual(original.mesh.geometry,batch.geometry);
+  assert.ok(lab.removeDummy(1));visuals.sync(lab,1);
+  assert.equal(batch.count,0);assert.equal(batch.parent,null);assert.equal(visuals.armor.get(visor(2)).mesh.visible,true);
+  lab.reset('standing',42,true,'grid');visuals.sync(lab,1);assert.equal(visuals.root.children.length,0);
+ }finally{lab.dispose();}
+});

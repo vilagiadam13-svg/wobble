@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.58
+Version: 0.9.59
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Readable arrow impacts (v0.9.58 candidate)
+## Fewer draw calls for pristine armor (v0.9.59 candidate)
+- Share a render batch only between pristine, attached copies of the exact team-colored armor geometry and material. Singletons, worn plates, detached pieces and held weapons still render individually. The same raycast proxies keep precise picking, and all physics bodies and colliders are unchanged.
+- In matched Chromium frames of 16 Knights and Rams, armor drew in 30 batches instead of 156 individual draws. Total scene draws went from 291 to 165 with the same 210,068 scene triangles. Desktop and phone-sized comparisons with shadows off/on differed in no more than 0.033% of pixels, almost all edge pixels. Real-device FPS was not measured.
+
+## Readable arrow impacts (v0.9.58)
 - The exact first surface an arrow hits produces a tiny brown wood splinter, pale stone chip, or warm metal spark. The surface normal sends the chips outward; a bridge still blocks the arrow and no separate contact can replay FX.
 - Reuses the existing capped cosmetic chip mesh with no physics bodies, damage, extra audio, or camera shake. Flesh retains the independent combat feedback. Arrow physics and lodged models are unchanged. In Chromium, real swept hits on a crate, ground, and a shield each played one visual burst. Flesh and repeated lodged ticks produced no surface debris.
 

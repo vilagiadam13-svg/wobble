@@ -4,7 +4,8 @@ import {footmanArmor,type ArmorPiece,type ArmorMark,type ArmorDebris} from './fo
 import {FOOTMAN_SWORD_BIND,FOOTMAN_SHIELD_BIND,type FootmanItem} from './footman-weapons.ts';
 import {ramKitGeometry} from './ram-kit-model.ts';
 import {ramShieldGeometry} from './ram-shield-model.ts';
-import {v,type Part,type Pose,type RagdollLab,type Team,type V} from './ragdoll.ts';
+import {markActiveInstances} from './active-instance-upload.ts';
+import {MAX_DUMMIES,v,type Part,type Pose,type RagdollLab,type Team,type V} from './ragdoll.ts';
 
 // Exact approved armor and equipment art. Bare Wobbler bodies and animated
 // eyes remain in the existing instanced renderer, not duplicated here.
@@ -97,17 +98,44 @@ export class FootmanVisuals{
  private weapons=new Map<FootmanItem,THREE.Mesh>();
  private tabards=new Map<Part,THREE.Mesh>();
  private pickables:Pickable[]=[];
+ // Cached pristine geometry bundles same blueprint, team colors, and
+ // material. Damaged and detached pieces keep their individually worn meshes.
+ private pristine=new Map<THREE.BufferGeometry,{batch:THREE.InstancedMesh|null;parts:THREE.Mesh[]}>();
+ private gather(mesh:THREE.Mesh){
+  let entry=this.pristine.get(mesh.geometry);
+  if(!entry){entry={batch:null,parts:[]};this.pristine.set(mesh.geometry,entry);}
+  if((entry.batch?.material??entry.parts[0]?.material??mesh.material)===mesh.material)entry.parts.push(mesh);
+ }
+ private submitPristine(){
+  for(const entry of this.pristine.values()){
+   const {parts}=entry;
+   if(parts.length<2){if(entry.batch){entry.batch.count=0;entry.batch.visible=false;entry.batch.removeFromParent();}continue;}
+   if(!entry.batch){
+    const sample=parts[0],batch=new THREE.InstancedMesh(sample.geometry,sample.material,MAX_DUMMIES);
+    batch.name='pristine-armor-'+sample.name;batch.castShadow=sample.castShadow;batch.receiveShadow=sample.receiveShadow;
+    batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);entry.batch=batch;
+   }
+   const batch=entry.batch;
+   if(batch.parent!==this.root)this.root.add(batch);
+   batch.count=Math.min(parts.length,MAX_DUMMIES);batch.visible=true;
+   for(let i=0;i<batch.count;i++){batch.setMatrixAt(i,parts[i].matrix);parts[i].visible=false;}
+   markActiveInstances(batch.instanceMatrix,batch.count);
+   batch.computeBoundingSphere();
+  }
+ }
  sync(lab:RagdollLab,alpha:number){
   const manager=footmanArmor(lab);
   // The manager synchronizes on queries, including an empty reset. Do not
   // read old debris body handles before that query has run.
   manager.has(0);
+  for(const entry of this.pristine.values())entry.parts.length=0;
   const seen=new Set<ArmorPiece>(),seenWeapons=new Set<FootmanItem>(),seenTabards=new Set<Part>();this.pickables.length=0;
   const team=(unit:number):Team=>lab.team(unit)==='red'?'red':'blue';
   const display=(p:ArmorPiece,a:Pose,b:Pose,debris?:ArmorDebris)=>{
    seen.add(p);let visual=this.armor.get(p);
    if(!visual){const t=team(p.unit),mesh=makeArmorPiece(t,p.id,p.ram);visual={mesh,wear:newWear(mesh),team:t};this.armor.set(p,visual);this.root.add(mesh);}
    const {mesh,wear}=visual;mesh.scale.copy(p.scale);pose(mesh,a,b,alpha);updateFootmanWear(mesh,wear,p.marks);mesh.updateMatrixWorld(true);
+   mesh.visible=true;if(!debris&&!wear.owned)this.gather(mesh);
    const part=debris?synthetic(debris.body,debris.colliders[0],-1000000-debris.serial,'Armor debris',bounds(mesh),a,b):p.part;
    this.pickables.push({mesh,part,label:debris?'Detached '+label(p.id):'Footman '+label(p.id)});
   };
@@ -117,6 +145,7 @@ export class FootmanVisuals{
    const pelvis=lab.units[i]?.get('pelvis');if(pelvis){seenTabards.add(pelvis);let mesh=this.tabards.get(pelvis);if(!mesh){mesh=makeFootmanPiece(team(i),'short-tabard');this.tabards.set(pelvis,mesh);this.root.add(mesh);}mesh.scale.copy(partScale(pelvis));pose(mesh,pelvis.previous,pelvis.current,alpha);mesh.updateMatrixWorld(true);}
   }
   for(const d of manager.debris)for(const p of d.members)display(p,d.previous,d.current,d);
+  this.submitPristine();
   for(const [unit,equipment] of lab.footmanWeapons)for(const item of [equipment.sword,equipment.shield]){
    seenWeapons.add(item);let mesh=this.weapons.get(item);if(!mesh){mesh=item.ram?makeRamShield(team(unit)):makeFootmanPiece(team(unit),item.kind==='sword'?'footman-sword':'heraldic-shield');this.weapons.set(item,mesh);this.root.add(mesh);}
    // B's actual physical weapon body origin is the palm-local bind. Do
