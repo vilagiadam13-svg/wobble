@@ -64,13 +64,23 @@ export class BoxingMatch{
  // Claims are recomputed from actual body positions and resolve contention.
  preparePickups(held?:Part|null){
   this.pickupClaims.clear();if(!this.continuous||this.finished)return;
-  const items:LooseWeapon[]=[...this.lab.weapons.values(),...this.lab.fists.values()].filter(w=>!w.joint&&w.body!==held?.body&&len(w.body.linvel())<1.6&&w.body.translation().y<1.2&&(!(w instanceof SpringFist)||w.age<=0&&w.extension<.12));
+  const items:{w:LooseWeapon;q:V}[]=[];
+  const consider=(w:LooseWeapon)=>{
+   if(w.joint||w.body===held?.body||!(len(w.body.linvel())<1.6))return;
+   const q=w.body.translation();
+   if(q.y<1.2&&(!(w instanceof SpringFist)||w.age<=0&&w.extension<.12))items.push({w,q});
+  };
+  for(const w of this.lab.weapons.values())consider(w);
+  for(const w of this.lab.fists.values())consider(w);
+  // No free equipment means no candidate can produce a claim. With
+  // actual loose gear, all fighters see the same pre-solver positions.
+  if(!items.length)return;
   const options:{i:number;w:LooseWeapon;cost:number}[]=[];
   for(let i=0;i<this.fighters.length;i++){
    const f=this.fighters[i];if(!this.alive(i)||f.stun>0||held?.unit===i)continue;
    const own=this.lab.weapons.get(i)??this.lab.fists.get(i);if(own?.joint||this.lab.footmanWeapons.get(i)?.sword.joint||this.bows.hasBow(i)||this.powder.units.has(i))continue;
    const p=this.lab.get('pelvis',i).body.translation(),t=this.target(i);if(!t||Math.hypot(t.x-p.x,t.z-p.z)<3.0)continue;
-   for(const w of items){if(own&&own!==w)continue;const q=w.body.translation(),d=Math.hypot(q.x-p.x,q.z-p.z);
+   for(const {w,q} of items){if(own&&own!==w)continue;const d=Math.hypot(q.x-p.x,q.z-p.z);
     if(d>4||Math.hypot(t.x-q.x,t.z-q.z)<2.5||d>Math.hypot(t.x-p.x,t.z-p.z)*.85)continue;
     options.push({i,w,cost:d});
    }

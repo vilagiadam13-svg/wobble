@@ -59,3 +59,33 @@ test('newly spawned rotated Thunder keeps grip attached to hand through immediat
  console.log('ROTATED_GRIP',gap);assert.ok(gap<.15);
  }finally{l.dispose();}
 });
+
+test('empty pickup scans skip targeting, then claim the exact grounded item and release held or fast items',()=>{
+ const l=new RagdollLab();try{
+  l.reset('standing',42,true);
+  l.addDummyAt(v(0,0,0),0,42,'red');
+  l.addDummyAt(v(1.7,0,0),0,43,'red');
+  l.addDummyAt(v(0,0,8),Math.PI,44,'blue');
+  const m=new BoxingMatch(l,true);
+  const target=m.target.bind(m);let targetReads=0;
+  m.target=(...a)=>{targetReads++;return target(...a);};
+  m.preparePickups();assert.equal(targetReads,0);
+  assert.ok(m.equipThunder(2));
+  m.preparePickups();assert.equal(targetReads,0,'attached kit is not a pickup candidate');
+  const w=m.spawnLoose('thunder',v(0,.15,1.8));
+  assert.ok(w);
+  m.preparePickups();
+  assert.ok(targetReads>0);
+  assert.deepEqual(m.pickupTarget(0),w.body.translation(),'closest fighter gets the same real body');
+  assert.equal(m.pickupTarget(1),null,'other fighter cannot reserve the same gear');
+  targetReads=0;
+  m.preparePickups({unit:w.owner,body:w.body});
+  assert.equal(m.pickupTarget(0),null);assert.equal(targetReads,0);
+  w.body.setLinvel(v(2,0,0),true);
+  m.preparePickups();assert.equal(m.pickupTarget(0),null);assert.equal(targetReads,0);
+  w.body.setLinvel(v(0,0,0),true);
+  w.body.setTranslation(v(.2,.3,1.9),true);
+  m.preparePickups();
+  assert.deepEqual(m.pickupTarget(0),w.body.translation(),'each new phase sees the current equipment position');
+ }finally{l.dispose();}
+});

@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.79
+Version: 0.9.80
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Broadleaf undergrowth on Timber’s dry edges (v0.9.79 candidate)
+## Skip pickup searches when nothing is available (v0.9.80 candidate)
+- The fighters no longer search for an enemy position just to rule out a pickup when every weapon is held, moving too fast, or unavailable. When there's loose equipment, the contender scan uses its single current position without changing priority or reach.
+- Four matched 16-fighter replays preserve claims, hits, and solver state exactly. A focused Chromium scenario still walks to the actual catalog bat, picks up the same body, and loses the loose entry without a repair.
+
+## Broadleaf undergrowth on Timber’s dry edges (v0.9.79)
 - Eleven little clusters of angular leaves break up the grass near the existing forest and supply lanes. Ground, paths, bridges, reeds, and pickable or solid objects stay unchanged.
 - The plants share the same 4,500-triangle grass mesh and occupy the budget of a few ordinary tufts. Matched desktop and phone-size views preserve draws, total triangles, bodies, and colliders.
 
