@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.72
+Version: 0.9.73
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Reuse the motion samples already fetched for sound (v0.9.72 candidate)
+## Reuse the exact transforms of settled props (v0.9.73 candidate)
+- The prop renderer skips transform and batch updates when both physical snapshots still describe the same pose. Any change in pose, interpolation, membership, or the camera still updates what it should. Actual breakage remains individual.
+- Over 120 matched Chromium frames of 24 settled props, 2,880 transform updates and 90 batch uploads became zero. A prop moved by the solver, replacement, and reset still worked, with exact transform sequences and framebuffer equality. Draw/triangle counts unchanged; no device FPS claim.
+
+## Reuse the motion samples already fetched for sound (v0.9.72)
 - The wet-entry filter reuses the already observed center of mass from the same before-step sample, and fast torso contact audio keeps its already-read velocity. The after-step water sample is still fresh.
 - A matched 16-fighter Timber run used 11,968 instead of 16,743 pre-step center reads, with identical sound requests, damage and physical trace. The Grid run matched too. This is measured work avoided, not measured FPS.
 

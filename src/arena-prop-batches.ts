@@ -12,6 +12,7 @@ export class ArenaPropBatches{
  private readonly projection=new THREE.Matrix4();
  private readonly previousProjection=new THREE.Matrix4();
  private collected=true;private priorCull:boolean|null=null;
+ moved(){this.collected=true;}
  begin(){this.collected=true;for(const e of this.byGeometry.values())e.sources.length=0;}
  instance(source:THREE.Mesh){
   source.visible=true;

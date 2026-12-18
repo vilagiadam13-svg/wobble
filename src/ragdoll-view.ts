@@ -28,7 +28,7 @@ import {SpawnEffects} from './spawn-effects.ts';
 import type {TimberEffect} from './arena-destruction.ts';
 import {configureArenaSun,createOutdoorEnvironment} from './arena-lighting.ts';
 import {ShadowInvalidation} from './shadow-invalidation.ts';
-import {interpolateRotation} from './render-pose.ts';
+import {interpolateRotation,sameInterpolationFrame,type InterpolationFrame} from './render-pose.ts';
 import {setPooledMatrixGuard} from './pooled-matrix.ts';
 import {TIMBER,arenaHalf,type ArenaId} from './arena-layout.ts';
 import {terrainMeshData,waterMeshData} from './timber-terrain.ts';
@@ -70,7 +70,7 @@ export class RagdollView{
  private fists=Array.from({length:MAX_WEAPON_SLOTS},()=>makeSpringFist());
  private bats=Array.from({length:MAX_WEAPON_SLOTS},()=>makeThunderBat());
  private bars:HealthBillboards;
- private propMeshes=new Map<Part,THREE.Mesh>();private readonly propBatches=new ArenaPropBatches();private footmen=new FootmanVisuals();private bowmen=new BowmanVisuals();bowmanCombat:BowmanCombat|null=null;readonly powderVisuals=new PowderVisuals();powderCombat:PowderJugglerCombat|null=null;
+ private propMeshes=new Map<Part,THREE.Mesh>();private readonly propFrames=new WeakMap<Part,InterpolationFrame>();private readonly propBatches=new ArenaPropBatches();private footmen=new FootmanVisuals();private bowmen=new BowmanVisuals();bowmanCombat:BowmanCombat|null=null;readonly powderVisuals=new PowderVisuals();powderCombat:PowderJugglerCombat|null=null;
  private lastParts:Part[]|null=null;private lastCount=-1;private lastSelected:Part|null=null;
  private tether=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3)),new THREE.LineBasicMaterial({color:0xffe6a3,depthTest:false,transparent:true,opacity:.9}));
  constructor(private host:HTMLElement,private events:Events){
@@ -209,13 +209,32 @@ export class RagdollView{
  if(w.joint){const h=w.hand.previous,H=w.hand.current;model.group.position.set(h.p.x+(H.p.x-h.p.x)*alpha,h.p.y+(H.p.y-h.p.y)*alpha,h.p.z+(H.p.z-h.p.z)*alpha);}
  model.update(w.charge);},model=>{model.group.visible=false;});
  const colorDirty=this.lastParts!==lab.parts||this.lastCount!==lab.parts.length||this.lastSelected!==this.selected;for(const arr of Object.values(this.lookup))arr.length=0;for(const e of this.eyes)e.root.visible=false;
- this.propBatches.begin();
- for(const [part,mesh] of this.propMeshes)if(lab.propOfBody(part.body.handle)!==part){this.scene.remove(mesh);if(part.def.name==='Wood fragment'||part.def.name==='Barrel fragment')mesh.geometry.dispose();this.propMeshes.delete(part);}
- for(const part of lab.props){
-  let mesh=this.propMeshes.get(part);if(!mesh){mesh=part.def.name==='Barrel fragment'&&part.shell?makeBarrelFragment(part.shell):part.def.name==='Wood fragment'&&part.shell?makeCrateFragment(part.shell):makeArenaProp(part.def.name==='Barrel'?'barrel':part.def.name==='Crate'?'crate':part.def.name==='Log'?(lab.destruction.isImpactLog(part)?'impact-log':'log'):part.def.name==='Swing ram'?'ram':part.def.name.endsWith('lever')?'lever':'block');this.propMeshes.set(part,mesh);this.scene.add(mesh);}
-  const a=part.previous,b=part.current;mesh.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);interpolateRotation(mesh.quaternion,a.q,b.q,alpha,this.q);if((part.def.name==='Wood fragment'||part.def.name==='Barrel fragment')&&part.shell)mesh.scale.setScalar(1);else mesh.scale.copy(part.def.size);mesh.updateMatrixWorld(true);
-  if(part.def.name!=='Wood fragment'&&part.def.name!=='Barrel fragment')this.propBatches.instance(mesh);
+ let propsChanged=false,batchedPropMoved=false;
+ for(const [part,mesh] of this.propMeshes)if(lab.propOfBody(part.body.handle)!==part){
+  this.scene.remove(mesh);
+  if(part.def.name==='Wood fragment'||part.def.name==='Barrel fragment')mesh.geometry.dispose();
+  this.propMeshes.delete(part);this.propFrames.delete(part);propsChanged=true;
  }
+ for(const part of lab.props){
+  const fragment=part.def.name==='Wood fragment'||part.def.name==='Barrel fragment';
+  let mesh=this.propMeshes.get(part);
+  if(!mesh){
+   mesh=part.def.name==='Barrel fragment'&&part.shell?makeBarrelFragment(part.shell):part.def.name==='Wood fragment'&&part.shell?makeCrateFragment(part.shell):makeArenaProp(part.def.name==='Barrel'?'barrel':part.def.name==='Crate'?'crate':part.def.name==='Log'?(lab.destruction.isImpactLog(part)?'impact-log':'log'):part.def.name==='Swing ram'?'ram':part.def.name.endsWith('lever')?'lever':'block');
+   this.propMeshes.set(part,mesh);this.scene.add(mesh);propsChanged=true;
+  }
+  const a=part.previous,b=part.current,frame=this.propFrames.get(part);
+  if(frame&&sameInterpolationFrame(frame,a,b,alpha))continue;
+  mesh.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);
+  interpolateRotation(mesh.quaternion,a.q,b.q,alpha,this.q);
+  if(fragment&&part.shell)mesh.scale.setScalar(1);else mesh.scale.copy(part.def.size);
+  mesh.updateMatrixWorld(true);
+  if(frame){frame.a=a;frame.b=b;frame.alpha=alpha;}else this.propFrames.set(part,{a,b,alpha});
+  if(!fragment)batchedPropMoved=true;
+ }
+ if(propsChanged){
+  this.propBatches.begin();
+  for(const [part,mesh] of this.propMeshes)if(part.def.name!=='Wood fragment'&&part.def.name!=='Barrel fragment')this.propBatches.instance(mesh);
+ }else if(batchedPropMoved)this.propBatches.moved();
  this.bars.begin();let suitCount=0,springCount=0;
  for(const p of lab.parts){const a=p.previous,b=p.current,d=p.def;this.tmp.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);interpolateRotation(this.tmp.quaternion,a.q,b.q,alpha,this.q);if(d.name==='head'){const e=this.eyes[p.unit];e.root.visible=true;e.root.position.copy(this.tmp.position);e.root.quaternion.copy(this.tmp.quaternion);e.root.scale.setScalar(d.size.x/.5);const face=lab.faces.get(p.unit);if(face)e.update(face,this.partColor(lab,p,p===this.selected));const team=lab.team(p.unit);this.bars.anchor(p.unit,this.tmp.position,d.size.y*.5+.20,team?TEAM_COLORS[team]:p.unit%2?0xd55444:0x367dd5);}if(d.form==='capsule')this.tmp.scale.set(d.size.x,d.size.y/2.5,d.size.z);else this.tmp.scale.copy(d.size);this.tmp.updateMatrix();const shape=d.name.endsWith('foot')?'shoe':d.form,list=this.lookup[shape],m=this.batches[shape],i=list.length;list.push(p);m.setMatrixAt(i,this.tmp.matrix);if(d.name==='torso'&&this.isThunderSuit(p)){this.suitDetail.setMatrixAt(suitCount,this.tmp.matrix);if(colorDirty)this.suitDetail.setColorAt(suitCount,this.color.setHex(lab.team(p.unit)==='red'?0xffdfa8:0xb3d6ff));suitCount++;}else if(d.name==='torso'&&this.isSpringTrickster(p)){this.springDetail.setMatrixAt(springCount,this.tmp.matrix);if(colorDirty)this.springDetail.setColorAt(springCount,this.color.setHex(lab.team(p.unit)==='red'?0xffd0a6:0xbce9df));springCount++;}if(colorDirty)m.setColorAt(i,this.partColor(lab,p,p===this.selected));}
  for(const k of Object.keys(this.batches) as (Form|'shoe')[]){const m=this.batches[k];m.count=this.lookup[k].length;markActiveInstances(m.instanceMatrix,m.count);if(colorDirty&&m.instanceColor)markActiveInstances(m.instanceColor,m.count);}
