@@ -29,7 +29,7 @@ export class MouseGrab{
  // A rotation command explicitly locks the current target orientation.
  // Before Q/E (or R/T), objects remain free to pivot about the mouse anchor.
  // Locked mode controls COM and angle separately to preserve the anchor.
- const isLimb=a.part.unit>=0&&!/^(Thunder Bat|Spring Fist(?: glove)?|Footman Sword|Footman Shield)$/.test(a.part.def.name);
+ const isLimb=a.part.unit>=0&&!/^(Thunder Bat|Spring Fist(?: glove)?|Footman Sword|Footman Shield|Ram Shield)$/.test(a.part.def.name);
  if(!isLimb&&a.orientation){
   const q=b.rotation(),com=b.worldCom(),localCom=rotate(sub(com,b.translation()),inv(q));
   const desiredCom=add(target,rotate(sub(localCom,a.local),a.orientation));

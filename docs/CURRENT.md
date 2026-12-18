@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.89
+Version: 0.9.90
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Reclaim lost pieces of a Knight’s kit (v0.9.89 candidate)
+## Make the Ram’s shield handle like a prop (v0.9.90 candidate)
+- The round shield now uses object-weight dragging and the existing Q/E orientation lock, rather than the heavier force used to move a whole ragdoll by its limb. No change to its shield collision, charge, or damage.
+- In the same Chromium off-center grip and rotation test, the held anchor settled about 1.1 cm from the cursor target instead of 4.5–6.5 cm. All other grab types use their existing paths.
+
+## Reclaim lost pieces of a Knight’s kit (v0.9.89)
 - A detached sword or shield far beneath the arena can retire on its own. Its Knight, the other equipment, and reachable loot remain intact. Equipped pieces, player-held pieces, and upward motion are protected.
 - The matched Chromium scene removed a physically escaped sword and its three colliders while keeping the same Knight’s mounted shield and another dropped shield on the floor. No damage, armor, or scoring rules changed.
 
