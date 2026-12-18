@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.218
+Version: 0.9.219
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-Active work continues from the exact v0.9.217 checkpoint ([e1eaeef](https://github.com/vilagiadam13-svg/wobble/commit/e1eaeef38541b3221ca0164d59f186c60f9f5bd7)). The existing [playtest](https://wobble-warfare-foundation.vercel.app/ragdoll.html) remains v0.9.212; the new candidate is not deployed. The [Timber alpha roadmap](TIMBER-ALPHA-ROADMAP.md) supersedes older release and priority notes below.
+Active work continues from the exact v0.9.218 checkpoint ([ab3e820c](https://github.com/vilagiadam13-svg/wobble/commit/ab3e820c3db5b5e327a38b1b18b1479342b19f57)). The existing [playtest](https://wobble-warfare-foundation.vercel.app/ragdoll.html) remains v0.9.212; the new candidate is not deployed. The [Timber alpha roadmap](TIMBER-ALPHA-ROADMAP.md) supersedes older release and priority notes below.
+
+## Leave sparse trails only during real movement (v0.9.219 candidate)
+
+Eligible heavier contacts may leave a brief sequence of small drops as the same fighter actually moves. No stationary pooling, health changes, extra renderer batch, creek marks or attachment to replacement characters. Environment and armor-wear polish remain open.
 
 ## Attach fading wear to the struck garment (v0.9.218 candidate)
 
@@ -12,7 +16,7 @@ Confirmed contacts can leave a muted mark on the rendered clothing of the exact 
 
 ## Let real exposed hits leave a few fading ground marks (v0.9.217 candidate)
 
-Short-lived marks come from the actual accepted contact and settle onto fixed terrain or deck surfaces. Skip the creek, off-map, steep walls and dynamic props. Drop delay, opacity fading, and a fixed ground-mark pool preserve a restrained footprint and require no solver bodies. Moving trails remain a later milestone.
+Short-lived marks come from the actual accepted contact and settle onto fixed terrain or deck surfaces. Skip the creek, off-map, steep walls and dynamic props. Drop delay, opacity fading, and a fixed ground-mark pool preserve a restrained footprint and require no solver bodies. Ground-hit stains and trails share the same bounded batch.
 
 ## Begin the blood overhaul with confirmed-hit accents (v0.9.216 candidate)
 

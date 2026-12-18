@@ -11,7 +11,7 @@ export const GROUND_BLOOD_CAP=64;
 const surfaceGap=.014;
 const clamp=(x:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,x));
 type Surface={point:V;normal:V;fall:number};
-type Mark={age:number;wait:number;life:number;xScale:number;zScale:number;turn:number;point:V;normal:V};
+type Mark={trail?:true;age:number;wait:number;life:number;xScale:number;zScale:number;turn:number;point:V;normal:V};
 type Frame=readonly {flesh?:FleshHit}[];
 
 export function projectBloodMark(lab:RagdollLab,origin:V):Surface|undefined{
@@ -61,6 +61,7 @@ export class BloodGroundMarks{
  private priorTick=-1;private recent=new WeakMap<FleshHit['part'],number>();
  get active(){return this.mesh.count;}
  get queued(){return this.marks.length;}
+ get trailQueued(){return this.marks.reduce((n,m)=>n+(m.trail?1:0),0);}
  constructor(){
   const g=stampShape();this.opacity.setUsage(THREE.DynamicDrawUsage);g.setAttribute('bloodMarkOpacity',this.opacity);
   const material=new THREE.MeshBasicMaterial({color:0x74242a,transparent:true,opacity:.83,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
@@ -99,6 +100,18 @@ export class BloodGroundMarks{
      xScale:r*(i===0?1:.62),zScale:r*(i===0?.73:.97),turn:tick*.913+i*2.7,point:at.point,normal:at.normal});
    }
   }
+ }
+ emitTrail(lab:RagdollLab,point:V,tick:number,restrained:boolean){
+  const max=restrained?38:GROUND_BLOOD_CAP;
+  // Do not bump a confirmed contact mark to make room for a trail.
+  if(this.marks.length>=max)return false;
+  const at=projectBloodMark(lab,point);
+  if(!at||at.fall>1.68)return false;
+  const radius=restrained?.044:.056;
+  this.marks.push({trail:true,age:0,wait:.12,life:restrained?5:6.5,
+   xScale:radius,zScale:radius*.72,turn:tick*.913,
+   point:at.point,normal:at.normal});
+  return true;
  }
  advance(dt:number){
   if(!this.marks.length){if(this.mesh.visible){this.mesh.count=0;this.mesh.visible=false;}return;}
