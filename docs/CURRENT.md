@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.46
+Version: 0.9.47
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Surface-aware prop impacts (v0.9.46 candidate)
+## Timber board finish (v0.9.47 candidate)
+- Timber's existing boards have subtle piece-to-piece tone and warmer exposed ends. The fort, gate and bridge keep their existing warm palette, geometry, materials and colliders. Clipped coplanar faces share the finish of their original board; no triangle seams, new textures, or draw calls.
+- Gate and bridge browser frames showed the finish on the actual map. Both matched base vertex, draw, triangle, body and collider counts; position and normal arrays were identical in the model tests.
+
+## Surface-aware prop impacts (v0.9.46)
 - The same recorded prop sound now changes with what it physically strikes: hard stone stays bright, bridge decking rounds the attack, and exposed earth or brush sounds more muted. Rolling and scraping use the real support surface too. This combines with distance filtering in one node, with no extra voices or sound download.
 - Controlled browser drops compared the same stone on a real Timber deck and bare terrain. Both used a real stone recording, with a shallower cutoff on wood and extra damping on soil. Gate, wheel, footsteps, and physical splashes keep their own cues.
 

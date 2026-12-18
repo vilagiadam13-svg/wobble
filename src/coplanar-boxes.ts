@@ -28,7 +28,8 @@ function subtract(poly:THREE.Vector3[],clip:Face){
 // Emit each coplanar surface once. Later decoration wins where two box
 // faces overlap; this keeps plank colors, rather than hiding them by
 // offsetting meshes or changing physical collision heights.
-export function coplanarBoxGeometry(decor:readonly ArenaDecoration[]){
+type FaceFinish=(decor:ArenaDecoration,color:THREE.Color,axis:number,sign:number)=>THREE.Color;
+export function coplanarBoxGeometry(decor:readonly ArenaDecoration[],finish?:FaceFinish){
  const groups=new Map<string,Face[]>();
  for(const d of decor){
   if(d.shape!=='box')continue;
@@ -37,7 +38,7 @@ export function coplanarBoxGeometry(decor:readonly ArenaDecoration[]){
    const u=(axis+1)%3,w=(axis+2)%3,normal=new THREE.Vector3().setComponent(axis,sign).applyQuaternion(q);
    const points=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>new THREE.Vector3().setComponent(axis,sign*size[axis]/2).setComponent(u,x*size[u]/2).setComponent(w,y*sign*size[w]/2).applyQuaternion(q).add(p));
    const key=[normal.x,normal.y,normal.z,normal.dot(points[0])].map(x=>Math.round(x*1e5)).join('/');
-   const f={points,normal,color,...bounds(points)},list=groups.get(key);
+   const f={points,normal,color:finish?finish(d,color,axis,sign):color,...bounds(points)},list=groups.get(key);
    if(list)list.push(f);else groups.set(key,[f]);
   }
  }

@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {TIMBER,LOG_TRAP,localLogCentres,logTrapPoint} from './arena-layout.ts';
+import {timberBoardFinish} from './timber-board-finish.ts';
 import {coplanarBoxGeometry} from './coplanar-boxes.ts';
 import {unitRockGeometry,unitConeGeometry} from './reference-rock.ts';
 import {isTimberStone,timberStoneColors} from './stone-palette.ts';
 export function makeTimberFort(){
- const group=new THREE.Group(),pieces:THREE.BufferGeometry[]=[coplanarBoxGeometry(TIMBER.decor)];
+ const group=new THREE.Group(),pieces:THREE.BufferGeometry[]=[coplanarBoxGeometry(TIMBER.decor,timberBoardFinish)];
  let stoneIndex=0;
  for(const d of TIMBER.decor){
   let g:THREE.BufferGeometry;

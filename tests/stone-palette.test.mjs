@@ -6,6 +6,7 @@ import {unitRockGeometry,unitConeGeometry} from '../src/reference-rock.ts';
 import {makeArenaProp} from '../src/arena-prop-models.ts';
 import {makeTimberFort} from '../src/arena-map-model.ts';
 import {TIMBER} from '../src/arena-layout.ts';
+import {timberBoardFinish} from '../src/timber-board-finish.ts';
 import {coplanarBoxGeometry} from '../src/coplanar-boxes.ts';
 const palette=[0x87908a,0x929b95,0x737e79,0xa3a9a0,0x818b87,0x6c7774];
 const rgb=c=>Array.from(new Float32Array(new THREE.Color(c).toArray())).join(',');
@@ -24,8 +25,8 @@ test('stone finish uses six shared colours, deterministic flat triangles and no 
  for(let i=0;i<a.length;i+=9){assert.deepEqual(a.slice(i,i+3),a.slice(i+3,i+6));assert.deepEqual(a.slice(i,i+3),a.slice(i+6,i+9));}
  assert.deepEqual(g.getAttribute('position').array,p);assert.deepEqual(g.getAttribute('normal').array,n);g.dispose();
 });
-test('actual merged Timber geometry keeps every non-stone colour, position and normal; rocks use Heavy Stone colours',()=>{
- const {group}=makeTimberFort(),geometry=group.children[0].geometry,boxes=coplanarBoxGeometry(TIMBER.decor);
+test('actual merged Timber geometry keeps its board finish and other non-stone materials; rocks use Heavy Stone colours',()=>{
+ const {group}=makeTimberFort(),geometry=group.children[0].geometry,boxes=coplanarBoxGeometry(TIMBER.decor,timberBoardFinish);
  const positions=geometry.getAttribute('position').array,normals=geometry.getAttribute('normal').array,colors=geometry.getAttribute('color').array;
  let offset=boxes.getAttribute('position').count*3,stone=0,other=0;
  for(const [attr,a] of [['position',positions],['normal',normals],['color',colors]])assert.deepEqual(a.slice(0,offset),boxes.getAttribute(attr).array);
