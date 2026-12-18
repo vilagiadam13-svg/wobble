@@ -28,7 +28,7 @@ try {
  await page.locator('#reset').click();
  await page.evaluate(()=>window.__powderAudit.clock.setPaused(true));
  await page.locator('#audio-toggle').click();
- await page.waitForFunction(()=>document.querySelector('#audio-toggle').getAttribute('aria-pressed')==='true'&&window.__powderAudit.audio.fixed.ready('powder')&&window.__powderAudit.audio.fixed.ready('contact-props'));
+ await page.waitForFunction(()=>document.querySelector('#audio-toggle').getAttribute('aria-pressed')==='true'&&window.__powderAudit.audio.fixed.ready('powder')&&window.__powderAudit.audio.fixed.ready('log-blast'));
  async function spawn(team,z,yaw,count,button){
   await page.locator('#team-'+team).click();await page.locator('#'+button).click();
   await page.locator('#viewport canvas').scrollIntoViewIfNeeded();
@@ -74,13 +74,13 @@ try {
  const starts=await page.evaluate(async ()=>{
   const {recordings}=await import('/src/recorded-audio.ts');
   const mix=window.__powderAudit.audio.fixed.decoded;
-  return [...['prepare','lob','drop','bounce','warning','pop'].map(phase=>'powder-'+phase),'blast'].filter(cue=>recordings[cue].some(t=>window.__powderAudioStarts.some(x=>x.bank===mix.get(t.bank)&&Math.abs(x.offset-t.start)<.00001&&Math.abs(x.duration-t.duration)<.001)));
+  return [...['prepare','lob','drop','bounce','warning','pop'].map(phase=>'powder-'+phase),'powder-thump'].filter(cue=>recordings[cue].some(t=>window.__powderAudioStarts.some(x=>x.bank===mix.get(t.bank)&&Math.abs(x.offset-t.start)<.00001&&Math.abs(x.duration-t.duration)<.001)));
  });
  console.log('POWDER_AUDIO',JSON.stringify(starts));
  for(const cue of ['prepare','lob','bounce','warning','pop'])assert.ok(starts.includes('powder-'+cue),'dedicated toy bank played '+cue);
- assert.ok(starts.includes('blast'),'real queued low blast layer');
+ assert.ok(starts.includes('powder-thump'),'real queued low blast layer');
  assert.ok(res.held&&res.flight&&res.warning&&res.puff&&res.render>0);
- assert.ok(res.hits>0&&res.health.some(h=>h<100)&&res.max<=2);assert.equal(res.repairs,0);
+ assert.ok(res.hits>0&&res.health.some(h=>h<=97.5)&&res.max<=2);assert.equal(res.repairs,0);
  for(const cue of ['prepare','lob','warning','pop'])assert.ok(res.cues.includes(cue),cue);
  await page.locator('#reset').click();await page.waitForFunction(()=>window.__powderAudit.lab.dummyCount===0&&window.__powderAudit.match().powder.toys.length===0&&window.__powderAudit.view.powderVisuals.projectiles.children.length===0);
  const [viewer]=await Promise.all([page.waitForEvent('popup'),page.locator('#powder-preview').click()]);

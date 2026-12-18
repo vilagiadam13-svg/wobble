@@ -221,7 +221,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
   const broken=lab.destruction.cratesBroken,barrels=lab.destruction.barrelsBroken,released=lab.destruction.logsReleased,propCount=lab.props.length;lab.resolveDestruction(held,audio.active);
   for(const fx of lab.destruction.drainEffects()){
    view.timberImpact(fx);
-   if(fx.kind==='blast')audio.prop('blast',fx.point,1);
+   if(fx.kind==='blast')audio.prop('log-blast',fx.point,1);
   }
   for(const fx of lab.destruction.drainPropAudio())if(fx.kind.endsWith('break'))audio.prop(fx.kind,fx.point,fx.energy);
   if(broken!==lab.destruction.cratesBroken||barrels!==lab.destruction.barrelsBroken||released!==lab.destruction.logsReleased){controls();set('last-hit',released!==lab.destruction.logsReleased?'Log lashings snapped!':barrels!==lab.destruction.barrelsBroken?'Barrel shattered!':'Crate shattered!');}else if(propCount!==lab.props.length)controls();

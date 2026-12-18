@@ -1178,8 +1178,15 @@ export class BoxingMatch{
    if(!this.alive(i))return;
    const rig=[...this.lab.units[i].values()],mass=rig.reduce((a,p)=>a+p.body.mass(),0);
    for(const p of rig)p.body.applyImpulse(mul(dir,impulse*p.body.mass()/mass),true);
+   // A small opposing couple tips the upper body away from the contact
+   // instead of sliding an otherwise rigid pose. The net shove is unchanged.
+   const lean=mul(v(dir.x,0,dir.z),impulse*.045);
+   this.lab.get('torso',i).body.applyImpulse(lean,true);
+   this.lab.get('pelvis',i).body.applyImpulse(mul(lean,-1),true);
    if(!this.physicalEnabled||damage<.35)return;
-   const f=this.fighters[i];f.hp=Math.max(0,f.hp-damage);this.powderHits++;this.hits++;this.physicalHits++;this.impactSerial++;
+   const f=this.fighters[i];f.hp=Math.max(0,f.hp-damage);
+   if(impulse>47)f.stun=Math.max(f.stun,Math.min(.25,impulse/550));
+   this.powderHits++;this.hits++;this.physicalHits++;this.impactSerial++;
    this.lastDamage=damage;this.lastImpulse=impulse;this.lastSpeed=0;this.lastZone='Powder puff';
    this.recordImpact({point,direction:dir,power:damage,sound:'powder',victim:i});
    if(damage>3)this.powder.interrupt(i);

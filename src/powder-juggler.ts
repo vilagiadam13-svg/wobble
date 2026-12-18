@@ -127,12 +127,14 @@ export class PowderJugglerCombat{
    const shoulder=plates.some(p=>p.id==='breastplate'||p.id==='backplate')?.72:1;
    const solid=new Set(kit?.shield.joint?kit.shield.colliders.map(c=>c.handle):[]);
    const shield=solid.size&&!this.clearPath(start,p,c=>solid.has(c.handle))?.44:1;
-   const factor=(1-d/TOY_RADIUS)**1.45,damage=24*factor*shoulder*shield;
-   // Keep the established scoring radius and health, but give real
-   // nearby rigs a coherent upward shove. The edge remains weak,
-   // so knockback does not extend the next blast's damage range.
-   const radial=Math.max(.30,horizontal),dir=normal(v(p.x-point.x,.46*radial,p.z-point.z));
-   hit(i,point,dir,damage,(35*Math.sqrt(factor)+34*factor*factor)*shield);
+   // Keep the warning, hard cover and shield behavior. The compact inner
+   // burst moves a real rig; the edge falls away without enlarging the toy.
+   const proximity=1-d/TOY_RADIUS,factor=proximity**1.40;
+   // Damage fades steadily, avoiding nearly zero damage at a legitimate
+   // partial hit, while the actual launch still drops off more sharply.
+   const damage=28*proximity*shoulder*shield;
+   const radial=Math.max(.30,horizontal),dir=normal(v(p.x-point.x,.53*radial,p.z-point.z));
+   hit(i,point,dir,damage,(69*Math.sqrt(factor)+75*factor*factor)*shield);
   }
   for(const prop of this.lab.props){
    const p=prop.body.translation(),d=length(sub(p,point));

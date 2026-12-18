@@ -15,7 +15,7 @@ try {
  await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
  await page.selectOption('#arena','timber');await page.selectOption('#render-quality','50');
  await page.locator('#audio-toggle').click();
- await page.waitForFunction(()=>window.__soundWorld?.audio.active&&window.__soundWorld.audio.loops.size>=3&&window.__soundWorld.audio.fixed.ready('timber-contacts'));
+ await page.waitForFunction(()=>window.__soundWorld?.audio.active&&window.__soundWorld.audio.loops.size>=3&&window.__soundWorld.audio.fixed.ready('timber-contacts')&&window.__soundWorld.audio.fixed.ready('log-blast'));
  await page.evaluate(()=>{
   const a=window.__soundWorld.audio, get=a.option.bind(a),play=a.play.bind(a);
   window.__played=[];
@@ -89,11 +89,11 @@ try {
  });
  assert.equal(result.damage,false);
  assert.ok(result.active&&result.actualBlasts>0);
- for(const cue of ['rope','rock','log','blast'])assert.ok(result.takes.some(x=>x.cue===cue&&x.id.startsWith(cue+'-')),JSON.stringify(result));
+ for(const cue of ['rope','rock','log','log-blast'])assert.ok(result.takes.some(x=>x.cue===cue&&x.id.startsWith(cue+'-')),JSON.stringify(result));
  assert.ok(result.takes.some(x=>x.cue==='logroll'||x.cue==='logslide'),JSON.stringify(result));
  assert.ok(result.takes.some(x=>x.cue==='crate'||x.cue==='cratebreak'),'crate should actually sound: '+JSON.stringify(result));
  assert.ok(result.takes.some(x=>x.cue==='barrel'||x.cue==='barrelbreak'||x.cue==='barrelroll'),'barrel should actually sound: '+JSON.stringify(result));
- const blast=result.takes.find(x=>x.cue==='blast');assert.equal(blast.bank,'contact-props');
+ const blast=result.takes.find(x=>x.cue==='log-blast');assert.equal(blast.bank,'log-blast');
  const splash=await page.evaluate(async()=>{
   const {lab,clock,step,view,audio}=window.__soundWorld,{creekCenter}=await import('/src/timber-terrain.ts');
   clock.setPaused(true);

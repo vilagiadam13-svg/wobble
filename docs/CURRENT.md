@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.213
+Version: 0.9.214
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Give the log and Powder explosions different, close game sounds (v0.9.214 candidate)
+
+The impact log now plays one short, dry authored crack and thump on actual repeated impacts rather than the old rolling sample. Powder keeps its recorded crack and gets a louder distinct supporting thump. Its visual core is smaller, while the actual covered, distance-faded shove and close damage are stronger; the upper body recoils without adding any net push beyond the capped burst. Fuse, warnings, scoring radius and Timber log physics are unchanged.
 
 ## Let the mine lanterns warm the entrance (v0.9.213 candidate)
 
