@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.106
+Version: 0.9.107
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Avoid copying unchanged defeated limb poses twice (v0.9.107 candidate)
+
+Settled defeated limbs reuse their existing visual position and rotation directly for head, sockets and outlines. Moving limbs and topology changes still populate fresh transforms, and the health and eye presentation stays intact.
 
 ## Rotate loose props or gear with a second finger (v0.9.106 candidate)
 

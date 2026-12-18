@@ -264,13 +264,12 @@ export class RagdollView{
  }else if(batchedPropMoved)this.propBatches.moved();
  const socketsChanged=this.armSocketTopology(lab.joints),poseFrame=++this.armPoseFrame;
  this.bars.begin();let suitCount=0,springCount=0;
- const stamp=++this.bodySyncStamp,dirtyMatrices=this.bodyMatricesDirty;dirtyMatrices.clear();
+ const stamp=++this.bodySyncStamp,dirtyMatrices=this.bodyMatricesDirty,hasPassive=lab.limpUnits.size>0;dirtyMatrices.clear();
  for(const p of lab.parts){
   const a=p.previous,b=p.current,d=p.def,shape=d.name.endsWith('foot')?'shoe':d.form,list=this.lookup[shape],m=this.batches[shape],i=list.length;
-  const passive=lab.limpUnits.has(p.unit),frame=passive?this.passiveFrames.get(p):undefined;
+  const passive=hasPassive&&lab.limpUnits.has(p.unit),frame=passive?this.passiveFrames.get(p):undefined;
   const unchanged=!!frame&&frame.slot===i&&frame.stamp===stamp-1&&sameInterpolationFrame(frame,a,b,alpha);
-  if(unchanged){this.tmp.position.copy(frame.position);this.tmp.quaternion.copy(frame.quaternion);}
-  else{
+  if(!unchanged){
    this.tmp.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);
    interpolateRotation(this.tmp.quaternion,a.q,b.q,alpha,this.q);
   }
@@ -278,15 +277,21 @@ export class RagdollView{
    if(frame){frame.a=a;frame.b=b;frame.alpha=alpha;frame.slot=i;frame.stamp=stamp;if(!unchanged){frame.position.copy(this.tmp.position);frame.quaternion.copy(this.tmp.quaternion);}}
    else this.passiveFrames.set(p,{a,b,alpha,slot:i,stamp,position:this.tmp.position.clone(),quaternion:this.tmp.quaternion.clone()});
   }
+  const position=unchanged?frame.position:this.tmp.position,quaternion=unchanged?frame.quaternion:this.tmp.quaternion;
   const socketPose=this.armPoses.get(p);
-  if(socketPose){socketPose.position.copy(this.tmp.position);socketPose.quaternion.copy(this.tmp.quaternion);socketPose.frame=poseFrame;socketPose.steady=unchanged;}
+  if(socketPose){
+   if(!unchanged||socketPose.frame!==poseFrame-1){socketPose.position.copy(position);socketPose.quaternion.copy(quaternion);}
+   socketPose.frame=poseFrame;socketPose.steady=unchanged;
+  }
   if(d.name==='head'){
-   const e=this.eyes[p.unit];e.root.visible=true;e.root.position.copy(this.tmp.position);e.root.quaternion.copy(this.tmp.quaternion);e.root.scale.setScalar(d.size.x/.5);
+   const e=this.eyes[p.unit];e.root.visible=true;
+   if(!unchanged){e.root.position.copy(position);e.root.quaternion.copy(quaternion);e.root.scale.setScalar(d.size.x/.5);}
    const face=lab.faces.get(p.unit);if(face)e.update(face,this.partColor(lab,p,p===this.selected));
-   const team=lab.team(p.unit);this.bars.anchor(p.unit,this.tmp.position,d.size.y*.5+.20,team?TEAM_COLORS[team]:p.unit%2?0xd55444:0x367dd5);
+   const team=lab.team(p.unit);this.bars.anchor(p.unit,position,d.size.y*.5+.20,team?TEAM_COLORS[team]:p.unit%2?0xd55444:0x367dd5);
   }
   const thunder=d.name==='torso'&&this.isThunderSuit(p),spring=!thunder&&d.name==='torso'&&this.isSpringTrickster(p);
   if(!unchanged||thunder||spring){
+   if(unchanged){this.tmp.position.copy(position);this.tmp.quaternion.copy(quaternion);}
    if(d.form==='capsule')this.tmp.scale.set(d.size.x,d.size.y/2.5,d.size.z);else this.tmp.scale.copy(d.size);
    this.tmp.updateMatrix();
   }
