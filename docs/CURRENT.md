@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.105
+Version: 0.9.106
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Rotate loose props or gear with a second finger (v0.9.106 candidate)
+
+While a prop or piece of equipment is held, the stage shows two compact rotation arrows. They use the same physical grab rotation as desktop Q and E, keep the primary drag active, and disappear when released. Nothing changes for dragged limbs.
 
 ## Detach held equipment on a touch screen (v0.9.105 candidate)
 

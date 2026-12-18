@@ -47,6 +47,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
  const savedAudioGesture=(e:Event)=>{if(e.isTrusted&&wantSound&&!audio.active&&!(e.target instanceof Node&&audioButton.contains(e.target)))void enableSound();};
  document.addEventListener('pointerup',savedAudioGesture,true);document.addEventListener('keydown',savedAudioGesture,true);updateSoundButton();
  const springFireButton=btn('touch-spring-fire'),detachButton=btn('touch-gear-detach'),springTouchMedia=matchMedia('(pointer:coarse)');
+ const rotateLeft=btn('touch-prop-left'),rotateRight=btn('touch-prop-right'),rotateButtons=[rotateLeft,rotateRight];
  function heldSpring(){
   const p=grab.part;if(!p)return null;
   const w=lab.fists.get(p.unit);
@@ -62,7 +63,12 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
  }
  function gearTouchControls(){
   // No layout or style work in the desktop frame loop.
-  if(springFireButton.hidden&&detachButton.hidden&&!springTouchMedia.matches)return;
+  if(springFireButton.hidden&&detachButton.hidden&&rotateLeft.hidden&&!springTouchMedia.matches)return;
+  const p=grab.part,rotatable=springTouchMedia.matches&&!!p&&(p.unit<0||!p.rig);
+  for(const button of rotateButtons){
+   if(button.hidden!==!rotatable)button.hidden=!rotatable;
+   if(button.disabled!==!rotatable)button.disabled=!rotatable;
+  }
   const w=springTouchMedia.matches?heldSpring():null,visible=!!w;
   const ready=visible&&w!.age<=0&&w!.extension<.12;
   const detachable=springTouchMedia.matches&&!!heldDetachable();
@@ -92,6 +98,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
   button.addEventListener('click',e=>{if(e.detail===0&&!button.disabled&&!button.hidden)action();});
  };
  touchAction(springFireButton,activateHeldSpring);touchAction(detachButton,detachHeldGear);
+ touchAction(rotateLeft,()=>view.rotateHeldOnScreen(-Math.PI/12));touchAction(rotateRight,()=>view.rotateHeldOnScreen(Math.PI/12));
  let shownHit=0,match:BoxingMatch|null=null,goal:V|null=null,mode:'grab'|'camera'|'goal'|'place'='grab',selectedKind:CatalogKind|null=null;
  const view=new RagdollView(el('viewport'),{releaseTrap:()=>{if(!lab.destruction.releaseLogs(lab))return false;audio.prop('rope',LOG_TRAP.p,.82);if(clock.paused){clock.setPaused(false);lab.collapse();}dirty=true;controls();set('last-hit','Log lashings snapped!');return true;},place:(p,yaw)=>place(p,yaw),cancelPlacement:()=>setMode('grab'),placementHint:reason=>{const message=selectedKind?(reason??(debugMode?'Ready · F / tap terrain':touchInput()?'Ready · tap terrain':'Ready · F to place')):'Choose an entity';if(el('placement-status').textContent!==message)set('placement-status',message);el('placement-status').classList.toggle('blocked',!!reason&&reason!=='Move cursor over arena');},begin:h=>{grab.begin(h.part,h.point,lab.arena);gearTouchControls();if(h.part.unit<0||/weapon|sword|shield|bat|fist|debris/i.test(h.label))audio.prop('grip',h.point,.18);if(clock.paused){clock.setPaused(false);lab.collapse();controls();}dirty=true;set('last-hit','Holding '+h.label);return true;},move:(p,n)=>grab.move(p,n),end:intentional=>{const p=grab.part,point=p?.body.isValid()?p.body.translation():null;grab.release();gearTouchControls();const returned=intentional&&p?.def.name==='Loose Bow'&&inp('active-balance').checked&&match?.returnReleasedBow(p,controllers);if(p&&p.unit<0&&point)audio.prop(returned?'grip':'release',point,returned ? .19 : .12);dirty=true;set('last-hit',returned?'Bowman got his bow back.':'Released.');},rotate:(axis,angle)=>grab.rotateHeld(axis,angle),activate:activateHeldSpring,detach:detachHeldGear,goal:p=>{goal={x:p.x,y:p.y,z:p.z};view.setGoal(goal);setMode('grab');if(clock.paused){clock.setPaused(false);lab.collapse();}controls();}});
  const soundNear=(point:V,range:number)=>audio.nearby(point,range);
@@ -175,7 +182,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
    }
   }
   if(match){const lostEquipment=match.retireLostEquipment(grab.part),removed=match.removeDefeated(grab.part?.unit??null,removeCorpses);for(const i of removed){audio.forget(i);delete controllers[i];}if(lostEquipment||removed.length)controls();}
-  if(!springFireButton.hidden||!detachButton.hidden)gearTouchControls();
+  if(!springFireButton.hidden||!detachButton.hidden||!rotateLeft.hidden)gearTouchControls();
   sample(postCosts,performance.now()-postStart);sample(costs,performance.now()-tickStart);dirty=true;
  }
  function seedMode(){inp('seed').disabled=inp('randomize').checked;set('seed-note',inp('randomize').checked?'New seed on reset.':'Fixed seed: edit, then reset.');}
