@@ -1,3 +1,4 @@
+import {bowFiringAnchor} from './bow-firing-anchor.ts';
 import {BowDrops,type LooseBow} from './bow-drop.ts';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {add,sub,mul,rotate,inv,v,type V,type RagdollLab,type Part} from './ragdoll.ts';
@@ -135,7 +136,7 @@ export class BowmanCombat{
   const bow=this.units.get(i);
   return !!bow?.armed&&!!target&&bow.blockedTarget===target&&bow.laneUntil>0;
  }
- step(i:number,target:Part|null,enabled:boolean,facing:number){
+ step(i:number,target:Part|null,enabled:boolean,facing:number,armAssist=false){
   const bow=this.units.get(i);if(!bow?.armed)return;
   if(!enabled)bow.release=null;
   bow.cooldown=Math.max(0,bow.cooldown-FIXED_DT);
@@ -148,7 +149,7 @@ export class BowmanCombat{
   if(range<2||range>BOW_RANGE){bow.draw=0;bow.target=null;this.clearLane(bow);return;}
   // Use current target motion, with bounded lead so a stumble cannot throw
   // aim across the arena. Swept tests decide what the arrow actually hits.
-  const origin=add(grip,v(0,.055,0));
+  const rawOrigin=add(grip,v(0,.055,0)),origin=armAssist&&bow.draw>.12?bowFiringAnchor(rawOrigin,p,torso.rotation()):rawOrigin;
   const lead=mul(target.body.linvel(),Math.min(.48,range/SPEED)*.72);
   const dest=add(q,v(Math.max(-.55,Math.min(.55,lead.x)),.045+Math.max(-.22,Math.min(.22,lead.y)),Math.max(-.55,Math.min(.55,lead.z))));
   const line=sub(dest,origin),los=this.ray(bow.ownColliders,origin,bowDirection(line),len(line)-.18);
@@ -174,7 +175,7 @@ export class BowmanCombat{
   if(bow.draw<1)return;
   // A full timer asks for release; actual separation down the shot
   // line earns it. A crowded or pinned draw can remain visibly held.
-  const held=sub(origin,this.lab.get('right hand',i).body.translation());
+  const held=sub(rawOrigin,this.lab.get('right hand',i).body.translation());
   const pull=held.x*bow.aim.x+held.y*bow.aim.y+held.z*bow.aim.z;
   if(pull<.23){bow.draw=.999;return;}
   const handVelocity=this.lab.get('left hand',i).body.linvel(),drift=sub(handVelocity,torso.linvel());

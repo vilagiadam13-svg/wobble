@@ -537,7 +537,15 @@ export class BoxingMatch{
  private drawBow(i:number,draw:number,strength:number,release=0){
   const torso=this.lab.get('torso',i),q=torso.body.rotation(),p=torso.body.translation(),n=Math.min(1,draw*2.7);
   const a=this.lab.get('left hand',i),b=this.lab.get('right hand',i);
-  this.pullHand(a,torso,add(p,rotate(v(-.30,-.04,.42+.19*n),q)),130*strength,280,16);
+  this.pullHand(a,torso,add(p,rotate(v(-.30,-.04,.44+.25*n),q)),130*strength,280,16);
+  // A locked elbow can let the drawn bow ride behind the jerkin on
+  // a stumble. Bring the supporting forearm back around the left side.
+  const bowForearm=this.lab.get('left forearm',i);
+  const localBow=rotate(sub(a.body.translation(),p),inv(q));
+  if(localBow.z<.32){
+   const help=clamp((.32-localBow.z)/.49,0,1);
+   this.pullHand(bowForearm,torso,add(p,rotate(v(-.46,.01,.40),q)),76*strength*help,185,12);
+  }
   // Raise and tuck the draw palm as tension builds. Preserve the
   // established reachable shoulder arc and bounded reaction impulses.
   const tuck=.095*n*(1-release),lift=.065*n*(1-release);
@@ -615,7 +623,7 @@ export class BoxingMatch{
     const torso=this.lab.get('torso',i),target=j===null?null:this.lab.get('torso',j),ahead=flat(rotate(v(0,0,1),torso.body.rotation()));
     const canAim=f.stun<=0&&!!c&&c.state==='balancing'&&c.tiltDegrees<38&&c.footGroundMask!==0&&held!==i;
     const shots=bow.shots;
-    this.bows.step(i,target,canAim,target?dot(ahead,flat(sub(target.body.translation(),torso.body.translation()))):0);
+    this.bows.step(i,target,canAim,target?dot(ahead,flat(sub(target.body.translation(),torso.body.translation()))):0,true);
     if(canAim&&bow.draw>0)this.drawBow(i,bow.draw,strength);
     else if(canAim){
      const phase=bowReleaseProgress(bow,this.lab.simulationTick);

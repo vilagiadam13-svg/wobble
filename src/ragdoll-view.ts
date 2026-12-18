@@ -402,6 +402,7 @@ export class RagdollView{
   }
   this.fragmentBatch.configure(this.scene,fragments,this.renderer.extensions.has('WEBGL_multi_draw'));
  }
+ this.bowmen.sync(lab,this.bowmanCombat,alpha);
  const socketsChanged=this.armSocketTopology(lab.joints),poseFrame=++this.armPoseFrame;
  this.bars.begin();this.ninjaWardrobe.begin();this.springWardrobe.begin();
  const stamp=++this.bodySyncStamp,dirtyMatrices=this.bodyMatricesDirty,hasPassive=lab.limpUnits.size>0;dirtyMatrices.clear();
@@ -412,6 +413,7 @@ export class RagdollView{
   if(!unchanged){
    this.tmp.position.set(a.p.x+(b.p.x-a.p.x)*alpha,a.p.y+(b.p.y-a.p.y)*alpha,a.p.z+(b.p.z-a.p.z)*alpha);
    interpolateRotation(this.tmp.quaternion,a.q,b.q,alpha,this.q);
+   const fitted=this.bowmen.drawPose(p);if(fitted){this.tmp.position.copy(fitted.position);this.tmp.quaternion.copy(fitted.quaternion);}
   }
   if(passive){
    if(frame){frame.a=a;frame.b=b;frame.alpha=alpha;frame.slot=i;frame.stamp=stamp;if(!unchanged){frame.position.copy(this.tmp.position);frame.quaternion.copy(this.tmp.quaternion);}}
@@ -435,6 +437,10 @@ export class RagdollView{
   if(!unchanged){
    if(unchanged){this.tmp.position.copy(position);this.tmp.quaternion.copy(quaternion);}
    if(d.form==='capsule')this.tmp.scale.set(d.size.x,d.size.y/2.5,d.size.z);else this.tmp.scale.copy(d.size);
+   // The Bowman has a fully sculpted jerkin. Keep its generic body proxy
+   // inside the cloth instead of drawing blue/red box corners through it.
+   if(d.name==='torso'&&this.bowmanCombat?.units.get(p.unit)?.rig.get('torso')===p)this.tmp.scale.multiplyScalar(.77);
+
    this.tmp.updateMatrix();
   }
   list.push(p);
@@ -474,7 +480,7 @@ export class RagdollView{
   jointCount++;
  }
  this.armJoints.count=jointCount;if(jointMatricesChanged)markActiveInstances(this.armJoints.instanceMatrix,jointCount);if(tintDirty&&this.armJoints.instanceColor)markActiveInstances(this.armJoints.instanceColor,jointCount);
- this.footmen.sync(lab,alpha);this.bowmen.sync(lab,this.bowmanCombat,alpha);this.powderVisuals.sync(lab,this.powderCombat,alpha);
+ this.footmen.sync(lab,alpha);this.powderVisuals.sync(lab,this.powderCombat,alpha);
  this.bloodClothing?.sync(lab,alpha);
  this.lastParts=lab.parts;this.lastCount=lab.parts.length;this.lastSelected=this.selected;
  if(this.dots.visible){let i=0;this.tmp.scale.setScalar(1);this.tmp.quaternion.identity();for(const j of lab.joints)if(!lab.sinkingUnits.has(j.a.unit))for(const p of lab.endpoints(j)){this.tmp.position.copy(p);this.tmp.updateMatrix();this.dots.setMatrixAt(i,this.tmp.matrix);const old=this.jointPicks[i]??{part:j.b,point:new THREE.Vector3(),label:''};old.part=j.b;old.point.set(p.x,p.y,p.z);old.label='Dummy '+(j.b.unit+1)+' '+j.def.name+' joint';this.jointPicks[i++]=old;}this.jointPicks.length=i;this.dots.count=i;markActiveInstances(this.dots.instanceMatrix,i);}

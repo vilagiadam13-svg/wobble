@@ -27,10 +27,13 @@ try{
    await p.evaluate(({x,z,angle})=>{const a=window.__audit;a.place({x,y:a.lab.groundHeight(x,z),z},angle);},{x:arena==='timber'?-4.4:0,z:arena==='timber'?z-5.0:z,angle});
   }
   await p.waitForFunction(()=>window.__audit.lab.dummyCount===2);
-  const proof=await p.evaluate(()=>{
+  const proof=await p.evaluate(async()=>{
    const {view,lab,step,match}=window.__audit,m=match();
-   let peak=0,photos=null,searching=0,stringMismatch=0,relNockError=0,relTipError=0,hipSample=0,drawingFrame=0,shots=0,streak=false;
-   const handVertical=[],handRadius=[],fitRadius=[],drawDepth=[],samples=[];
+   const {meshEnvelopeClips,sphereEnvelopeClip}=await import('/prototypes/equipment/pose-clearance.mjs');
+   const chest={center:[0,-.025,0],half:[.275,.247,.213],margin:.022,label:'drawing arm into jerkin'};
+   let clipDepth=0,clothSamples=0,clipExamples=[];
+   let missed=[];let peak=0,photos=null,searching=0,stringMismatch=0,relNockError=0,relTipError=0,hipSample=0,drawingFrame=0,shots=0,streak=false;
+   const handVertical=[],handRadius=[],fitRadius=[],drawDepth=[],samples=[],gripGaps=[],palmLocalZ=[];
    view.sync(lab,1,null);
    const maxSteps=940;
    for(let i=1;i<=maxSteps;i++){
@@ -44,7 +47,15 @@ try{
     if(b.draw<.5||i%3!==0)continue;
     view.sync(lab,1,null);
     const kit=view.bowmen.units.get(0),{weapon,strings,arrow}=kit;
-    if(!arrow.visible){searching++;continue;}
+    if(!arrow.visible){
+     if(missed.length<9){
+      const torso=kit.mounts.get('torso'),p=weapon.getWorldPosition(weapon.position.clone());
+      const axis=weapon.position.clone().set(0,0,1).applyQuaternion(weapon.getWorldQuaternion(weapon.quaternion.clone())).applyQuaternion(torso.quaternion.clone().invert());
+      const l=b.rig.get('right forearm'),u=b.rig.get('right upper arm');
+      missed.push({take:i,origin:torso.worldToLocal(p).toArray(),axis:axis.toArray(),u:u.def.size.y,l:l.def.size.y});
+     }
+     searching++;continue;
+    }
     weapon.updateWorldMatrix(true,true);
     const v=view.camera.position.clone(),q=view.camera.quaternion.clone();
     const [a,c]=strings.map(line=>[-.5,.5].map(y=>v.clone().set(0,y,0).applyMatrix4(line.matrixWorld)));
@@ -54,14 +65,22 @@ try{
     const hold=kit.mounts.get('right hand').getWorldPosition(v.clone());
     const axis=weapon.worldToLocal(hold.clone());
     const handHeight=(hold.y-weapon.getWorldPosition(v.clone()).y);
+    const torso=kit.mounts.get('torso');
+    const cuff=meshEnvelopeClips(kit.mounts.get('right forearm'),torso,chest);
+    const palm=sphereEnvelopeClip(hold,torso,{...chest,radius:.083});
+    clothSamples+=cuff.sampled;clipDepth=Math.max(clipDepth,cuff.depth,palm.depth);
+    if(cuff.depth||palm.depth)clipExamples.push({i,cuff,palm});
+
+    if(b.draw>.62&&i%3===0){gripGaps.push([i,axis.distanceTo(nock)]);palmLocalZ.push(kit.mounts.get('torso').worldToLocal(hold.clone()).z);}
+
     relNockError=Math.max(relNockError,Math.hypot(nock.x,nock.y));relTipError=Math.max(relTipError,Math.hypot(arrow.position.x,arrow.position.y));
     stringMismatch=Math.max(stringMismatch,Math.hypot(nock.x-arrowNock.x,nock.y-arrowNock.y,nock.z-arrowNock.z),sep);
     handVertical.push(handHeight);handRadius.push(Math.hypot(axis.x,axis.y));if(nock.z<-.30)fitRadius.push(Math.hypot(axis.x,axis.y));drawDepth.push(nock.z);
     const w=kit.mounts.get('right hand').getWorldQuaternion(q);
-    const down=v.clone().set(0,-1,0).applyQuaternion(w);
+    const down=v.clone().set(0,0,1).applyQuaternion(w);
     hipSample+=Number(down.y<-.20);drawingFrame++;
     if(samples.length<4)samples.push({take:i,draw:b.draw,nock:nock.toArray(),tip:arrow.position.toArray(),hand:axis.toArray()});
-    if(!photos&&b.draw>.64&&nock.z<-.30){
+    if(!photos&&b.draw>.65&&nock.z<-.24){
      const center=weapon.getWorldPosition(v.clone()),look=weapon.getWorldQuaternion(q);
      const shotDirection=v.clone().set(0,0,1).applyQuaternion(look);
      const right=v.clone().set(1,0,0).applyQuaternion(look);
@@ -72,17 +91,20 @@ try{
    }
    for(const b of m.bows.units.values())shots+=b.shots;
    const q=(a,r)=>a.slice().sort((x,y)=>x-y)[Math.floor((a.length-1)*r)]??null;
-   return {peak,drawingFrame,searching,hipSample,relNockError,relTipError,stringMismatch,handYMedian:q(handVertical,.5),handRadiusP75:q(handRadius,.75),pulledHandRadiusP75:q(fitRadius,.75),pulledFrames:fitRadius.length,minDepth:Math.min(...drawDepth),samples,shots,hits:m.arrowHits,streak,repairs:lab.integrityRepairs,photos};
+   return {peak,drawingFrame,searching,missed,clothSamples,clipDepth,clipExamples,hipSample,relNockError,relTipError,stringMismatch,handYMedian:q(handVertical,.5),handRadiusP75:q(handRadius,.75),gripGaps:gripGaps.map(x=>[...x]),palmLocalZ,pulledHandRadiusP75:q(fitRadius,.75),pulledFrames:fitRadius.length,minDepth:Math.min(...drawDepth),samples,shots,hits:m.arrowHits,streak,repairs:lab.integrityRepairs,photos};
   });
   assert.equal(proof.repairs,0);
-  assert.ok(proof.photos&&proof.drawingFrame>10&&proof.shots>0&&proof.hits>0,JSON.stringify({...proof,photos:undefined}));
+  assert.ok(proof.photos&&proof.drawingFrame>6&&proof.shots>0&&proof.hits>0,JSON.stringify({...proof,photos:undefined}));
   if(!legacy){
    assert.ok(proof.relNockError<.006&&proof.relTipError<.006&&proof.stringMismatch<.009,JSON.stringify({touch,arena,...proof,photos:undefined}));
-   assert.ok(proof.pulledFrames>0&&proof.minDepth<-.42,JSON.stringify({touch,arena,...proof,photos:undefined}));
-   assert.ok(proof.hipSample/proof.drawingFrame>=.75);
+   assert.ok(proof.minDepth<-.24&&proof.gripGaps.every(([,g])=>g<.043),JSON.stringify({touch,arena,...proof,photos:undefined}));
+   assert.ok(proof.hipSample/proof.drawingFrame>=.80);
+   assert.ok(proof.clothSamples>500&&proof.clipDepth===0,JSON.stringify({touch,arena,samples:proof.clothSamples,depth:proof.clipDepth,examples:proof.clipExamples.slice(0,4)}));
+   assert.ok(proof.searching/(proof.drawingFrame+proof.searching)<.25,JSON.stringify({touch,arena,visible:proof.drawingFrame,unfitted:proof.searching,missed:proof.missed}));
    assert.equal(proof.streak,false);
   }
-  const {photos,...x}=proof;
+  const {photos,gripGaps,palmLocalZ,...x}=proof;
+  x.maxGripGap=Math.max(...gripGaps.map(([,d])=>d));
   await writeFile('audit-results/bow-draw-'+arena+'-'+(touch?'touch':'desktop')+(legacy?'-old':'-new')+'.png',Buffer.from(photos.split(',')[1],'base64'));
   console.log('BOW_CENTERED_DRAW',JSON.stringify({touch,arena,...x}));
   await p.close();

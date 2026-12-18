@@ -29,14 +29,14 @@ test('Bowman nominal rig, finite geometry, bow fit and draw-string palm attachme
  }
 });
 
-test('sculpted V2 hood has depth, true open face, wider shoulder mantle and body-local detail',()=>{
+test('sculpted V2 hood has depth, true open face, sleeve-clear shoulder mantle and body-local detail',()=>{
  const model=createBowman('blue');try{
   const head=model.mounts.get('head'),torso=model.mounts.get('torso');
   const hood=model.root.getObjectByName('hood-crown'),lip=model.root.getObjectByName('hood-thick-lip'),mantle=model.root.getObjectByName('shoulder-mantle');
   const bounds=o=>{o.geometry.computeBoundingBox();return o.geometry.boundingBox;};
   const b=bounds(hood),m=bounds(mantle);
   assert.ok(b.max.y>.39&&b.min.z<-.30&&b.max.z>.39&&b.max.x>.32,'actual volume beyond nominal .25m head radius');
-  assert.ok(m.max.x>.43&&m.min.x<-.43&&m.max.z>.27&&m.min.z<-.27,'wraparound shoulder cape beyond bare .285m torso half width');
+  assert.ok(m.max.x>.27&&m.max.x<=.289&&m.min.x>=-.289&&m.max.z>.27&&m.min.z<-.27,'deep fore/aft cowl leaves the sleeve pivots clear');
   assert.equal(hood.parent,head);assert.equal(lip.parent,head);assert.equal(mantle.parent,torso);
   assert.ok(lip.geometry.getAttribute('position').count>100,'thick aperture is geometry, not painted outline');
   const occluders=head.children.filter(o=>o.isMesh&&o.name.startsWith('hood-'));

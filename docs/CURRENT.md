@@ -1,10 +1,16 @@
 # Current checkpoint — start here
 
-Version: 0.9.225
+Version: 0.9.226
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
 Active work continues from the exact v0.9.222 audio audit checkpoint ([2102906d](https://github.com/vilagiadam13-svg/wobble/commit/2102906d2cfeecf623c7a336a6866bb688f719a7)). The existing [playtest](https://wobble-warfare-foundation.vercel.app/ragdoll.html) remains v0.9.222; the new candidate is not deployed. The [Timber alpha roadmap](TIMBER-ALPHA-ROADMAP.md) supersedes older release and priority notes below.
+
+## Fit the Bowman wrist to the nock and clear the sleeves (v0.9.226 candidate)
+
+The draw now fits the two arm bones and wrist together, using the centered string knot as the grip contact and keeping the cuff outside the jerkin. The cloak side flares stop before the sleeve pivots; the generic torso render no longer pokes through the authored leather. A folded-under bow grip has a shared visual/launch anchor on the forward side during draw. The ordinary solver and cover/ally tests still decide whether the shot can be released.
+
+The always-run model-fit test samples hand and bracer clearance against the torso under multiple orientations. The playable audit samples the same check during actual draws. These are deliberate shape-pair gates, not a claim that every intended material seam or every possible ragdoll impact can be classified automatically.
 
 ## Give Powder jars a readable fuse and a physical blast (v0.9.225 candidate)
 
