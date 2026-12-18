@@ -27,6 +27,23 @@ export class FootmanItem{
  joint:RAPIER.ImpulseJoint|null;previous:Pose;current:Pose;committedEdge=false;
  // Cosmetic only; match sets this after resolving a genuine shield parry.
  lastParryFlashTick=-Infinity;
+ private riposte:{target:Part;attackSerial:number;expires:number}|null=null;
+ private riposteReadyAt=0;
+ armRiposte(target:Part,attackSerial:number,tick:number){
+  if(this.kind!=='sword'||!this.joint||this.ram||tick<this.riposteReadyAt)return false;
+  this.riposte={target,attackSerial,expires:tick+150};this.riposteReadyAt=tick+480;return true;
+ }
+ hasRiposte(tick:number){
+  const r=this.riposte;
+  return !!(r&&this.joint&&tick<r.expires&&!this.lab.limpUnits.has(this.owner)&&
+   !this.lab.limpUnits.has(r.target.unit)&&this.lab.units[r.target.unit]?.get('pelvis')===r.target&&
+   this.lab.enemies(this.owner,r.target.unit)&&this.lab.footmanWeapons.get(this.owner)?.shield.joint);
+ }
+ consumeRiposte(target:Part,attackSerial:number,tick:number,damage:number){
+  const r=this.riposte;
+  if(!r||r.target!==target||r.attackSerial===attackSerial||damage<7||!this.hasRiposte(tick))return 0;
+  this.riposte=null;return Math.min(4,damage*.16);
+ }
  private disposed=false;
  constructor(lab:RagdollLab,owner:number,kind:FootmanItemKind,ram=false){
   this.ram=ram;this.lab=lab;this.owner=owner;this.kind=kind;this.hand=lab.get(kind==='sword'?'right hand':'left hand',owner);
@@ -98,6 +115,7 @@ export class FootmanItem{
   }
  }
  drop(){
+  this.riposte=null;
   if(!this.joint||this.disposed)return;
   this.lab.world.removeImpulseJoint(this.joint,true);this.joint=null;this.committedEdge=false;
   // Retain original owner exclusion while the grip overlaps the hand.

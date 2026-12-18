@@ -38,7 +38,7 @@ export class BoxingMatch{
  fighters:Fighter[]=[];hits=0;blocks=0;dodgeAttempts=0;blockAttempts=0;counters=0;defensiveReactions=0;lastDamage=0;lastImpulse=0;lastSpeed=0;lastZone='';winner:number|null=null;winningTeam:Team|null=null;finished=false;private pending:Candidate[]=[];private thunderDischarges:{point:V;power:number}[]=[];private impactAudio:CombatImpact[]=[];private lab:RagdollLab;private corpseCleanup:CorpseCleanup;
  powder:PowderJugglerCombat;powderHits=0;
  bows:BowmanCombat;arrowHits=0;
- private physical=new PhysicalContacts();private knightShoves:KnightShoveFrame[]=[];private knightGuardFrames:KnightParryFrame[]=[];knightGuardAttempts=0;knightParries=0;knightShoveHits=0;knightSteelHits=0;ramCharges=0;ramHits=0;ramBlocks=0;private physicalEnabled=false;private scored=new Set<number>();physicalHits=0;
+ private physical=new PhysicalContacts();private knightShoves:KnightShoveFrame[]=[];private knightGuardFrames:KnightParryFrame[]=[];knightGuardAttempts=0;knightParries=0;knightRiposteGrants=0;knightRiposteHits=0;knightShoveHits=0;knightSteelHits=0;ramCharges=0;ramHits=0;ramBlocks=0;private physicalEnabled=false;private scored=new Set<number>();physicalHits=0;
  private continuous:boolean;eliminations=0;electricHits=0;batHits=0;fistHits=0;parries=0;splashHits=0;parryAttempts=0;impactSerial=0;launches=0;heavyHits=0;comboAttempts=0;staggerEvents=0;repositions=0;moveCounts:Record<Punch,number>={jab:0,hook:0,uppercut:0,haymaker:0};lastImpact:CombatImpact|null=null;private serialSeed=0;pickups=0;private pickupClaims=new Map<number,LooseWeapon>();private roamClock=0;private roamPlans=new Map<number,{goal:V|null;until:number}>();
  private opponentPoseTick:number|null=null;
  private readonly opponentPelves:V[]=[];
@@ -527,7 +527,10 @@ export class BoxingMatch{
    // This cancels follow-through, not flesh damage already earned by a
    // separate physical contact in the same solved frame. No teleport or HP bonus.
    f.knightGuard=undefined;f.lastKnightParryTick=this.lab.simulationTick;enemy.hit=true;enemy.stun=Math.max(enemy.stun,.095);
-   if(defense.sword.joint)defense.sword.lastParryFlashTick=this.lab.simulationTick;
+   if(defense.sword.joint){
+    defense.sword.lastParryFlashTick=this.lab.simulationTick;
+    if(defense.sword.armRiposte(strikeRig,f.serial,this.lab.simulationTick))this.knightRiposteGrants++;
+   }
    this.parriedSwordClang.set(offense.sword,{shield:defense.shield,serial});
    this.knightParries++;this.impactSerial++;
    this.recordImpact({point:hit.point,direction:hit.normal,power:17,sound:'knight-parry',parry:true});
@@ -792,7 +795,17 @@ export class BoxingMatch{
   for(const [i,h] of best){
    const electric=electrified.has(i);
    const spring=!!h.fist?.wasOutgoing&&!h.fist.hit;
-   const damage=Math.max(electric?2:0,spring?Math.min(18,h.impulse*h.speed*.15):0,h.damage);if(damage<=0&&!spring)continue;
+   const base=Math.max(electric?2:0,spring?Math.min(18,h.impulse*h.speed*.15):0,h.damage);if(base<=0&&!spring)continue;
+   let bonus=0;
+   // Bonus is awarded only after selecting the original solved, committed
+   // flesh hit. It cannot change contact arbitration, armor wear or physics.
+   const sword=h.knightStrike;
+   if(sword&&h.impulse>=1.8&&!electric&&!spring&&this.alive(sword.owner)&&this.lab.footmanWeapons.get(sword.owner)?.sword===sword){
+    const target=this.lab.units[i]?.get('pelvis');
+    if(target)bonus=sword.consumeRiposte(target,this.fighters[sword.owner].serial,this.lab.simulationTick,base);
+    if(bonus>0)this.knightRiposteHits++;
+   }
+   const damage=base+bonus;
    this.physical.consume(h.key);
    const victim=this.fighters[i];victim.hp=Math.max(0,victim.hp-damage);
    this.physicalHits++;this.hits++;this.impactSerial++;this.lastDamage=damage;this.lastImpulse=h.impulse;this.lastSpeed=h.speed;this.lastZone=h.part.def.name;

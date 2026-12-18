@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.85
+Version: 0.9.86
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Reuse the solved poses for Wobbler eyes (v0.9.85 candidate)
+## Royal Riposte for the Knight (v0.9.86 candidate)
+- A real timed shield parry briefly lights the sword gold. For 2.5 seconds, a new committed cut against that same opponent can spend the charge for up to 4 extra health damage. One use, eight-second cooldown, no bonus for a miss, glancing contact, shield, armor, or another opponent. No new forces, invulnerability or changes to contact arbitration.
+- Real armored Grid and Timber duels showed actual parries and qualifying follow-ups. Chromium confirmed one genuine strike used the charge, preserved the draw count, and added exactly the capped damage. The existing recorded parry and ordinary clashes remain separate.
+
+## Reuse the solved poses for Wobbler eyes (v0.9.85)
 - The eye-expression pass uses each head’s already captured solved pose, including any integrity repairs. Look targets and pupil motion are unchanged; it no longer rereads the physics body for the same pose.
 - Compared fixed-step facial expressions, death and slot reuse against final solver positions. No collision, timing, mesh, or input change.
 

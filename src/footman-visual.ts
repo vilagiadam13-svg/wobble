@@ -103,9 +103,9 @@ export class FootmanVisuals{
  // material. Damaged and detached pieces keep their individually worn meshes.
  private pristine=new Map<THREE.BufferGeometry,{batch:THREE.InstancedMesh|null;parts:THREE.Mesh[]}>();
  private showParryGlint(item:FootmanItem,mesh:THREE.Mesh,tick:number){
-  const age=tick-item.lastParryFlashTick;
+  const age=tick-item.lastParryFlashTick,ready=item.hasRiposte(tick);
   let glint=this.parryGlints.get(item);
-  if(!item.joint||item.kind!=='sword'||item.ram||age<0||age>=36){
+  if(!item.joint||item.kind!=='sword'||item.ram||!ready&&(age<0||age>=36)){
    if(glint)mesh.material=glint.base;
    return;
   }
@@ -115,7 +115,7 @@ export class FootmanVisuals{
    // This is a material-only cue. Still the same blade, draw, and casts.
    flash.emissive.setHex(0xffcb70);this.parryGlints.set(item,glint={base,flash});
   }
-  glint.flash.emissiveIntensity=.33*(1-age/36)**1.4;
+  glint.flash.emissiveIntensity=Math.max(ready?.16:0,age>=0&&age<36?.33*(1-age/36)**1.4:0);
   mesh.material=glint.flash;
  }
  private gather(mesh:THREE.Mesh){
