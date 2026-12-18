@@ -3,7 +3,7 @@ import type {ContactTone} from './sound-mix.ts';
 import {TIMBER} from './arena-layout.ts';
 import {creekCenter,creekWidthScale,WATER_Y} from './timber-terrain.ts';
 import {footmanArmor} from './footman-armor.ts';
-import {add,sub,mul,rotate,v,type RagdollLab,type V} from './ragdoll.ts';
+import {add,sub,mul,rotate,v,type RagdollLab,type V,type Q} from './ragdoll.ts';
 
 type Body=RAPIER.RigidBody;
 type Collider=RAPIER.Collider;
@@ -179,7 +179,9 @@ export class ObjectAudio{
     const om=b?this.before.get(b.handle):undefined;
     const fixed=this.terrain.get(other.handle);
     const surface:Material=fixed??(om?.model&&/crate|barrel|log|woodDebris/i.test(om.model)?'wood':'stone');
-    const at=other.translation(), rot=other.rotation();
+    // Most solved contacts never reach this prop's audible impulse.
+    // Read the other pose only if a plausible contact needs world space.
+    let at:V|undefined,rot:Q|undefined,otherLinear:V|undefined;
     lab.world.contactPair(c,other,(man,flip)=>{
      const n=flip?mul(man.normal(),-1):man.normal();
      for(let k=0;k<man.numContacts();k++){
@@ -187,8 +189,8 @@ export class ObjectAudio{
       if(n.y<-.36&&!!fixed){grounded=true;floor=surface;}
       if(impulse<profile.threshold)continue;
       const local=flip?man.localContactPoint1(k):man.localContactPoint2(k);
-      const contact=local?add(at,rotate(local,rot)):p;
-      const theirs=om?vAt(om,contact):b?.isDynamic()?b.linvel():v(0,0,0);
+      const contact=local?add(at??=other.translation(),rotate(local,rot??=other.rotation())):p;
+      const theirs=om?vAt(om,contact):(otherLinear??=(b?.isDynamic()?b.linvel():v(0,0,0)));
       const closing=dot(sub(vAt(m,contact),theirs),n);
       // A settled contact supports mass every tick. Only a genuine
       // incoming impact earns a sound, independent of HP damage.
