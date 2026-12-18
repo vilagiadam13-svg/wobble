@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.112
+Version: 0.9.113
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Look up nearby brush before playing foliage sounds (v0.9.113 candidate)
+
+Timber footsteps only test patches in the shoe’s local cell, then use the unchanged exact distance and height conditions. Browser play kept the same plant and grass recordings at the same physical contacts.
 
 ## Give the Timber creek bank real leaf silhouettes (v0.9.112 candidate)
 

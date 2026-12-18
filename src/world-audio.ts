@@ -1,5 +1,6 @@
 import {TIMBER,type ArenaId} from './arena-layout.ts';
 import {pathDistance} from './reference-paths.ts';
+import {timberBrushContains} from './timber-brush-index.ts';
 import {creekCenter,creekWidthScale,WATER_Y} from './timber-terrain.ts';
 import type {BoxingMatch} from './boxing.ts';
 import type {Part,RagdollLab,V} from './ragdoll.ts';
@@ -15,7 +16,7 @@ export function terrainStep(arena:ArenaId,point:V,supportY:number,material?:'woo
  const path=pathDistance(x,z);
  return path<1.17?'dirt':path<1.77?'gravel':'grass';
 }
-const foliage=TIMBER.decor.filter(d=>d.shape==='scrub'||d.shape==='rock'&&d.color===0x718747);
+const hasBrush=timberBrushContains(TIMBER.decor.filter(d=>d.shape==='scrub'||d.shape==='rock'&&d.color===0x718747));
 export class WorldAudio{
  private world:RagdollLab['world']|null=null;
  private solids=new Map<number,'wood'|'stone'>();
@@ -48,7 +49,7 @@ export class WorldAudio{
    });
   });
   const surface=terrainStep(lab.arena,point,kind||lab.arena==='grid'?0:lab.groundHeight(point.x,point.z),kind);
-  const brush=lab.arena==='timber'&&surface==='grass'&&foliage.some(d=>Math.abs(d.p.y-point.y)<.6&&Math.hypot(d.p.x-point.x,d.p.z-point.z)<.55+Math.max(d.size.x,d.size.z)*.35);
+  const brush=lab.arena==='timber'&&surface==='grass'&&hasBrush(point);
   return {point,kind:surface,brush};
  }
  // Use only post-solver impacts. Does not set combat flags, create hits
