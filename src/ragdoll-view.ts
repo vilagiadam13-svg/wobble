@@ -18,7 +18,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {WobblerEyes,WobblerEyeWhiteBatch,WobblerPupilBatch} from './wobbler-eyes.ts';
 import {boingShape,BOING_TIME} from './spring-fist.ts';
 import {makeSpringFist} from './spring-fist-model.ts';
-import {makeThunderBat} from './thunder-bat-model.ts';
+import {makeThunderBat,ThunderShellBatch} from './thunder-bat-model.ts';
 import {FootmanVisuals} from './footman-visual.ts';
 import {makeArenaProp,makeCrateFragment,makeBarrelFragment} from './arena-prop-models.ts';
 import {makeTimberFort} from './arena-map-model.ts';
@@ -71,7 +71,7 @@ export class RagdollView{
  private springComics:{sprite:THREE.Sprite;age:number}[]=[];
  private activeFists=new ActiveVisualSlots();private activeBats=new ActiveVisualSlots();
  private fists=Array.from({length:MAX_WEAPON_SLOTS},()=>makeSpringFist());
- private bats=Array.from({length:MAX_WEAPON_SLOTS},()=>makeThunderBat());
+ private bats=Array.from({length:MAX_WEAPON_SLOTS},()=>makeThunderBat());private readonly batShells=new ThunderShellBatch(MAX_WEAPON_SLOTS);
  private bars:HealthBillboards;
  private propMeshes=new Map<Part,THREE.Mesh>();private readonly propFrames=new WeakMap<Part,InterpolationFrame>();private readonly propBatches=new ArenaPropBatches();private footmen=new FootmanVisuals();private bowmen=new BowmanVisuals();bowmanCombat:BowmanCombat|null=null;readonly powderVisuals=new PowderVisuals();powderCombat:PowderJugglerCombat|null=null;
  private lastParts:Part[]|null=null;private lastCount=-1;private lastSelected:Part|null=null;
@@ -83,7 +83,7 @@ export class RagdollView{
  // before its shadow pass. Keep the global shadow system enabled; cache
  // only this fixed sun, and respect explicit renderer/light invalidations.
  this.sunlight.shadow.autoUpdate=false;
- this.scene.onBeforeRender=(_renderer,_scene,camera)=>{this.eyeWhites.sync(camera);this.eyePupils.sync(camera);if(r.shadowMap.enabled&&this.sunlight.castShadow&&!this.sunlight.shadow.autoUpdate&&this.shadowInvalidation.changed(this.scene,camera))this.sunlight.shadow.needsUpdate=true;};
+ this.scene.onBeforeRender=(_renderer,_scene,camera)=>{this.eyeWhites.sync(camera);this.eyePupils.sync(camera);this.batShells.sync(camera,r.shadowMap.enabled);if(r.shadowMap.enabled&&this.sunlight.castShadow&&!this.sunlight.shadow.autoUpdate&&this.shadowInvalidation.changed(this.scene,camera))this.sunlight.shadow.needsUpdate=true;};
  r.domElement.addEventListener('webglcontextrestored',()=>{this.shadowInvalidation.invalidate();this.sunlight.shadow.needsUpdate=true;});
  this.scene.add(this.propBatches.root);
  this.floor=new THREE.Mesh(new THREE.BoxGeometry(24,1,24),new THREE.MeshStandardMaterial({color:0x9eb59a,roughness:.98}));this.floor.position.y=-.5;this.floor.receiveShadow=true;this.scene.add(this.floor);const td=terrainMeshData(),tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(td.vertices,3));tg.setIndex(new THREE.BufferAttribute(td.indices,1));tg.computeVertexNormals();paintGround(tg);this.terrainSurface=new THREE.Mesh(tg,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.98,flatShading:true,side:THREE.DoubleSide}));this.terrainSurface.receiveShadow=true;this.terrainSurface.castShadow=false;this.terrainSurface.visible=false;const wd=waterMeshData(),wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.BufferAttribute(wd.vertices,3));wg.setIndex(new THREE.BufferAttribute(wd.indices,1));wg.computeVertexNormals();this.creekFinish=makeCreekFinish(wg);this.streamSurface=new THREE.Mesh(wg,this.creekFinish.material);this.streamSurface.receiveShadow=true;this.streamSurface.visible=false;this.scene.add(this.terrainSurface,this.streamSurface,this.creekRipples.mesh,this.referenceGround);this.goalMarker.rotation.x=-Math.PI/2;this.goalMarker.visible=false;this.scene.add(this.goalMarker,this.placement.root);this.grid=new THREE.GridHelper(24,48,0x6f9587,0x88aa99);this.grid.position.y=.006;this.fort.group.visible=false;this.scene.add(this.grid,this.fort.group,this.timberFX.group,this.spawnFX.mesh,this.footmen.root,this.bowmen.root,this.powderVisuals.root);
@@ -96,7 +96,7 @@ export class RagdollView{
  this.bars=new HealthBillboards(this.scene,MAX_DUMMIES);this.scene.add(this.eyeWhites.mesh,this.eyePupils.root);
  for(let i=0;i<MAX_DUMMIES;i++){const e=new WobblerEyes();this.eyes.push(e);this.eyeWhites.register(e);this.eyePupils.register(e);setPooledMatrixGuard(e.root);this.scene.add(e.root);}
  for(let i=0;i<8;i++){const mesh=new THREE.Mesh(new THREE.RingGeometry(.20,.29,10),new THREE.MeshBasicMaterial({color:0xffe6a3,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));mesh.visible=false;this.scene.add(mesh);this.bursts.push({mesh,age:1,power:0});}
- for(const b of this.bats){b.group.visible=false;setPooledMatrixGuard(b.group);this.scene.add(b.group);}
+ this.scene.add(this.batShells.root);for(const b of this.bats){b.group.visible=false;this.batShells.register(b);setPooledMatrixGuard(b.group);this.scene.add(b.group);}
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;const ctx=canvas.getContext('2d')!;
  ctx.translate(256,128);ctx.beginPath();for(let i=0;i<24;i++){const a=i*Math.PI/12,r=i%2?.70:1,x=Math.cos(a)*235*r,y=Math.sin(a)*114*r;i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.closePath();ctx.fillStyle='#ffdc54';ctx.fill();ctx.lineJoin='round';ctx.lineWidth=9;ctx.strokeStyle='#302638';ctx.stroke();ctx.rotate(-.07);ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='italic 900 106px sans-serif';ctx.lineWidth=13;ctx.strokeText('BANG!',0,4);ctx.fillStyle='#fff9df';ctx.fillText('BANG!',0,4);const comicTexture=new THREE.CanvasTexture(canvas);comicTexture.colorSpace=THREE.SRGBColorSpace;
 

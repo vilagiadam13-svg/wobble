@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.124
+Version: 0.9.125
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Batch unchanged Thunder Bat shell pieces (v0.9.125 candidate)
+
+Reuse the same draw for visible copies of each solid shell piece in no-shadows mode. Individual charge lights, physical grips and clicking/tapping stay unchanged. With shadows on, the original shell rendering is restored.
 
 ## Batch pupils without changing gaze or shading (v0.9.124 candidate)
 

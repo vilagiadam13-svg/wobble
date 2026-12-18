@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {BAT_SCALE,litSegments} from './thunder-bat.ts';
+import {markActiveInstances} from './active-instance-upload.ts';
 // Exact V2 design profiles from the approved render. Same vertices, facets,
 // grip-relative origin and 4 separate core segments; no replacement asset.
 const palette:Record<string,[string,number,number]>={shell:['#d7e5df',.84,.04],edge:['#8baeb5',.7,.14],grip:['#344d60',.94,0],wrap:['#415c6b',.94,0],cyan:['#45dcff',.4,.04],ceramic:['#408fba',.78,.03],recess:['#1c4d69',.77,.05]};
@@ -56,4 +57,56 @@ export function makeThunderBat(){
   if(key.startsWith('charge'))charges[Number(key.slice(6))]=mat;if(key==='tip')tip=mat;
  }
  return {group,update(charge:number){for(let i=0;i<4;i++){const on=i<litSegments(charge);charges[i].color.setHex(on?0x45dcff:0x1c4d69);charges[i].emissiveIntensity=on?1.35:0;}if(tip)tip.emissiveIntensity=charge>=1?1.8:0;}};
+}
+
+// Bat shells are immutable, unlike their charge segments. Original
+// geometry remains available to the existing weapon picking ray.
+type ShellBucket={draw:THREE.InstancedMesh;last:Float64Array;n:number;changed:boolean};
+export class ThunderShellBatch{
+ readonly root=new THREE.Group();
+ private readonly parts=new Map<string,ShellBucket>();
+ private readonly bats:ReturnType<typeof makeThunderBat>[]=[];
+ private readonly pv=new THREE.Matrix4();
+ private readonly frustum=new THREE.Frustum();private lastShadows:boolean|null=null;
+ constructor(maxBats:number){
+  this.root.name='thunder-shell-batches';
+  for(const {key,geo} of shapes){
+   if(key.startsWith('charge')||key==='tip')continue;
+   const draw=new THREE.InstancedMesh(geo,batMaterial(key,false),maxBats);
+   draw.name='thunder-shell-batch:'+key;
+   draw.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+   draw.count=0;draw.visible=false;draw.castShadow=true;draw.frustumCulled=false;
+   this.parts.set(key,{draw,last:new Float64Array(maxBats*16).fill(NaN),n:0,changed:false});
+   this.root.add(draw);
+  }
+ }
+ register(bat:ReturnType<typeof makeThunderBat>){
+  this.bats.push(bat);
+ }
+ sync(camera:THREE.Camera,shadows:boolean){
+  if(this.lastShadows!==shadows){
+   this.lastShadows=shadows;
+   // Keep the original shadow render/silhouette when the optional sun
+   // shadow pass is enabled; batch only the ordinary no-shadow path.
+   for(const bat of this.bats)for(const object of bat.group.children)if(this.parts.has(object.name))object.visible=shadows;
+   if(shadows)for(const b of this.parts.values()){b.draw.count=0;b.draw.visible=false;}
+  }
+  if(shadows)return;
+  this.pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+  this.frustum.setFromProjectionMatrix(this.pv,camera.coordinateSystem);
+  for(const item of this.parts.values()){item.n=0;item.changed=false;}
+  for(const bat of this.bats)if(bat.group.visible)for(const object of bat.group.children){
+   const b=this.parts.get(object.name);if(!b||!(object instanceof THREE.Mesh))continue;
+   if(!this.frustum.intersectsObject(object))continue;
+   const matrix=object.matrixWorld,slot=b.n++,at=slot*16;
+   let equal=true;
+   for(let j=0;j<16;j++)if(b.last[at+j]!==matrix.elements[j]){equal=false;break;}
+   if(equal)continue;
+   b.last.set(matrix.elements,at);b.draw.setMatrixAt(slot,matrix);b.changed=true;
+  }
+  for(const b of this.parts.values()){
+   b.draw.count=b.n;b.draw.visible=b.n>0;
+   if(b.changed)markActiveInstances(b.draw.instanceMatrix,b.n);
+  }
+ }
 }
