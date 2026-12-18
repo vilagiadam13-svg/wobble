@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.172
+Version: 0.9.173
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Draw the same Knight and Ram tabards together (v0.9.173 candidate)
+
+Matching team cloth now shares the existing pristine armor draw batch. The original fabric geometry, scale, interpolation, colors, shadows and physics remain unchanged; a single cloth mesh and empty resets retain their normal paths.
 
 ## Reuse pelvis and torso velocities from the same pre-solver pass (v0.9.172 candidate)
 

@@ -170,7 +170,7 @@ export class FootmanVisuals{
   for(let i=0;i<lab.units.length;i++){
    if(!manager.has(i))continue;
    for(const p of manager.attached(i))display(p,p.part.previous,p.part.current);
-   const pelvis=lab.units[i]?.get('pelvis');if(pelvis){seenTabards.add(pelvis);let mesh=this.tabards.get(pelvis);if(!mesh){mesh=makeFootmanPiece(team(i),'short-tabard');this.tabards.set(pelvis,mesh);this.root.add(mesh);}mesh.scale.copy(partScale(pelvis));pose(mesh,pelvis.previous,pelvis.current,alpha);mesh.updateMatrixWorld(true);}
+   const pelvis=lab.units[i]?.get('pelvis');if(pelvis){seenTabards.add(pelvis);let mesh=this.tabards.get(pelvis);if(!mesh){mesh=makeFootmanPiece(team(i),'short-tabard');this.tabards.set(pelvis,mesh);this.root.add(mesh);}mesh.scale.copy(partScale(pelvis));pose(mesh,pelvis.previous,pelvis.current,alpha);mesh.updateMatrixWorld(true);mesh.visible=true;this.gather(mesh);}
   }
   for(const d of manager.debris)for(const p of d.members)display(p,d.previous,d.current,d);
   this.submitPristine();

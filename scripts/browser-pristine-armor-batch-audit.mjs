@@ -37,7 +37,7 @@ try{
    }
    const visible=render(),png=view.renderer.domElement.toDataURL();
    const armors=[...view.footmen.armor.values()],batches=()=>view.footmen.root.children.filter(o=>o.isInstancedMesh&&o.visible);
-   const instanced=batches().reduce((n,b)=>n+b.count,0),solo=armors.filter(b=>b.mesh.visible).length;
+   const instanced=batches().filter(b=>b.name!=='pristine-armor-short-tabard').reduce((n,b)=>n+b.count,0),solo=armors.filter(b=>b.mesh.visible).length;
    view.setShadows(true);
    const shadows=render(),shadowPng=view.renderer.domElement.toDataURL();
    const visor=a.pieces(0).find(p=>p.id==='faceplate'),local=armors[0];

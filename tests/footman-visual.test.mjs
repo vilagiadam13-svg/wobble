@@ -73,9 +73,13 @@ test('pristine attached copies share a team batch, remain pickable, and split wh
   lab.collapse();visuals.sync(lab,1);visuals.root.updateMatrixWorld(true);
   const visor=i=>a.pieces(i).find(p=>p.id==='faceplate'),v0=visor(0),v3=visor(3);
   const original=visuals.armor.get(v0),blue=visuals.armor.get(v3);
-  const active=()=>visuals.root.children.filter(o=>o.isInstancedMesh);
+  const active=()=>visuals.root.children.filter(o=>o.isInstancedMesh&&o.name!=='pristine-armor-short-tabard');
   assert.equal(active().length,ARMOR_IDS.length);
   assert.ok(active().every(batch=>batch.count===3));
+  const cloth=visuals.root.getObjectByName('pristine-armor-short-tabard'),redCloth=visuals.tabards.get(lab.get('pelvis',0)),blueCloth=visuals.tabards.get(lab.get('pelvis',3));
+  assert.ok(cloth?.isInstancedMesh&&cloth.castShadow&&cloth.receiveShadow&&cloth.count===3);
+  assert.equal(cloth.geometry,redCloth.geometry);assert.notEqual(cloth.geometry,blueCloth.geometry);
+  assert.equal(redCloth.visible,false);assert.equal(blueCloth.visible,true);
   assert.equal(original.mesh.visible,false);assert.equal(blue.mesh.visible,true);
   const batch=active().find(b=>b.geometry===original.mesh.geometry);
   assert.ok(batch&&batch.castShadow&&batch.receiveShadow);
@@ -88,6 +92,9 @@ test('pristine attached copies share a team batch, remain pickable, and split wh
   assert.equal(batch.count,2);assert.equal(original.mesh.visible,true);assert.ok(original.wear.owned);assert.notEqual(original.mesh.geometry,batch.geometry);
   assert.ok(lab.removeDummy(1));visuals.sync(lab,1);
   assert.equal(batch.count,0);assert.equal(batch.parent,null);assert.equal(visuals.armor.get(visor(2)).mesh.visible,true);
+  assert.equal(cloth.count,2,'armor damage does not split intact fabric');
+  assert.ok(lab.removeDummy(2));visuals.sync(lab,1);
+  assert.equal(cloth.count,0);assert.equal(cloth.parent,null);assert.equal(redCloth.visible,true);assert.equal(blueCloth.visible,true);
   lab.reset('standing',42,true,'grid');visuals.sync(lab,1);assert.equal(visuals.root.children.length,0);
  }finally{lab.dispose();}
 });
