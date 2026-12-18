@@ -465,7 +465,7 @@ export class BoxingMatch{
      if(foe.hp===0){this.eliminations++;this.defeat(entry.j,controllers);}
     }
     this.recordImpact({point:hit.point,direction:n,power:blocked?18:26,sound:blocked?'shield':'ram-hit',victim:damage?entry.j:undefined});
-   }else{this.knightShoveHits++;this.recordImpact({point:hit.point,direction:n,power:19,sound:'shield'});}
+   }else{this.knightShoveHits++;this.recordImpact({point:hit.point,direction:n,power:19,sound:'knight-shove'});}
   }
   // Armor already proved this was real plate contact. A clang makes the
   // stopped blade readable without granting any compensating health damage.

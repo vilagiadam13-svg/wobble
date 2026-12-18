@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.48
+Version: 0.9.49
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Spring Fist retraction click (v0.9.48 candidate)
+## Recorded Knight shield-shove impact (v0.9.49 candidate)
+- The Knight's committed shield shove uses its own short, heavy recorded contact rather than the common shield clang. The sound is gated by existing front-face solver contact; whiffs, passive guards, and the Ram keep different feedback. No changes to damage, motion, armor, knockback, or visuals.
+- Each verified non-Ram shove emits exactly one dedicated event. Actual browser duels played different decoded shove takes as the real physical shoves landed.
+
+## Spring Fist retraction click (v0.9.48)
 - The held Spring Fist now makes a quiet recorded latch click when its real retraction and cooldown are complete. Five recorded mechanical takes, distinct from extension and combat impact. No cue on initial placement, dropped gear, or a stale cycle after unmuting.
 - Actual Browser fight confirms the recorded launch, a solver-scored Spring strike, and one lower-volume latch at retraction. The spring's physics, timing, damage, and cosmetics are unchanged.
 

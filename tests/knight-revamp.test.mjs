@@ -36,7 +36,7 @@ function trial(seed, arena){
   const armor = footmanArmor(lab);
   const gear = units.map(u=>{const w=match.equipFootmanWeapons(u);assert.ok(w&&armor.equip(u));return w;});
   const cs = units.map(u=>new ActiveRagdollController(lab,u)), actions={}, hitsByMove={}, best={};
-  let grip=0, dodgeTravel=0, steps=[null,null], dodges=0, ticks=0;
+  let grip=0, dodgeTravel=0, steps=[null,null], dodges=0, ticks=0, shoveFoley=0;
   const posed={};
   for(let t=0;t<1650;t++){
    ticks=t+1;
@@ -69,7 +69,9 @@ function trial(seed, arena){
      samples.push({forward:dot(p,line),right:dot(p,side)});
     }
    }
-   match.afterStep(cs);lab.resolveDestruction();
+   match.afterStep(cs);
+   shoveFoley+=match.frameImpacts.filter(e=>e.sound==='knight-shove').length;
+   lab.resolveDestruction();
    if(match.finished)break;
   }
   const span={};for(const [move,points] of Object.entries(posed)){
@@ -77,6 +79,7 @@ function trial(seed, arena){
    span[move]={cross:Math.max(...xs)-Math.min(...xs),reach:Math.max(...zs)-Math.min(...zs)};
   }
   const result={seed,arena,actions,hitsByMove,best,span,dodgeTravel,dodges,shoves:match.knightShoveHits,steel:match.knightSteelHits,health:match.health,finished:match.finished,ticks,repairs:lab.integrityRepairs,grip,hits:match.hits};
+  assert.equal(shoveFoley,match.knightShoveHits,'each confirmed non-Ram shove gets one specific sound event');
   assert.ok(grip<.12,'retain physical grip limit');assert.equal(lab.integrityRepairs,0);
   assert.ok(match.health.every(h=>Number.isFinite(h)&&h>=0&&h<=100));
   return result;

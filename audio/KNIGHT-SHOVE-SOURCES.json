@@ -1,0 +1,189 @@
+{
+  "sha256": "148158837adc475a6c29026cd42ec76df67510ab225d0a55522665c6df848de5",
+  "layers": {
+    "knight-shove-01": [
+      {
+        "take": "shield-02",
+        "startWithinTake": 0.0105625,
+        "credits": {
+          "by": "marchelonia",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "source": "https://freesound.org/people/marchelonia/sounds/588277/",
+          "sourceTake": "shield-02.mp3",
+          "sourceTrimSeconds": [
+            2.499,
+            2.6548
+          ]
+        }
+      },
+      {
+        "take": "body-05",
+        "startWithinTake": 0.051645833333333335,
+        "credits": {
+          "by": "magnuswaker",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "source": "https://freesound.org/people/magnuswaker/sounds/524950/",
+          "sourceTake": "body-05.mp3",
+          "sourceTrimSeconds": [
+            0.006,
+            0.3982
+          ]
+        }
+      }
+    ],
+    "knight-shove-02": [
+      {
+        "take": "shield-03",
+        "startWithinTake": 0.0019375,
+        "credits": {
+          "by": "marchelonia",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "source": "https://freesound.org/people/marchelonia/sounds/588277/",
+          "sourceTake": "shield-03.mp3",
+          "sourceTrimSeconds": [
+            4.879,
+            5.0318
+          ]
+        }
+      },
+      {
+        "take": "body-06",
+        "startWithinTake": 0.0086875,
+        "credits": {
+          "by": "kooust",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "source": "https://freesound.org/people/kooust/sounds/455536/",
+          "sourceTake": "body-06.mp3",
+          "sourceTrimSeconds": [
+            4.7619,
+            5.0764
+          ]
+        }
+      }
+    ],
+    "knight-shove-03": [
+      {
+        "take": "shield-04",
+        "startWithinTake": 0.032979166666666664,
+        "credits": {
+          "by": "marchelonia",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "source": "https://freesound.org/people/marchelonia/sounds/588277/",
+          "sourceTake": "shield-04.mp3",
+          "sourceTrimSeconds": [
+            6.948,
+            7.1008
+          ]
+        }
+      },
+      {
+        "take": "body-04",
+        "startWithinTake": 0.008083333333333333,
+        "credits": {
+          "by": "SeanPorio",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "source": "https://freesound.org/people/SeanPorio/sounds/519262/",
+          "sourceTake": "body-04.mp3",
+          "sourceTrimSeconds": [
+            2.7819,
+            2.8928
+          ]
+        }
+      }
+    ],
+    "knight-shove-04": [
+      {
+        "take": "shield-05",
+        "startWithinTake": 0.0194375,
+        "credits": {
+          "by": "marchelonia",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "source": "https://freesound.org/people/marchelonia/sounds/588277/",
+          "sourceTake": "shield-05.mp3",
+          "sourceTrimSeconds": [
+            9.08,
+            9.2388
+          ]
+        }
+      },
+      {
+        "take": "body-02",
+        "startWithinTake": 0.03660416666666667,
+        "credits": {
+          "by": "SeanPorio",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "source": "https://freesound.org/people/SeanPorio/sounds/519262/",
+          "sourceTake": "body-02.mp3",
+          "sourceTrimSeconds": [
+            0.1497,
+            0.3084
+          ]
+        }
+      }
+    ],
+    "knight-shove-05": [
+      {
+        "take": "shield-06",
+        "startWithinTake": 0.0218125,
+        "credits": {
+          "by": "marchelonia",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "source": "https://freesound.org/people/marchelonia/sounds/588277/",
+          "sourceTake": "shield-06.mp3",
+          "sourceTrimSeconds": [
+            11.942,
+            12.0948
+          ]
+        }
+      },
+      {
+        "take": "body-03",
+        "startWithinTake": 0.08991666666666667,
+        "credits": {
+          "by": "SeanPorio",
+          "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "source": "https://freesound.org/people/SeanPorio/sounds/519262/",
+          "sourceTake": "body-03.mp3",
+          "sourceTrimSeconds": [
+            1.408,
+            1.6326
+          ]
+        }
+      }
+    ]
+  },
+  "index": {
+    "knight-shove": [
+      {
+        "id": "knight-shove-01",
+        "bank": "knight-shove",
+        "start": 0.16666666666666666,
+        "duration": 0.18566666666666667
+      },
+      {
+        "id": "knight-shove-02",
+        "bank": "knight-shove",
+        "start": 0.519,
+        "duration": 0.18966666666666668
+      },
+      {
+        "id": "knight-shove-03",
+        "bank": "knight-shove",
+        "start": 0.8753333333333333,
+        "duration": 0.12979166666666667
+      },
+      {
+        "id": "knight-shove-04",
+        "bank": "knight-shove",
+        "start": 1.1717916666666666,
+        "duration": 0.15316666666666667
+      },
+      {
+        "id": "knight-shove-05",
+        "bank": "knight-shove",
+        "start": 1.491625,
+        "duration": 0.16970833333333332
+      }
+    ]
+  }
+}

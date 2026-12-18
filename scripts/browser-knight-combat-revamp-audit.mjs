@@ -11,7 +11,7 @@ try{
  await page.route('**/src/ragdoll-main.ts*',async route=>{
   const response=await route.fetch(),source=await response.text(),anchor='function controls()';
   assert.ok(source.includes(anchor));
-  await route.fulfill({response,body:source.replace(anchor,'window.__duelAudit={view,lab,clock,step,armor:()=>footmanArmor(lab),match:()=>match}; '+anchor)});
+  await route.fulfill({response,body:source.replace(anchor,'window.__duelAudit={view,lab,clock,step,audio,armor:()=>footmanArmor(lab),match:()=>match}; '+anchor)});
  });
  await page.goto(new URL('/ragdoll.html?debug=1',base).href,{waitUntil:'networkidle'});
  await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
@@ -23,6 +23,20 @@ try{
  await page.locator('#ffa').check();
  await page.locator('#physical-damage').check();
  await page.locator('#remove-corpses').uncheck();
+ await page.locator('#audio-toggle').click();
+ await page.waitForFunction(()=>window.__duelAudit.audio.fixed.ready('knight-shove'));
+ await page.evaluate(()=>{
+  const a=window.__duelAudit;
+  a.clock.advance=()=>0;a.clock.setPaused(true);
+  const old=a.audio.play.bind(a.audio),get=a.audio.option.bind(a.audio);
+  let sample=null;window.knightShoveSounds=[];
+  a.audio.option=(...args)=>{const entry=get(...args);if(entry)sample=entry.take;return entry;};
+  a.audio.play=(cue,...args)=>{
+   sample=null;const played=old(cue,...args);
+   if(played&&cue==='knight-shove')window.knightShoveSounds.push({id:sample?.id,bank:sample?.bank,verifiedShoves:a.match()?.knightShoveHits});
+   return played;
+  };
+ });
  async function spawn(team,z,yaw,count){
   await page.locator('#team-'+team).click();await page.locator('#add-footman').click();
   await page.locator('#viewport canvas').scrollIntoViewIfNeeded();
@@ -32,6 +46,7 @@ try{
   await page.keyboard.press('KeyF');await page.waitForFunction(n=>window.__duelAudit.lab.dummyCount===n,count);
  }
  await spawn('red',-2.5,0,1);await spawn('blue',2.5,12,2);
+ await page.evaluate(()=>{const a=window.__duelAudit;a.view.camera.position.set(0,3.8,5.5);a.view.controls.target.set(0,1,0);a.view.controls.update();a.audio.listener(a.view.camera.position,a.view.controls.target);});
  const start=await page.evaluate(()=>{const a=window.__duelAudit;a.clock.setPaused(true);return {teams:[a.lab.team(0),a.lab.team(1)],equipment:[...a.lab.footmanWeapons.values()].map(w=>!!w.sword.joint&&!!w.shield.joint),armor:[a.armor().attached(0).length,a.armor().attached(1).length]};});
  assert.deepEqual(start,{teams:['red','blue'],equipment:[true,true],armor:[10,10]});
 
@@ -50,18 +65,19 @@ try{
    }
    a.lab.collapse();a.view.sync(a.lab,1,null);a.view.render(performance.now());
    return {seen:[...seen],moves:[...moves],health:m.health,shoves:m.knightShoveHits,steel:m.knightSteelHits,hits:m.hits,duelFinished:m.finished,
-    tick:a.lab.simulationTick,repairs:a.lab.integrityRepairs,peakGrip,draws:a.view.renderer.info.render.calls};
+    tick:a.lab.simulationTick,repairs:a.lab.integrityRepairs,peakGrip,draws:a.view.renderer.info.render.calls,shoveAudio:window.knightShoveSounds};
   });
   assert.equal(result.repairs,0);
   assert.ok(result.peakGrip<.12);
   for(const name of result.seen)actions.add(name);
   for(const name of result.moves)moves.add(name);
-  if(result.duelFinished||moves.size===4&&actions.has('dodge')&&result.shoves>0&&result.steel>0&&result.hits>0)break;
+  if(result.duelFinished||moves.size===4&&actions.has('dodge')&&result.shoves>0&&result.steel>0&&result.hits>0&&result.shoveAudio.length>0)break;
  }
  assert.deepEqual([...moves].sort(),['overhead','shove','slash','thrust']);
  assert.ok(actions.has('dodge'),'a real duel triggers lateral defense');
  assert.ok(result.shoves>0&&result.steel>0&&result.hits>0,'actual solver contacts trigger shove, steel, and HP scoring');
  assert.ok(result.draws>0);
+ assert.ok(result.shoveAudio?.some(e=>e.verifiedShoves>0&&e.bank==='knight-shove'&&e.id?.startsWith('knight-shove-')),JSON.stringify(result));
  console.log('KNIGHT_REVAMP_BROWSER_OK',JSON.stringify({...result,actions:[...actions],moves:[...moves]}));
  await page.locator('#reset').click();await page.waitForFunction(()=>window.__duelAudit.lab.dummyCount===0&&window.__duelAudit.lab.footmanWeapons.size===0&&window.__duelAudit.view.footmen.root.children.length===0);
  assert.deepEqual(errors,[]);

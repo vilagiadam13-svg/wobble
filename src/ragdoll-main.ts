@@ -83,7 +83,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
   if(audio.active)match?.forEachThunderDischarge((point,power)=>audio.thunderDischarge(point,power));
   if(match?.lastImpact&&match.impactSerial!==shownHit){
    shownHit=match.impactSerial;const hit=match.lastImpact;
-   if(hit.sound!=='powder')view.impact(hit.point,hit.direction,hit.power,hit.electric,hit.springFx,hit.sound==='steel'||hit.sound==='plate'||hit.sound==='shield'||hit.sound==='ram-hit');
+   if(hit.sound!=='powder')view.impact(hit.point,hit.direction,hit.power,hit.electric,hit.springFx,hit.sound==='steel'||hit.sound==='plate'||hit.sound==='shield'||hit.sound==='ram-hit'||hit.sound==='knight-shove');
   }
   if(audio.active&&match)audio.impactFrame(match.frameImpacts,lab.simulationTick);
   view.powderVisuals.stepEffects(1/60);

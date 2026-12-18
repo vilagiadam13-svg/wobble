@@ -17,7 +17,7 @@ Sound follows real events and real terrain, not merely a model being visible. Ad
 | Loose bow | Solver contacts play light wood and string recordings; settled bows are silent | `bow-drop.test.mjs`, `browser-playable-bowman-audit.mjs` |
 | The Ram | Launch, committed shield-face hit and ordinary armored deflection are distinct; disabled damage and whiffs cannot score | `browser-ram-audit.mjs` |
 | Powder Juggler | Distinct toy prep, lob, interrupted drop, actual bounce, warning and quiet pop; no log blast reused | `browser-powder-juggler-audit.mjs`, `powder-juggler.test.mjs` |
-| Sword, shield, armor | Contact strength/material, break, landing and scrape; review simultaneous hits and shield shoves in the mix | Knight integration and browser object tests |
+| Sword, shield, armor | Contact strength/material, break, landing and scrape; a committed Knight shield shove has dedicated contact feedback from its existing physical gate | `browser-knight-combat-revamp-audit.mjs`, `knight-revamp.test.mjs`, and browser object tests |
 
 ## Remaining checks
 - Record which distinctive cue was decoded in a real match for every catalog unit and weapon, not just for isolated prop drops.
