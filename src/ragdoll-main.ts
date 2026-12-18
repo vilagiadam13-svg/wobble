@@ -76,8 +76,9 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
   if(match?.lastImpact&&match.impactSerial!==shownHit){
    shownHit=match.impactSerial;const hit=match.lastImpact;
    view.impact(hit.point,hit.direction,hit.power,hit.electric,hit.springFx,hit.sound==='steel'||hit.sound==='plate'||hit.sound==='shield'||hit.sound==='ram-hit');
-   audio.impact(hit.point,hit.power,hit.sound,hit.victim,lab.simulationTick);
+
   }
+  if(audio.active&&match)audio.impactFrame(match.frameImpacts,lab.simulationTick);
   for(const e of match?.bows.takeEvents()??[]){
    const cue='arrow-'+(e.cue==='fly'?'flyby':e.cue);
    audio.prop(cue,e.point,e.cue==='release'?.26:e.cue==='draw'?.10:.17,e.id);

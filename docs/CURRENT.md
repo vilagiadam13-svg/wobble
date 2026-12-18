@@ -1,8 +1,13 @@
 # Current checkpoint — start here
 
-Version: 0.9.39
+Version: 0.9.40
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and the Ram in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Crowd simulation, impact audio and creek banks (v0.9.40)
+- Simultaneous solved contacts no longer lose their sounds when only the last hit renders. Ordinary impacts still share a cooldown; Spring and Ram have short independent lanes with a common voice cap. Nearest plausible hit wins the common lane, and dedicated projectile/Thunder cues are not doubled.
+- Rig integrity and telemetry share fresh Rapier poses without changing the solved match. Bowman ray filters are reused per actual shooter rig and handle recycled fighter slots. See `docs/CROWD-AUDIO-PERF.md` for the measured 16-Wobbler match, with run-to-run and hardware caveats.
+- Rooted creek reeds use the existing foliage budget, with dry travel approaches and bridge clearances preserved.
 
 ## Thunder Bat sound follow-up (v0.9.38)
 - The held AI or detached/manual Thunder Bat now gets one dedicated snap and body-weight transient only when charge actually discharges into a fighter. A same-frame shield hit or shatter cannot overwrite or rate-limit that event. Full recharge has a much quieter, short fizz instead of reusing the impact cue. No new damage, recoil, parry or visuals.

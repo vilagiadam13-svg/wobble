@@ -257,13 +257,20 @@ export class RagdollLab{
   }
  }
  private repairSeparatedRigs(){
-  const affected=new Set<number>();
+  // After the solver, body poses do not change unless the integrity check
+  // actually repairs a rig. Read each pose once for both the snapshot and
+  // the anchor scan, not once per end of each joint and again for rendering.
+  for(const p of this.parts)p.current=snapshot(p.body);
+  let gap=0,affected:Set<number>|undefined;
   for(const j of this.joints){
-   if(this.sinkingUnits.has(j.a.unit))continue;
-   const a=add(j.a.body.translation(),rotate(j.la,j.a.body.rotation())),b=add(j.b.body.translation(),rotate(j.lb,j.b.body.rotation())),d=sub(a,b);
-   if(Math.hypot(d.x,d.y,d.z)>(this.limpUnits.has(j.a.unit)?.32:.48))affected.add(j.a.unit);
+   const [a,b]=this.endpoints(j),distance=Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+   gap=Math.max(gap,distance);
+   if(!this.sinkingUnits.has(j.a.unit)&&distance>(this.limpUnits.has(j.a.unit)?.32:.48))(affected??=new Set()).add(j.a.unit);
   }
-  if(!affected.size)return;
+  if(!affected){
+   this.currentGap=gap;this.peakGap=Math.max(this.peakGap,gap);
+   return;
+  }
   // Connections are created in parent-to-child order. Preserve the pelvis
   // and current articulated rotations, re-seat child anchors, then remove
   // only dangerous relative kinetic energy. Never reset a healthy rig.
@@ -275,16 +282,18 @@ export class RagdollLab{
     j.b.body.setTranslation(target,true);
     j.b.body.setLinvel(velocity,true);j.b.body.setAngvel(v(0,0,0),true);
    }
-   for(const p of rig.values())p.previous=snapshot(p.body);
+   for(const p of rig.values()){p.previous=snapshot(p.body);p.current=snapshot(p.body);}
    this.integrityRepairs++;
   }
+  // The repair may have replaced some of the positions used in the scan.
+  this.measure();
  }
  step(){for(const w of this.footmanWeapons.values())w.capture();for(const w of this.fists.values()){w.previous=w.current;w.glovePrevious=w.gloveCurrent;w.drive();}for(const w of this.weapons.values())w.previous=w.current;for(const p of [...this.parts,...this.props])p.previous=p.current;for(const n of this.necks)if(!this.limpUnits.has(n.a.unit))neckElasticity(n.b,n.a);this.capRigVelocity();this.destruction.capture(this);footmanArmor(this).capture();
   // Rapier's JS pipeline only forwards custom hooks through stepWithEvents.
   // Allocate a queue lazily for equipment scenes; bare scenes retain the
   // exact original path and deterministic solver order.
   const equipped=this.footmanWeapons.size>0||this.units.some((_,i)=>footmanArmor(this).has(i));
-  if(equipped){this.ownerEvents??=new RAPIER.EventQueue(true);this.world.step(this.ownerEvents,this.hooks);}else this.world.step(undefined,this.hooks);this.capRigVelocity();this.repairSeparatedRigs();for(const w of this.footmanWeapons.values())w.sync();for(const w of this.fists.values()){w.current=snapshot(w.body);w.gloveCurrent=snapshot(w.glove);w.tick();}for(const w of this.weapons.values()){w.current=snapshot(w.body);w.tick();}for(const p of [...this.parts,...this.props])p.current=snapshot(p.body);this.updateFaces();this.measure();this.simulationTick++;footmanArmor(this).resolve();}
+  if(equipped){this.ownerEvents??=new RAPIER.EventQueue(true);this.world.step(this.ownerEvents,this.hooks);}else this.world.step(undefined,this.hooks);this.capRigVelocity();this.repairSeparatedRigs();for(const w of this.footmanWeapons.values())w.sync();for(const w of this.fists.values()){w.current=snapshot(w.body);w.gloveCurrent=snapshot(w.glove);w.tick();}for(const w of this.weapons.values()){w.current=snapshot(w.body);w.tick();}for(const p of this.props)p.current=snapshot(p.body);this.updateFaces();this.simulationTick++;footmanArmor(this).resolve();}
  collapse(){footmanArmor(this).collapse();for(const w of this.footmanWeapons.values()){w.sync();w.capture();}for(const w of this.fists.values()){w.previous=w.current;w.glovePrevious=w.gloveCurrent;}for(const p of [...this.parts,...this.props])p.previous=p.current;for(const w of this.weapons.values())w.previous=w.current;}
  endpoints(j:Connection):[V,V]{return [add(j.a.current.p,rotate(j.la,j.a.current.q)),add(j.b.current.p,rotate(j.lb,j.b.current.q))];}
  measure(){this.currentGap=0;for(const j of this.joints){const [a,b]=this.endpoints(j);this.currentGap=Math.max(this.currentGap,Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z));}this.peakGap=Math.max(this.peakGap,this.currentGap);}

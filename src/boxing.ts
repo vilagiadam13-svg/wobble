@@ -29,13 +29,14 @@ const punches:Punch[]=['jab','hook','uppercut','jab','haymaker'];
 const timing:Record<Punch,[number,number,number]>={jab:[.16,.19,.53],hook:[.25,.25,.72],uppercut:[.23,.23,.70],haymaker:[.34,.27,.91]};
 type Fighter={hp:number;phase:number;side:number;striking:boolean;hit:boolean;cooldown:number;action:CombatAction;defense:number;defenseCooldown:number;counterWindow:number;countering:boolean;dodgeSign:number;seenThreat:number;serial:number;deadAge:number;targetId:number|null;move:Punch;aim:V|null;launchDir:V|null;launchAt:number;lunge:boolean;stun:number;knightMove:KnightMove|null;knightStep:V|null;knightCycle:number;}
 type KnightShoveFrame={i:number;j:number;serial:number;weapon:FootmanWeapons;target:Part;contact:ShieldContactFrame};
+type CombatImpact={point:V;direction:V;power:number;electric?:boolean;springFx?:boolean;sound:WobbleImpactSound;victim?:number;parry?:boolean};
 type LooseWeapon=ThunderBat|SpringFist;
 type Candidate={attacker:number;victim:number;hand:Part;part:Part;speed:number;direction:V;weapon?:ThunderBat;fist?:SpringFist};
 export class BoxingMatch{
- fighters:Fighter[]=[];hits=0;blocks=0;dodgeAttempts=0;blockAttempts=0;counters=0;defensiveReactions=0;lastDamage=0;lastImpulse=0;lastSpeed=0;lastZone='';winner:number|null=null;winningTeam:Team|null=null;finished=false;private pending:Candidate[]=[];private thunderDischarges:{point:V;power:number}[]=[];private lab:RagdollLab;private corpseCleanup:CorpseCleanup;
+ fighters:Fighter[]=[];hits=0;blocks=0;dodgeAttempts=0;blockAttempts=0;counters=0;defensiveReactions=0;lastDamage=0;lastImpulse=0;lastSpeed=0;lastZone='';winner:number|null=null;winningTeam:Team|null=null;finished=false;private pending:Candidate[]=[];private thunderDischarges:{point:V;power:number}[]=[];private impactAudio:CombatImpact[]=[];private lab:RagdollLab;private corpseCleanup:CorpseCleanup;
  bows:BowmanCombat;arrowHits=0;
  private physical=new PhysicalContacts();private knightShoves:KnightShoveFrame[]=[];knightShoveHits=0;knightSteelHits=0;ramCharges=0;ramHits=0;ramBlocks=0;private physicalEnabled=false;private scored=new Set<number>();physicalHits=0;
- private continuous:boolean;eliminations=0;electricHits=0;batHits=0;fistHits=0;parries=0;splashHits=0;parryAttempts=0;impactSerial=0;launches=0;heavyHits=0;comboAttempts=0;staggerEvents=0;repositions=0;moveCounts:Record<Punch,number>={jab:0,hook:0,uppercut:0,haymaker:0};lastImpact:{point:V;direction:V;power:number;electric?:boolean;springFx?:boolean;sound:WobbleImpactSound;victim?:number;parry?:boolean}|null=null;private serialSeed=0;pickups=0;private pickupClaims=new Map<number,LooseWeapon>();private roamClock=0;private roamPlans=new Map<number,{goal:V|null;until:number}>();
+ private continuous:boolean;eliminations=0;electricHits=0;batHits=0;fistHits=0;parries=0;splashHits=0;parryAttempts=0;impactSerial=0;launches=0;heavyHits=0;comboAttempts=0;staggerEvents=0;repositions=0;moveCounts:Record<Punch,number>={jab:0,hook:0,uppercut:0,haymaker:0};lastImpact:CombatImpact|null=null;private serialSeed=0;pickups=0;private pickupClaims=new Map<number,LooseWeapon>();private roamClock=0;private roamPlans=new Map<number,{goal:V|null;until:number}>();
  constructor(lab:RagdollLab,continuous=false){this.lab=lab;this.bows=new BowmanCombat(lab);this.corpseCleanup=new CorpseCleanup(lab.sceneSeed);this.continuous=continuous;for(let i=0;i<lab.units.length;i++)if(lab.units[i].size)this.addFighter(i);}
  addFighter(i:number){if(!this.lab.units[i]?.size)return;this.fighters[i]={hp:100,phase:i*.27,side:i%2,striking:false,hit:false,cooldown:0,action:'approach',defense:0,defenseCooldown:0,counterWindow:0,countering:false,dodgeSign:i%2?1:-1,seenThreat:-1,serial:0,deadAge:0,targetId:null,move:punches[(i+this.serialSeed++)%punches.length],aim:null,launchDir:null,launchAt:-1,lunge:false,stun:0,knightMove:null,knightStep:null,knightCycle:i%3};this.finished=false;this.winner=null;this.winningTeam=null;for(const f of this.fighters)if(f){f.targetId=null;f.seenThreat=-1;}}
  equipFootmanWeapons(i:number,ram=false){if(!this.alive(i)||this.lab.weapons.has(i)||this.lab.fists.has(i)||this.lab.footmanWeapons.has(i))return null;const w=new FootmanWeapons(this.lab,i,ram);this.lab.footmanWeapons.set(i,w);return w;}
@@ -442,8 +443,8 @@ export class BoxingMatch{
      this.lastDamage=damage;this.lastImpulse=hit.impulse;this.lastSpeed=hit.closingSpeed;this.lastZone='Ram charge';
      if(foe.hp===0){this.eliminations++;this.defeat(entry.j,controllers);}
     }
-    this.lastImpact={point:hit.point,direction:n,power:blocked?18:26,sound:blocked?'shield':'ram-hit',victim:damage?entry.j:undefined};
-   }else{this.knightShoveHits++;this.lastImpact={point:hit.point,direction:n,power:19,sound:'shield'};}
+    this.recordImpact({point:hit.point,direction:n,power:blocked?18:26,sound:blocked?'shield':'ram-hit',victim:damage?entry.j:undefined});
+   }else{this.knightShoveHits++;this.recordImpact({point:hit.point,direction:n,power:19,sound:'shield'});}
   }
   // Armor already proved this was real plate contact. A clang makes the
   // stopped blade readable without granting any compensating health damage.
@@ -456,7 +457,7 @@ export class BoxingMatch{
   }
   for(const [i,h] of hits){
    this.fighters[i].hit=true;this.knightSteelHits++;this.impactSerial++;
-   this.lastImpact={point:h.point,direction:mul(h.normal,-1),power:clamp(12+h.impulse,14,30),sound:'plate'};
+   this.recordImpact({point:h.point,direction:mul(h.normal,-1),power:clamp(12+h.impulse,14,30),sound:'plate'});
   }
  }
  private brawl(i:number,j:number,f:Fighter,torso:Part,enemy:Part,dir:V,d:number,strength:number,c:ActiveRagdollController){
@@ -638,7 +639,7 @@ export class BoxingMatch{
     // A real weapon contact wins over simultaneous body contact. No arcade
     // damage, stun or launch is awarded; the small solver reaction remains.
     w.finishHit(true);blocked.add(i);this.parries++;this.impactSerial++;
-    this.lastImpact={point:w.glove.translation(),direction:mul(w.axis,-1),power:18,parry:true,sound:'steel'};
+    this.recordImpact({point:w.glove.translation(),direction:mul(w.axis,-1),power:18,parry:true,sound:'steel'});
     break;
    }
   }
@@ -666,7 +667,7 @@ export class BoxingMatch{
    this.physical.consume(h.key);
    const victim=this.fighters[i];victim.hp=Math.max(0,victim.hp-damage);
    this.physicalHits++;this.hits++;this.impactSerial++;this.lastDamage=damage;this.lastImpulse=h.impulse;this.lastSpeed=h.speed;this.lastZone=h.part.def.name;
-   const point=h.part.body.translation();this.lastImpact={point,direction:h.direction,power:damage,electric,springFx:spring,sound:electric?'electric':spring?'spring':h.floor?'fall':'body',victim:i};
+   const point=h.part.body.translation();this.recordImpact({point,direction:h.direction,power:damage,electric,springFx:spring,sound:electric?'electric':spring?'spring':h.floor?'fall':'body',victim:i});
    if(electric||spring){
     if(electric){this.electricHits++;this.batHits++;this.thunderDischarges.push({point,power:damage});}
     if(spring&&h.fist){h.fist.finishHit();this.fistHits++;}
@@ -689,20 +690,23 @@ export class BoxingMatch{
   }
  }
  afterStep(controllers?:ActiveRagdollController[]){
-  this.thunderDischarges.length=0;
+  this.thunderDischarges.length=0;this.impactAudio.length=0;
   this.resolveCombat(controllers);this.resolveKnightSteel(controllers);this.resolvePhysical(controllers);
-  this.bows.advance((owner,part,point,direction,speed)=>{
-   const i=part.unit;if(!this.physicalEnabled||owner===i||!this.alive(i))return;
+  this.bows.advance((_owner,part,point,direction,speed)=>{
+   // The sweep already excludes the exact shooter colliders, not a recycled unit slot.
+   const i=part.unit;if(!this.physicalEnabled||!this.alive(i))return;
    const f=this.fighters[i],damage=clamp(speed*(part.def.name==='head'?1.1:part.def.name==='torso'?.82:.55),5,24);
    f.hp=Math.max(0,f.hp-damage);this.arrowHits++;this.hits++;this.physicalHits++;this.impactSerial++;
    this.lastDamage=damage;this.lastImpulse=.8;this.lastSpeed=speed;this.lastZone=part.def.name;
-   this.lastImpact={point,direction,power:damage,sound:'arrow',victim:i};
+   this.recordImpact({point,direction,power:damage,sound:'arrow',victim:i});
    part.body.applyImpulseAtPoint(mul(direction,.8),point,true);
    if(f.hp===0){this.eliminations++;this.defeat(i,controllers);}
   });
   if(this.continuous)this.updateWinner();
   this.pending=[];
  }
+ private recordImpact(hit:CombatImpact){this.lastImpact=hit;this.impactAudio.push(hit);}
+ get frameImpacts():readonly CombatImpact[]{return this.impactAudio;}
  // A frame can score multiple simultaneous contacts. Unlike lastImpact,
  // committed battery discharges cannot be overwritten by later contacts.
  forEachThunderDischarge(emit:(point:V,power:number)=>void){
@@ -736,7 +740,7 @@ export class BoxingMatch{
    this.scored.add(h.victim);const previousHp=victim.hp;victim.hp=Math.max(0,victim.hp-h.damage);if(previousHp>0&&victim.hp===0){this.eliminations++;victim.action='down';victim.deadAge=0;}f.hit=true;f.cooldown=.25;this.hits++;this.impactSerial++;
    this.lastDamage=h.damage;this.lastImpulse=h.impulse;this.lastSpeed=h.speed;this.lastZone=h.zone;
    if(this.continuous){
-    const point=h.part.body.translation();this.lastImpact={point,direction:h.direction,power:h.damage,electric,springFx:!!h.fist,sound:electric?'electric':h.fist?'spring':'body',victim:h.victim};
+    const point=h.part.body.translation();this.recordImpact({point,direction:h.direction,power:h.damage,electric,springFx:!!h.fist,sound:electric?'electric':h.fist?'spring':'body',victim:h.victim});
     if(h.fist||electric||(h.impulse>=1.8&&h.damage>=7)||victim.hp===0){
      // Arcade amplification only AFTER a genuine damaging collision. It changes
      // physical velocity, never HP, and is capped to avoid explosive instability.

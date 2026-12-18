@@ -11,6 +11,7 @@ export const AUDIO_PREFERENCE='wobble.sound.enabled.v1';
 export const AUDIO_VOLUME='wobble.sound.volume.v1';
 export const AUDIO_AMBIENCE='wobble.sound.ambience.v1';
 export type WobbleImpactSound='body'|'steel'|'shield'|'spring'|'electric'|'plate'|'fall'|'ram-hit'|'arrow';
+type FrameImpact={point:V;power:number;sound:WobbleImpactSound;victim?:number};
 export type StepSurface='dirt'|'grass'|'gravel'|'stone'|'wood'|'water'|'body';
 const hash=(n:number)=>{let x=Math.imul(n^0x9e3779b9,0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);return (x^(x>>>16))>>>0;};
 const dueIdle=(i:number,t:number)=>t+1000+hash(i+t)%1440;
@@ -52,6 +53,7 @@ export class WobbleAudio{
  private nextIdle=0;
  private nextBattle=0;
  private nextImpact=0;
+ private nextFeatureImpact=new Map<WobbleImpactSound,number>();
  private nextBreak=0;
  private nextSwing=0;
 
@@ -105,7 +107,7 @@ export class WobbleAudio{
   this.clearTransient();this.fighters.clear();
   if(arena!==this.arena)this.stopAmbience();
   this.arena=arena;this.nextBird=0;this.perPropCue.clear();
-  this.nextVocal=this.nextIdle=this.nextBattle=this.nextImpact=this.nextBreak=this.nextSwing=0;this.mix();this.startAmbience();
+  this.nextFeatureImpact.clear();this.nextVocal=this.nextIdle=this.nextBattle=this.nextImpact=this.nextBreak=this.nextSwing=0;this.mix();this.startAmbience();
  }
  forget(i:number){this.fighters.delete(i);}
  private spatial(point:V,actual=false){
@@ -266,9 +268,22 @@ export class WobbleAudio{
    s.idle=dueIdle(i,tick);
   }
  }
+ impactFrame(hits:readonly FrameImpact[],tick:number){
+  if(!this.active||hits.length===0)return;
+  // Preserve every solver event, but offer the nearer/louder one first
+  // when the common impact lane can only fit one cue.
+  const sorted=hits.length===1?hits:hits.map(h=>({
+   h,score:(.44+h.power*.010)*acousticDistance(this.spatial(h.point).dist,'steel').gain,
+  })).sort((a,b)=>b.score-a.score).map(x=>x.h);
+  for(const h of sorted)this.impact(h.point,h.power,h.sound,h.victim,tick);
+ }
  impact(point:V,power:number,kind:WobbleImpactSound,victim?:number,tick=0){
   if(!this.active)return;const t=this.ctx!.currentTime;
-  if(kind!=='electric'&&kind!=='arrow'&&t>=this.nextImpact){
+  if(kind==='ram-hit'||kind==='spring'){
+   // The separate, bounded weapon cues must not be masked by a common
+   // hit already queued this frame. They still share the crowd voice cap.
+   if(t>=(this.nextFeatureImpact.get(kind)??0)&&this.play(kind,clamp(.46+power*.011,.46,.91),4,point))this.nextFeatureImpact.set(kind,t+.065);
+  }else if(kind!=='electric'&&kind!=='arrow'&&t>=this.nextImpact){
    const cue=recordings[kind]?.length?kind:kind==='plate'?'steel':'body';
    if(this.play(cue,clamp(.44+power*.010,.44,.91),3,point))this.nextImpact=t+.057;
   }

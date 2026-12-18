@@ -36,6 +36,19 @@ try {
   const meter=new AudioWorkletNode(c,'measure',{numberOfInputs:1,numberOfOutputs:0});
   tap.connect(meter);
   audio.setVolume(1);
+  const original=audio.play.bind(audio),signature=[];
+  audio.play=(kind,...xs)=>{const heard=original(kind,...xs);if(heard)signature.push(kind);return heard;};
+  const point={x:0,y:1.55,z:0};
+  audio.impactFrame([
+   {point:{x:120,y:1,z:120},power:60,sound:'body'},
+   {point,power:28,sound:'shield'},
+   {point,power:24,sound:'ram-hit'},
+   {point,power:20,sound:'spring'},
+   {point,power:15,sound:'arrow'},
+  ],1);
+  audio.impactFrame([{point,power:30,sound:'ram-hit'},{point,power:23,sound:'spring'}],1);
+  audio.play=original;
+  await new Promise(r=>setTimeout(r,370));
   let live=0,delivered=0;
   const cues=['hurt','effort','cry','steel','shield','plate','thunder-strike','blast','barrelbreak','cratebreak','springfire','footstep-stone','footstep-water','gear','log','rock','body','whoosh','ram-launch','ram-hit','arrow-draw','arrow-release','arrow-metal'];
   for(let burst=0;burst<13;burst++){
@@ -49,10 +62,11 @@ try {
   await new Promise(r=>setTimeout(r,190));
   const stats=await new Promise(r=>{meter.port.onmessage=e=>r(e.data);meter.port.postMessage('get');});
   tap.disconnect(meter);
-  return {...stats,live,delivered};
+  return {...stats,live,delivered,signature};
  });
  assert.ok(measurement.count>4000&&measurement.delivered>=12&&measurement.rms>.005,JSON.stringify(measurement));
  assert.ok(measurement.peak<=.89&&measurement.live<=18,JSON.stringify(measurement));
+ assert.deepEqual(measurement.signature,['shield','ram-hit','spring']);
  assert.deepEqual(errors,[]);
  console.log('CROWD_AUDIO_OUTPUT',JSON.stringify(measurement));
 } finally {await browser.close();}

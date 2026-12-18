@@ -73,3 +73,41 @@ test('7 Bowman cues carry 24 independent measured CC0 Foley clips in a compact n
  }
  assert.ok(statSync(new URL('../audio/bowman.mp3',import.meta.url)).size<120000);
 });
+
+test('arrows ignore the exact shooter rig but not a replacement in the same slot',()=>{
+ const lab=labFixture();
+ try{
+  const owner=lab.addDummyAt(v(0,0,0),0,241,'red');assert.equal(owner,0);init(lab);
+  const match=new BoxingMatch(lab,true),p=lab.get('torso',owner).body.translation();
+  assert.ok(match.bows.equip(owner));const old=match.bows.units.get(owner).ownColliders;
+  match.bows.launch(owner,add(p,v(0,0,-3)),v(0,0,1));
+  assert.equal(match.bows.arrows[0].ownColliders,old,'flight reuses the per-rig filter');
+  assert.ok(lab.removeDummy(owner));
+  assert.equal(lab.addDummyAt(v(0,0,0),0,241,'blue'),owner);init(lab);
+  match.addFighter(owner);assert.ok(match.bows.equip(owner),'replacement starts with fresh state immediately');
+  assert.notEqual(match.bows.units.get(owner).ownColliders,old);
+  for(let i=0;i<60;i++){match.capturePhysics(true);match.afterStep();}
+  assert.equal(match.arrowHits,1);
+  assert.ok(match.health[owner]<100);
+ } finally{lab.dispose();}
+});
+
+test('two actual arrows lodging in the same physics tick preserve both combat audio events',()=>{
+ const lab=labFixture();
+ try{
+  const owner=lab.addDummyAt(v(0,0,-6),0,241,'red');
+  const a=lab.addDummyAt(v(-3,0,1),0,252,'blue'),b=lab.addDummyAt(v(3,0,1),0,265,'blue');
+  init(lab);const match=new BoxingMatch(lab,true);
+  for(const slot of [a,b]){
+   const p=lab.get('torso',slot).body.translation();
+   match.bows.launch(owner,add(p,v(0,0,-.34)),v(0,0,1));
+  }
+  match.capturePhysics(true);match.afterStep();
+  assert.equal(match.arrowHits,2);
+  assert.deepEqual(new Set(match.frameImpacts.map(h=>h.victim)),new Set([a,b]));
+  assert.equal(match.frameImpacts.filter(h=>h.sound==='arrow').length,2);
+  assert.equal(match.lastImpact,match.frameImpacts.at(-1));
+  match.capturePhysics(true);match.afterStep();
+  assert.equal(match.frameImpacts.length,0,'no impacts replay on the next step');
+ } finally{lab.dispose();}
+});
