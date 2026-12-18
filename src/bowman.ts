@@ -1,4 +1,4 @@
-import {BowDrops} from './bow-drop.ts';
+import {BowDrops,type LooseBow} from './bow-drop.ts';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {add,sub,mul,rotate,inv,v,type V,type RagdollLab,type Part} from './ragdoll.ts';
 import {FIXED_DT} from './clock.ts';
@@ -22,6 +22,9 @@ export class BowmanCombat{
  private static readonly EMPTY:ReadonlySet<number>=new Set();
  readonly lab:RagdollLab;
  readonly drops:BowDrops;
+ // A numeric slot can be reused after a corpse retires. Authorize the exact
+ // drop from the equipped rig, not another bow near the same index.
+ private readonly origins=new WeakMap<LooseBow,{unit:number;rig:Map<string,Part>}>();
  constructor(lab:RagdollLab){this.lab=lab;this.drops=new BowDrops(lab);}
  private handles(rig:Map<string,Part>|undefined):ReadonlySet<number>{
   if(!rig?.size)return BowmanCombat.EMPTY;
@@ -37,8 +40,28 @@ export class BowmanCombat{
   const bow=this.units.get(i),hand=bow?.rig.get('left hand');
   if(!bow?.armed||!hand?.body.isValid())return null;
   const item=this.drops.release(hand,bow.draw>0?bow.aim:null,held);
+  this.origins.set(item,{unit:i,rig:bow.rig});
   bow.draw=0;bow.target=null;bow.armed=false;bow.down=0;
   return item;
+ }
+ /**
+  * Only called after a deliberate pointer release and after the grab detaches.
+  * The bow's wooden center grip, not its tips or pointer target, must reach
+  * the hand. A loose bow never magnetizes to an archer on a simulation tick.
+  */
+ returnReleasedBow(part:Part,canReceive:(i:number)=>boolean){
+  const item=this.drops.loose.find(w=>w.part===part);
+  const origin=item&&this.origins.get(item);if(!item||!origin||item.protected||!part.body.isValid())return false;
+  const {unit,rig}=origin,bow=this.units.get(unit),hand=rig.get('left hand');
+  if(!bow||bow.armed||bow.rig!==rig||this.lab.units[unit]!==rig||!hand?.body.isValid()||!canReceive(unit))return false;
+  const grip=add(hand.body.translation(),v(0,.055,0)),delta=sub(part.body.translation(),grip),distance=len(delta);
+  if(distance>.28||len(sub(part.body.linvel(),hand.body.linvel()))>3.2)return false;
+  if(distance>.025&&this.lab.world.castRay(new RAPIER.Ray(grip,mul(delta,1/distance)),distance,true,undefined,undefined,undefined,undefined,
+   c=>!c.isSensor()&&!bow.ownColliders.has(c.handle)&&c.parent()?.handle!==part.body.handle))return false;
+  if(!this.drops.take(item))return false;
+  this.origins.delete(item);
+  bow.armed=true;bow.draw=0;bow.target=null;bow.down=0;bow.cooldown=Math.max(bow.cooldown,.42);
+  return true;
  }
  updateDrop(i:number,down:boolean,held?:Part|null){
   const b=this.units.get(i);if(!b?.armed)return;

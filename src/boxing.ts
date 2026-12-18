@@ -44,6 +44,13 @@ export class BoxingMatch{
  constructor(lab:RagdollLab,continuous=false,enableKnightParry=continuous){this.enableKnightParry=enableKnightParry;this.lab=lab;this.bows=new BowmanCombat(lab);this.powder=new PowderJugglerCombat(lab);this.corpseCleanup=new CorpseCleanup(lab.sceneSeed);this.continuous=continuous;for(let i=0;i<lab.units.length;i++)if(lab.units[i].size)this.addFighter(i);}
  addFighter(i:number){if(!this.lab.units[i]?.size)return;this.fighters[i]={hp:100,phase:i*.27,side:i%2,striking:false,hit:false,cooldown:0,action:'approach',defense:0,defenseCooldown:0,counterWindow:0,countering:false,dodgeSign:i%2?1:-1,seenThreat:-1,serial:0,deadAge:0,targetId:null,move:punches[(i+this.serialSeed++)%punches.length],aim:null,launchDir:null,launchAt:-1,lunge:false,stun:0,knightMove:null,knightStep:null,knightCycle:i%3};this.finished=false;this.winner=null;this.winningTeam=null;for(const f of this.fighters)if(f){f.targetId=null;f.seenThreat=-1;}}
  equipFootmanWeapons(i:number,ram=false){if(!this.alive(i)||this.lab.weapons.has(i)||this.lab.fists.has(i)||this.lab.footmanWeapons.has(i))return null;const w=new FootmanWeapons(this.lab,i,ram);this.lab.footmanWeapons.set(i,w);return w;}
+ returnReleasedBow(part:Part,controllers:readonly ActiveRagdollController[]){
+  return this.bows.returnReleasedBow(part,i=>{
+   const f=this.fighters[i],c=controllers[i];
+   if(!this.alive(i)||f.stun>0||f.striking||f.action==='windup'||!c||c.state!=='balancing'||c.tiltDegrees>=38||c.footGroundMask===0)return false;
+   return !this.lab.weapons.get(i)?.joint&&!this.lab.fists.get(i)?.joint&&!this.lab.footmanWeapons.has(i)&&!this.powder.units.has(i);
+  });
+ }
  equipThunder(i:number){if(!this.alive(i)||this.lab.weapons.has(i)||this.lab.fists.has(i)||this.lab.footmanWeapons.has(i))return null;const bat=new ThunderBat(this.lab,i);this.lab.weapons.set(i,bat);return bat;}
  equipFist(i:number){if(!this.alive(i)||this.lab.weapons.has(i)||this.lab.fists.has(i)||this.lab.footmanWeapons.has(i))return null;const w=new SpringFist(this.lab,i);this.lab.fists.set(i,w);return w;}
  spawnLoose(kind:'thunder'|'fist',position?:V,yaw=0){

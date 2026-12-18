@@ -44,6 +44,10 @@ export class BowDrops{
   this.loose.push(item);
   return item;
  }
+ take(w:LooseBow){
+  if(!this.loose.includes(w)||!w.part.body.isValid())return false;
+  this.remove(w);return true;
+ }
  private remove(w:LooseBow){
   const at=this.loose.indexOf(w);if(at>=0)this.loose.splice(at,1);
   if(w.protected)for(const c of w.part.colliders??[])this.lab.setBowReleaseGrace(c,null);

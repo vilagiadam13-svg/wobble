@@ -8,7 +8,7 @@ export const CATALOG:CatalogEntry[]=[
  {kind:'fist',label:'Spring Wobbler',hint:'A spring-loaded punch reaches past normal fists. Close in between launches.',category:'Wobblers',radius:.88,height:0,offset:0,size:v(1.15,2.5,.65),button:'add-fist'},
  {kind:'footman',label:'Footman',hint:'Armor absorbs hits. A shielded sidestep can parry an incoming sword.',category:'Wobblers',radius:1.28,height:0,offset:0,size:v(1.8,2.7,1.3),button:'add-footman'},
  {kind:'ram',label:'The Ram',hint:'Charges in a straight line. Sidestep or catch the rush on a shield.',category:'Wobblers',radius:1.28,height:0,offset:0,size:v(1.8,2.7,1.3),button:'add-ram'},
- {kind:'bowman',label:'Bowman',hint:'Arrows lodge in what they hit. Put shields or cover in their path.',category:'Wobblers',radius:1.04,height:0,offset:0,size:v(1.4,2.7,.95),button:'add-bowman'},
+ {kind:'bowman',label:'Bowman',hint:'Arrows lodge on impact. To return a dropped bow, release it at its Bowman’s left hand.',category:'Wobblers',radius:1.04,height:0,offset:0,size:v(1.4,2.7,.95),button:'add-bowman'},
  {kind:'powder',label:'Powder Juggler',hint:'Bouncing toys pop after a short warning. Rush in or use cover.',category:'Wobblers',radius:1.04,height:0,offset:0,size:v(1.38,2.7,.95),button:'add-powder'},
  {kind:'loose-bat',label:'Thunder Bat',hint:'An unclaimed Thunder Bat. A nearby Wobbler can pick it up.',category:'Weapons',radius:.76,height:.12,offset:-.50,size:v(.18,.18,1.37),button:'spawn-bat'},
  {kind:'loose-fist',label:'Spring Fist',hint:'An unclaimed Spring Fist. A nearby Wobbler can pick it up.',category:'Weapons',radius:.42,height:.19,offset:-.16,size:v(.34,.38,.72),button:'spawn-fist'},

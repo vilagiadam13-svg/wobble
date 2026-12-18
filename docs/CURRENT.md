@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.56
+Version: 0.9.57
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Cheaper Powder toy rendering (v0.9.56 candidate)
+## Return a lost bow by hand (v0.9.57 candidate)
+- Drag and release the center grip of a dropped bow within the original Bowman’s left-hand reach. He must be alive, grounded and free to take it, with a clear path between grip and palm. Wrong fighter, wrong hand, obstructed return, fast throws, pointer cancellation and recycled slots do not rearm the fighter.
+- The pickup removes the one loose rigid body and its six colliders, then restores the held kit. Lost bows are not automatically retrieved. Browser mouse and touch drags physically returned the bow; Escape and touch cancel did not. The rearmed desktop Bowman fired a fresh lodged arrow with zero rig repairs.
+
+## Cheaper Powder toy rendering (v0.9.56)
 - Flying Powder toys share the same four opaque material draws. Transparent warning halos still sort individually; held toys, puffs, fuse, impacts, and damage are unchanged.
 - 12 flying toys with six warnings went from 54 toy draws to 10 with identical scene triangles and pixel-identical before/after frames. Normal catalog duels retained held, flight, warning, bounce and pop effects, recorded cues, and mobile placement.
 
