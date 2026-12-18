@@ -1,5 +1,6 @@
 import {planCrowdTrial,planDemoBattle,type DemoPlacement} from './demo-battle.ts';
 import {POWDER_FOLEY} from './powder-juggler.ts';
+import {forEachImpactRing} from './combat-impact-visuals.ts';
 import {withCorpseStepGeometry} from './arena-navigation.ts';
 import './style.css';import RAPIER from '@dimforge/rapier3d-compat';import {FixedClock} from './clock.ts';import {RagdollLab,MAX_DUMMIES,type Team,type DropPose,type V} from './ragdoll.ts';import type {ArenaId} from './arena-layout.ts';
 import {WorldAudio} from './world-audio.ts';
@@ -191,8 +192,10 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
    if(audio.active)audio.thunderDischarge(point,power);
   });
   if(match?.lastImpact&&match.impactSerial!==shownHit){
-   shownHit=match.impactSerial;const hit=match.lastImpact;
-   if(!hit.electric&&hit.sound!=='powder')view.impact(hit.point,hit.direction,hit.power,false,hit.springFx,hit.sound==='steel'||hit.sound==='plate'||hit.sound==='shield'||hit.sound==='ram-hit'||hit.sound==='knight-shove'||hit.sound==='knight-parry');
+   shownHit=match.impactSerial;
+   forEachImpactRing(match.frameImpacts,match.lastImpact,hit=>{
+    view.impact(hit.point,hit.direction,hit.power,false,hit.springFx,hit.sound==='steel'||hit.sound==='plate'||hit.sound==='shield'||hit.sound==='ram-hit'||hit.sound==='knight-shove'||hit.sound==='knight-parry');
+   });
   }
   if(match){
    const impacts=match.frameImpacts;

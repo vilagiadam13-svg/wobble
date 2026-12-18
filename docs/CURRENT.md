@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.165
+Version: 0.9.166
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Keep separate strikes visible when they land together (v0.9.166 candidate)
+
+Up to three real, separated contacts can use the existing impact rings in one physics step instead of showing only the last. Nearby duplicates stay collapsed, and Thunder and Powder keep their own visual effects. No change to damage or sound.
 
 ## Read body inertia only for the contact that can use it (v0.9.165 candidate)
 
