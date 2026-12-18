@@ -228,7 +228,14 @@ export class BoxingMatch{
   if(this.bows.hasBow(i)){
    const bow=this.bows.units.get(i)!;
    if(d<2.1&&!elevated){const away=flat(sub(p,t)),dest=add(p,mul(away,1.42));return v(clamp(dest.x,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),ownFloor,clamp(dest.z,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}
-   return d>BOW_RANGE-.65||d>4.5&&bow.draw===0&&bow.cooldown===0?targetGoal:null;
+   if(d>BOW_RANGE-.65||d>4.5&&bow.draw===0&&bow.cooldown===0)return targetGoal;
+   // Reuse ordinary route planning until a real line of sight reopens.
+   // The nearest target may have changed since the last bow step.
+   if(bow.laneUntil>0){
+    const target=this.opponent(i);
+    if(target!==null&&this.bows.wantsClearLane(i,this.lab.get('torso',target)))return targetGoal;
+   }
+   return null;
   }
   const fist=this.lab.fists.get(i);if(fist?.joint){if(fist.outgoing)return null;if(d<1.38){if(elevated)return null;const away=flat(sub(p,t)),dest=add(p,mul(away,1.35));return v(clamp(dest.x,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),0,clamp(dest.z,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}return d>2.08?targetGoal:null;}
   if(this.lab.weapons.get(i)?.joint){if(f.action==='block'&&f.defense>0)return null;if(d<BAT_RETREAT_DISTANCE){if(elevated)return null;const dir=flat(sub(t,p));const dest=add(p,mul(dir,-1.15));return v(clamp(dest.x,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),0,clamp(dest.z,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}return d>BAT_APPROACH_DISTANCE?targetGoal:null;}
@@ -307,14 +314,14 @@ export class BoxingMatch{
    }
   }
  }
- clearAI(){this.powder.cancel();for(const b of this.bows.units.values()){b.draw=0;b.target=null;}for(const w of this.lab.footmanWeapons.values())w.sword.committedEdge=false;this.roamPlans.clear();this.pickupClaims.clear();this.pending=[];for(const f of this.fighters)if(f){f.striking=false;f.action='guard';f.phase=0;f.launchDir=null;f.hit=false;f.knightMove=null;f.knightStep=null;f.knightGuard=undefined;f.defense=0;}}
- manualStep(){this.powder.cancel();for(const b of this.bows.units.values()){b.draw=0;b.target=null;}for(const w of this.lab.footmanWeapons.values())w.sword.committedEdge=false;this.roamPlans.clear();this.pickupClaims.clear();this.pending=[];for(const f of this.fighters)if(f){f.stun=Math.max(0,f.stun-FIXED_DT);f.striking=false;f.knightGuard=undefined;f.cooldown=Math.max(0,f.cooldown-FIXED_DT);}}
+ clearAI(){this.powder.cancel();this.bows.cancel();for(const w of this.lab.footmanWeapons.values())w.sword.committedEdge=false;this.roamPlans.clear();this.pickupClaims.clear();this.pending=[];for(const f of this.fighters)if(f){f.striking=false;f.action='guard';f.phase=0;f.launchDir=null;f.hit=false;f.knightMove=null;f.knightStep=null;f.knightGuard=undefined;f.defense=0;}}
+ manualStep(){this.powder.cancel();this.bows.cancel();for(const w of this.lab.footmanWeapons.values())w.sword.committedEdge=false;this.roamPlans.clear();this.pickupClaims.clear();this.pending=[];for(const f of this.fighters)if(f){f.stun=Math.max(0,f.stun-FIXED_DT);f.striking=false;f.knightGuard=undefined;f.cooldown=Math.max(0,f.cooldown-FIXED_DT);}}
  beforeStep(controllers:ActiveRagdollController[],strength=1,held:number|null=null){
   this.pending=[];for(const f of this.fighters)if(f)f.stun=Math.max(0,f.stun-FIXED_DT);
   for(const [i,w] of this.lab.weapons){w.turnOffset=0;if(!w.joint)continue;if(!this.alive(i)){w.drop();continue;}if(held!==i&&this.fighters[i].stun<=0&&controllers[i]?.state==='balancing'&&(this.finished||this.opponent(i)===null))this.carryBat(w,strength);}
   for(const [i,w] of this.lab.fists){if(!w.joint)continue;if(!this.alive(i)){w.drop();continue;}if(w.joint&&held!==i&&controllers[i]?.state==='balancing'&&this.fighters[i].stun<=0&&(this.finished||this.opponent(i)===null))this.carryFist(w,strength);}
   for(const [i,w] of this.lab.footmanWeapons){w.sword.committedEdge=false;if(!this.alive(i)){w.drop();continue;}if(held!==i&&controllers[i]?.state==='balancing'&&this.fighters[i].stun<=0&&(this.finished||this.opponent(i)===null)){const torso=this.lab.get('torso',i).body;w.drive(add(torso.translation(),rotate(v(0,0,1),torso.rotation())),strength);}}
-  if(this.finished){this.powder.cancel();for(const b of this.bows.units.values()){b.draw=0;b.target=null;}return;}
+  if(this.finished){this.powder.cancel();this.bows.cancel();return;}
   // Read a common snapshot before issuing commands: neither fighter gets a
   // one-tick advantage from array order. A defense reacts to an approaching fist.
   const snapshot=this.fighters.map(f=>({...f}));

@@ -8,10 +8,12 @@ import {creekEntry,mapMaterial} from './object-audio.ts';
 const len=(a:V)=>Math.hypot(a.x,a.y,a.z);
 
 const SPEED=22;
+const COVER_PATIENCE=.40;
+const COVER_GRACE=.55;
 export const MAX_BOW_ARROWS=96;
 export const BOW_RANGE=12;
 export const bowDirection=(d:V)=>mul(d,1/Math.max(.00001,len(d)));
-export type BowState={rig:Map<string,Part>;ownColliders:ReadonlySet<number>;draw:number;cooldown:number;shots:number;aim:V;target:number|null;armed:boolean;down:number};
+export type BowState={rig:Map<string,Part>;ownColliders:ReadonlySet<number>;draw:number;cooldown:number;shots:number;aim:V;target:number|null;armed:boolean;down:number;blockedTarget:Part|null;blockedTime:number;laneUntil:number};
 export type Arrow={id:number;owner:number;ownColliders:ReadonlySet<number>;point:V;direction:V;velocity:V;age:number;wet:boolean;stuck:boolean;anchor:RAPIER.Collider|null;arenaAnchor:boolean;settledOnArena:boolean;local:V;localDir:V};
 export type BowSurfaceEvent={cue:'metal'|'wood'|'stone';point:V;id:number;normal:V};
 export type BowEvent=BowSurfaceEvent|{cue:'draw'|'release'|'fly'|'flesh'|'water';point:V;id:number};
@@ -33,7 +35,7 @@ export class BowmanCombat{
  }
  equip(i:number){
   const rig=this.lab.units[i];if(!rig?.size||this.units.get(i)?.rig===rig)return false;
-  this.units.set(i,{rig,ownColliders:this.handles(rig),draw:0,cooldown:.37+(i%5)*.11,shots:0,aim:v(0,0,1),target:null,armed:true,down:0});
+  this.units.set(i,{rig,ownColliders:this.handles(rig),draw:0,cooldown:.37+(i%5)*.11,shots:0,aim:v(0,0,1),target:null,armed:true,down:0,blockedTarget:null,blockedTime:0,laneUntil:0});
   return true;
  }
  hasBow(i:number){return this.units.get(i)?.armed===true;}
@@ -42,7 +44,7 @@ export class BowmanCombat{
   if(!bow?.armed||!hand?.body.isValid())return null;
   const item=this.drops.release(hand,bow.draw>0?bow.aim:null,held);
   this.origins.set(item,{unit:i,rig:bow.rig});
-  bow.draw=0;bow.target=null;bow.armed=false;bow.down=0;
+  bow.draw=0;bow.target=null;bow.armed=false;bow.down=0;this.clearLane(bow);
   return item;
  }
  /**
@@ -84,13 +86,25 @@ export class BowmanCombat{
   const at=this.lab.staticColliders.findIndex(k=>k.handle===c.handle),block=this.lab.arena==='timber'&&at>=0?TIMBER.blocks[at]:null;
   return block&&['wood','scrub'].includes(mapMaterial(block))?'wood':'stone';
  }
+ private clearLane(bow:BowState){
+  bow.blockedTarget=null;bow.blockedTime=0;bow.laneUntil=0;
+ }
+ cancel(){
+  for(const bow of this.units.values()){bow.draw=0;bow.target=null;this.clearLane(bow);}
+ }
+ wantsClearLane(i:number,target:Part|null){
+  const bow=this.units.get(i);
+  return !!bow?.armed&&!!target&&bow.blockedTarget===target&&bow.laneUntil>0;
+ }
  step(i:number,target:Part|null,enabled:boolean,facing:number){
   const bow=this.units.get(i);if(!bow?.armed)return;
   bow.cooldown=Math.max(0,bow.cooldown-FIXED_DT);
   const torso=this.lab.get('torso',i).body,grip=this.lab.get('left hand',i).body.translation();
-  if(!enabled||!target||facing<.72){bow.draw=0;bow.target=null;return;}
+  if(bow.blockedTarget&&bow.blockedTarget!==target)this.clearLane(bow);
+  bow.laneUntil=Math.max(0,bow.laneUntil-FIXED_DT);
+  if(!enabled||!target||(facing<.72&&bow.laneUntil===0)){bow.draw=0;bow.target=null;if(!bow.laneUntil)bow.blockedTime=Math.max(0,bow.blockedTime-FIXED_DT);return;}
   const p=torso.translation(),q=target.body.translation(),d=sub(q,p),range=len(d);
-  if(range<2||range>BOW_RANGE){bow.draw=0;bow.target=null;return;}
+  if(range<2||range>BOW_RANGE){bow.draw=0;bow.target=null;this.clearLane(bow);return;}
   // Use current target motion, with bounded lead so a stumble cannot throw
   // aim across the arena. Swept tests decide what the arrow actually hits.
   const origin=add(grip,v(0,.055,0));
@@ -98,7 +112,19 @@ export class BowmanCombat{
   const dest=add(q,v(Math.max(-.55,Math.min(.55,lead.x)),.045+Math.max(-.22,Math.min(.22,lead.y)),Math.max(-.55,Math.min(.55,lead.z))));
   const line=sub(dest,origin),los=this.ray(bow.ownColliders,origin,bowDirection(line),len(line)-.18);
   if(los){const part=this.bodyTarget(los.collider);const w=this.lab.footmanWeapons.get(target.unit);const armor=!!w&&[w.shield,w.sword].some(item=>item.available&&item.colliders.some(k=>k.handle===los.collider.handle))||footmanArmor(this.lab).attached(target.unit).some(p=>p.colliders.some(k=>k.handle===los.collider.handle));
-   if(!armor&&(!part||part.unit!==target.unit)){bow.draw=0;bow.target=null;return;}}
+   if(!armor&&(!part||part.unit!==target.unit)){
+    // Only actual cover makes an anchored Bowman change position. Allies
+    // and ground under a low target still cancel the shot, without pursuit.
+    const collider=los.collider,parent=collider.parent();
+    if(!part&&collider.handle!==this.lab.ground?.handle&&
+     (this.lab.staticColliders.some(c=>c.handle===collider.handle)||parent&&this.lab.propOfBody(parent.handle))){
+     bow.blockedTarget=target;bow.blockedTime=Math.min(COVER_PATIENCE,bow.blockedTime+FIXED_DT);
+     if(bow.blockedTime===COVER_PATIENCE)bow.laneUntil=COVER_GRACE;
+    }else this.clearLane(bow);
+    bow.draw=0;bow.target=null;return;
+   }}
+  this.clearLane(bow);
+  if(facing<.72){bow.draw=0;bow.target=null;return;}
   bow.aim=bowDirection(add(line,v(0,.5*this.lab.gravity*(len(line)/SPEED)**2,0)));
   if(bow.cooldown>0)return;
   if(bow.target!==target.unit){bow.target=target.unit;bow.draw=0;}

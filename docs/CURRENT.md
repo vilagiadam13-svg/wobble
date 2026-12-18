@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.93
+Version: 0.9.94
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Bowmen walk around solid cover (v0.9.94 candidate)
+
+If static scenery or a physical prop blocks the same target's shooting lane for about two-fifths of a second, the Bowman can approach through normal navigation until the lane opens. Allies still block the shot without triggering pursuit. Normal clear-lane timing, physical impacts, bow returns and range limits stay unchanged.
 
 ## Skip unchanged arrow instance updates (v0.9.93 candidate)
 
