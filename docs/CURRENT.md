@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.95
+Version: 0.9.96
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Give grounded Thunder Bats a physical pickup (v0.9.96 candidate)
+
+A supported fighter within reach of an unobstructed handle can lift it with a short spring grip before the ordinary fixed grip engages. It is not equipped during the lift, remains solid against the arena and lets go on interruption or timeout. Uneven ground uses a slight right-hand approach offset. Pickups still fail when a fighter cannot reach or align the bat; Spring Fist behavior is unchanged.
 
 ## Reuse the limb render pose for arm joint sockets (v0.9.95 candidate)
 
