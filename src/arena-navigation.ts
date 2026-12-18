@@ -179,7 +179,10 @@ function getRouteGrid(obstacles:Obstacle[],half:number,step:number,side:number,l
 // Public callers get a fresh grid by default; opt in only with an immutable snapshot.
 export function routeAround(start:V,goal:V,obstacles:Obstacle[],half=12,reuseSnapshot=false):V[]{
  if(profileNavigation)navigationCounters.pathSearches++;
- if(!obstacles.length||clearSegment(start,goal,obstacles))return [goal];
+ // The same exact circle predicate already serves the private steering check.
+ // Reuse it for smoothing and entry/exit only for opted-in immutable snapshots.
+ const clearRoute=(a:V,b:V)=>reuseSnapshot?clearCached(a,b,obstacles):clearSegment(a,b,obstacles);
+ if(!obstacles.length||clearRoute(start,goal))return [goal];
  const step=half===12?.65:.60,side=half===12?33:Math.floor((half-1.2)*2/step)+1,lo=-(side-1)*step/2,N=side*side;
  const pos=(i:number)=>v(lo+(i%side)*step,0,lo+Math.floor(i/side)*step);
  const nearest=(p:V)=>({x:clamp(Math.round((p.x-lo)/step),0,side-1),z:clamp(Math.round((p.z-lo)/step),0,side-1)});
@@ -219,10 +222,10 @@ export function routeAround(start:V,goal:V,obstacles:Obstacle[],half=12,reuseSna
  }
  if(!Number.isFinite(cost[to]))return [];
  const path:V[]=[];for(let i=to;i!==-1;i=prev[i])path.push(pos(i));path.reverse();
- if(clearSegment(path[path.length-1],goal,obstacles))path.push(goal);
+ if(clearRoute(path[path.length-1],goal))path.push(goal);
  const smooth:V[]=[];let current=start,index=0;
  while(index<path.length){
-  let j=path.length-1;while(j>index&&!clearSegment(current,path[j],obstacles))j--;
+  let j=path.length-1;while(j>index&&!clearRoute(current,path[j]))j--;
   const p=path[j];if(distance(current,p)>.04)smooth.push(p);current=p;index=j+1;
  }
  return smooth;

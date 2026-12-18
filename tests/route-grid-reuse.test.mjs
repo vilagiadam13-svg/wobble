@@ -54,6 +54,12 @@ for(const arena of ['grid','timber'])test(arena+' reuses exact route grids only 
    assert.equal(direct.routeGridBuilds,1);
    assert.equal(direct.routeGridHits,queries.length-1);
    setNavigationProfiling(true);
+   for(const [a,b,path] of queries)assert.deepEqual(routeAround(a,b,obstacles,half,false),path);
+   const fullScan=readNavigationProfiling();setNavigationProfiling(false);
+   if(arena==='timber')assert.ok(direct.obstacleTests<fullScan.obstacleTests*.5,
+    'entry, exit and path smoothing prune circles while preserving every waypoint');
+   else assert.equal(direct.obstacleTests,fullScan.obstacleTests,'sparse Grid still scans directly');
+   setNavigationProfiling(true);
    for(const [a,b,path] of queries){
     const nav=new ArenaNavigation();
     assert.deepEqual(nav.steer(l,a,b,1/60),expectedFirst(a,path,obstacles),'actual production steer equals fresh search');
