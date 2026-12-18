@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {thunderSuitColor} from '../src/thunder-suit.ts';
 import {createNeoNinjaWardrobe} from '../src/neo-ninja-wardrobe.ts';
 import {SpringWardrobe} from '../src/spring-wardrobe.ts';
-test('the deeper Neo Ninja garment fits around the full torso and uses a single skinned draw',()=>{
+test('the reference Neo Ninja garment fits around the full torso and uses a single skinned draw',()=>{
  const layers=createNeoNinjaWardrobe('red'),torso=layers.get('torso');
  const ray=new THREE.Raycaster(),front=new THREE.Vector3(0,0,-1),back=new THREE.Vector3(0,0,1),side=new THREE.Vector3(-1,0,0);
  for(const y of [-.25,-.12,.02,.17,.24])for(const x of [-.25,-.12,0,.12,.25]){
@@ -36,4 +36,19 @@ test('original Wobbler eyes have an open sightline over the face wrap',()=>{
  }
  r.set(new THREE.Vector3(0,-.12,1),ahead);
  assert.ok(r.intersectObject(head,true).some(hit=>hit.point.z>.24));
+});
+
+test('the charcoal hood covers the skin at side and rear angles',()=>{
+ const head=createNeoNinjaWardrobe('blue').get('head'),ray=new THREE.Raycaster();
+ for(const flank of [-1,1])for(const y of [-.14,-.07,0,.03,.075,.16])for(const z of [-.12,-.06,0,.06,.12]){
+  ray.set(new THREE.Vector3(flank,y,z),new THREE.Vector3(-flank,0,0));
+  const nearest=ray.intersectObject(head,true)[0]?.point.x;
+  assert.ok(flank*nearest>Math.sqrt(.25**2-y*y-z*z),`skin patch at ${flank} ${y} ${z}`);
+ }
+ const backwards=new THREE.Vector3(0,0,1);
+ for(const x of [-.13,0,.13])for(const y of [-.07,0,.075,.16]){
+  ray.set(new THREE.Vector3(x,y,-1),backwards);
+  const nearest=ray.intersectObject(head,true)[0]?.point.z;
+  assert.ok(-nearest>Math.sqrt(.25**2-x*x-y*y),`bare back cap at ${x} ${y}`);
+ }
 });

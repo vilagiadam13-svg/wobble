@@ -4,9 +4,9 @@ import type {Team} from './ragdoll.ts';
 export function thunderSuitColor(name:string,team:Team){
  const red=team==='red';
  if(name==='head'||name.endsWith('hand'))return undefined;
- if(name.endsWith('foot'))return red?0x29272b:0x222b33;
- if(name==='torso')return red?0x443738:0x30424c;
- if(name.endsWith('upper arm'))return red?0x433742:0x334651;
- if(name.endsWith('forearm'))return red?0x322c34:0x2a3943;
- return red?0x3c353d:0x2d3a44;
+ if(name.endsWith('foot'))return red?0x292827:0x282b2c;
+ if(name==='torso')return red?0x343432:0x303335;
+ if(name.endsWith('upper arm'))return red?0x333330:0x303335;
+ if(name.endsWith('forearm'))return red?0x30302d:0x2d3032;
+ return red?0x30302e:0x2d3032;
 }

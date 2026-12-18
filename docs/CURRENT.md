@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.211
+Version: 0.9.212
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Refit the Neo Ninja to the charcoal reference (v0.9.212 candidate)
+
+The shoulders and cuffs are cloth instead of segmented armor, with quiet dark fabric, a single charcoal hood and face band, a broad sewn wrap and gray belt. The hood covers the original head at the flanks and back but leaves the original Wobbler eyes visible. The recovered darker Thunder Bat and all physics stay unchanged.
 
 ## Skip collision searches for fighters that cannot receive a hit (v0.9.211 candidate)
 

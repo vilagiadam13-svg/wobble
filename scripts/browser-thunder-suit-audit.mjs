@@ -65,7 +65,7 @@ try{
  const [{shot:before,...a},{shot:after,...b}]=results;
  assert.notDeepEqual(before,after);
  assert.equal(a.bodies,b.bodies);assert.equal(a.colliders,b.colliders);
- assert.equal(b.suits,2);assert.equal(a.headWraps,2);assert.equal(b.headWraps,2);assert.ok(!a.skinned&&b.skinned);assert.equal(b.addedDraws,2);assert.ok(b.addedTriangles>900&&b.addedTriangles<=2400);
+ assert.equal(b.suits,2);assert.equal(a.headWraps,2);assert.equal(b.headWraps,2);assert.ok(b.skinned);assert.equal(b.addedDraws,2);assert.ok(b.addedTriangles>900&&b.addedTriangles<=2400);if(a.skinned)assert.ok(b.addedTriangles<a.addedTriangles);
  console.log('THUNDER_NEO_NINJA_BROWSER_OK',JSON.stringify({touch,before:a,after:b}));
  }
 }finally{await browser.close();}
