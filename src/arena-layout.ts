@@ -6,7 +6,7 @@ import {GALLERY_GRADES,gradeStart} from './reference-galleries.ts';
 import {rockIvy} from './reference-rock.ts';
 import {CROSSINGS,BRIDGE_WIDTH,creekCenter,terrainHeight,sceneryHeight} from './timber-terrain.ts';
 export type ArenaId='grid'|'timber';
-export type ArenaBlock={p:V;size:V;q:Q;walkable:boolean;bridge?:boolean;shape?:'cylinder'|'rock'|'cone';tag?:string;navIgnore?:boolean};
+export type ArenaBlock={p:V;size:V;q:Q;walkable:boolean;bridge?:boolean;shape?:'cylinder'|'rock'|'cone';tag?:string;navIgnore?:boolean;footMaterial?:'wood'|'stone'};
 export type ArenaDecoration={shape:'box'|'cylinder'|'cone'|'rock';p:V;size:V;q:Q;color:number;solid?:{shape?:'cylinder'|'rock'|'cone';tag:string;navIgnore?:boolean;bridge?:boolean}};
 const v=(x:number,y:number,z:number):V=>({x,y,z});
 const identity={x:0,y:0,z:0,w:1};
@@ -66,7 +66,7 @@ export function timberLayout(){
  const visual=(shape:ArenaDecoration['shape'],p:V,size:V,color:number,q=identity)=>decor.push({shape,p,size,color,q});
  const box=(x:number,y:number,z:number,w:number,h:number,d:number,c:number,q=identity)=>visual('box',v(x,y,z),v(w,h,d),c,q);
  const solidBox=(x:number,y:number,z:number,w:number,h:number,d:number,c:number,tag:string,q=identity,navIgnore=false)=>{box(x,y,z,w,h,d,c,q);decor[decor.length-1].solid={tag,navIgnore};};
- const collider=(p:V,size:V,walkable=false,q=identity)=>blocks.push({p,size,q,walkable});
+ const collider=(p:V,size:V,walkable=false,q=identity,footMaterial?:'wood'|'stone')=>blocks.push({p,size,q,walkable,...(footMaterial?{footMaterial}:{})});
  // Keep decks, roofs and rails level. Extend each supporting post down
  // into the local surface, with a small embedded footing.
  const supportPost=(x:number,z:number,top:number,w:number,d:number,color:number)=>{
@@ -129,7 +129,7 @@ export function timberLayout(){
    supportPost(px,pz,top,.30,.30,dark);
    box(px,terrainHeight(px,pz)+.18,pz,.55,.36,.55,0x91806a);
   }
-  collider(v(x,deck-.13,z),v(width,.26,width),true);box(x,deck-.13,z,width,.26,width,wood[2]);
+  collider(v(x,deck-.13,z),v(width,.26,width),true,identity,'wood');box(x,deck-.13,z,width,.26,width,wood[2]);
   for(let i=0;i<9;i++)box(x-width/2+(i+.5)*width/9,deck+.015,z,width/9-.012,.03,width,wood[i%5]);
   const exit=exits.find(e=>e.x===x&&e.z===z)!;
   // Cut the exact interval where the connecting deck crosses a rail.
@@ -165,7 +165,7 @@ export function timberLayout(){
   const c=Math.cos(heading/2),s=Math.sin(heading/2),u=Math.sin(angle/2),w=Math.cos(angle/2);
   const q={x:c*u,y:s*w,z:-s*u,w:c*w},nx=dz/run,nz=-dx/run,normal=v(Math.sin(heading)*Math.sin(angle),Math.cos(angle),Math.cos(heading)*Math.sin(angle));
   const p=v((a.x+b.x)/2-normal.x*.13,(a.y+b.y)/2-normal.y*.13,(a.z+b.z)/2-normal.z*.13);
-  const size=v(width,.26,len);collider(p,size,true,q);visual('box',p,size,wood[2],q);
+  const size=v(width,.26,len);collider(p,size,true,q,'wood');visual('box',p,size,wood[2],q);
   const n=Math.ceil(len/.31);
   for(let i=0;i<n;i++){const t=(i+.5)/n;box(a.x+dx*t+normal.x*.016,a.y+dy*t+normal.y*.016,a.z+dz*t+normal.z*.016,width,.032,len/n-.008,wood[i%5],q);}
   for(const k of [-1,1]){
@@ -193,7 +193,7 @@ export function timberLayout(){
   }
  };
  const landing=(x:number,z:number,y:number,w:number,d:number)=>{
-  collider(v(x,y-.13,z),v(w,.26,d),true);box(x,y-.13,z,w,.26,d,wood[2]);
+  collider(v(x,y-.13,z),v(w,.26,d),true,identity,'wood');box(x,y-.13,z,w,.26,d,wood[2]);
  };
  // Left: main tower -> inward stair landing -> rising gallery toward
  // the rear-left cliff. The foreground lookout has its own short deck.
@@ -222,7 +222,7 @@ export function timberLayout(){
  // Descend along the rear of the trap, outside its ramp and rolling lane.
  // Low timber ramp for the log trap: the released logs roll into the yard.
  const {angle,length,width,p}=LOG_TRAP;
- const ramp={p,size:v(width,.24,length),q:logTrapRotation(pitch(angle)),walkable:true};
+ const ramp={p,size:v(width,.24,length),q:logTrapRotation(pitch(angle)),walkable:true,footMaterial:'wood' as const};
  const trapBox=(x:number,y:number,z:number,w:number,h:number,d:number,color:number,q=identity)=>visual('box',logTrapPoint(v(x,y,z)),v(w,h,d),color,logTrapRotation(q));
  blocks.push(ramp);
  for(let i=0;i<23;i++){const z=(i-11)*length/23;trapBox(p.x,p.y-Math.sin(angle)*z,p.z+Math.cos(angle)*z,width,.24,length/23-.002,wood[i%5],pitch(angle));}

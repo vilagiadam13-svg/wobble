@@ -8,7 +8,8 @@ const dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z;
 const cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
 const identity={x:0,y:0,z:0,w:1};
 export function impactWork(impulse:number,closing:number){return closing>=3&&impulse>=2?.5*impulse*closing:0;}
-export type TimberEffect={point:V;strength:number;kind:'slam'|'roll'|'blast';velocity:V};
+export type TimberEffect={point:V;strength:number;kind:'slam'|'roll'|'blast';velocity:V;material?:'rock'|'log'};
+export type PropAudio={kind:'crate'|'cratebreak'|'barrel'|'barrelbreak'|'barrelroll';point:V;energy:number};
 export function timberSlamStrength(impulse:number,closing:number){
  if(closing<1.6||impulse<30)return 0;
  return Math.min(1,Math.max(0,(.5*impulse*closing-45)/420));
@@ -26,10 +27,12 @@ export class ArenaDestruction{
  private logs:Part[]=[];private bindings:RAPIER.ImpulseJoint[]=[];private logStress=0;private impactEpisodes=new Map<number,number>();private lastBlast=-100;private recoilChain=0;
  private landingSolvers=new Map<number,{original:number;until:number}>();
  private effects:TimberEffect[]=[];private effectTick=0;private lastSlam=new Map<Part,number>();private lastRoll=new Map<Part,number>();
+ private propAudio:PropAudio[]=[];private lastPropAudio=new WeakMap<Part,number>();
  drainEffects(){return this.effects.splice(0);}
+ drainPropAudio(){return this.propAudio.splice(0);}
  cratesBroken=0;barrelsBroken=0;logsReleased=false;blastTriggered=false;blastCount=0;
  isImpactLog(part:Part){return this.logs.length===5&&this.logs[1]===part;}
- reset(){this.effects=[];this.effectTick=0;this.lastSlam.clear();this.lastRoll.clear();this.motion.clear();this.colliderPose.clear();this.stress.clear();this.logs=[];this.bindings=[];this.logStress=0;this.cratesBroken=0;this.barrelsBroken=0;this.logsReleased=false;this.blastTriggered=false;this.blastCount=0;this.impactEpisodes.clear();this.lastBlast=-100;this.recoilChain=0;this.landingSolvers.clear();}
+ reset(){this.effects=[];this.propAudio=[];this.lastPropAudio=new WeakMap();this.effectTick=0;this.lastSlam.clear();this.lastRoll.clear();this.motion.clear();this.colliderPose.clear();this.stress.clear();this.logs=[];this.bindings=[];this.logStress=0;this.cratesBroken=0;this.barrelsBroken=0;this.logsReleased=false;this.blastTriggered=false;this.blastCount=0;this.impactEpisodes.clear();this.lastBlast=-100;this.recoilChain=0;this.landingSolvers.clear();}
  releaseLogs(lab:RagdollLab){
   if(this.logsReleased||this.logs.length!==5)return false;
   for(const j of this.bindings)lab.world.removeImpulseJoint(j,true);
@@ -219,9 +222,9 @@ export class ArenaDestruction{
    if(!contact||!point)continue;
    const strength=timberSlamStrength(impulse,closing),speed=Math.hypot(motion.vel.x,motion.vel.z);
    if(strength>.04&&this.effectTick-(this.lastSlam.get(p)??-100)>=18){
-    this.lastSlam.set(p,this.effectTick);this.lastRoll.set(p,this.effectTick);this.effects.push({kind:'slam',point,strength,velocity:motion.vel});
+    this.lastSlam.set(p,this.effectTick);this.lastRoll.set(p,this.effectTick);this.effects.push({kind:'slam',point,strength,velocity:motion.vel,material:p.def.name==='Log'?'log':'rock'});
    }else if(speed>1.3&&Math.hypot(motion.omega.x,motion.omega.y,motion.omega.z)>.8&&this.effectTick-(this.lastRoll.get(p)??-100)>=12){
-    this.lastRoll.set(p,this.effectTick);this.effects.push({kind:'roll',point,strength:Math.min(.5,speed*.08),velocity:motion.vel});
+    this.lastRoll.set(p,this.effectTick);this.effects.push({kind:'roll',point,strength:Math.min(.5,speed*.08),velocity:motion.vel,material:p.def.name==='Log'?'log':'rock'});
    }
   }
   this.impactEffect(lab,held);
@@ -242,19 +245,36 @@ export class ArenaDestruction{
    lab.removeProp(p);
   }
  }
- resolve(lab:RagdollLab,held?:Part|null){
+ resolve(lab:RagdollLab,held?:Part|null,recordAudio=false){
+  this.propAudio.length=0;
   this.groundEffects(lab,held);
   this.retireEscapedFragments(lab,held);
   for(const p of [...lab.props]){
    const barrel=p.def.name==='Barrel';if(!barrel&&(p.def.name!=='Crate'||!p.shell))continue;
    const work=this.work(lab,p),stress=(this.stress.get(p)??0)+Math.max(0,work-(barrel?12:7));
    this.stress.set(p,stress);
-   if(stress<(barrel?55:30)||held===p)continue;
+   const mayBreak=stress>=(barrel?55:30)&&held!==p;
+   if(recordAudio&&!mayBreak&&work>4&&this.effectTick-(this.lastPropAudio.get(p)??-100)>=11){
+    this.lastPropAudio.set(p,this.effectTick);
+    if(this.propAudio.length<12)this.propAudio.push({kind:barrel?'barrel':'crate',point:p.body.translation(),energy:Math.min(1,work/48)});
+   }
+   if(!mayBreak){
+    if(recordAudio&&barrel&&this.propAudio.length<12&&this.effectTick-(this.lastPropAudio.get(p)??-100)>=24){
+     const u=p.body.linvel(),w=p.body.angvel(),speed=Math.hypot(u.x,u.z);
+     if(speed>1.15&&Math.hypot(w.x,w.z)>1.7&&lab.ground){
+      let onGround=false;
+      lab.world.contactPair(p.collider,lab.ground,m=>{if(m.numSolverContacts()>0)onGround=true;});
+      if(onGround){this.lastPropAudio.set(p,this.effectTick);this.propAudio.push({kind:'barrelroll',point:p.body.translation(),energy:Math.min(.57,speed*.13)});}
+     }
+    }
+    continue;
+   }
    const seed=lab.sceneSeed^Math.imul(-p.unit,2654435761),groups=barrel?barrelFractureGroups(seed):fractureGroups(seed);
    const debris=lab.props.filter(p=>p.def.name==='Wood fragment'||p.def.name==='Barrel fragment').length;
    if(debris+groups.length>24||lab.props.length+groups.length-1>64)continue;
    const pose=p.body.translation(),q=p.body.rotation(),vel=p.body.linvel(),omega=p.body.angvel(),mass=p.body.mass(),panels=barrel?barrelPanels(p.def.size):p.shell!;
    const volume=panels.reduce((s,p)=>s+panelVolume(p),0),com=p.body.worldCom();
+   if(recordAudio&&this.propAudio.length<12)this.propAudio.push({kind:barrel?'barrelbreak':'cratebreak',point:pose,energy:Math.min(1,stress/65)});
    this.stress.delete(p);lab.removeProp(p);if(barrel)this.barrelsBroken++;else this.cratesBroken++;
    const pieces=groups.map(ids=>{
     const faces=ids.map(i=>panels[i]),vol=faces.reduce((s,p)=>s+panelVolume(p),0);

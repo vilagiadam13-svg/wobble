@@ -373,7 +373,7 @@ export class BoxingMatch{
   }
   for(const [i,h] of hits){
    this.fighters[i].hit=true;this.knightSteelHits++;this.impactSerial++;
-   this.lastImpact={point:h.point,direction:mul(h.normal,-1),power:clamp(12+h.impulse,14,30),sound:'steel'};
+   this.lastImpact={point:h.point,direction:mul(h.normal,-1),power:clamp(12+h.impulse,14,30),sound:'plate'};
   }
  }
  private brawl(i:number,j:number,f:Fighter,torso:Part,enemy:Part,dir:V,d:number,strength:number,c:ActiveRagdollController){
@@ -583,7 +583,7 @@ export class BoxingMatch{
    this.physical.consume(h.key);
    const victim=this.fighters[i];victim.hp=Math.max(0,victim.hp-damage);
    this.physicalHits++;this.hits++;this.impactSerial++;this.lastDamage=damage;this.lastImpulse=h.impulse;this.lastSpeed=h.speed;this.lastZone=h.part.def.name;
-   const point=h.part.body.translation();this.lastImpact={point,direction:h.direction,power:damage,electric,springFx:spring,sound:electric?'electric':spring?'spring':'body',victim:i};
+   const point=h.part.body.translation();this.lastImpact={point,direction:h.direction,power:damage,electric,springFx:spring,sound:electric?'electric':spring?'spring':h.floor?'fall':'body',victim:i};
    if(electric||spring){
     if(electric){this.electricHits++;this.batHits++;}
     if(spring&&h.fist){h.fist.finishHit();this.fistHits++;}

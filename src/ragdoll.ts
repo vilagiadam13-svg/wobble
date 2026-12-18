@@ -113,7 +113,7 @@ export class RagdollLab{
   this.props.push(part);return part;
  }
  removeProp(p:Part){const i=this.props.indexOf(p);if(i<0)return false;this.props.splice(i,1);this.world.removeRigidBody(p.body);return true;}
- resolveDestruction(held?:Part|null){this.destruction.resolve(this,held);}
+ resolveDestruction(held?:Part|null,recordAudio=false){this.destruction.resolve(this,held,recordAudio);}
  addDummyAt(position:V,yaw=0,variationSeed?:number,team?:Team){
   if(this.dummyCount>=MAX_DUMMIES||!Number.isFinite(position.x)||!Number.isFinite(position.z))return null;
   const slot=this.units.findIndex(m=>m.size===0),i=slot<0?this.units.length:slot;

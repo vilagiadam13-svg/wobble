@@ -12,7 +12,7 @@ function inverseMassAt(body:RAPIER.RigidBody|null,offset:V,normal:V){
  return 1/body.mass()+(I.x>1e-8?r.x*r.x/I.x:0)+(I.y>1e-8?r.y*r.y/I.y:0)+(I.z>1e-8?r.z*r.z/I.z:0);
 }
 type ObjectInfo={collider:RAPIER.Collider;body:RAPIER.RigidBody|null;part?:Part;bat?:ThunderBat;fist?:SpringFist;barrel?:boolean;glove?:boolean;footmanItem?:FootmanItem;blade?:boolean;pos:V;com:V;vel:V;omega:V;rot:{x:number;y:number;z:number;w:number}};
-export type PhysicalImpact={part:Part;impulse:number;speed:number;direction:V;damage:number;bat?:ThunderBat;fist?:SpringFist;knightStrike?:FootmanItem;key:string};
+export type PhysicalImpact={part:Part;impulse:number;speed:number;direction:V;damage:number;bat?:ThunderBat;fist?:SpringFist;knightStrike?:FootmanItem;floor?:boolean;key:string};
 // E = 1/2 mu v_n²; also cap by actual solver work J*v_n/2.
 // Limb contacts tolerate considerably more energy than head/torso contacts.
 // Values are arcade injury calibration, not medical injury thresholds.
@@ -149,7 +149,7 @@ export class PhysicalContacts{
   for(const [i,h] of floorHits){const rig=lab.units[i],mass=[...rig.values()].reduce((sum,p)=>sum+p.body.mass(),0),motion=this.groundMotion.get(i)!;
    const down=Math.max(motion.down,motion.upright<.72?motion.torsoDown:0),energy=Math.min(h.work,.5*mass*down*down);
    const damage=Math.min(42,Math.pow(Math.max(0,energy-10),.85)*.65);
-   if(damage>0)results.push({part:h.part,impulse:h.impulse,speed:h.speed,direction:h.direction,damage,key:h.key});
+   if(damage>0)results.push({part:h.part,impulse:h.impulse,speed:h.speed,direction:h.direction,damage,floor:true,key:h.key});
   }
   return results;
  }

@@ -1,5 +1,6 @@
-import './style.css';import RAPIER from '@dimforge/rapier3d-compat';import {FixedClock} from './clock.ts';import {RagdollLab,MAX_DUMMIES,type Team,type DropPose,type V} from './ragdoll.ts';import {TIMBER,type ArenaId} from './arena-layout.ts';
-import {AUDIO_PREFERENCE,WobbleAudio} from './wobble-audio.ts';
+import './style.css';import RAPIER from '@dimforge/rapier3d-compat';import {FixedClock} from './clock.ts';import {RagdollLab,MAX_DUMMIES,type Team,type DropPose,type V} from './ragdoll.ts';import type {ArenaId} from './arena-layout.ts';
+import {WorldAudio} from './world-audio.ts';
+import {AUDIO_PREFERENCE,AUDIO_VOLUME,WobbleAudio} from './wobble-audio.ts';
 import {RagdollView} from './ragdoll-view.ts';import {MouseGrab,applySeed} from './grab.ts';
 import {ActiveRagdollController} from './active-ragdoll.ts';
 import {BoxingMatch} from './boxing.ts';
@@ -23,12 +24,15 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
  function applyConfig(input:SandboxConfig){const p=modePreferences(input,debugMode);for(const id of ids){const x=inp(id),v=p[id];if(x.type==='checkbox'&&typeof v==='boolean')x.checked=v;else if(typeof v==='string')x.value=v;}if(typeof p.speed==='number'&&[.25,.5,1].includes(p.speed))clock.setSpeed(p.speed);if(typeof p.advanced==='boolean')el<HTMLDetailsElement>('advanced').open=p.advanced;}
  function restore(){try{const stored=parseStoredConfig(localStorage.getItem(savedKey));applyConfig(stored.settings);if(stored.recovered)storageStatus('Saved settings invalid · change a setting to repair',true);}catch{storageStatus('Settings storage unavailable',true);}}
  restore();
- const audio=new WobbleAudio(),audioButton=btn('audio-toggle');
+ const audio=new WobbleAudio(),worldAudio=new WorldAudio(),audioButton=btn('audio-toggle'),volumeControl=inp('audio-volume');
  let wantSound=false,unlocking=false;
- try{wantSound=localStorage.getItem(AUDIO_PREFERENCE)==='on';}catch{}
+ try{wantSound=localStorage.getItem(AUDIO_PREFERENCE)==='on';const level=localStorage.getItem(AUDIO_VOLUME);if(level!==null&&Number.isFinite(Number(level)))volumeControl.value=level;}catch{}
+ const updateVolume=()=>{audio.setVolume(Number(volumeControl.value)/100);set('audio-volume-value',volumeControl.value+'%');};
+ updateVolume();volumeControl.addEventListener('input',()=>{updateVolume();try{localStorage.setItem(AUDIO_VOLUME,volumeControl.value);}catch{}});
+
  const updateSoundButton=()=>{audioButton.textContent=audio.requested?'Mute sound':wantSound?'Resume sound':'Enable sound';audioButton.setAttribute('aria-pressed',String(audio.requested));};
  const rememberSound=(on:boolean)=>{wantSound=on;try{localStorage.setItem(AUDIO_PREFERENCE,on?'on':'off');}catch{}updateSoundButton();};
- const enableSound=async()=>{if(unlocking)return;unlocking=true;try{if(await audio.enable())rememberSound(true);else set('audio-toggle','Sound unavailable');}finally{unlocking=false;}};
+ const enableSound=async()=>{if(unlocking)return;unlocking=true;set('audio-toggle','Loading sounds…');try{if(await audio.enable())rememberSound(true);else set('audio-toggle','Sound unavailable');}finally{unlocking=false;}};
  audioButton.addEventListener('click',()=>{if(audio.requested){audio.mute();rememberSound(false);}else void enableSound();});
  const savedAudioGesture=(e:Event)=>{if(e.isTrusted&&wantSound&&!audio.active&&!(e.target instanceof Node&&audioButton.contains(e.target)))void enableSound();};
  document.addEventListener('pointerup',savedAudioGesture,true);document.addEventListener('keydown',savedAudioGesture,true);updateSoundButton();
@@ -57,36 +61,34 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
   const contactStart=performance.now();match?.capturePhysics(inp('physical-damage').checked);sample(contactCosts,performance.now()-contactStart);
   const worldStart=performance.now();lab.step();releaseMissingArmorGrab();sample(worldCosts,performance.now()-worldStart);
   const postStart=performance.now();match?.afterStep(controllers);
-  const broken=lab.destruction.cratesBroken,barrels=lab.destruction.barrelsBroken,released=lab.destruction.logsReleased,propCount=lab.props.length;lab.resolveDestruction(held);
-  for(const fx of lab.destruction.drainEffects())view.timberImpact(fx);
+  const broken=lab.destruction.cratesBroken,barrels=lab.destruction.barrelsBroken,released=lab.destruction.logsReleased,propCount=lab.props.length;lab.resolveDestruction(held,audio.active);
+  for(const fx of lab.destruction.drainEffects()){
+   view.timberImpact(fx);
+   if(fx.kind==='slam'||fx.kind==='blast')audio.prop(fx.kind==='blast'?'blast':fx.material??'rock',fx.point,fx.strength);
+  }
+  for(const fx of lab.destruction.drainPropAudio())audio.prop(fx.kind,fx.point,fx.energy);
   if(broken!==lab.destruction.cratesBroken||barrels!==lab.destruction.barrelsBroken||released!==lab.destruction.logsReleased){controls();set('last-hit',released!==lab.destruction.logsReleased?'Log lashings snapped!':barrels!==lab.destruction.barrelsBroken?'Barrel shattered!':'Crate shattered!');}else if(propCount!==lab.props.length)controls();
   if(match?.lastImpact&&match.impactSerial!==shownHit){
    shownHit=match.impactSerial;const hit=match.lastImpact;
-   view.impact(hit.point,hit.direction,hit.power,hit.electric,hit.springFx,hit.sound==='steel'||hit.sound==='shield');
+   view.impact(hit.point,hit.direction,hit.power,hit.electric,hit.springFx,hit.sound==='steel'||hit.sound==='plate'||hit.sound==='shield');
    audio.impact(hit.point,hit.power,hit.sound,hit.victim,lab.simulationTick);
   }
   if(audio.active&&match){
    for(const hit of footmanArmor(lab).contacts)if(hit.broken)audio.armorBreak(hit.point);
+   worldAudio.impacts(lab,match,audio);
    const count=match.teamCounts,engaged=ai&&count.red>0&&count.blue>0,tick=lab.simulationTick;
    for(const c of controllers)if(c&&match.alive(c.unit)){
-    audio.gait(c.unit,tick,c.footGroundMask,c.walking,foot=>{
-     const part=lab.get(foot===0?'left foot':'right foot',c.unit),point=part.body.translation();
-     if(lab.arena==='grid')return {point,kind:'stone'};
-     let kind:'soil'|'stone'|'wood'='soil';
-     lab.world.contactPairsWith(part.collider,other=>{
-      const idx=lab.staticColliders.indexOf(other);
-      if(idx>=0){const block=TIMBER.blocks[idx];if(block?.bridge||/wood|deck|gallery|ramp/.test(block?.tag??''))kind='wood';else if(kind==='soil')kind='stone';}
-     });
-     return {point,kind};
-    },!!lab.footmanWeapons.get(c.unit)?.sword.joint);
-    if((tick+c.unit)%3===0){const f=match.fighters[c.unit];audio.fighter(c.unit,tick,engaged,f.action==='windup',f.serial,lab.get('torso',c.unit).body.translation());}
+    const armored=!!lab.footmanWeapons.get(c.unit)?.sword.joint;
+    audio.gait(c.unit,tick,c.footGroundMask,c.walking,foot=>worldAudio.foot(lab,lab.get(foot===0?'left foot':'right foot',c.unit)),armored);
+    if((tick+c.unit)%3===0){const f=match.fighters[c.unit];audio.fighter(c.unit,tick,engaged,f.action==='windup',f.serial,lab.get('torso',c.unit).body.translation(),f.striking,armored);}
+
    }
   }
   if(match){const removed=match.removeDefeated(grab.part?.unit??null,inp('remove-corpses').checked);for(const i of removed){audio.forget(i);delete controllers[i];}if(removed.length)controls();}
   sample(postCosts,performance.now()-postStart);sample(costs,performance.now()-tickStart);dirty=true;
  }
  function seedMode(){inp('seed').disabled=inp('randomize').checked;set('seed-note',inp('randomize').checked?'New seed on reset.':'Fixed seed: edit, then reset.');}
- function reset(empty=false){spawnSerial=0;shownHit=0;view.clearImpacts();match=null;view.setHealth(null);goal=null;view.setGoal(null);setMode('grab');view.release();grab.release();controllers.length=0;if(inp('randomize').checked)inp('seed').value=String(crypto.getRandomValues(new Uint32Array(1))[0]);const n=Number(inp('seed').value);seed=Number.isFinite(n)?Math.max(0,Math.min(4294967295,Math.trunc(n))):42;inp('seed').value=String(seed);lab.reset(preset.value as DropPose,seed,empty,inp('arena').value as ArenaId);audio.scene(lab.arena);if(!empty){lab.teams.set(0,selectedTeam());controllers.push(new ActiveRagdollController(lab,0));applySeed(lab,seed);}match=new BoxingMatch(lab,true);clock.setPaused(debugMode);clock.reset();frames.length=costs.length=aiCosts.length=contactCosts.length=worldCosts.length=postCosts.length=syncCosts.length=renderCosts.length=0;last=null;dirty=true;set('last-hit','Drag a limb or weapon. Hold F to activate a selected Spring Fist (press once).');controls();metrics();seedMode();if(debugMode)save();}
+ function reset(empty=false){spawnSerial=0;shownHit=0;view.clearImpacts();match=null;view.setHealth(null);goal=null;view.setGoal(null);setMode('grab');view.release();grab.release();controllers.length=0;if(inp('randomize').checked)inp('seed').value=String(crypto.getRandomValues(new Uint32Array(1))[0]);const n=Number(inp('seed').value);seed=Number.isFinite(n)?Math.max(0,Math.min(4294967295,Math.trunc(n))):42;inp('seed').value=String(seed);lab.reset(preset.value as DropPose,seed,empty,inp('arena').value as ArenaId);audio.scene(lab.arena);worldAudio.reset(lab);if(!empty){lab.teams.set(0,selectedTeam());controllers.push(new ActiveRagdollController(lab,0));applySeed(lab,seed);}match=new BoxingMatch(lab,true);clock.setPaused(debugMode);clock.reset();frames.length=costs.length=aiCosts.length=contactCosts.length=worldCosts.length=postCosts.length=syncCosts.length=renderCosts.length=0;last=null;dirty=true;set('last-hit','Drag a limb or weapon. Hold F to activate a selected Spring Fist (press once).');controls();metrics();seedMode();if(debugMode)save();}
  function on(id:string,f:()=>void){el(id).addEventListener('click',()=>{try{f();}catch(e){fail(e);}});}
  on('export-config',()=>{save();const url=URL.createObjectURL(new Blob([encodeConfig(preferences())],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='wobble-config.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});on('import-config',()=>inp('config-file').click());inp('config-file').addEventListener('change',async()=>{const file=inp('config-file').files?.[0];if(!file)return;try{const p=decodeConfig(await file.text());const previousArena=inp('arena').value;applyConfig(p);if(previousArena!==inp('arena').value)reset(true);for(const id of ['gravity','solver','muscle-strength'])el(id).dispatchEvent(new Event('input'));for(const id of ['active-balance','auto-recovery','colliders','anchors','shadows','render-quality','ffa','randomize'])el(id).dispatchEvent(new Event('change'));controls();metrics();save();set('config-status','✓ Imported and saved');dirty=true;}catch(e){set('config-status','Import failed: '+(e instanceof Error?e.message:String(e)));}finally{inp('config-file').value='';}});
  on('pause',()=>{view.release();clock.setPaused(!clock.paused);lab.collapse();dirty=true;controls();});on('step',()=>{if(clock.singleStep(step)){lab.collapse();dirty=true;metrics();}});el('arena').addEventListener('change',()=>reset(true));on('reset',()=>reset(true));on('reset-pose',()=>reset(false));

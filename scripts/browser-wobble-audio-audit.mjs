@@ -32,8 +32,21 @@ try{
  await page.selectOption('#arena','timber');
  await toggle.click();
  await page.waitForFunction(()=>window.__duelAudit.audio.active&&window.__duelAudit.audio.wind?.buffer.length>160000);
- await page.waitForFunction(()=>window.__heard.has('bird'),undefined,{timeout:10000});
+ // The overview camera is ~60 m away. Get into the yard to audition
+ // actual positional birds, rather than expecting distant cues to play.
+ await page.evaluate(()=>{const v=window.__duelAudit.view;v.camera.position.set(0,4,1);v.controls.target.set(0,1,-2);v.controls.update();});
+ await page.waitForFunction(()=>window.__heard.has('bird'),undefined,{timeout:20000});
  assert.equal(await toggle.getAttribute('aria-pressed'),'true');
+ const distance=await page.evaluate(async()=>{
+  const {acousticDistance,limiterCurve}=await import('/src/sound-mix.ts');
+  const a=window.__duelAudit;
+  const stats=[1,8,22,45,90].map(r=>acousticDistance(r,'steel'));
+  return {stats,ceiling:Math.max(...limiterCurve()),beds:a.audio.loops.size,assets:a.audio.fixed.decoded.size};
+ });
+ assert.ok(distance.stats[0].gain>distance.stats[1].gain&&distance.stats[1].gain>distance.stats[2].gain);
+ assert.equal(distance.stats[4].gain,0);
+ assert.ok(distance.ceiling<.85&&distance.beds===2&&distance.assets===6);
+ await page.locator('#audio-volume').evaluate(e=>{e.value='43';e.dispatchEvent(new Event('input',{bubbles:true}));});
  const sprites=await page.evaluate(()=>{
   const {view}=window.__duelAudit,p={x:0,y:1,z:0},d={x:0,y:0,z:1};
   const visible=()=>view.springComics.filter(c=>c.sprite.visible).length;
@@ -72,15 +85,16 @@ try{
    a.lab.collapse();a.view.sync(a.lab,1,null);a.view.render(performance.now());
    return {sounds:[...window.__heard],clock:a.audio.ctx.state,shoves:m.knightShoveHits,steel:m.knightSteelHits,live:a.audio.playing.length,repairs:a.lab.integrityRepairs};
   });
-  assert.equal(result.repairs,0);assert.ok(result.live<=15);
-  if(['bird','cry','steel','shield','stone','gear'].every(k=>result.sounds.includes(k)))break;
+  assert.equal(result.repairs,0);assert.ok(result.live<=17);
+  if(['bird','cry','plate','shield','footstep-stone','gear'].every(k=>result.sounds.includes(k)))break;
  }
  console.log('WOBBLE_SOUND_BROWSER',JSON.stringify(result));
- for(const k of ['bird','cry','steel','shield','stone','gear'])assert.ok(result.sounds.includes(k),'production cue '+k);
+ for(const k of ['bird','cry','plate','shield','footstep-stone','gear'])assert.ok(result.sounds.includes(k),'production cue '+k);
  await toggle.click();assert.equal(await toggle.getAttribute('aria-pressed'),'false');
  assert.equal(await page.evaluate(()=>window.__duelAudit.audio.playing.length),0);
  await page.reload();await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
  assert.equal(await toggle.textContent(),'Enable sound');assert.equal(await page.evaluate(()=>window.__duelAudit.audio.ctx),null);
+ assert.equal(await page.locator('#audio-volume').inputValue(),'43');
  assert.deepEqual(errors,[]);
  const phone=await browser.newPage({viewport:{width:393,height:852},deviceScaleFactor:2,isMobile:true,hasTouch:true});
  const mobileErrors=[];phone.on('pageerror',e=>mobileErrors.push(String(e)));

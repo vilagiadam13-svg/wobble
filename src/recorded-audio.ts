@@ -1,0 +1,38 @@
+import {RECORDINGS} from './recorded-audio-index.ts';
+export type AudioTake={id:string;bank:AudioBankName;start:number;duration:number;performer?:string};
+export type AudioBankName='voices'|'steps'|'impacts'|'birds'|'wind'|'stream';
+const assets:Record<AudioBankName,URL>={
+ voices:new URL('../audio/voices.mp3',import.meta.url),
+ steps:new URL('../audio/steps.mp3',import.meta.url),
+ impacts:new URL('../audio/impacts.mp3',import.meta.url),
+ birds:new URL('../audio/birds.mp3',import.meta.url),
+ wind:new URL('../audio/wind.mp3',import.meta.url),
+ stream:new URL('../audio/stream.mp3',import.meta.url),
+};
+export const recordings:Readonly<Record<string,readonly AudioTake[]>>=RECORDINGS;
+export class RecordedAudio{
+ private decoded=new Map<AudioBankName,AudioBuffer>();
+ private inflight=new Map<AudioBankName,Promise<boolean>>();
+ private byId=new Map<string,AudioTake>();
+ constructor(){for(const takes of Object.values(recordings))for(const take of takes)this.byId.set(take.id,take);}
+ async load(ctx:AudioContext,name:AudioBankName){
+  if(this.decoded.has(name))return true;
+  const pending=this.inflight.get(name);if(pending)return pending;
+  const work=(async()=>{
+   try{
+    const response=await fetch(assets[name]);if(!response.ok)return false;
+    const b=await ctx.decodeAudioData(await response.arrayBuffer());
+    if(!b.length||!Number.isFinite(b.duration))return false;
+    this.decoded.set(name,b);return true;
+   }catch{return false;}finally{this.inflight.delete(name);}
+  })();
+  this.inflight.set(name,work);return work;
+ }
+ async prime(ctx:AudioContext){const states=await Promise.all((['voices','steps','impacts'] as const).map(name=>this.load(ctx,name)));return states.every(Boolean);}
+ take(id:string){
+  const t=this.byId.get(id);if(!t)return null;
+  const buffer=this.decoded.get(t.bank);
+  if(!buffer||t.start<0||t.duration<=0||t.start+t.duration>buffer.duration+.025)return null;
+  return {buffer,start:t.start,duration:Math.min(t.duration,buffer.duration-t.start),take:t};
+ }
+}

@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,statSync} from 'node:fs';
+import {BUS_RULES,MAX_OUTPUT,MAX_TRANSIENTS,TakeBag,acousticDistance,limiterCurve,voiceAdmission} from '../src/sound-mix.ts';
+import {recordings} from '../src/recorded-audio.ts';
+import {terrainStep} from '../src/world-audio.ts';
+import {creekCenter} from '../src/timber-terrain.ts';
+import {pathDistance} from '../src/reference-paths.ts';
+
+test('banks contain independent recorded variants with CC0 provenance and disjoint time bounds',()=>{
+ const sources=JSON.parse(readFileSync(new URL('../audio/SOURCES.json',import.meta.url)));
+ const all=Object.values(recordings).flat();
+ assert.ok(all.length>=220);
+ assert.equal(new Set(all.map(t=>t.id)).size,all.length);
+ for(const cue of ['grass','dirt','stone','gravel','wood','water'])assert.ok(recordings['footstep-'+cue].length>=9);
+ for(const cue of ['idle','effort','hurt','cry','steel','shield','plate','body','fall','break','gear','crate','barrel','rock','whoosh','bird'])assert.ok(recordings[cue]?.length>=5,cue);
+ assert.equal(recordings.wind.length,2);assert.equal(recordings.stream.length,2);
+ for(const name of ['birds','wind','stream','steps','voices','impacts']){
+  const bank=all.filter(t=>t.bank===name).sort((a,b)=>a.start-b.start);
+  assert.ok(statSync(new URL('../audio/'+name+'.mp3',import.meta.url)).size>5000);
+  let edge=0;
+  for(const t of bank){
+   assert.ok(t.start>=edge+.059,t.id+' must not read any neighboring take');
+   assert.ok(t.duration>.035,t.id);edge=t.start+t.duration;
+   assert.equal(sources[t.id].license,'https://creativecommons.org/publicdomain/zero/1.0/');
+   assert.match(sources[t.id].source,/^https:\/\/freesound\.org\//);
+  }
+ }
+});
+
+test('farther hits and footsteps get quieter, duller, and eventually silent',()=>{
+ for(const cue of Object.keys(BUS_RULES)){
+  const next=acousticDistance(1,cue),near=acousticDistance(8,cue),far=acousticDistance(25,cue);
+  assert.ok(next.gain>=.99&&near.gain<next.gain&&far.gain<near.gain,cue);
+  assert.ok(next.lowpass>near.lowpass&&near.lowpass>far.lowpass,cue);
+  assert.equal(acousticDistance(120,cue).gain,0);
+ }
+ assert.ok(acousticDistance(12,'foley').gain<acousticDistance(12,'steel').gain,'footsteps must not compete with distant hits');
+});
+
+test('crowd priority trades a weak voice only for a stronger mix and master has a ceiling',()=>{
+ const voices=Array.from({length:3},()=>({bus:'voice',score:.4}));
+ assert.equal(voiceAdmission(voices,'voice',.42),-2,'another weak shout cannot bypass the 3 voice budget');
+ assert.equal(voiceAdmission(voices,'voice',.55),0);
+ const stack=Array.from({length:MAX_TRANSIENTS},()=>({bus:'foley',score:.2}));
+ assert.equal(voiceAdmission(stack,'steel',.6),0);
+ assert.equal(voiceAdmission(stack,'ambience',.1),-2);
+ const curve=limiterCurve();
+ assert.ok(curve.every(Number.isFinite));
+ assert.ok(Math.max(...curve)<=MAX_OUTPUT);
+ assert.ok(Math.abs(curve[Math.floor(curve.length*.55)]-.10)<.003,'quiet events are not distorted');
+});
+test('shuffle bags use every recorded take with no back-to-back repeats',()=>{
+ const b=new TakeBag(8),takes=['a','b','c','d','e'],first=takes.map(()=>b.pick(takes)),next=takes.map(()=>b.pick(takes));
+ assert.equal(new Set(first).size,takes.length);assert.equal(new Set(next).size,takes.length);
+ assert.notEqual(first.at(-1),next[0]);
+});
+test('terrain wear and actual support separate grass, gravel, dirt, water, wood and stone',()=>{
+ const z=creekCenter(2.5),p={x:2.5,y:0,z};
+ assert.equal(terrainStep('timber',p,-.6),'water');
+ assert.equal(terrainStep('timber',p,.08,'wood'),'wood','bridge above the creek must not splash');
+ assert.equal(terrainStep('timber',p,2,'stone'),'stone');
+ assert.equal(terrainStep('grid',p,0),'stone');
+ const found=new Set();
+ for(let x=-15;x<=15;x+=.5)for(let y=-13;y<-1;y+=.5){
+  const pos={x,y:0,z:y},k=terrainStep('timber',pos,0);
+  found.add(k);if(k==='dirt')assert.ok(pathDistance(x,y)<1.17);
+ }
+ assert.deepEqual([...found].sort(),['dirt','grass','gravel']);
+});
+
+test('actual bridge support keeps a footstep wooden above real creek terrain',async()=>{
+ const {default:RAPIER}=await import('@dimforge/rapier3d-compat');await RAPIER.init();
+ const {RagdollLab,v}=await import('../src/ragdoll.ts');
+ const {ActiveRagdollController}=await import('../src/active-ragdoll.ts');
+ const {WorldAudio}=await import('../src/world-audio.ts');
+ const lab=new RagdollLab();
+ try{
+  lab.reset('standing',42,true,'timber');
+  const bridge=lab.addDummyAt(v(2.5,.08,15),0,42);
+  const x=-2.5,z=creekCenter(x),bed=lab.groundHeight(x,z);
+  assert.ok(bed<-.4);
+  const creek=lab.addDummyAt(v(x,bed,z),0,42);
+  const cs=[new ActiveRagdollController(lab,bridge),new ActiveRagdollController(lab,creek)];
+  const sound=new WorldAudio();sound.reset(lab);
+  const samples=[[],[]];
+  for(let i=0;i<200;i++){
+   for(const c of cs)c.step({idle:false});lab.step();
+   if(i<110||i%4)continue;
+   for(const [j,c] of cs.entries())if(c.footGroundMask&1)samples[j].push(sound.foot(lab,lab.get('left foot',c.unit)).kind);
+  }
+  assert.ok(samples[0].length>=10 && samples[0].every(s=>s==='wood'),JSON.stringify(samples));
+  assert.ok(samples[1].length>=10 && samples[1].every(s=>s==='water'),JSON.stringify(samples));
+  assert.equal(lab.integrityRepairs,0);
+ }finally{lab.dispose();}
+});
