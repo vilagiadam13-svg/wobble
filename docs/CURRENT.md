@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.168
+Version: 0.9.169
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Return the Footman’s original sword and shield (v0.9.169 candidate)
+
+After detaching gear, grab it again and release the aligned grip at the same Footman’s correct hand. The same dynamic body closes its real joint without teleporting. Blocked grips, the wrong hand, fast throws, canceled drags and downed owners do not remount. A real mount plays the existing pickup recording.
 
 ## Keep exact rig alarms without measuring already smaller gaps (v0.9.168 candidate)
 

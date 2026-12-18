@@ -92,6 +92,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
  function detachHeldGear(){
   const held=heldDetachable();if(!held)return;
   detachedDuringGrab=grab.part?.body??null;held.item.drop();set('last-hit',held.name+' detached');gearTouchControls();
+  const p=grab.part;if(p&&looseFootmanItem(p))set('touch-hint','Let go, then grab the gear again to return it.');
  }
  const touchAction=(button:HTMLButtonElement,action:()=>void)=>{
   button.addEventListener('pointerdown',e=>{
@@ -103,18 +104,28 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
  touchAction(springFireButton,activateHeldSpring);touchAction(detachButton,detachHeldGear);
  touchAction(rotateLeft,()=>view.rotateHeldOnScreen(-Math.PI/12));touchAction(rotateRight,()=>view.rotateHeldOnScreen(Math.PI/12));
  let shownHit=0,match:BoxingMatch|null=null,goal:V|null=null,mode:'grab'|'camera'|'goal'|'place'='grab',selectedKind:CatalogKind|null=null;
+ function looseFootmanItem(part:RagdollLab['parts'][number]){
+  const kit=lab.footmanWeapons.get(part.unit);
+  if(!kit||kit.ram)return null;
+  const item=part.body===kit.sword.body?kit.sword:part.body===kit.shield.body?kit.shield:null;
+  return item?.available&&!item.joint?item:null;
+ }
  function endGrab(intentional:boolean){
   const part=grab.part,point=part?.body.isValid()?part.body.translation():null;
   const batItem=part&&lab.weapons.get(part.unit),springItem=part&&lab.fists.get(part.unit);
   const looseBat=!!batItem&&batItem.body===part?.body&&!batItem.joint;
   const looseSpring=!!springItem&&(springItem.body===part?.body||springItem.glove===part?.body)&&!springItem.joint;
   const detached=part?.body===detachedDuringGrab;
+  const footmanItem=part&&looseFootmanItem(part);
   grab.release();gearTouchControls();detachedDuringGrab=null;
+  if(footmanItem)set('touch-hint',interactionHint(mode));
   const mayReturn=intentional&&part&&!detached&&balanceInput.checked;
   const returned=mayReturn&&part.def.name==='Loose Bow'&&match?.returnReleasedBow(part,controllers);
   const bat=mayReturn&&part.def.name==='Thunder Bat'&&match?.returnReleasedThunder(part,controllers);
   const spring=mayReturn&&(part.def.name==='Spring Fist'||part.def.name==='Spring Fist glove')&&match?.returnReleasedSpring(part,controllers);
+  const footman=mayReturn&&match?.returnReleasedFootman(part,controllers);
   if(audio.active){
+   if(footman)objectAudio.acceptedLooseHandoff(footman.body,lab.simulationTick);
    if(bat&&batItem)objectAudio.acceptedLooseHandoff(batItem.body,lab.simulationTick);
    if(spring&&springItem)objectAudio.acceptedLooseHandoff(springItem.body,lab.simulationTick);
   }
@@ -125,13 +136,14 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
    else if(part.unit<0||!detached&&!bat&&!spring&&(looseBat||looseSpring))audio.prop('release',point,.12,part.body.handle);
   }
   dirty=true;
-  set('last-hit',returned?'Bowman got his bow back.':bat==='mounted'?'Wobbler took the Thunder Bat.':bat==='taking'?'Wobbler is taking the Thunder Bat.':spring?'Wobbler took the Spring Fist.':'Released.');
+  set('last-hit',returned?'Bowman got his bow back.':bat==='mounted'?'Wobbler took the Thunder Bat.':bat==='taking'?'Wobbler is taking the Thunder Bat.':spring?'Wobbler took the Spring Fist.':footman?'Footman got his '+footman.kind+' back.':'Released.');
  }
- const view=new RagdollView(el('viewport'),{releaseTrap:()=>{if(!lab.destruction.releaseLogs(lab))return false;audio.prop('rope',LOG_TRAP.p,.82);if(clock.paused){clock.setPaused(false);lab.collapse();}dirty=true;controls();set('last-hit','Log lashings snapped!');return true;},place:(p,yaw)=>place(p,yaw),cancelPlacement:()=>{const tile=selectedKind&&btn(entry(selectedKind).button);setMode('grab');(tile&&!tile.disabled?tile:btn('mode-grab')).focus({preventScroll:true});},placementHint:reason=>{const needsAim=reason==='Move cursor over arena',message=selectedKind?(needsAim&&!touchInput()?'Aim with arrow keys or the pointer':reason??(debugMode?'Ready · F / tap terrain':touchInput()?'Ready · tap terrain':'Ready · F to place')):'Choose an entity';if(el('placement-status').textContent!==message)set('placement-status',message);el('placement-status').classList.toggle('blocked',!!reason&&!needsAim);},begin:h=>{detachedDuringGrab=null;grab.begin(h.part,h.point,lab.arena);gearTouchControls();if(h.part.unit<0||/weapon|sword|shield|bat|fist|debris/i.test(h.label))audio.prop('grip',h.point,.18);if(clock.paused){clock.setPaused(false);lab.collapse();controls();}dirty=true;set('last-hit','Holding '+h.label);return true;},move:(p,n)=>grab.move(p,n),end:endGrab,rotate:(axis,angle)=>grab.rotateHeld(axis,angle),activate:activateHeldSpring,detach:detachHeldGear,goal:p=>{goal={x:p.x,y:p.y,z:p.z};view.setGoal(goal);setMode('grab');if(clock.paused){clock.setPaused(false);lab.collapse();}controls();}});
+ const view=new RagdollView(el('viewport'),{releaseTrap:()=>{if(!lab.destruction.releaseLogs(lab))return false;audio.prop('rope',LOG_TRAP.p,.82);if(clock.paused){clock.setPaused(false);lab.collapse();}dirty=true;controls();set('last-hit','Log lashings snapped!');return true;},place:(p,yaw)=>place(p,yaw),cancelPlacement:()=>{const tile=selectedKind&&btn(entry(selectedKind).button);setMode('grab');(tile&&!tile.disabled?tile:btn('mode-grab')).focus({preventScroll:true});},placementHint:reason=>{const needsAim=reason==='Move cursor over arena',message=selectedKind?(needsAim&&!touchInput()?'Aim with arrow keys or the pointer':reason??(debugMode?'Ready · F / tap terrain':touchInput()?'Ready · tap terrain':'Ready · F to place')):'Choose an entity';if(el('placement-status').textContent!==message)set('placement-status',message);el('placement-status').classList.toggle('blocked',!!reason&&!needsAim);},begin:h=>{detachedDuringGrab=null;grab.begin(h.part,h.point,lab.arena);gearTouchControls();const gear=looseFootmanItem(h.part);if(gear)set('touch-hint',gear.kind==='sword'?'Align and release at the Footman’s right hand.':'Align and release at the Footman’s left hand.');if(h.part.unit<0||/weapon|sword|shield|bat|fist|debris/i.test(h.label))audio.prop('grip',h.point,.18);if(clock.paused){clock.setPaused(false);lab.collapse();controls();}dirty=true;set('last-hit','Holding '+h.label);return true;},move:(p,n)=>grab.move(p,n),end:endGrab,rotate:(axis,angle)=>grab.rotateHeld(axis,angle),activate:activateHeldSpring,detach:detachHeldGear,goal:p=>{goal={x:p.x,y:p.y,z:p.z};view.setGoal(goal);setMode('grab');if(clock.paused){clock.setPaused(false);lab.collapse();}controls();}});
  const soundNear=(point:V,range:number)=>audio.nearby(point,range);
  const visualWetNear=(point:V,range:number)=>view.camera.position.distanceToSquared(point)<Math.min(26,range)**2;
  function applyRenderQuality(){const q=inp('render-quality').value;if(isRenderQuality(q))view.setRenderQuality(q);}
- function setMode(m:'grab'|'camera'|'goal'|'place'){mode=m;view.setMode(m);if(m!=='place'){selectedKind=null;for(const e of CATALOG){btn(e.button).classList.remove('selected');btn(e.button).setAttribute('aria-pressed','false');btn(e.button).removeAttribute('aria-describedby');}set('catalog-detail','');el('catalog-detail').hidden=true;set('placement-status','Choose an entity');set('catalog-selection','None selected');el('placement-status').classList.remove('blocked');el('placement-tools').hidden=true;}for(const id of ['grab','camera','goal']){const b=btn('mode-'+id);b.classList.toggle('selected',id===mode);b.setAttribute('aria-pressed',String(id===mode));}set('touch-hint',!debugMode&&touchInput()?(m==='place'?'Tap terrain to place · Swipe to orbit · Pinch to zoom':m==='camera'?'Swipe to orbit · Two fingers pan or zoom':m==='goal'?'Tap the ground to place a goal':'Drag a Wobbler or weapon · Pinch to zoom'):(m==='place'?'Arrows: aim · F: place · Q/E: rotate · drag: orbit':m==='goal'?'Tap the ground to place a goal':m==='camera'?'Drag: orbit · RMB: look · MMB: pan · WASD: move · wheel/pinch: zoom':'Drag body / weapon · RMB: look · MMB: pan · WASD: move · F fire · G detach'));}
+ function setMode(m:'grab'|'camera'|'goal'|'place'){mode=m;view.setMode(m);if(m!=='place'){selectedKind=null;for(const e of CATALOG){btn(e.button).classList.remove('selected');btn(e.button).setAttribute('aria-pressed','false');btn(e.button).removeAttribute('aria-describedby');}set('catalog-detail','');el('catalog-detail').hidden=true;set('placement-status','Choose an entity');set('catalog-selection','None selected');el('placement-status').classList.remove('blocked');el('placement-tools').hidden=true;}for(const id of ['grab','camera','goal']){const b=btn('mode-'+id);b.classList.toggle('selected',id===mode);b.setAttribute('aria-pressed',String(id===mode));}set('touch-hint',interactionHint(m));}
+ function interactionHint(m:typeof mode){return !debugMode&&touchInput()?(m==='place'?'Tap terrain to place · Swipe to orbit · Pinch to zoom':m==='camera'?'Swipe to orbit · Two fingers pan or zoom':m==='goal'?'Tap the ground to place a goal':'Drag a Wobbler or weapon · Pinch to zoom'):(m==='place'?'Arrows: aim · F: place · Q/E: rotate · drag: orbit':m==='goal'?'Tap the ground to place a goal':m==='camera'?'Drag: orbit · RMB: look · MMB: pan · WASD: move · wheel/pinch: zoom':'Drag body / weapon · RMB: look · MMB: pan · WASD: move · F fire · G detach');}
  function selectedTeam():Team{return inp('spawn-team').value==='blue'?'blue':'red';}
  function teamControls(){for(const team of ['red','blue'] as const){const b=btn('team-'+team),selected=selectedTeam()===team;b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected));}const c=match?.teamCounts;set('red-count',String(c?.red??0));set('blue-count',String(c?.blue??0));}
  function controls(){teamControls();set('pause',clock.paused?'▶ Run':'Ⅱ Pause');btn('step').disabled=!clock.paused;set('status',clock.paused?'Paused':'Running');for(const b of speeds){const active=Number(b.dataset.speed)===clock.speed;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active));}for(const e of CATALOG)btn(e.button).disabled=!match||!capacity(lab,e.kind);btn('quick-battle').disabled=debugMode||!match||lab.dummyCount!==0;btn('crowd-trial').disabled=!debugMode||!match||lab.dummyCount!==0;btn('mode-goal').disabled=inp('ffa').checked;btn('clear-goal').disabled=inp('ffa').checked;}

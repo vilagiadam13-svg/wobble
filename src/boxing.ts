@@ -63,6 +63,12 @@ export class BoxingMatch{
    return !this.lab.weapons.get(i)?.joint&&!this.lab.fists.get(i)?.joint&&!this.lab.footmanWeapons.has(i)&&!this.powder.units.has(i);
   });
  }
+ returnReleasedFootman(part:Part,controllers:readonly ActiveRagdollController[]){
+  const i=part.unit,kit=this.lab.footmanWeapons.get(i),f=this.fighters[i],c=controllers[i];
+  if(!kit||kit.ram||!this.alive(i)||f.stun>0||f.striking||f.action==='windup'||!c||c.state!=='balancing'||c.footGroundMask===0||c.tiltDegrees>=38)return null;
+  const item=part.body===kit.sword.body?kit.sword:part.body===kit.shield.body?kit.shield:null;
+  return item?.tryRegrip()?item:null;
+ }
  // A deliberate release can pass a real loose bat to an unoccupied
  // right hand, without relying on the autonomous pickup planner.
  returnReleasedThunder(part:Part,controllers:readonly ActiveRagdollController[]):false|'taking'|'mounted'{

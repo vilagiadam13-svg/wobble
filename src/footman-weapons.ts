@@ -79,6 +79,51 @@ export class FootmanItem{
   this.joint.setContactsEnabled(false);this.previous=this.current=snapshot(this.body);
  }
  get available(){return !this.disposed;}
+ /** Deliberate original-owner pickup. The solver, not a pose setter,
+  * closes this small, aligned gap; retain the same dynamic weapon body. */
+ tryRegrip(){
+  if(!this.available||this.joint||!this.body.isValid()||!this.hand.body.isValid()||
+     this.lab.units[this.owner]?.get(this.hand.def.name)!==this.hand||this.lab.limpUnits.has(this.owner))return false;
+  const hand=this.hand.body,at=hand.translation(),origin=this.body.translation(),delta=sub(origin,at),gap=norm(delta);
+  if(gap>.16||norm(sub(this.body.linvel(),hand.linvel()))>1.3||norm(sub(this.body.angvel(),hand.angvel()))>4.5)return false;
+  const bind=this.kind==='sword'?FOOTMAN_SWORD_BIND:FOOTMAN_SHIELD_BIND,q=this.body.rotation(),goal=mulQ(hand.rotation(),bind);
+  const alignment=q.x*goal.x+q.y*goal.y+q.z*goal.z+q.w*goal.w;
+  if(Math.abs(alignment)<.962)return false;
+  const clear=(c:RAPIER.Collider)=>{
+   if(!c.isEnabled()||c.isSensor())return false;
+   const body=c.parent();
+   return !body||body.handle!==this.body.handle&&this.lab.rigPartOfBody(body.handle)?.unit!==this.owner;
+  };
+  const ray=new RAPIER.Ray(at,gap>0?mul(delta,1/gap):v(0,1,0));
+  const locals=[];
+  for(const c of this.colliders){
+   const p=c.translationWrtParent(),q=c.rotationWrtParent();
+   if(!p||!q)return false;
+   locals.push({shape:c.shape,p,q});
+  }
+  const samples:{shape:RAPIER.Shape;p:V;q:Q}[]=[];
+  for(const t of [.25,.5,.75,1]){
+   const s=t*Math.sign(alignment),r={x:q.x*(1-t)+goal.x*s,y:q.y*(1-t)+goal.y*s,z:q.z*(1-t)+goal.z*s,w:q.w*(1-t)+goal.w*s};
+   const n=Math.hypot(r.x,r.y,r.z,r.w);r.x/=n;r.y/=n;r.z/=n;r.w/=n;
+   const pos=add(origin,mul(sub(at,origin),t));
+   for(const l of locals)samples.push({shape:l.shape,p:add(pos,rotate(l.p,r)),q:mulQ(r,l.q)});
+  }
+  // Direct collider queries include a newly moved prop before another
+  // world step. Keep real walls, other gear and other Wobblers solid.
+  let blocked=false;
+  this.lab.world.forEachCollider(c=>{
+   if(blocked||!clear(c))return;
+   if(gap>.02){const t=c.castRay(ray,gap,true);if(t>=0&&t<=gap){blocked=true;return;}}
+   for(const sample of samples)if(c.intersectsShape(sample.shape,sample.p,sample.q)){blocked=true;return;}
+  });
+  if(blocked)return false;
+  const bit=this.owner<12?rigCollisionBit(this.owner):0x4000;
+  const groups=((bit<<16)|(this.owner<12?0xffff^bit:0xffff))>>>0;
+  for(const c of this.colliders)c.setCollisionGroups(groups);
+  this.body.enableCcd(false);this.body.setSoftCcdPrediction(.18);
+  this.joint=this.lab.world.createImpulseJoint(RAPIER.JointData.fixed(v(0,0,0),bind,v(0,0,0),identity),hand,this.body,true);
+  this.joint.setContactsEnabled(false);this.body.wakeUp();return true;
+ }
  capture(){if(this.available)this.previous=this.current;}
  sync(){if(this.available)this.current=snapshot(this.body);}
  get axis(){return rotate(v(0,1,0),this.body.rotation());}
