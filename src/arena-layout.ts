@@ -48,6 +48,17 @@ export function minePoint(x:number,y:number,z:number):V{
  const m=LANDMARKS.mine,c=Math.cos(MINE_YAW),s=Math.sin(MINE_YAW);
  return v(m.x+x*c+z*s,m.y+y,m.z-x*s+z*c);
 }
+const mineCos=Math.cos(MINE_YAW),mineSin=Math.sin(MINE_YAW);
+export function mineThreshold(x:number,z:number){
+ const dx=x-LANDMARKS.mine.x,dz=z-LANDMARKS.mine.z;
+ if(Math.abs(dx)>5||Math.abs(dz)>5)return 0;
+ const lateral=dx*mineCos-dz*mineSin,depth=dx*mineSin+dz*mineCos;
+ const fadeToApproach=Math.max(0,Math.min(1,(depth-.85)/1.35));
+ const inner=1.42-.54*fadeToApproach;
+ const edge=Math.max((Math.abs(lateral)-inner)/.62,(depth-1.95)/2.3,(-1.85-depth)/.86);
+ const t=Math.max(0,Math.min(1,edge));
+ return 1-t*t*(3-2*t);
+}
 export const TIMBER_PROP_LAYOUT:{kind:'crate'|'barrel';x:number;z:number;yaw:number;level?:number}[]=[
  {kind:'crate',x:-8.6,z:2.1,yaw:-.18},
  {kind:'crate',x:-2.7,z:-9.1,yaw:.12},{kind:'crate',x:-2.7,z:-9.1,yaw:.12,level:1},

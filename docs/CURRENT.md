@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.207
+Version: 0.9.208
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Replace the mine’s grassy threshold with packed stone (v0.9.208 candidate)
+
+The same terrain vertices carry a worn stone-and-soil finish inside the mine and a gradual transition into the existing approach. No new render passes, collision shape, navigation surface, or footstep changes.
 
 ## Reuse exact rig centers through destruction capture (v0.9.207 candidate)
 
