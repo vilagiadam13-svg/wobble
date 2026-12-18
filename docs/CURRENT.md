@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.197
+Version: 0.9.198
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Dress Thunder in futuristic streetwear (v0.9.198 candidate)
+
+A cropped soft technical jacket, stand collar, off-center zipper, and back yoke replace the formal shirt and tie. The outfit is one batched visual layer with no armor, body, weapon, health, or collision changes.
 
 ## Retire the Ram from the roster (v0.9.197 candidate)
 
