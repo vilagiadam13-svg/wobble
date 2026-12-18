@@ -360,7 +360,7 @@ export class ActiveRagdollController{
   const lowAhead=options.goal&&!options.pickup&&!grabbed&&!recovering?lowObstacleHeightAhead(this.lab,this.unit,pelvis,direct):0;
   const facing=rotate(v(0,0,1),this.pelvis.body.rotation());
   const blockedLow=lowAhead>0&&plannedRoute===rawGoal&&speed<.38&&facing.x*direct.x+facing.z*direct.z>.70&&hipHeight>.88;
-  const hop=!!options.goal&&(!plannedRoute||Math.hypot(plannedRoute.x-pelvis.x,plannedRoute.z-pelvis.z)<.30||blockedLow)&&!grabbed&&!recovering&&!this.bracing&&this.state==='balancing'&&feet.length===2&&upright>.88&&gravity>1&&this.hopCooldown===0&&lowObstacleAhead(this.lab,this.unit,pelvis,direct);
+  const hop=!!options.goal&&(!plannedRoute||Math.hypot(plannedRoute.x-pelvis.x,plannedRoute.z-pelvis.z)<.30||blockedLow)&&!grabbed&&!recovering&&!this.bracing&&this.state==='balancing'&&feet.length===2&&upright>.88&&gravity>1&&this.hopCooldown===0&&(options.pickup?lowObstacleAhead(this.lab,this.unit,pelvis,direct):lowAhead>0);
   if(hop){
    // A small ground-reaction impulse, once per grounded obstacle encounter.
    // No teleporting, and no repeated airborne acceleration.

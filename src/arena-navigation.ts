@@ -43,15 +43,35 @@ export function corpseObstacles(lab:RagdollLab,unit=-1,blockingOnly=false):Obsta
   }
  }return result;
 }
+type SteppingPart=RagdollLab['parts'][number];
+type SteppingPose={point:V;top?:number};
+type SteppingPhase={world:RagdollLab['world'];tick:number;poses:Map<SteppingPart,SteppingPose>};
+const steppingPhases=new WeakMap<RagdollLab,SteppingPhase>();
+// Share only within the contiguous controller pass, before any body
+// is solved or moved. Normal standalone calls always take fresh poses.
+export function withCorpseStepGeometry<T>(lab:RagdollLab,reads:()=>T):T{
+ if(!lab.limpUnits.size)return reads();
+ const previous=steppingPhases.get(lab);
+ if(previous?.world===lab.world&&previous.tick===lab.simulationTick)return reads();
+ steppingPhases.set(lab,{world:lab.world,tick:lab.simulationTick,poses:new Map()});
+ try{return reads();}finally{if(previous)steppingPhases.set(lab,previous);else steppingPhases.delete(lab);}
+}
 export function lowObstacleHeightAhead(lab:RagdollLab,unit:number,start:V,dir:V){
+ const phase=steppingPhases.get(lab),poses=phase?.world===lab.world&&phase.tick===lab.simulationTick?phase.poses:undefined;
  let height=0;
  for(const i of lab.limpUnits){if(i===unit||lab.sinkingUnits.has(i))continue;for(const p of lab.units[i]?.values()??[]){
-  const q=p.body.translation();
+  let known=poses?.get(p);
+  const q=known?.point??p.body.translation();
+  if(poses&&!known){known={point:q};poses.set(p,known);}
   const dx=q.x-start.x,dz=q.z-start.z,along=dx*dir.x+dz*dir.z,side=Math.abs(dx*dir.z-dz*dir.x);
   // Only locally reachable parts can affect this step. Test the original
   // strict corridor first; do not query distant terrain/shape geometry.
   if(!(along>-.12&&along<.95&&side<.46))continue;
-  const floor=lab.supportHeight(q.x,q.z,q.y+.12),top=corpseTop(p,q.y)-floor;
+  let top=known?.top;
+  if(top===undefined){
+   const floor=lab.supportHeight(q.x,q.z,q.y+.12);top=corpseTop(p,q.y)-floor;
+   if(known)known.top=top;
+  }
   if(top<.10||top>.58)continue;
   height=Math.max(height,top);
  }}return height;

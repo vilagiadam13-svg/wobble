@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.129
+Version: 0.9.130
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Reuse settled-body poses during each walking step (v0.9.130 candidate)
+
+Walkers share the same fresh knocked-out body positions within one pre-solver pass. They still check the same local stepping corridor and keep the original collision and route behavior. The cache expires before the solver, and direct read-only calls remain uncached.
 
 ## Read the Bowman’s arrow flight more clearly (v0.9.129 candidate)
 
