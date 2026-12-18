@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.73
+Version: 0.9.74
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Reuse the exact transforms of settled props (v0.9.73 candidate)
+## Falling equipment no longer exhausts the loose slots (v0.9.74 candidate)
+- The game cleans up a loose Thunder Bat or both bodies of a dropped Spring Fist only after it has fallen well below either map. Attached kits, valid floor loot, an object the player is still dragging, and partly visible equipment are left alone.
+- In a matched Chromium scene, the lost bat and fist used three physics bodies and four colliders indefinitely on the old build. The new build removed those bodies, cleared their visuals, and reused the released slot while preserving the exact position of the intact floor bat. No score, hits, or normal pickup limits changed.
+
+## Reuse the exact transforms of settled props (v0.9.73)
 - The prop renderer skips transform and batch updates when both physical snapshots still describe the same pose. Any change in pose, interpolation, membership, or the camera still updates what it should. Actual breakage remains individual.
 - Over 120 matched Chromium frames of 24 settled props, 2,880 transform updates and 90 batch uploads became zero. A prop moved by the solver, replacement, and reset still worked, with exact transform sequences and framebuffer equality. Draw/triangle counts unchanged; no device FPS claim.
 

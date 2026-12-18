@@ -119,7 +119,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
 
    }
   }
-  if(match){const removed=match.removeDefeated(grab.part?.unit??null,inp('remove-corpses').checked);for(const i of removed){audio.forget(i);delete controllers[i];}if(removed.length)controls();}
+  if(match){const lostEquipment=match.retireLostEquipment(grab.part),removed=match.removeDefeated(grab.part?.unit??null,inp('remove-corpses').checked);for(const i of removed){audio.forget(i);delete controllers[i];}if(lostEquipment||removed.length)controls();}
   sample(postCosts,performance.now()-postStart);sample(costs,performance.now()-tickStart);dirty=true;
  }
  function seedMode(){inp('seed').disabled=inp('randomize').checked;set('seed-note',inp('randomize').checked?'New seed on reset.':'Fixed seed: edit, then reset.');}

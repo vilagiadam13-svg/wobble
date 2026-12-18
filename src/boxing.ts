@@ -117,6 +117,25 @@ export class BoxingMatch{
  get teamCounts(){const counts={red:0,blue:0,neutral:0};for(let i=0;i<this.fighters.length;i++)if(this.alive(i))counts[this.lab.team(i)??'neutral']++;return counts;}
  private updateWinner(){const survivors=this.fighters.map((f,i)=>f&&this.alive(i)?i:-1).filter(i=>i>=0);const first=survivors[0],team=first===undefined?null:this.lab.team(first);const oneSide=survivors.length<=1||team!==null&&survivors.every(i=>this.lab.team(i)===team);this.finished=this.fighters.length>=2&&oneSide;this.winner=this.finished&&survivors.length===1?first:null;this.winningTeam=this.finished?team:null;}
  get living(){return this.fighters.reduce((n,f,i)=>n+(f&&this.alive(i)?1:0),0);}
+ // Dropped bats and fist rigs have no support well below either map.
+ // Free only that unreachable equipment, not valid floor loot or live grabs.
+ retireLostEquipment(held:Part|null=null){
+  if(this.lab.weapons.size===0&&this.lab.fists.size===0)return 0;
+  let removed=0;
+  const forget=(w:LooseWeapon)=>{for(const [i,claim] of this.pickupClaims)if(claim===w)this.pickupClaims.delete(i);};
+  for(const [slot,w] of this.lab.weapons){
+   if(w.joint||held?.body===w.body||w.current.p.y>=-8||w.body.linvel().y>0)continue;
+   forget(w);this.lab.unregisterWeaponCollider(w.collider);this.lab.unregisterWeaponCollider(w.handleCollider);
+   if(w.body.isValid())this.lab.world.removeRigidBody(w.body);
+   this.lab.weapons.delete(slot);removed++;
+  }
+  for(const [slot,w] of this.lab.fists){
+   if(w.joint||held?.body===w.body||held?.body===w.glove||w.current.p.y>=-8||w.gloveCurrent.p.y>=-8||w.body.linvel().y>0||w.glove.linvel().y>0)continue;
+   forget(w);this.lab.unregisterWeaponCollider(w.collider);this.lab.unregisterWeaponCollider(w.housingCollider);
+   w.dispose();this.lab.fists.delete(slot);removed++;
+  }
+  return removed;
+ }
  removeDefeated(held:number|null=null,enabled=true){
   const dead:{unit:number;age:number}[]=[];
   for(let i=0;i<this.fighters.length;i++){const f=this.fighters[i];if(f&&f.hp<=0&&this.lab.units[i]?.size)dead.push({unit:i,age:f.deadAge});}
