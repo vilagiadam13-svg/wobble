@@ -86,7 +86,10 @@ export function updateFootmanWear(mesh:THREE.Mesh,wear:Wear,marks:ArmorMark[]){
 export function makeFootmanWear(mesh:THREE.Mesh){return newWear(mesh);}
 function disposeArmor(visual:ArmorVisual){clearScratches(visual.mesh);if(visual.wear.owned)visual.mesh.geometry.dispose();visual.mesh.removeFromParent();}
 type Pick={pick:{part:Part;point:THREE.Vector3;label:string};distance:number};
-type Pickable={mesh:THREE.Mesh;part:Part;label:string};
+type Pickable=
+ {mesh:THREE.Mesh;label:string;part:Part}|
+ {mesh:THREE.Mesh;label:string;debris:ArmorDebris;previous:Pose;current:Pose}|
+ {mesh:THREE.Mesh;label:string;item:FootmanItem;unit:number;previous:Pose;current:Pose};
 const label=(id:string)=>id.replaceAll('-',' ');
 function synthetic(body:Part['body'],collider:Part['collider'],unit:number,name:string,size:V,previous:Pose,current:Pose):Part{
  return {unit,body,collider,def:{name,form:'box',at:v(0,0,0),size,mass:body.mass(),color:0xffffff},previous,current};
@@ -161,8 +164,8 @@ export class FootmanVisuals{
    if(!visual){const t=team(p.unit),mesh=makeArmorPiece(t,p.id,p.ram);visual={mesh,wear:newWear(mesh),team:t};this.armor.set(p,visual);this.root.add(mesh);}
    const {mesh,wear}=visual;mesh.scale.copy(p.scale);pose(mesh,a,b,alpha);updateFootmanWear(mesh,wear,p.marks);mesh.updateMatrixWorld(true);
    mesh.visible=true;if(!debris&&!wear.owned)this.gather(mesh);
-   const part=debris?synthetic(debris.body,debris.colliders[0],-1000000-debris.serial,'Armor debris',bounds(mesh),a,b):p.part;
-   this.pickables.push({mesh,part,label:debris?'Detached '+label(p.id):'Footman '+label(p.id)});
+   if(debris)this.pickables.push({mesh,debris,previous:a,current:b,label:'Detached '+label(p.id)});
+   else this.pickables.push({mesh,part:p.part,label:'Footman '+label(p.id)});
   };
   for(let i=0;i<lab.units.length;i++){
    if(!manager.has(i))continue;
@@ -180,13 +183,30 @@ export class FootmanVisuals{
    if(item.ram)this.showRamBrace(item,mesh,item.joint&&equipment.ramBraceTick===lab.simulationTick?equipment.ramBraceProgress:0);
    else this.showParryGlint(item,mesh,lab.simulationTick);
    const name=item.kind==='sword'?'Footman Sword':item.ram?'Ram Shield':'Footman Shield';
-   this.pickables.push({mesh,part:synthetic(item.body,item.collider,unit,name,bounds(mesh),item.previous,item.current),label:name});
+   this.pickables.push({mesh,item,unit,previous:item.previous,current:item.current,label:name});
   }
   for(const [p,visual] of this.armor)if(!seen.has(p)){disposeArmor(visual);this.armor.delete(p);}
   for(const [item,mesh] of this.weapons)if(!seenWeapons.has(item)){mesh.removeFromParent();this.weapons.delete(item);this.parryGlints.get(item)?.flash.dispose();this.parryGlints.delete(item);this.ramCrests.get(item)?.material.dispose();this.ramCrests.delete(item);}
   for(const [part,mesh] of this.tabards)if(!seenTabards.has(part)){mesh.removeFromParent();this.tabards.delete(part);}
  }
- pick(ray:THREE.Raycaster):Pick|null{let best:Pick|null=null;for(const {mesh,part,label} of this.pickables){const hit=ray.intersectObject(mesh,false)[0];if(hit&&(!best||hit.distance<best.distance))best={pick:{part,point:hit.point.clone(),label},distance:hit.distance};}return best;}
+ pick(ray:THREE.Raycaster):Pick|null{
+  let nearest:THREE.Intersection|undefined,chosen:Pickable|undefined;
+  for(const entry of this.pickables){
+   const hit=ray.intersectObject(entry.mesh,false)[0];
+   if(!hit||nearest&&hit.distance>=nearest.distance)continue;
+   const body='part' in entry?entry.part.body:'debris' in entry?entry.debris.body:entry.item.body;
+   if(!body.isValid())continue;
+   chosen=entry;nearest=hit;
+  }
+  if(!chosen||!nearest)return null;
+  // Render sync only needs the real display meshes. Build an artificial
+  // grab descriptor (including mass and exact visible bounds) once for an
+  // actual ray hit, not for every shield, sword, and fragment every frame.
+  const part='part' in chosen?chosen.part:'debris' in chosen?
+   synthetic(chosen.debris.body,chosen.debris.colliders[0],-1000000-chosen.debris.serial,'Armor debris',bounds(chosen.mesh),chosen.previous,chosen.current):
+   synthetic(chosen.item.body,chosen.item.collider,chosen.unit,chosen.label,bounds(chosen.mesh),chosen.previous,chosen.current);
+  return {pick:{part,point:nearest.point.clone(),label:chosen.label},distance:nearest.distance};
+ }
 }
 // Placement ghost uses the exact approved surfaces and physical bind
 // orientation, but is purely visual and shares cached geometry.

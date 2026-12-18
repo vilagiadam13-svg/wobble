@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.139
+Version: 0.9.140
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Build armored grab details only on a real pointer hit (v0.9.140 candidate)
+
+The view no longer reads equipment and debris mass or calculates grab bounds on every render sync. Those details come from the same visible geometry and body when the ray actually hits it. Draws, damage visuals and native mouse/touch selection stay the same.
 
 ## Show the Ram’s real brace on the shield (v0.9.139 candidate)
 
