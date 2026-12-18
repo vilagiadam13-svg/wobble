@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.135
+Version: 0.9.136
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Fold the same balance samples without intermediate vectors (v0.9.136 candidate)
+
+The controller adds live mass, position and velocity in the original order, including mounted armor and the real center of mass of held sword and shield. It avoids making scratch vectors for each part but keeps the same solver samples, movement and stance.
 
 ## Keep grabs on the visible side of Timber’s fort (v0.9.135 candidate)
 

@@ -257,15 +257,31 @@ export class ActiveRagdollController{
   h.body.applyTorqueImpulse(impulse,true);this.torso.body.applyTorqueImpulse(mul(impulse,-1),true);
  }
  private com(){
-  let mass=0,p=v(0,0,0),velocity=v(0,0,0);
-  for(const part of this.members){const m=part.body.mass();mass+=m;p=add(p,mul(part.body.translation(),m));velocity=add(velocity,mul(part.body.linvel(),m));}
-  // Mounted armor is already in part mass. The two separate held rigid
-  // bodies also contribute actual load and centre of mass while attached.
+  // Keep the same world samples, per-axis arithmetic and accumulation
+  // order, but don't form two transient vector sums for every body.
+  let mass=0,x=0,y=0,z=0,vx=0,vy=0,vz=0;
+  for(const part of this.members){
+   const b=part.body,m=b.mass();mass+=m;
+   const p=b.translation();x+=p.x*m;y+=p.y*m;z+=p.z*m;
+   const vel=b.linvel();vx+=vel.x*m;vy+=vel.y*m;vz+=vel.z*m;
+  }
+  // Armor already contributes to the owning body; attached weapons retain
+  // their own center-of-mass sample, not the housing's geometric origin.
   const equipment=this.lab.footmanWeapons.get(this.unit);
-  if(equipment)for(const item of [equipment.sword,equipment.shield])if(item.joint){const body=item.body,m=body.mass();mass+=m;p=add(p,mul(body.worldCom(),m));velocity=add(velocity,mul(body.linvel(),m));}
-  return {mass,p:mul(p,1/mass),velocity:mul(velocity,1/mass)};
+  if(equipment)for(const item of [equipment.sword,equipment.shield])if(item.joint){
+   const b=item.body,m=b.mass();mass+=m;
+   const p=b.worldCom();x+=p.x*m;y+=p.y*m;z+=p.z*m;
+   const vel=b.linvel();vx+=vel.x*m;vy+=vel.y*m;vz+=vel.z*m;
+  }
+  const invMass=1/mass;
+  return {mass,p:v(x*invMass,y*invMass,z*invMass),velocity:v(vx*invMass,vy*invMass,vz*invMass)};
  }
- private midpoint(contacts:Part[]){let p=v(0,0,0);for(const f of contacts)p=add(p,f.body.translation());return mul(p,1/contacts.length);}
+ private midpoint(contacts:Part[]){
+  let x=0,y=0,z=0;
+  for(const f of contacts){const p=f.body.translation();x+=p.x;y+=p.y;z+=p.z;}
+  const scale=1/contacts.length;
+  return v(x*scale,y*scale,z*scale);
+ }
  // A bounded gameplay posture assist; only available while the body contacts the floor.
  // Do not directly alter transforms or add any net linear impulse to the ragdoll.
  private align(part:Part,target:V,kp:number,kd:number,cap:number){
