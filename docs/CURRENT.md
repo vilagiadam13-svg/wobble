@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.67
+Version: 0.9.68
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Steadier grounded combat approaches on Timber (v0.9.67 candidate)
+## Less repeated arm-socket rendering work (v0.9.68 candidate)
+- The shoulder, elbow, and wrist covers keep interpolating from their actual joint anchors. Invariant sizes and joint lists are reused, and color data is only rewritten when the equipment, team, selection, or physical rig changes.
+- A 16-fighter Chromium run eliminated 11,520 redundant arm-color writes over 120 steady frames. The arm matrix/color trace and the matched framebuffer were bit-identical, including selection, team color change, removal, replacement, and reset. Draw and triangle counts stayed the same.
+
+## Steadier grounded combat approaches on Timber (v0.9.67)
 - Ordinary fighters rushing a standing-height opponent on ordinary Timber ground no longer concentrate the whole heavy spring reaction in the light shoe. The excess goes to its linked shin along the same line of force, preserving the original resultant and moment. The supporting shoe retains traction. Ground goals, held or recovering fighters, the Knight’s loaded gait, obstacles, steep or elevated ground, and Grid keep the prior path.
 - Across five seeds each at 2, 4, 10 and 16 fighters, actual short stance recontacts went from 7,100 to 4,201. Falls with no recent scored hit or opposing-rig impulse went from 18 to 0 in that sample. This is a scoped approach fix, not a fix for every fall, heavy armor gait, or downhill movement.
 
