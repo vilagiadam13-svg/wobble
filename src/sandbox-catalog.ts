@@ -11,7 +11,7 @@ export const CATALOG:CatalogEntry[]=[
  {kind:'ram',label:'The Ram',hint:'Charges in a straight line. Sidestep or catch the rush on a shield.',category:'Wobblers',radius:1.28,height:0,offset:0,size:v(1.8,2.7,1.3),button:'add-ram'},
  {kind:'bowman',label:'Bowman',hint:'Arrows lodge on impact. To return a dropped bow, release it at its Bowman’s left hand.',category:'Wobblers',radius:1.04,height:0,offset:0,size:v(1.4,2.7,.95),button:'add-bowman'},
  {kind:'powder',label:'Powder Juggler',hint:'Bouncing toys pop after a short warning. Rush in or use cover.',category:'Wobblers',radius:1.04,height:0,offset:0,size:v(1.38,2.7,.95),button:'add-powder'},
- {kind:'loose-bat',label:'Thunder Bat',hint:'An unclaimed Thunder Bat. A nearby Wobbler can pick it up.',category:'Weapons',radius:.76,height:.12,offset:-.50,size:v(.18,.18,1.37),button:'spawn-bat'},
+ {kind:'loose-bat',label:'Thunder Bat',hint:'A Wobbler can pick it up. You can also release its handle by a free right hand.',category:'Weapons',radius:.76,height:.12,offset:-.50,size:v(.18,.18,1.37),button:'spawn-bat'},
  {kind:'loose-fist',label:'Spring Fist',hint:'An unclaimed Spring Fist. A nearby Wobbler can pick it up.',category:'Weapons',radius:.42,height:.19,offset:-.16,size:v(.34,.38,.72),button:'spawn-fist'},
  {kind:'crate',label:'Crate',hint:'Stack crates, throw them, or break them with a hard hit.',category:'Props',radius:.58,height:.405,offset:0,size:v(.78,.78,.78),button:'spawn-crate'},
  {kind:'barrel',label:'Barrel',hint:'Roll it downhill or break it with a strong impact.',category:'Props',radius:.39,height:.465,offset:0,size:v(.72,.90,.72),button:'spawn-barrel'},

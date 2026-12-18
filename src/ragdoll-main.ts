@@ -48,6 +48,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
  document.addEventListener('pointerup',savedAudioGesture,true);document.addEventListener('keydown',savedAudioGesture,true);updateSoundButton();
  const springFireButton=btn('touch-spring-fire'),detachButton=btn('touch-gear-detach'),springTouchMedia=matchMedia('(pointer:coarse)');
  const rotateLeft=btn('touch-prop-left'),rotateRight=btn('touch-prop-right'),rotateButtons=[rotateLeft,rotateRight];
+ let detachedDuringGrab:RagdollLab['parts'][number]['body']|null=null;
  function heldSpring(){
   const p=grab.part;if(!p)return null;
   const w=lab.fists.get(p.unit);
@@ -88,7 +89,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
  // this control fires; dragging onto it or releasing the grip cannot.
  function detachHeldGear(){
   const held=heldDetachable();if(!held)return;
-  held.item.drop();set('last-hit',held.name+' detached');gearTouchControls();
+  detachedDuringGrab=grab.part?.body??null;held.item.drop();set('last-hit',held.name+' detached');gearTouchControls();
  }
  const touchAction=(button:HTMLButtonElement,action:()=>void)=>{
   button.addEventListener('pointerdown',e=>{
@@ -100,7 +101,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
  touchAction(springFireButton,activateHeldSpring);touchAction(detachButton,detachHeldGear);
  touchAction(rotateLeft,()=>view.rotateHeldOnScreen(-Math.PI/12));touchAction(rotateRight,()=>view.rotateHeldOnScreen(Math.PI/12));
  let shownHit=0,match:BoxingMatch|null=null,goal:V|null=null,mode:'grab'|'camera'|'goal'|'place'='grab',selectedKind:CatalogKind|null=null;
- const view=new RagdollView(el('viewport'),{releaseTrap:()=>{if(!lab.destruction.releaseLogs(lab))return false;audio.prop('rope',LOG_TRAP.p,.82);if(clock.paused){clock.setPaused(false);lab.collapse();}dirty=true;controls();set('last-hit','Log lashings snapped!');return true;},place:(p,yaw)=>place(p,yaw),cancelPlacement:()=>setMode('grab'),placementHint:reason=>{const message=selectedKind?(reason??(debugMode?'Ready · F / tap terrain':touchInput()?'Ready · tap terrain':'Ready · F to place')):'Choose an entity';if(el('placement-status').textContent!==message)set('placement-status',message);el('placement-status').classList.toggle('blocked',!!reason&&reason!=='Move cursor over arena');},begin:h=>{grab.begin(h.part,h.point,lab.arena);gearTouchControls();if(h.part.unit<0||/weapon|sword|shield|bat|fist|debris/i.test(h.label))audio.prop('grip',h.point,.18);if(clock.paused){clock.setPaused(false);lab.collapse();controls();}dirty=true;set('last-hit','Holding '+h.label);return true;},move:(p,n)=>grab.move(p,n),end:intentional=>{const p=grab.part,point=p?.body.isValid()?p.body.translation():null;grab.release();gearTouchControls();const returned=intentional&&p?.def.name==='Loose Bow'&&inp('active-balance').checked&&match?.returnReleasedBow(p,controllers);if(p&&p.unit<0&&point)audio.prop(returned?'grip':'release',point,returned ? .19 : .12);dirty=true;set('last-hit',returned?'Bowman got his bow back.':'Released.');},rotate:(axis,angle)=>grab.rotateHeld(axis,angle),activate:activateHeldSpring,detach:detachHeldGear,goal:p=>{goal={x:p.x,y:p.y,z:p.z};view.setGoal(goal);setMode('grab');if(clock.paused){clock.setPaused(false);lab.collapse();}controls();}});
+ const view=new RagdollView(el('viewport'),{releaseTrap:()=>{if(!lab.destruction.releaseLogs(lab))return false;audio.prop('rope',LOG_TRAP.p,.82);if(clock.paused){clock.setPaused(false);lab.collapse();}dirty=true;controls();set('last-hit','Log lashings snapped!');return true;},place:(p,yaw)=>place(p,yaw),cancelPlacement:()=>setMode('grab'),placementHint:reason=>{const message=selectedKind?(reason??(debugMode?'Ready · F / tap terrain':touchInput()?'Ready · tap terrain':'Ready · F to place')):'Choose an entity';if(el('placement-status').textContent!==message)set('placement-status',message);el('placement-status').classList.toggle('blocked',!!reason&&reason!=='Move cursor over arena');},begin:h=>{detachedDuringGrab=null;grab.begin(h.part,h.point,lab.arena);gearTouchControls();if(h.part.unit<0||/weapon|sword|shield|bat|fist|debris/i.test(h.label))audio.prop('grip',h.point,.18);if(clock.paused){clock.setPaused(false);lab.collapse();controls();}dirty=true;set('last-hit','Holding '+h.label);return true;},move:(p,n)=>grab.move(p,n),end:intentional=>{const p=grab.part,point=p?.body.isValid()?p.body.translation():null;grab.release();gearTouchControls();const mayReturn=intentional&&p&&p.body!==detachedDuringGrab&&inp('active-balance').checked;detachedDuringGrab=null;const returned=mayReturn&&p.def.name==='Loose Bow'&&match?.returnReleasedBow(p,controllers),bat=mayReturn&&p.def.name==='Thunder Bat'&&match?.returnReleasedThunder(p,controllers);if(p&&p.unit<0&&point)audio.prop(returned?'grip':'release',point,returned ? .19 : .12);dirty=true;set('last-hit',returned?'Bowman got his bow back.':bat==='mounted'?'Wobbler took the Thunder Bat.':bat==='taking'?'Wobbler is taking the Thunder Bat.':'Released.');},rotate:(axis,angle)=>grab.rotateHeld(axis,angle),activate:activateHeldSpring,detach:detachHeldGear,goal:p=>{goal={x:p.x,y:p.y,z:p.z};view.setGoal(goal);setMode('grab');if(clock.paused){clock.setPaused(false);lab.collapse();}controls();}});
  const soundNear=(point:V,range:number)=>audio.nearby(point,range);
  const visualWetNear=(point:V,range:number)=>view.camera.position.distanceToSquared(point)<Math.min(26,range)**2;
  function applyRenderQuality(){const q=inp('render-quality').value;if(isRenderQuality(q))view.setRenderQuality(q);}
@@ -124,6 +125,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
   const commands=()=>{
    if(ai&&active){match?.preparePickups(held);match?.prepareRoam(idle,held);}
    for(const c of controllers)if(c)c.step({combatFootSupport:ai&&match?.usePlainTimberContacts(c.unit),enabled:active&&(!match||match.alive(c.unit)),recoveryEnabled,strength:strength*(match?.power(c.unit)??1),grabbed:heldPart?.unit===c.unit,grabbedPart:heldPart?.unit===c.unit?heldPart:null,idle,combatTarget:ai?(match?.pickupTarget(c.unit)??match?.target(c.unit,true)):null,pickup:ai?match?.pickupReach(c.unit):null,brawlPose:ai?match?.stance(c.unit):null,defensiveLean:ai?match?.lean(c.unit):null,goal:ai&&match?match.goal(c.unit):goal?{x:goal.x+(c.unit&&goal.y<.45?((c.unit%2?1:-1)*Math.ceil(c.unit/2)*.65):0),y:goal.y,z:goal.z}:null});
+   if(match?.advanceManualBatHandoffs(controllers,held,active,strength))set('last-hit','Wobbler took the Thunder Bat.');
    if(ai&&active)match?.beforeStep(controllers,strength,heldPart?.unit??null);else match?.manualStep();
   };
   if(match&&ai)match.withOpponentPosePhase(commands);else commands();

@@ -34,7 +34,7 @@ type KnightShoveFrame={i:number;j:number;serial:number;weapon:FootmanWeapons;tar
 type KnightParryFrame={defender:number;attacker:number;serial:number;defense:FootmanWeapons;offense:FootmanWeapons;shieldRig:Part;strikeRig:Part;contact:ShieldContactFrame};
 type CombatImpact={point:V;direction:V;power:number;electric?:boolean;springFx?:boolean;sound:WobbleImpactSound;victim?:number;parry?:boolean};
 type LooseWeapon=ThunderBat|SpringFist;
-type BatGrasp={weapon:ThunderBat;hand:Part;joint:RAPIER.ImpulseJoint;until:number;floor:number;along:number};
+type BatGrasp={weapon:ThunderBat;hand:Part;joint:RAPIER.ImpulseJoint;until:number;floor:number;along:number;manual?:boolean};
 type Candidate={attacker:number;victim:number;hand:Part;part:Part;speed:number;direction:V;weapon?:ThunderBat;fist?:SpringFist};
 export class BoxingMatch{
  fighters:Fighter[]=[];hits=0;blocks=0;dodgeAttempts=0;blockAttempts=0;counters=0;defensiveReactions=0;lastDamage=0;lastImpulse=0;lastSpeed=0;lastZone='';winner:number|null=null;winningTeam:Team|null=null;finished=false;private pending:Candidate[]=[];private thunderDischarges:{point:V;power:number}[]=[];private impactAudio:CombatImpact[]=[];private lab:RagdollLab;private corpseCleanup:CorpseCleanup;
@@ -61,6 +61,58 @@ export class BoxingMatch{
    return !this.lab.weapons.get(i)?.joint&&!this.lab.fists.get(i)?.joint&&!this.lab.footmanWeapons.has(i)&&!this.powder.units.has(i);
   });
  }
+ // A deliberate release can pass a real loose bat to an unoccupied
+ // right hand, without relying on the autonomous pickup planner.
+ returnReleasedThunder(part:Part,controllers:readonly ActiveRagdollController[]):false|'taking'|'mounted'{
+  const w=this.lab.weapons.get(part.unit);
+  if(!w||w.body!==part.body||w.joint||!w.body.isValid())return false;
+  const point=w.body.translation(),v0=w.body.linvel(),q=w.body.rotation(),matches:{i:number;gap:number;arm:Part;at:V}[]=[];
+  for(const c of controllers){
+   if(!c||!this.canReceiveThunder(c,w))continue;
+   const i=c.unit,arm=this.lab.get('right hand',i),at=arm.body.translation(),gap=len(sub(point,at));
+   if(gap>.22||len(sub(v0,arm.body.linvel()))>1.65||!this.clearBatGraspRay(i,w,at,point))continue;
+   matches.push({i,gap,arm,at});
+  }
+  matches.sort((a,b)=>a.gap-b.gap||a.i-b.i);
+  const a=matches[0],b=matches[1];
+  if(!a||b&&b.gap-a.gap<.035)return false;
+  const {i,arm,at}=a,goal=mulQ(arm.body.rotation(),GRIP_ROTATION);
+  // Don't pull a loose weapon out of another hand or leave two grips.
+  for(const [owner,g] of this.batGrasps)if(g.weapon===w){
+   if(g.manual&&owner!==i)return false;
+   this.endBatGrasp(owner);
+  }
+  for(const [owner,item] of this.pickupClaims)if(item===w)this.pickupClaims.delete(owner);
+  if(Math.abs(mulQ(goal,inv(q)).w)>=.94&&this.clearBatGrip(i,w,point,at,goal,[.25,.5,.75,1]))
+   return this.commitPickup(i,w)?'mounted':false;
+  if(this.lab.gravity<=1||this.batGrasps.has(i))return false;
+  const floor=this.lab.supportHeight(at.x,at.z,at.y+.12);
+  const joint=this.lab.world.createImpulseJoint(RAPIER.JointData.spring(.025,295,18,v(0,0,0),v(0,0,0)),arm.body,w.body,true);
+  joint.setContactsEnabled(false);
+  this.batGrasps.set(i,{weapon:w,hand:arm,joint,until:this.lab.simulationTick+84,floor,along:0,manual:true});
+  return 'taking';
+ }
+ private canReceiveThunder(c:ActiveRagdollController,w:ThunderBat){
+  const i=c.unit,f=this.fighters[i],existing=this.lab.weapons.get(i);
+  return this.alive(i)&&f.stun<=0&&!f.striking&&f.action!=='windup'&&c.state==='balancing'&&c.footGroundMask!==0&&
+   c.tiltDegrees<38&&(!existing||existing===w)&&!this.lab.fists.has(i)&&!this.lab.footmanWeapons.has(i)&&
+   !this.bows.hasBow(i)&&!this.powder.units.has(i);
+ }
+ advanceManualBatHandoffs(controllers:readonly ActiveRagdollController[],held:Part|null,enabled:boolean,strength:number){
+  if(!this.batGrasps.size)return 0;
+  let mounted=0;
+  for(const [i,g] of this.batGrasps){
+   if(!g.manual)continue;
+   const c=controllers[i];
+   if(!enabled||this.lab.gravity<=1||!c||!this.canReceiveThunder(c,g.weapon)||this.lab.units[i]?.get('right hand')!==g.hand||
+     g.weapon.joint||!g.weapon.body.isValid()||!g.joint.isValid()||this.lab.simulationTick>=g.until||
+     held?.unit===i||held?.body===g.weapon.body){this.endBatGrasp(i);continue;}
+   const point=g.weapon.body.translation(),hand=g.hand.body.translation();
+   if(len(sub(point,hand))>.49||!this.clearBatGraspRay(i,g.weapon,hand,point)){this.endBatGrasp(i);continue;}
+   if(this.tryPickup(i,g.weapon,strength,true))mounted++;
+  }
+  return mounted;
+ }
  equipThunder(i:number){if(!this.alive(i)||this.lab.weapons.has(i)||this.lab.fists.has(i)||this.lab.footmanWeapons.has(i))return null;const bat=new ThunderBat(this.lab,i);this.lab.weapons.set(i,bat);return bat;}
  equipFist(i:number){if(!this.alive(i)||this.lab.weapons.has(i)||this.lab.fists.has(i)||this.lab.footmanWeapons.has(i))return null;const w=new SpringFist(this.lab,i);this.lab.fists.set(i,w);return w;}
  spawnLoose(kind:'thunder'|'fist',position?:V,yaw=0){
@@ -75,14 +127,15 @@ export class BoxingMatch{
   if(g.joint.isValid())this.lab.world.removeImpulseJoint(g.joint,true);
   this.batGrasps.delete(i);
  }
- private endBatGrasps(){for(const i of this.batGrasps.keys())this.endBatGrasp(i);}
+ private endBatGrasps(keepManual=false){for(const [i,g] of this.batGrasps)if(!keepManual||!g.manual)this.endBatGrasp(i);}
  // Choose pickups only when an enemy is not in immediate striking range.
  // Reserve real grips first; all other claims are still recomputed from
  // current loose bodies and can never displace a player grab.
  preparePickups(held?:Part|null){
-  this.pickupClaims.clear();if(!this.continuous||this.finished){this.endBatGrasps();return;}
+  this.pickupClaims.clear();if(!this.continuous||this.finished){this.endBatGrasps(true);return;}
   const taken=this.batGrasps.size?new Set<ThunderBat>():null;
   for(const [i,g] of this.batGrasps){
+   if(g.manual){taken!.add(g.weapon);this.pickupClaims.set(i,g.weapon);continue;}
    if(!this.alive(i)||this.fighters[i].stun>0||this.lab.gravity<=1||this.lab.units[i]?.get('right hand')!==g.hand||
      g.weapon.joint||!g.weapon.body.isValid()||!g.joint.isValid()||this.lab.simulationTick>=g.until||
      held?.unit===i||held?.body===g.weapon.body){this.endBatGrasp(i);continue;}
@@ -147,9 +200,9 @@ export class BoxingMatch{
   return d<.04||!this.lab.world.castRay(new RAPIER.Ray(hand,mul(gap,1/d)),d-.025,true,undefined,undefined,undefined,w.body,
    c=>!c.isSensor()&&this.lab.rigOwnerOfCollider(c.handle)!==i);
  }
- private clearBatGrip(i:number,w:ThunderBat,origin:V,hand:V,goal:ReturnType<typeof mulQ>){
+ private clearBatGrip(i:number,w:ThunderBat,origin:V,hand:V,goal:ReturnType<typeof mulQ>,samples:readonly number[]=[.5,1]){
   const q=w.body.rotation(),sign=q.x*goal.x+q.y*goal.y+q.z*goal.z+q.w*goal.w<0?-1:1;
-  for(const t of [.5,1]){
+  for(const t of samples){
    const k=t*sign;
    const mix={x:q.x*(1-t)+goal.x*k,y:q.y*(1-t)+goal.y*k,z:q.z*(1-t)+goal.z*k,w:q.w*(1-t)+goal.w*k};
    const length=Math.hypot(mix.x,mix.y,mix.z,mix.w);if(!length)return false;
@@ -167,7 +220,7 @@ export class BoxingMatch{
   const torso=this.lab.get('torso',i),hand=this.lab.get('right hand',i),q=w.body.translation(),grasp=this.batGrasps.get(i);
   if(grasp){
    const h=add(torso.body.translation(),rotate(v(.27,-.55,.44),torso.body.rotation()));
-   h.y=Math.max(h.y,grasp.floor+.52);
+   h.y=Math.max(h.y,grasp.floor+(grasp.manual?1.12:.52));
    this.pullHand(hand,torso,h,200*strength,360,22);
    // Slide along the actual handle only after clearing the floor.
    if(grasp.along!==0&&q.y>grasp.floor+.22){
@@ -199,6 +252,9 @@ export class BoxingMatch{
   w.body.applyTorqueImpulse(impulse,true);torso.body.applyTorqueImpulse(mul(impulse,-1),true);
   if(Math.abs(error.w)<.94||relativeSpeed>2.5||grasp&&(q.y<grasp.floor+.32||grasp.along!==0||gap>.18||Math.abs(error.w)<.96||!(w instanceof ThunderBat)||!this.clearBatGrip(i,w,q,handPoint,goal)))return false;
   this.endBatGrasp(i);
+  return this.commitPickup(i,w);
+ }
+ private commitPickup(i:number,w:LooseWeapon){
   const old=w.owner;if(!w.attach(i))return false;
   if(w instanceof ThunderBat){this.lab.weapons.delete(old);this.lab.weapons.set(i,w);}else{this.lab.fists.delete(old);this.lab.fists.set(i,w);}
   this.pickupClaims.delete(i);this.pickups++;const f=this.fighters[i];f.phase=0;f.hit=false;f.launchDir=null;f.aim=null;f.action='guard';return true;
@@ -402,13 +458,13 @@ export class BoxingMatch{
   }
  }
  clearAI(){this.powder.cancel();this.bows.cancel();for(const w of this.lab.footmanWeapons.values())w.sword.committedEdge=false;this.roamPlans.clear();this.pickupClaims.clear();this.endBatGrasps();this.pending=[];for(const f of this.fighters)if(f){f.striking=false;f.action='guard';f.phase=0;f.launchDir=null;f.hit=false;f.knightMove=null;f.knightStep=null;f.knightGuard=undefined;f.defense=0;}}
- manualStep(){this.powder.cancel();this.bows.cancel();for(const w of this.lab.footmanWeapons.values())w.sword.committedEdge=false;this.roamPlans.clear();this.pickupClaims.clear();this.endBatGrasps();this.pending=[];for(const f of this.fighters)if(f){f.stun=Math.max(0,f.stun-FIXED_DT);f.striking=false;f.knightGuard=undefined;f.cooldown=Math.max(0,f.cooldown-FIXED_DT);}}
+ manualStep(){this.powder.cancel();this.bows.cancel();for(const w of this.lab.footmanWeapons.values())w.sword.committedEdge=false;this.roamPlans.clear();this.pickupClaims.clear();this.endBatGrasps(true);this.pending=[];for(const f of this.fighters)if(f){f.stun=Math.max(0,f.stun-FIXED_DT);f.striking=false;f.knightGuard=undefined;f.cooldown=Math.max(0,f.cooldown-FIXED_DT);}}
  beforeStep(controllers:ActiveRagdollController[],strength=1,held:number|null=null){
   this.pending=[];for(const f of this.fighters)if(f)f.stun=Math.max(0,f.stun-FIXED_DT);
   for(const [i,w] of this.lab.weapons){w.turnOffset=0;if(!w.joint)continue;if(!this.alive(i)){w.drop();continue;}if(held!==i&&this.fighters[i].stun<=0&&controllers[i]?.state==='balancing'&&(this.finished||this.opponent(i)===null))this.carryBat(w,strength);}
   for(const [i,w] of this.lab.fists){if(!w.joint)continue;if(!this.alive(i)){w.drop();continue;}if(w.joint&&held!==i&&controllers[i]?.state==='balancing'&&this.fighters[i].stun<=0&&(this.finished||this.opponent(i)===null))this.carryFist(w,strength);}
   for(const [i,w] of this.lab.footmanWeapons){w.sword.committedEdge=false;if(!this.alive(i)){w.drop();continue;}if(held!==i&&controllers[i]?.state==='balancing'&&this.fighters[i].stun<=0&&(this.finished||this.opponent(i)===null)){const torso=this.lab.get('torso',i).body;w.drive(add(torso.translation(),rotate(v(0,0,1),torso.rotation())),strength);}}
-  if(this.finished){this.powder.cancel();this.bows.cancel();this.endBatGrasps();return;}
+  if(this.finished){this.powder.cancel();this.bows.cancel();this.endBatGrasps(true);return;}
   // Read a common snapshot before issuing commands: neither fighter gets a
   // one-tick advantage from array order. A defense reacts to an approaching fist.
   const snapshot=this.fighters.map(f=>({...f}));
@@ -418,6 +474,7 @@ export class BoxingMatch{
    const f=this.fighters[i];if(!f||!this.alive(i))continue;f.striking=false;f.cooldown=Math.max(0,f.cooldown-FIXED_DT);
    f.defenseCooldown=Math.max(0,f.defenseCooldown-FIXED_DT);f.counterWindow=Math.max(0,f.counterWindow-FIXED_DT);
    const j=this.opponent(i),c=controllers[i];
+   if(this.batGrasps.get(i)?.manual){f.action='guard';f.phase=0;continue;}
    const powder=this.powder.units.get(i);
    if(powder){
     const torso=this.lab.get('torso',i),target=j===null?null:this.lab.get('torso',j),ahead=flat(rotate(v(0,0,1),torso.body.rotation()));

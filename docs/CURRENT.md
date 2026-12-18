@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.114
+Version: 0.9.115
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Pass a Thunder Bat directly to a Wobbler (v0.9.115 candidate)
+
+Release a loose handle slowly beside a grounded Wobbler’s free right hand. They lift the same bat into their grip when there is room, even without an enemy nearby. A throw, cancelled grab, blocked hand or already-equipped fighter cannot make the handoff.
 
 ## Use the local trail bands for Timber footsteps (v0.9.114 candidate)
 

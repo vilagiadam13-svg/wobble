@@ -44,8 +44,8 @@ try{
   },kind);
   assert.ok(pick,'actual visible equipment must be grabbable');
   const state=()=>page.evaluate(()=>{
-   const {grab,lab,view}=window.__detachAudit,{kit,body}=window.__actualGear,b=document.querySelector('#touch-gear-detach');
-   return {held:grab.part?.body===body,focus:document.activeElement===view.renderer.domElement,mounted:!!kit.joint,hidden:b.hidden,disabled:b.disabled,valid:body.isValid(),p:body.translation(),repairs:lab.integrityRepairs};
+   const {grab,lab,view,match}=window.__detachAudit,{kit,body}=window.__actualGear,b=document.querySelector('#touch-gear-detach');
+   return {held:grab.part?.body===body,focus:document.activeElement===view.renderer.domElement,mounted:!!kit.joint,handedOff:match().pickups,startedHandoff:match().batGrasps?.size??0,hidden:b.hidden,disabled:b.disabled,valid:body.isValid(),p:body.translation(),repairs:lab.integrityRepairs};
   });
   if(touch){
    const cdp=await page.context().newCDPSession(page),primary={...pick,id:1};
@@ -62,14 +62,14 @@ try{
    const moved=await state();
    assert.ok(moved.held&&Math.hypot(moved.p.x-detached.p.x,moved.p.y-detached.p.y,moved.p.z-detached.p.z)>.10);
    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-   const after=await state();assert.deepEqual([after.held,after.mounted,after.hidden,after.repairs],[false,false,true,0]);
+   const after=await state();assert.deepEqual([after.held,after.mounted,after.hidden,after.repairs,after.startedHandoff,after.handedOff],[false,false,true,0,0,0]);
    console.log('TOUCH_GEAR_DETACH_BROWSER',JSON.stringify({kind,before,detached,moved,after}));
   }else{
    await page.mouse.move(pick.x,pick.y);await page.mouse.down();
    assert.deepEqual([(await state()).held,(await state()).mounted,await detach.isVisible()],[true,true,false]);
    await page.keyboard.press('KeyG');
    const detached=await state();assert.deepEqual([detached.held,detached.mounted],[true,false]);await page.mouse.up();
-   const after=await state();assert.deepEqual([after.held,after.mounted,after.hidden,after.repairs],[false,false,true,0]);
+   const after=await state();assert.deepEqual([after.held,after.mounted,after.hidden,after.repairs,after.startedHandoff,after.handedOff],[false,false,true,0,0,0]);
    console.log('DESKTOP_GEAR_DETACH_BROWSER',JSON.stringify({kind,after}));
   }
   await page.close();
