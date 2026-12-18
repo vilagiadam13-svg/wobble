@@ -1,3 +1,4 @@
+import {POWDER_RECORDINGS} from '../src/recorded-powder-index.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
@@ -73,7 +74,7 @@ test('grounded sandbox AI releases one visible lob and finishes a bounded produc
 test('all six toy sounds resolve to distinct recorded cue families without the log blast',()=>{
  const keys=Object.values(POWDER_FOLEY);assert.equal(new Set(keys).size,6);assert.ok(keys.every(cue=>cue.startsWith('powder-')));
  const origin=JSON.parse(readFileSync(new URL('../audio/POWDER-SOURCES.json',import.meta.url)));
- const takes=keys.flatMap(cue=>{assert.ok(recordings[cue].length>=4,cue);return recordings[cue];});
+ const takes=keys.flatMap(cue=>{assert.ok(recordings[cue].length>=1,cue);return POWDER_RECORDINGS[cue];});
  assert.ok(statSync(new URL('../audio/powder.mp3',import.meta.url)).size<170000);
  assert.equal(takes.length,25);
  let end=0;

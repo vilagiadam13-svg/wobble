@@ -16,12 +16,26 @@ test('short, independent log and Powder body samples have a bounded decoded arch
  assert.ok(asset.length<380000);
  assert.ok(provenance.sources.every(x=>x.type==='recorded field audio'&&x.license.endsWith('/zero/1.0/')));
  const log=recordings['log-blast'],powder=recordings['powder-thump'];
- assert.equal(log.length,3);assert.equal(powder.length,3);
+ assert.equal(log.length,3);assert.equal(powder.length,1);
  assert.ok(log.every(t=>t.duration>=.46&&t.duration<=.56));
- assert.ok(powder.every(t=>t.duration>=.28&&t.duration<=.32));
- assert.ok(Math.max(...log.map(t=>t.start+t.duration))<Math.min(...powder.map(t=>t.start)));
+ assert.ok(powder.every(t=>t.bank==='powder-blast'&&t.start===0&&t.duration===.50));
  assert.ok(recordings.blast.every(t=>t.bank!=='log-blast'),'retained optional legacy fallback only');
 });
+test('the replacement impact and quiet fuse each use one licensed uninterrupted recording',()=>{
+ const data=JSON.parse(readFileSync(new URL('../audio/POWDER-CLEAN-SOURCES.json',import.meta.url),'utf8'));
+ assert.equal(data.provenance.length,3);
+ for(const p of data.provenance){
+  const asset=readFileSync(new URL('../'+p.file,import.meta.url));
+  assert.equal(createHash('sha256').update(asset).digest('hex'),p.outputHash);
+  assert.match(p.license,/creativecommons.org/);
+  assert.equal(asset.readUInt32LE(24),48000);
+  assert.equal(asset.readUInt16LE(22),1);
+  assert.equal(recordings[p.cue][0].id,p.take.id);
+ }
+ assert.equal(recordings['powder-warning'][0].bank,'powder-fuse');
+ assert.equal(recordings['powder-backup'][0].bank,'powder-blast-backup');
+});
+
 test('Powder has a noticeably smaller visible core than the untouched Timber burst',()=>{
  const burst={kind:'blast',point:{x:0,y:.3,z:0},strength:1,velocity:{x:0,y:0,z:0}};
  const flat=()=>0,log=new LogTrapBlastFX(false,flat),powder=new LogTrapBlastFX(true,flat);

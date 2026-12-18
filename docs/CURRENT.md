@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.226
+Version: 0.9.227
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
 Active work continues from the exact v0.9.222 audio audit checkpoint ([2102906d](https://github.com/vilagiadam13-svg/wobble/commit/2102906d2cfeecf623c7a336a6866bb688f719a7)). The existing [playtest](https://wobble-warfare-foundation.vercel.app/ragdoll.html) remains v0.9.222; the new candidate is not deployed. The [Timber alpha roadmap](TIMBER-ALPHA-ROADMAP.md) supersedes older release and priority notes below.
+
+## Remove the rough pre-attack from Powder audio (v0.9.227 candidate)
+
+The Juggler now plays one direct location-recorded burst, not an overlapping sound stack. The warning uses a quiet excerpt of actual flame hiss instead of the former squeak. The backup is a different clean recording, not the old pop. [Source credits and changes](../audio/POWDER-CLEAN-SOURCES.json) travel with the files.
 
 ## Fit the Bowman wrist to the nock and clear the sleeves (v0.9.226 candidate)
 

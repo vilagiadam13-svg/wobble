@@ -28,7 +28,7 @@ try {
  await page.locator('#reset').click();
  await page.evaluate(()=>window.__powderAudit.clock.setPaused(true));
  await page.locator('#audio-toggle').tap();
- await page.waitForFunction(()=>document.querySelector('#audio-toggle').getAttribute('aria-pressed')==='true'&&window.__powderAudit.audio.fixed.ready('powder')&&window.__powderAudit.audio.fixed.ready('log-blast'));
+ await page.waitForFunction(()=>document.querySelector('#audio-toggle').getAttribute('aria-pressed')==='true'&&window.__powderAudit.audio.fixed.ready('powder')&&window.__powderAudit.audio.fixed.ready('powder-blast')&&window.__powderAudit.audio.fixed.ready('powder-fuse'));
  const tap=s=>page.locator(s).tap();
  async function spawn(team,z,yaw,count,button){
   await tap('#team-'+team);await tap('#'+button);

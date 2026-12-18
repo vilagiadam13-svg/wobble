@@ -28,7 +28,7 @@ try {
   await page.evaluate(()=>{__audit.clock.advance=()=>0;__audit.clock.setPaused(true);});
   const press=s=>touch?page.locator(s).tap():page.locator(s).click();
   await press('#audio-toggle');
-  await page.waitForFunction(()=>__audit.audio.active&&__audit.audio.fixed.ready('powder')&&__audit.audio.fixed.ready('log-blast'));
+  await page.waitForFunction(()=>__audit.audio.active&&__audit.audio.fixed.ready('powder')&&__audit.audio.fixed.ready('powder-blast')&&window.__audit.audio.fixed.ready('powder-fuse'));
   for(const [team,z,angle] of [['blue',-8.55,0],['red',-3.45,Math.PI]]){
    await press('#team-'+team); await press('#add-powder');
    await page.evaluate(({z,angle})=>{const x=-4.4;__audit.place({x,y:__audit.lab.groundHeight(x,z),z},angle);},{z,angle});

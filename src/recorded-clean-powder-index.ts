@@ -1,0 +1,2 @@
+// Individual raw field recordings; see audio/POWDER-CLEAN-SOURCES.json.
+export const CLEAN_POWDER_RECORDINGS={"powder-thump":[{"id":"powder-thump-clean-01","bank":"powder-blast","start":0,"duration":0.5}],"powder-backup":[{"id":"powder-backup-clean-01","bank":"powder-blast-backup","start":0,"duration":0.24}],"powder-warning":[{"id":"powder-warning-clean-01","bank":"powder-fuse","start":0,"duration":0.21}]} as const;

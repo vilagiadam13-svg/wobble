@@ -1,0 +1,84 @@
+{
+  "method": "Each cue is one independently recorded source, trimmed, gently filtered and faded without mixing, repeating, time-stretching, or synthesizing any sound.",
+  "format": "48 kHz mono PCM 16-bit from verified public HQ preview",
+  "provenance": [
+    {
+      "id": "462363",
+      "who": "keng-wai-chane-chick-te",
+      "ownerId": "7522579",
+      "title": "EXPLODE_FIRECRACKER.wav",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "hash": "cd46741a2f3144938589aefa1a9c5880c9a574cf5b02d1d1384d2538d7d4fc59",
+      "cue": "powder-thump",
+      "bank": "powder-blast",
+      "start": 0.385,
+      "duration": 0.5,
+      "gain": -6.2,
+      "hp": 32,
+      "fadeIn": 0.001,
+      "fadeOut": 0.12,
+      "take": {
+        "id": "powder-thump-clean-01",
+        "bank": "powder-blast",
+        "start": 0,
+        "duration": 0.5
+      },
+      "file": "audio/powder-blast.wav",
+      "source": "https://freesound.org/people/keng-wai-chane-chick-te/sounds/462363/",
+      "preview": "https://cdn.freesound.org/previews/462/462363_7522579-hq.mp3",
+      "outputHash": "426feea486850a47ebd8680ba1e93d67631a7f232ed64e13f2734ed520146494"
+    },
+    {
+      "id": "609588",
+      "who": "unfa",
+      "ownerId": "1038806",
+      "title": "Firecracker Explosion",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "hash": "871155f41b4ae9da9e0136dbc420cbb03062cfaceb7f49286c23bad6510a5a85",
+      "cue": "powder-backup",
+      "bank": "powder-blast-backup",
+      "start": 0,
+      "duration": 0.24,
+      "gain": -3.9,
+      "hp": 32,
+      "fadeIn": 0.00035,
+      "fadeOut": 0.08,
+      "take": {
+        "id": "powder-backup-clean-01",
+        "bank": "powder-blast-backup",
+        "start": 0,
+        "duration": 0.24
+      },
+      "file": "audio/powder-blast-backup.wav",
+      "source": "https://freesound.org/people/unfa/sounds/609588/",
+      "preview": "https://cdn.freesound.org/previews/609/609588_1038806-hq.mp3",
+      "outputHash": "7560813e10099928c9ab2739ede21d549572c973d7337843dadae855b125fb37"
+    },
+    {
+      "id": "193297",
+      "who": "tim.kahn",
+      "ownerId": "7037",
+      "title": "match strike 04.wav",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "hash": "4a5df43b794744cbf63f76de028cced1a2f615aa864eb2a1348c814f07c5f956",
+      "cue": "powder-warning",
+      "bank": "powder-fuse",
+      "start": 0.503,
+      "duration": 0.21,
+      "gain": 2.4,
+      "hp": 380,
+      "fadeIn": 0.022,
+      "fadeOut": 0.065,
+      "take": {
+        "id": "powder-warning-clean-01",
+        "bank": "powder-fuse",
+        "start": 0,
+        "duration": 0.21
+      },
+      "file": "audio/powder-fuse.wav",
+      "source": "https://freesound.org/people/tim.kahn/sounds/193297/",
+      "preview": "https://cdn.freesound.org/previews/193/193297_7037-hq.mp3",
+      "outputHash": "06ad04789e36be9c068a0fca48222828d3a6c8a8b7f13e5b65338809ea9755da"
+    }
+  ]
+}
