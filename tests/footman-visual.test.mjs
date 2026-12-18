@@ -91,3 +91,24 @@ test('pristine attached copies share a team batch, remain pickable, and split wh
   lab.reset('standing',42,true,'grid');visuals.sync(lab,1);assert.equal(visuals.root.children.length,0);
  }finally{lab.dispose();}
 });
+
+test('the parry glint changes only the rewarded sword material and expires or detaches cleanly',()=>{
+ const lab=new RagdollLab(),visuals=new FootmanVisuals();
+ try{
+  lab.reset('standing',42,true,'grid');const a=footmanArmor(lab),m=new BoxingMatch(lab,true);
+  for(let i=0;i<2;i++){const u=lab.addDummyAt(v(i*3,0,0),0,42+i,'red');m.addFighter(u);assert.ok(m.equipFootmanWeapons(u));assert.ok(a.equip(u));}
+  const sword=lab.footmanWeapons.get(0).sword,other=lab.footmanWeapons.get(1).sword;
+  visuals.sync(lab,1);const target=visuals.weapons.get(sword),plain=visuals.weapons.get(other),base=target.material,g=target.geometry,objects=visuals.root.children.length;
+  assert.equal(base,plain.material);assert.equal(base.emissive.getHex(),0);
+  sword.lastParryFlashTick=lab.simulationTick;
+  visuals.sync(lab,1);const flash=target.material;assert.notEqual(flash,base);assert.equal(flash.emissive.getHex(),0xffcb70);
+  assert.equal(plain.material,base);assert.equal(target.geometry,g);assert.equal(visuals.root.children.length,objects);
+  assert.equal(flash.emissiveIntensity,.33);for(let n=0;n<18;n++)lab.step();visuals.sync(lab,1);
+  assert.equal(target.material,flash);assert.ok(flash.emissiveIntensity>0&&flash.emissiveIntensity<.20);
+  for(let n=0;n<18;n++)lab.step();visuals.sync(lab,1);assert.equal(target.material,base);
+  sword.lastParryFlashTick=lab.simulationTick;visuals.sync(lab,1);assert.equal(target.material,flash);
+  sword.drop();visuals.sync(lab,1);assert.equal(target.material,base);
+  let disposed=0;flash.addEventListener('dispose',()=>disposed++);
+  lab.reset('standing',42,true,'grid');visuals.sync(lab,1);assert.equal(disposed,1);assert.equal(visuals.parryGlints.size,0);
+ }finally{lab.dispose();}
+});

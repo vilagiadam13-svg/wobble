@@ -465,6 +465,7 @@ export class BoxingMatch{
    // This cancels follow-through, not flesh damage already earned by a
    // separate physical contact in the same solved frame. No teleport or HP bonus.
    f.knightGuard=undefined;f.lastKnightParryTick=this.lab.simulationTick;enemy.hit=true;enemy.stun=Math.max(enemy.stun,.095);
+   if(defense.sword.joint)defense.sword.lastParryFlashTick=this.lab.simulationTick;
    this.knightParries++;this.impactSerial++;
    this.recordImpact({point:hit.point,direction:hit.normal,power:17,sound:'knight-parry',parry:true});
   }

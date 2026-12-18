@@ -25,6 +25,8 @@ export class FootmanItem{
  readonly body:RAPIER.RigidBody;readonly collider:RAPIER.Collider;readonly colliders:RAPIER.Collider[];
  readonly hand:Part;readonly kind:FootmanItemKind;readonly owner:number;readonly lab:RagdollLab;readonly ram:boolean;
  joint:RAPIER.ImpulseJoint|null;previous:Pose;current:Pose;committedEdge=false;
+ // Cosmetic only; match sets this after resolving a genuine shield parry.
+ lastParryFlashTick=-Infinity;
  private disposed=false;
  constructor(lab:RagdollLab,owner:number,kind:FootmanItemKind,ram=false){
   this.ram=ram;this.lab=lab;this.owner=owner;this.kind=kind;this.hand=lab.get(kind==='sword'?'right hand':'left hand',owner);

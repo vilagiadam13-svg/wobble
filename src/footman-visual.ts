@@ -96,11 +96,28 @@ export class FootmanVisuals{
  readonly root=new THREE.Group();
  private armor=new Map<ArmorPiece,ArmorVisual>();
  private weapons=new Map<FootmanItem,THREE.Mesh>();
+ private parryGlints=new Map<FootmanItem,{base:THREE.MeshStandardMaterial;flash:THREE.MeshStandardMaterial}>();
  private tabards=new Map<Part,THREE.Mesh>();
  private pickables:Pickable[]=[];
  // Cached pristine geometry bundles same blueprint, team colors, and
  // material. Damaged and detached pieces keep their individually worn meshes.
  private pristine=new Map<THREE.BufferGeometry,{batch:THREE.InstancedMesh|null;parts:THREE.Mesh[]}>();
+ private showParryGlint(item:FootmanItem,mesh:THREE.Mesh,tick:number){
+  const age=tick-item.lastParryFlashTick;
+  let glint=this.parryGlints.get(item);
+  if(!item.joint||item.kind!=='sword'||item.ram||age<0||age>=36){
+   if(glint)mesh.material=glint.base;
+   return;
+  }
+  if(!glint){
+   if(!(mesh.material instanceof THREE.MeshStandardMaterial))return;
+   const base=mesh.material,flash=base.clone();
+   // This is a material-only cue. Still the same blade, draw, and casts.
+   flash.emissive.setHex(0xffcb70);this.parryGlints.set(item,glint={base,flash});
+  }
+  glint.flash.emissiveIntensity=.33*(1-age/36)**1.4;
+  mesh.material=glint.flash;
+ }
  private gather(mesh:THREE.Mesh){
   let entry=this.pristine.get(mesh.geometry);
   if(!entry){entry={batch:null,parts:[]};this.pristine.set(mesh.geometry,entry);}
@@ -151,11 +168,12 @@ export class FootmanVisuals{
    // B's actual physical weapon body origin is the palm-local bind. Do
    // not double-apply the bind or freeze released items onto the hand.
    pose(mesh,item.previous,item.current,alpha);mesh.updateMatrixWorld(true);
+   this.showParryGlint(item,mesh,lab.simulationTick);
    const name=item.kind==='sword'?'Footman Sword':item.ram?'Ram Shield':'Footman Shield';
    this.pickables.push({mesh,part:synthetic(item.body,item.collider,unit,name,bounds(mesh),item.previous,item.current),label:name});
   }
   for(const [p,visual] of this.armor)if(!seen.has(p)){disposeArmor(visual);this.armor.delete(p);}
-  for(const [item,mesh] of this.weapons)if(!seenWeapons.has(item)){mesh.removeFromParent();this.weapons.delete(item);}
+  for(const [item,mesh] of this.weapons)if(!seenWeapons.has(item)){mesh.removeFromParent();this.weapons.delete(item);this.parryGlints.get(item)?.flash.dispose();this.parryGlints.delete(item);}
   for(const [part,mesh] of this.tabards)if(!seenTabards.has(part)){mesh.removeFromParent();this.tabards.delete(part);}
  }
  pick(ray:THREE.Raycaster):Pick|null{let best:Pick|null=null;for(const {mesh,part,label} of this.pickables){const hit=ray.intersectObject(mesh,false)[0];if(hit&&(!best||hit.distance<best.distance))best={pick:{part,point:hit.point.clone(),label},distance:hit.distance};}return best;}
