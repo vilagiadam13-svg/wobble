@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.122
+Version: 0.9.123
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Make grounded Grid bat pickups more reliable (v0.9.123 candidate)
+
+On Grid, after a Thunder Bat has been loose for 3.5 simulated seconds, retry using the hand’s incoming speed before its reach impulse. Early attempts keep their original timing. The bat still needs actual clearance and a supported fighter, uses the same physical lift and seats into the existing grip. Timber timing and user-driven handoffs are unchanged.
 
 ## Share exact pre-impact samples with armor (v0.9.122 candidate)
 
