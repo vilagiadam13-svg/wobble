@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.127
+Version: 0.9.128
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Give Powder a second lane when cover blocks the first (v0.9.128 candidate)
+
+When solid cover blocks a target in range, the Juggler can wind up toward a different visible opponent already in front. The alternate must also be clear of allies within the toy's effect radius when the Juggler aims. Range, warning, damage and reload are unchanged. Open fights and solo encounters are unchanged.
 
 ## Make the Powder toy warning readable with sound muted (v0.9.127 candidate)
 

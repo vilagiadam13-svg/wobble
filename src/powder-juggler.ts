@@ -8,7 +8,7 @@ const WINDUP=.62,FUSE=84,TIGHT_FUSE=56;
 const length=(d:V)=>Math.hypot(d.x,d.y,d.z);
 const normal=(d:V)=>mul(d,1/Math.max(.00001,length(d)));
 const clamp=(x:number,min:number,max:number)=>Math.min(max,Math.max(min,x));
-export type PowderState={rig:Map<string,Part>;wind:number;cooldown:number;shots:number;drops:number};
+export type PowderState={rig:Map<string,Part>;wind:number;cooldown:number;shots:number;drops:number;aimTarget:number|null;redirects:number};
 export type PowderToy={id:number;owner:number;body:RAPIER.RigidBody;collider:RAPIER.Collider;previous:Pose;current:Pose;age:number;fuse:number;warned:boolean;lastBounce:number;velocity:V};
 export type PowderCue='prepare'|'lob'|'drop'|'bounce'|'warning'|'pop';
 export const POWDER_FOLEY:Readonly<Record<PowderCue,string>>={prepare:'powder-prepare',lob:'powder-lob',drop:'powder-drop',bounce:'powder-bounce',warning:'powder-warning',pop:'powder-pop'};
@@ -22,7 +22,7 @@ export class PowderJugglerCombat{
  constructor(lab:RagdollLab){this.lab=lab;}
  equip(i:number){
   const rig=this.lab.units[i];if(!rig?.size||this.units.get(i)?.rig===rig)return false;
-  this.units.set(i,{rig,wind:0,cooldown:.5+i%4*.19,shots:0,drops:0});return true;
+  this.units.set(i,{rig,wind:0,cooldown:.5+i%4*.19,shots:0,drops:0,aimTarget:null,redirects:0});return true;
  }
  private clearPath(a:V,b:V,occlude:(c:RAPIER.Collider)=>boolean){
   const d=sub(b,a),range=length(d);if(range<.05)return true;
@@ -43,20 +43,38 @@ export class PowderJugglerCombat{
   // A reloading unit with no held toy cannot wind up. Skip pose reads,
   // teammate scans, and cover raycasts until it has a throw to decide on.
   if(!ready&&state.wind===0)return;
-  const to=this.zone(target),own=this.zone(i),gap=Math.hypot(own.x-to.x,own.z-to.z);
-  if(gap<TOY_MIN||gap>TOY_RANGE||Math.abs(own.y-to.y)>1.1){state.wind=0;return;}
-  const clustered=this.lab.units.some((rig,j)=>j!==i&&j!==target&&rig.size&&!this.lab.limpUnits.has(j)&&!this.lab.enemies(i,j)&&length(sub(this.zone(j),to))<1.26);
-  if(clustered){state.wind=0;return;}
-  const from=this.handPoint(i);
-  if(!this.clearPath(from,to,c=>this.fixed(c))){state.wind=0;return;}
-  if(!ready)return;
+  const own=this.zone(i);
+  let to=this.zone(target),chosen=target;
+  const range=Math.hypot(own.x-to.x,own.z-to.z);
+  if(range<TOY_MIN||range>TOY_RANGE||Math.abs(own.y-to.y)>1.1){state.wind=0;return;}
+  const allyNear=(except:number,p:V,radius=1.26)=>this.lab.units.some((rig,j)=>j!==i&&j!==except&&rig.size&&!this.lab.limpUnits.has(j)&&!this.lab.enemies(i,j)&&length(sub(this.zone(j),p))<radius);
+  let from:V|undefined;
+  const clear=(p:V)=>this.clearPath(from??=this.handPoint(i),p,c=>this.fixed(c));
+  if(allyNear(target,to)){state.wind=0;state.aimTarget=null;return;}
+  if(!clear(to)){
+   // Already-facing alternate lanes only. Preserve the same stand-off,
+   // ally safety, fixed cover, charge time and single physical toy.
+   const facing=rotate(v(0,0,1),this.lab.get('torso',i).body.rotation()),heading=Math.hypot(facing.x,facing.z);
+   let best=Infinity;
+   if(heading>.1)for(const [j,rig] of this.lab.units.entries()){
+    if(j===target||j===i||!rig.size||this.lab.limpUnits.has(j)||!this.lab.enemies(i,j))continue;
+    const p=this.zone(j),x=p.x-own.x,z=p.z-own.z,d=Math.hypot(x,z);
+    if(d>=best||d<TOY_MIN||d>TOY_RANGE||Math.abs(p.y-own.y)>1.1||(x*facing.x+z*facing.z)/(d*heading)<.76)continue;
+    if(allyNear(j,p,TOY_RADIUS)||!clear(p))continue;
+    best=d;chosen=j;to=p;
+   }
+   if(chosen===target){state.wind=0;return;}
+  }
+  if(!ready||!from)return;
+  const alternate=chosen===target?null:chosen;
+  if(state.aimTarget!==alternate){state.wind=0;state.aimTarget=alternate;}
   if(state.wind===0)this.emit('prepare',from,-1-i);
   state.wind=Math.min(1,state.wind+FIXED_DT/WINDUP);
   if(state.wind<1)return;
-  const targetPoint=add(to,mul(this.lab.get('pelvis',target).body.linvel(),.16));
+  const targetPoint=add(to,mul(this.lab.get('pelvis',chosen).body.linvel(),.16));
   const delta=sub(targetPoint,from),scale=clamp(Math.hypot(delta.x,delta.z)/.76,3.8,7.6),dir=normal(v(delta.x,0,delta.z));
   const toy=this.launch(i,from,v(dir.x*scale,3.1,dir.z*scale));
-  if(toy){state.shots++;this.emit('lob',from,toy.id);state.cooldown=4.65+i%5*.19;}
+  if(toy){state.shots++;if(chosen!==target)state.redirects++;this.emit('lob',from,toy.id);state.cooldown=4.65+i%5*.19;}
   state.wind=0;
  }
  interrupt(i:number){
