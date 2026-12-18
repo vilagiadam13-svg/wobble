@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.230
+Version: 0.9.231
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
 Active work continues from the exact v0.9.222 audio audit checkpoint ([2102906d](https://github.com/vilagiadam13-svg/wobble/commit/2102906d2cfeecf623c7a336a6866bb688f719a7)). The existing [playtest](https://wobble-warfare-foundation.vercel.app/ragdoll.html) remains v0.9.222; the new candidate is not deployed. The [Timber alpha roadmap](TIMBER-ALPHA-ROADMAP.md) supersedes older release and priority notes below.
+
+## Put weight behind a clean committed Knight hit (v0.9.231 candidate)
+
+A solid cut on a fully unarmored opponent uses its measured contact lever and gives a capped upper-body tip. Light hits, shield catches and armor contacts retain their old response. The extra tip is a paired impulse, not extra launch speed, health damage, or guaranteed contact.
 
 ## Detail the bridges without changing their footing (v0.9.230 candidate)
 

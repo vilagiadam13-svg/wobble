@@ -16,6 +16,7 @@ import {knightCycle,knightReach,knightTiming,type KnightMove} from './knight-mov
 import {PhysicalContacts,type PhysicalImpact} from './physical-contacts.ts';
 import type {WobbleImpactSound} from './wobble-audio.ts';
 import {applyPunchReaction} from './punch-reaction.ts';
+import {applyBladeRecoil} from './blade-recoil.ts';
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
 const len=(p:V)=>Math.hypot(p.x,p.y,p.z);
 const bound=(p:V,max:number)=>{const n=len(p);return n>max?mul(p,max/n):p;};
@@ -1161,7 +1162,9 @@ export class BoxingMatch{
    // just a health bar change. Incidental scrapes and blocked cuts don't
    // enter this physical flesh-contact branch.
    if(h.knightStrike&&h.damage>=7&&h.impulse>=1.8&&!electric&&!spring){
-    applyPunchReaction([...this.lab.units[i].values()],h.part,h.part.body.worldCom(),h.direction,h.impulse,h.damage,victim.hp===0);
+    const parts=[...this.lab.units[i].values()];
+    if(flesh&&footmanArmor(this.lab).attached(i).length===0)applyBladeRecoil(parts,h.part,flesh.point,h.direction,h.impulse,h.damage,victim.hp===0);
+    else applyPunchReaction(parts,h.part,h.part.body.worldCom(),h.direction,h.impulse,h.damage,victim.hp===0);
     victim.stun=Math.max(victim.stun,clamp(.10+h.damage*.008,.16,.34));
     this.staggerEvents++;if(h.damage>=18)this.heavyHits++;
    }
