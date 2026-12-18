@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.92
+Version: 0.9.93
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Skip unchanged arrow instance updates (v0.9.93 candidate)
+
+When the current solved arrow poses match the previous render sync, preserve their instanced matrices and avoid GPU uploads. Rebuild changed poses and reactivated slots; preserve pending updates when several syncs occur before rendering.
 
 ## Keep arena-lodged arrows at their solved pose (v0.9.92 candidate)
 

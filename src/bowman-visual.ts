@@ -85,11 +85,13 @@ export class BowmanVisuals{
  private readonly flight=new THREE.Group();
  private readonly flightBatches=[flightBatch('flying-arrow-shafts',shaft,wood),flightBatch('flying-arrow-tips',point,metal),flightBatch('flying-arrow-feathers',featherBatchGeometry,white)];
  private readonly flightPose=new THREE.Object3D();
+ private readonly flightFrames=new Float64Array(MAX_BOW_ARROWS*6);
+ private lastFlightCount=0;
  constructor(){this.flight.add(...this.flightBatches);}
  private loose=new Map<number,{mesh:THREE.Group;part:Part}>();
  private state:BowmanCombat|null=null;
  sync(lab:RagdollLab,state:BowmanCombat|null,alpha:number){
-  if(this.state!==state){this.state=state;this.root.clear();this.units.clear();this.loose.clear();for(const batch of this.flightBatches)batch.count=0;}
+  if(this.state!==state){this.state=state;this.root.clear();this.units.clear();this.loose.clear();this.lastFlightCount=0;for(const batch of this.flightBatches)batch.count=0;}
   if(!state)return;
   for(const [i,kit] of this.units)if(!state.units.has(i)){kit.root.removeFromParent();this.units.delete(i);}
   for(const [i,bow] of state.units){
@@ -128,16 +130,25 @@ export class BowmanVisuals{
   if(count>MAX_BOW_ARROWS)throw Error('Arrow visual pool exceeds the physics cap');
   if(count===0)this.flight.removeFromParent();
   else if(this.flight.parent!==this.root)this.root.add(this.flight);
+  const frames=this.flightFrames;let changed=false;
   for(let i=0;i<count;i++){
-   const arrow=state.arrows[i];
-   this.flightPose.position.copy(arrow.point);
-   this.flightPose.quaternion.setFromUnitVectors(forward,a.copy(arrow.direction));
+   const {point,direction}=state.arrows[i],j=i*6;
+   if(i<this.lastFlightCount&&frames[j]===point.x&&frames[j+1]===point.y&&frames[j+2]===point.z&&
+    frames[j+3]===direction.x&&frames[j+4]===direction.y&&frames[j+5]===direction.z)continue;
+   frames[j]=point.x;frames[j+1]=point.y;frames[j+2]=point.z;
+   frames[j+3]=direction.x;frames[j+4]=direction.y;frames[j+5]=direction.z;
+   this.flightPose.position.copy(point);
+   this.flightPose.quaternion.setFromUnitVectors(forward,a.copy(direction));
    this.flightPose.updateMatrix();
    for(const batch of this.flightBatches)batch.setMatrixAt(i,this.flightPose.matrix);
+   changed=true;
   }
+  this.lastFlightCount=count;
   for(const batch of this.flightBatches){
    batch.count=count;
-   if(count)markActiveInstances(batch.instanceMatrix,count);
+   // Re-upload the active prefix if anything changed, retaining previous
+   // pending ranges across no-op syncs. A regrown tail always gets written.
+   if(changed)markActiveInstances(batch.instanceMatrix,count);
   }
  }
  pick(rays:THREE.Raycaster){
