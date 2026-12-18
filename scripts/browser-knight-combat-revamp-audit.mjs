@@ -115,7 +115,7 @@ try{
  assert.ok(result.parries>0&&result.parries<=result.attempts,JSON.stringify(result));
  if(omitParryBank){
   assert.equal(omitted,2,'optional parry downloads retry once');
-  assert.ok(result.parryAudio?.some(e=>e.verifiedParries>0&&e.bank==='impacts'&&e.id?.startsWith('shield-')),JSON.stringify(result));
+  assert.ok(result.parryAudio?.some(e=>e.verifiedParries>0&&['impacts','shield-foley'].includes(e.bank)&&e.id?.startsWith('shield-')),JSON.stringify(result));
  }else assert.ok(result.parryAudio?.some(e=>e.verifiedParries>0&&e.bank==='knight-parry'&&e.id?.startsWith('knight-parry-')),JSON.stringify(result));
  assert.ok(result.shoveAudio?.some(e=>e.verifiedShoves>0&&e.bank==='knight-shove'&&e.id?.startsWith('knight-shove-')),JSON.stringify(result));
  const {proof,pixels,contacts}=await page.evaluate(()=>({proof:window.knightFlashProof,pixels:window.knightFlashPixels,contacts:window.knightContactSounds}));

@@ -88,3 +88,5 @@ David rejected the v0.9.214 generated blast bank. The generated bank and its syn
 The [Knight core metal audit](KNIGHT-FOLEY-AUDIT.md) records independent upstream license checks and practical-Foley evidence for the original steel, plate, and shield takes. Two source descriptions lack sufficient origin detail; do not extend this review to the entire bank.
 
 v0.9.222 replaces 27 playable or compatibility cue slots tied to those two uncertain sources with [verified physical recordings](../audio/RECORDED-GUARD-SOURCES.json). The retired clips remain only as unreachable portions of several legacy aggregate sprites, not selectable fallbacks. This does not certify all other game audio; audit voices, steps, and the world separately.
+
+[The voice audit](VOICE-RECORDING-AUDIT.md) inventories all 62 idle, effort, hurt and cry edits. It separates documented recording, credited release origin and description-only leads rather than treating a CC0 badge as proof of natural capture.
