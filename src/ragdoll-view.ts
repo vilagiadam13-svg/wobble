@@ -13,7 +13,7 @@ import {makeThunderSuitDetail,thunderSuitColor} from './thunder-suit.ts';
 import {markActiveInstances} from './active-instance-upload.ts';
 import {ActiveVisualSlots} from './active-visual-slots.ts';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {lookTarget,cameraMove} from './editor-camera.ts';
+import {lookTarget,cameraMove,battleFrame,type FrameSphere} from './editor-camera.ts';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {WobblerEyes,WobblerEyeWhiteBatch,WobblerPupilBatch} from './wobbler-eyes.ts';
 import {boingShape,BOING_TIME} from './spring-fist.ts';
@@ -279,6 +279,23 @@ export class RagdollView{
  impact(p:V,d:V,power:number,electric=false,springFx=false,metal=false){if(springFx){const c=this.springComics.find(c=>!c.sprite.visible)??this.springComics.reduce((a,b)=>a.age>b.age?a:b);c.age=0;c.sprite.visible=true;c.sprite.position.set(p.x,p.y+.32,p.z);c.sprite.scale.set(.5,.25,1);c.sprite.material.opacity=1;}const b=this.bursts.find(b=>!b.mesh.visible)??this.bursts.reduce((a,b)=>a.age>b.age?a:b);b.age=0;b.power=electric?Math.max(power,35):power;b.mesh.visible=true;b.mesh.position.set(p.x+d.x*.08,p.y+d.y*.08,p.z+d.z*.08);b.mesh.scale.setScalar(.3);b.mesh.material.color.setHex(metal?0xe1e1dc:electric?0x45dcff:power>=18?0xffad43:0xffebbd);b.mesh.material.opacity=.95;}
  setHealth(h:number[]|null){this.bars.setHealth(h);}
  setGoal(p:V|null){this.goalMarker.visible=!!p;if(p)this.goalMarker.position.set(p.x,p.y+.025,p.z);}
+ frameFighters(lab:RagdollLab,alive:(unit:number)=>boolean){
+  if(this.held!==null||this.lookPointer!==null||this.mode==='place')return false;
+  const spheres:FrameSphere[]=[];
+  for(const [unit,rig] of lab.units.entries()){
+   if(!alive(unit)||lab.sinkingUnits.has(unit)||lab.limpUnits.has(unit))continue;
+   for(const p of rig.values()){
+    const at=p.current.p,s=p.def.size;
+    if(!Number.isFinite(at.x)||!Number.isFinite(at.y)||!Number.isFinite(at.z))continue;
+    spheres.push({centre:new THREE.Vector3(at.x,at.y,at.z),radius:Math.hypot(s.x,s.y,s.z)*.5+.055});
+   }
+  }
+  const framing=battleFrame(spheres,this.camera.position.clone().sub(this.controls.target),this.camera.getEffectiveFOV(),this.camera.aspect,
+   3.2,Math.min(this.controls.maxDistance,this.camera.far*.84));
+  if(!framing)return false;
+  this.keys.clear();this.controls.target.copy(framing.target);this.camera.position.copy(framing.position);this.controls.update();
+  return true;
+ }
  resetCamera(){this.endLook();this.release();this.keys.clear();if(this.arena==='timber'){this.camera.position.set(-1.05,28.33,57.96);this.controls.target.set(.02,-.40,3.72);}else{this.camera.position.set(4.5,3.3,5.7);this.controls.target.set(0,1.2,0);}this.updateReferenceFov();this.controls.update();}
  private updateReferenceFov(){this.camera.fov=this.arena==='timber'?2*Math.atan(Math.tan(24*Math.PI/360)*Math.max(1,(16/9)/this.camera.aspect))*180/Math.PI:42;this.camera.updateProjectionMatrix();}
  private refreshPixelRatio(){const ratio=renderPixelRatio(this.renderQuality,window.devicePixelRatio,this.coarsePointer.matches);if(this.renderer.getPixelRatio()!==ratio)this.renderer.setPixelRatio(ratio);}

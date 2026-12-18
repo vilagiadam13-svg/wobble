@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.176
+Version: 0.9.177
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Frame the living fighters in one click or tap (v0.9.177 candidate)
+
+Frame fighters fits the real living bodies in the current camera view with breathing room, ignores corpses and does not change positions, health, time or settings. Reset Camera still shows the whole arena. Framing is disabled while placing or holding an entity.
 
 ## Show punches at the actual point of contact (v0.9.176 candidate)
 
