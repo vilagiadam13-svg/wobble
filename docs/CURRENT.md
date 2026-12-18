@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.99
+Version: 0.9.100
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Keep defeated Timber legs together on hard impacts (v0.9.100 candidate)
+
+Only knocked-out Timber feet and shins switch to predictive contact solving. Living rigs, Grid, grips and the hard separation safeguard are unchanged. Hard falls and rolling bodies remain physical; this is not a living gait change.
 
 ## Fire the Spring Fist on touch screens (v0.9.99 candidate)
 

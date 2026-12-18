@@ -231,6 +231,12 @@ export class RagdollLab{
   }
   for(const p of rig.values()){
    p.body.setLinearDamping(.04);p.body.setAngularDamping(.10);p.body.wakeUp();
+   // Early contact prediction gives the passive leg joints one shared
+   // solver step instead of clamping individual toes or shins mid-step.
+   if(this.arena==='timber'&&(/foot|shin/.test(p.def.name))){
+    p.body.enableCcd(false);
+    p.body.setSoftCcdPrediction(.18);
+   }
   }
  }
  // Upper face of an oriented fixed block at a given horizontal point.
