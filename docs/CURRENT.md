@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.163
+Version: 0.9.164
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Keep offscreen blades and reeds out of close meadow draws (v0.9.164 candidate)
+
+The same single-draw approach skips meadow geometry outside a close, shadow-free camera view. Visible grass, ferns and reeds and the original shadow and overview paths remain unchanged.
 
 ## Keep offscreen fort triangles out of close Timber views (v0.9.163 candidate)
 

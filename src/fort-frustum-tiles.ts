@@ -19,9 +19,10 @@ export class FortFrustumTiles {
  private readonly total:number;
  private index:THREE.BufferAttribute|null=null;
  private active=false;
+ private readonly minSaved:number;
  get activeTiles(){return this.active?this.submitted.length:0;}
- constructor(full:THREE.Mesh){
-  this.full=full;
+ constructor(full:THREE.Mesh,meshName='timber-static-visible-triangles',minSaved=MIN_SAVED_TRIANGLES){
+  this.full=full;this.minSaved=minSaved;
   const source=full.geometry,position=source.getAttribute('position');
   if(source.index||position.count%3)throw new Error('Timber tiles require the original triangle stream');
   this.total=position.count/3;
@@ -29,7 +30,7 @@ export class FortFrustumTiles {
   for(const [name,attribute] of Object.entries(source.attributes))geometry.setAttribute(name,attribute);
   geometry.setDrawRange(0,0);
   this.mesh=new THREE.Mesh(geometry,full.material);
-  this.mesh.name='timber-static-visible-triangles';this.mesh.receiveShadow=full.receiveShadow;this.mesh.castShadow=false;this.mesh.visible=false;this.mesh.frustumCulled=false;
+  this.mesh.name=meshName;this.mesh.receiveShadow=full.receiveShadow;this.mesh.castShadow=false;this.mesh.visible=false;this.mesh.frustumCulled=false;
  }
  private prepare(){
   if(this.tiles&&this.index)return {tiles:this.tiles,index:this.index};
@@ -48,14 +49,16 @@ export class FortFrustumTiles {
   this.mesh.geometry.setIndex(index);
   this.tiles=tiles;this.index=index;return {tiles,index};
  }
+ restore(){
+  this.active=false;this.mesh.visible=false;this.mesh.removeFromParent();this.full.visible=true;this.previousSystem=null;
+ }
  sync(camera:THREE.Camera,shadows:boolean){
   camera.updateMatrixWorld();
   const e=camera.matrixWorld.elements,far=e[12]**2+e[13]**2+e[14]**2>MAX_CLOSE_CAMERA_SQ;
   if(shadows||far){
-   if(this.active){this.active=false;this.mesh.visible=false;this.mesh.removeFromParent();this.full.visible=true;}
    // Far overview and shadow users need neither the index nor its bins.
    // Force a fresh close-view choice without reallocating on return.
-   this.previousSystem=null;
+   this.restore();
    return;
   }
   this.pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
@@ -74,7 +77,7 @@ export class FortFrustumTiles {
    if(this.frustum.intersectsBox(t.bounds)){visible.push(i);indices+=t.indices.length;}
   }
   const saved=this.total-indices/3;
-  const use=saved>=Math.max(MIN_SAVED_TRIANGLES,this.total*MIN_SAVED_FRACTION);
+  const use=saved>=Math.max(this.minSaved,this.total*MIN_SAVED_FRACTION);
   this.active=use;this.mesh.visible=use&&indices>0;this.full.visible=!use;
   if(this.mesh.visible){const parent=this.full.parent;if(parent&&this.mesh.parent!==parent)parent.add(this.mesh);}
   else this.mesh.removeFromParent();
