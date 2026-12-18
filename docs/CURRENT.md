@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.76
+Version: 0.9.77
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Less circle scanning while smoothing Timber routes (v0.9.76 candidate)
+## Less repeated work inside each balance pose (v0.9.77 candidate)
+- The joint motors share one per-rig sample of held equipment and gait waves, plus fixed joint classifications. Each moving weapon wrist still notices the change from hinge to spherical joint or back.
+- Five matched solver replays, including mixed 16-fighter Timber and actual equipment changes, preserve poses, hits, and wrist reconfiguration. In one crowd the measured pose calculations used 103,439 sine evaluations instead of 697,274. This isn't a device FPS measurement.
+
+## Less circle scanning while smoothing Timber routes (v0.9.76)
 - The existing obstacle index now also checks route entry, exit, and shortcut segments in dense immutable snapshots. Keep the same start direction, tangency, waypoints, dynamic refresh and conservative fallbacks. Sparse arenas and public mutable callers remain on the direct scan.
 - Three matched 16-fighter Timber replays preserve route-search counts, outcomes, and exact solver traces. The profiler counts far fewer obstacle candidates; this isn't a device FPS measurement.
 

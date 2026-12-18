@@ -7,7 +7,9 @@ export type BalanceState='passive'|'balancing'|'fallen'|'recovering';
 type Phase='stand'|'tuck'|'rise';
 type Options={enabled?:boolean;recoveryEnabled?:boolean;strength?:number;grabbed?:boolean;grabbedPart?:Part|null;idle?:boolean;goal?:V|null;combatTarget?:V|null;defensiveLean?:V|null;pickup?:V|null;brawlPose?:'ready'|'engaged'|'stagger'|null};
 type MotorBinding={jointConfigureMotorPosition:(h:number,axis:number,pos:number,stiffness:number,damping:number)=>void;jointConfigureMotorModel:(h:number,axis:number,model:number)=>void};
-type Motor={joint:Connection;role:string;raw:MotorBinding;axes:number[];kp:number;kd:number;lastTargets:number[];lastGain:number;yieldGain:number};
+type LegMotor='hip'|'knee'|'ankle';
+const HINGE_AXES=[3] as const,SPHERICAL_AXES=[3,4,5] as const;
+type Motor={joint:Connection;role:string;raw:MotorBinding;axes:readonly number[];side:number;onRight:boolean;chain:string;leg:LegMotor|undefined;arm:boolean;rightWrist:boolean;kp:number;kd:number;lastTargets:number[];lastGain:number;yieldGain:number};
 const PROFILES:Record<string,[number,number]>={
  spine:[240,28],hip:[300,30],knee:[330,32],ankle:[160,20],
  shoulder:[65,12],elbow:[65,12],wrist:[28,7],neck:[32,9]
@@ -40,9 +42,13 @@ export class ActiveRagdollController{
    if(j.a.unit!==unitIndex)continue;
    const role=j.def.name.split(' ').pop()!,profile=PROFILES[role];if(!profile)continue;
    const raw=(j.joint as unknown as {rawSet:MotorBinding}).rawSet;
-   const axes=j.def.limits?[3]:[3,4,5];
+   const axes=j.def.limits?HINGE_AXES:SPHERICAL_AXES;
+   const name=j.def.name,onLeft=name.startsWith('left'),onRight=name.startsWith('right ');
+   const leg=/^(hip|knee|ankle)$/.test(role)?role as LegMotor:undefined;
+   const arm=/^(shoulder|elbow|wrist)$/.test(role);
+   const chain=onLeft||onRight?name.split(' ')[0]+' '+(leg?'leg':'arm'):role==='neck'?'head':'torso';
    for(const axis of axes)raw.jointConfigureMotorModel(j.joint.handle,axis,0);
-   this.motors.push({joint:j,role,raw,axes,kp:profile[0],kd:profile[1],lastTargets:[],lastGain:Infinity,yieldGain:1});
+   this.motors.push({joint:j,role,raw,axes,side:onLeft?-1:1,onRight,chain,leg,arm,rightWrist:name==='right wrist',kp:profile[0],kd:profile[1],lastTargets:[],lastGain:Infinity,yieldGain:1});
   }
  }
  get label(){if(this.bracing)return 'Bracing';if(this.catchingStep)return 'Catching balance';return this.state==='passive'?'Passive':this.state==='fallen'?'Down':this.state==='recovering'?'Trying to stand':this.supportCount?'Balancing':'Airborne';}
@@ -130,19 +136,25 @@ export class ActiveRagdollController{
  private pose(phase:Phase,gain:number,blend=0){
   let leftLeg:ReturnType<ActiveRagdollController['walkingLegPose']>|undefined,rightLeg:typeof leftLeg;
   const chain=this.chain(this.held),time=this.age+this.unit*1.73;
+  const standing=phase==='stand',w=standing?this.idleWeight:0,gaitWeight=standing?this.walkWeight:0;
+  // These values do not change while configuring this rig's motors.
+  const knight=this.lab.footmanWeapons.get(this.unit),bat=!!this.lab.weapons.get(this.unit)?.joint;
+  const fist=!!this.lab.fists.get(this.unit)?.joint;
+  const leftSwing=Math.sin(time*1.33-1.4),rightSwing=Math.sin(time*1.33+1.4);
+  const leftSlow=Math.sin(time*.53-2),rightSlow=Math.sin(time*.53+2);
+  const gaitWave=gaitWeight>.001||this.brawlPose&&standing&&this.walking?Math.sin(this.gait*Math.PI*2):0;
   for(const m of this.motors){
-   const name=m.joint.def.name,side=name.startsWith('left')?-1:1;
-   const axes=m.joint.def.limits?[3]:[3,4,5];if(m.axes.length!==axes.length){m.axes=axes;m.lastTargets=[];for(const axis of m.axes)m.raw.jointConfigureMotorModel(m.joint.joint.handle,axis,0);}
-   const motorChain=name.startsWith('left')||name.startsWith('right')?name.split(' ')[0]+' '+(/hip|knee|ankle/.test(m.role)?'leg':'arm'):m.role==='neck'?'head':'torso';
-   const yielding=chain===motorChain||(chain==='pelvis'||chain==='torso')&&m.role==='spine';
+   const side=m.side;
+   // Equipping and dropping weapons can rebuild the wrist as a different
+   // joint type, so only its immutable classification is reused.
+   const axes=m.joint.def.limits?HINGE_AXES:SPHERICAL_AXES;if(m.axes!==axes){m.axes=axes;m.lastTargets=[];for(const axis of m.axes)m.raw.jointConfigureMotorModel(m.joint.joint.handle,axis,0);}
+   const yielding=chain===m.chain||(chain==='pelvis'||chain==='torso')&&m.role==='spine';
    const targetGain=yielding?.10:1;
    m.yieldGain+= (targetGain-m.yieldGain)*(yielding?.50:.075);
    if(Math.abs(m.yieldGain-targetGain)<.002)m.yieldGain=targetGain;
    let angle=(POSE[phase][m.role]??0)*(1-blend)+(POSE.stand[m.role]??0)*blend,yaw=0,roll=0;
-   const w=phase==='stand'?this.idleWeight:0;
-   const gaitWeight=phase==='stand'?this.walkWeight:0;
    const swingLeg=this.swingIndex===(side<0?0:1);
-   const swing=Math.sin(time*1.33+side*1.4),slow=Math.sin(time*.53+side*2);
+   const swing=side<0?leftSwing:rightSwing,slow=side<0?leftSlow:rightSlow;
    if(m.role==='neck'){const attention=Math.max(w,gaitWeight,this.boxing?1:0);angle=this.gazePitch*attention;yaw=this.gaze*attention;roll=.045*slow*w;}
    if(m.role==='shoulder'){
     angle+=w*(.11*swing+.07*slow);
@@ -153,36 +165,36 @@ export class ActiveRagdollController{
    if(m.role==='elbow')angle-=w*(.10+.085*swing+.04*slow);
    if(m.role==='wrist')angle+=w*(.095*Math.sin(time*1.8+side)+.035*slow);
    if(gaitWeight>.001){
-    const cycle=(this.gait%1)*2%1,arc=Math.sin(Math.PI*cycle),armSwing=Math.sin(this.gait*Math.PI*2)*(side<0?1:-1);
-    if(/^(hip|knee|ankle)$/.test(m.role)&&this.walking){
+    const armSwing=gaitWave*(side<0?1:-1);
+    if(m.leg&&this.walking){
      const leg=side<0?(leftLeg??=this.walkingLegPose(0,side,swingLeg)):(rightLeg??=this.walkingLegPose(1,side,swingLeg));
-     angle+=(leg[m.role as 'hip'|'knee'|'ankle']-angle)*gaitWeight;
+     angle+=(leg[m.leg]-angle)*gaitWeight;
      if(m.role==='hip')roll=leg.roll*gaitWeight;
     }
     if(m.role==='shoulder'){angle+=gaitWeight*(.11+.42*armSwing);roll+=side*gaitWeight*.10;}
     if(m.role==='elbow')angle-=gaitWeight*(.30+.13*armSwing);
     if(m.role==='wrist')angle+=gaitWeight*.08*armSwing;
    }
-   const swingGain=gaitWeight>.1&&swingLeg&&/^(hip|knee|ankle)$/.test(m.role)? .42:1;
+   const swingGain=gaitWeight>.1&&swingLeg&&m.leg? .42:1;
    if(this.boxing&&phase==='stand'){
     if(m.role==='shoulder'){angle=-.85;roll=side*.16;yaw=0;}
     if(m.role==='elbow')angle=-.95;
     if(m.role==='wrist')angle=0;
    }
    if(this.brawlPose&&phase==='stand'){
-    const pump=this.walking?Math.sin(this.gait*Math.PI*2)*(side<0?1:-1)*.14:0;
+    const pump=this.walking?gaitWave*(side<0?1:-1)*.14:0;
     if(m.role==='shoulder'){angle=.025+pump;roll=side*.045;yaw=0;}
     if(m.role==='elbow')angle=-.20-pump*.20;
     if(m.role==='wrist')angle=0;
    }
-   const armGain=/^(shoulder|elbow|wrist)$/.test(m.role)?(this.brawlPose==='ready'?1.8:this.brawlPose==='engaged'?.48:this.brawlPose==='stagger'?.30:this.boxing?.24:1):1;
-   const firmWrist=!!this.lab.weapons.get(this.unit)?.joint&&name==='right wrist';
-   const armed=(!!this.lab.fists.get(this.unit)?.joint||!!this.lab.footmanWeapons.get(this.unit)?.sword.joint)&&name==='right wrist';
+   const armGain=m.arm?(this.brawlPose==='ready'?1.8:this.brawlPose==='engaged'?.48:this.brawlPose==='stagger'?.30:this.boxing?.24:1):1;
+   const firmWrist=bat&&m.rightWrist;
+   const armed=(fist||!!knight?.sword.joint)&&m.rightWrist;
    if(firmWrist){angle=0;yaw=0;roll=0;}
    if(this.reaching&&m.role==='spine')angle=.36;
-   const drivenArm=(!!this.lab.weapons.get(this.unit)?.joint&&(this.brawlPose==='engaged'||this.brawlPose==='ready')||!!this.lab.footmanWeapons.get(this.unit)?.sword.joint&&this.brawlPose==='engaged')&&phase==='stand'&&name.startsWith('right ')&&(m.role==='shoulder'||m.role==='elbow');
-   const knight=this.lab.footmanWeapons.get(this.unit),knightArm=phase==='stand'&&/^(shoulder|elbow|wrist)$/.test(m.role)&&!!(name.startsWith('left ')?knight?.shield.joint:knight?.sword.joint);
-   const reachArm=this.reaching&&name.startsWith('right ')&&/^(shoulder|elbow|wrist)$/.test(m.role);
+   const drivenArm=(bat&&(this.brawlPose==='engaged'||this.brawlPose==='ready')||!!knight?.sword.joint&&this.brawlPose==='engaged')&&phase==='stand'&&m.onRight&&(m.role==='shoulder'||m.role==='elbow');
+   const knightArm=phase==='stand'&&m.arm&&!!(side<0?knight?.shield.joint:knight?.sword.joint);
+   const reachArm=this.reaching&&m.onRight&&m.arm;
    const g=gain*m.yieldGain*swingGain*(reachArm?.10:firmWrist?4.5:armed?.10:knightArm?.13:drivenArm?.13:armGain)*(m.role==='neck'&&(this.walking||this.boxing)?4:1);
    const targets=[angle,yaw,roll];
    if(m.lastTargets.length&&targets.every((t,i)=>Math.abs(t-m.lastTargets[i])<.0015)&&Math.abs(g-m.lastGain)<.003)continue;
