@@ -267,11 +267,23 @@ export class ActiveRagdollController{
  }
  // Leg/arm support is an equal-and-opposite actuator pair, not a force against a fixed
  // anchor. Real foot/hand contacts must carry its reaction. Strength caps every impulse.
- private support(body:Part,contacts:Part[],force:V,maxForce:number){
+ private support(body:Part,contacts:Part[],force:V,maxForce:number,shareStanceLoad=false){
   if(!contacts.length)return;
-  const impulse=mul(bound(force,maxForce),FIXED_DT);
+  const impulse=mul(bound(force,maxForce),FIXED_DT),reaction=mul(impulse,-1/contacts.length);
   body.body.applyImpulse(impulse,true);
-  for(const foot of contacts)foot.body.applyImpulse(mul(impulse,-1/contacts.length),true);
+  for(const foot of contacts){
+   if(!shareStanceLoad){foot.body.applyImpulse(reaction,true);continue;}
+   // Route only the excess vertical reaction into the same physically
+   // linked leg. Preserve complete equal/opposite force and keep traction
+   // on the actual grounded shoe, not a fictional ground attachment.
+   const soleY=Math.max(reaction.y,-foot.body.mass()*6);
+   foot.body.applyImpulse(v(reaction.x,soleY,reaction.z),true);
+   if(soleY!==reaction.y){
+    // Share load along the same line of action as the original sole
+    // impulse, so overall force AND its moment remain unchanged.
+    this.lab.get(foot.def.name.replace('foot','shin'),this.unit).body.applyImpulseAtPoint(v(0,reaction.y-soleY,0),foot.body.worldCom(),true);
+   }
+  }
  }
  step(options:Options={}){
   const enabled=options.enabled??true,recoveryEnabled=options.recoveryEnabled??true,grabbed=options.grabbed??!!options.grabbedPart;
@@ -499,7 +511,11 @@ export class ActiveRagdollController{
    // tip the torso. Share part of the load with a bounded grounded body
    // actuator. The original joints and all dynamic colliders stay intact.
    const share=supportedAssist?(steep?(loadedTerrain?.48:.38):loadedTerrain&&this.walking&&moving&&this.walkSpeed>.08?.12:0):0;
-   this.support(this.pelvis,feet,mul(v(lateral.x*(1-share),lift*(1-share),lateral.z*(1-share)),legHeld?.64:1),com.mass*gravity*(terrain?2.15:1.8)*strength);
+   // Only relieve rapid grounded pursuit toward a standing-height target.
+   // Ground goals, pickup reaches and chasing a collapsed opponent keep
+   // the original load vector applied directly at the shoe.
+   const shareStanceLoad=terrain&&rush&&(options.combatTarget?.y??-Infinity)>floor+.75&&this.walking&&moving&&!grabbed&&!recovering&&!this.catchingStep&&!this.reaching&&!loadedTerrain&&!steep&&!detouring&&lowAhead===0&&Math.abs(floor-this.lab.groundHeight(pelvis.x,pelvis.z))<.12;
+   this.support(this.pelvis,feet,mul(v(lateral.x*(1-share),lift*(1-share),lateral.z*(1-share)),legHeld?.64:1),com.mass*gravity*(terrain?2.15:1.8)*strength,shareStanceLoad);
    if(supportedAssist&&surface&&(steep||this.walking&&moving&&this.walkSpeed>.08)){
     const traction=terrainDrive(surface.normal,direction,com.velocity,this.walking&&moving?this.walkSpeed:0,gravity,strength);
     const impulse=mul(v(traction.x,traction.y,traction.z),com.mass*FIXED_DT*(steep?1:.75));

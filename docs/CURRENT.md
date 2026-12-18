@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.66
+Version: 0.9.67
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Tiny wakes where arrows enter the creek (v0.9.66 candidate)
+## Steadier grounded combat approaches on Timber (v0.9.67 candidate)
+- Ordinary fighters rushing a standing-height opponent on ordinary Timber ground no longer concentrate the whole heavy spring reaction in the light shoe. The excess goes to its linked shin along the same line of force, preserving the original resultant and moment. The supporting shoe retains traction. Ground goals, held or recovering fighters, the Knight’s loaded gait, obstacles, steep or elevated ground, and Grid keep the prior path.
+- Across five seeds each at 2, 4, 10 and 16 fighters, actual short stance recontacts went from 7,100 to 4,201. Falls with no recent scored hit or opposing-rig impulse went from 18 to 0 in that sample. This is a scoped approach fix, not a fix for every fall, heavy armor gait, or downhill movement.
+
+## Tiny wakes where arrows enter the creek (v0.9.66)
 - The exact swept entry that plays the recorded splash now creates a brief expanding ring, even if audio is muted. No visual or audio splash appears on dry land or through bridge planks. No arrows, water height, damage or hit rules changed.
 - One capped batch when a ring is visible and zero draws when idle. Actual Chromium shots verified the wet/dry/bridge distinction, independent mute behavior, one rendered ring, and clean reset.
 
