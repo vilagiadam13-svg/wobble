@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.219
+Version: 0.9.220
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-Active work continues from the exact v0.9.218 checkpoint ([ab3e820c](https://github.com/vilagiadam13-svg/wobble/commit/ab3e820c3db5b5e327a38b1b18b1479342b19f57)). The existing [playtest](https://wobble-warfare-foundation.vercel.app/ragdoll.html) remains v0.9.212; the new candidate is not deployed. The [Timber alpha roadmap](TIMBER-ALPHA-ROADMAP.md) supersedes older release and priority notes below.
+Active work continues from the exact v0.9.219 checkpoint ([fd3d12e2](https://github.com/vilagiadam13-svg/wobble/commit/fd3d12e273dbee7dbddc65154d10f12d5ef576aa)). The existing [playtest](https://wobble-warfare-foundation.vercel.app/ragdoll.html) remains v0.9.212; the new candidate is not deployed. The [Timber alpha roadmap](TIMBER-ALPHA-ROADMAP.md) supersedes older release and priority notes below.
+
+## Fit ground marks to real support (v0.9.220 candidate)
+
+Check the footprint of both impact marks and trail drops on the actual support plane. Shrink near a bridge or raised lip when a smaller mark still fits; otherwise skip rather than paint across a step or creek. Standard slopes still work. No extra meshes, solver bodies or forces.
 
 ## Leave sparse trails only during real movement (v0.9.219 candidate)
 

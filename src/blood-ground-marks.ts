@@ -11,6 +11,7 @@ export const GROUND_BLOOD_CAP=64;
 const surfaceGap=.014;
 const clamp=(x:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,x));
 type Surface={point:V;normal:V;fall:number};
+const quietGround=(c:RAPIER.Collider)=>{const body=c.parent();return !c.isSensor()&&(!body||body.isFixed());};
 type Mark={trail?:true;age:number;wait:number;life:number;xScale:number;zScale:number;turn:number;point:V;normal:V};
 type Frame=readonly {flesh?:FleshHit}[];
 
@@ -21,14 +22,41 @@ export function projectBloodMark(lab:RagdollLab,origin:V):Surface|undefined{
  // World terrain and permanent geometry only. Don't paint props, gear
  // or ragdolls as if they were part of the floor.
  const ray=new RAPIER.Ray(origin,v(0,-1,0));
- const hit=lab.world.castRayAndGetNormal(ray,3.8,true,undefined,undefined,undefined,undefined,c=>{
-   const body=c.parent();return !c.isSensor()&&(!body||body.isFixed());
-  });
+ const hit=lab.world.castRayAndGetNormal(ray,3.8,true,undefined,undefined,undefined,undefined,quietGround);
  if(!hit||hit.normal.y<.53||hit.timeOfImpact<.001)return;
  const y=origin.y-hit.timeOfImpact;
  if(lab.arena==='timber'&&y<=WATER_Y+.016)return;
  return {point:v(origin.x+hit.normal.x*surfaceGap,y+hit.normal.y*surfaceGap,origin.z+hit.normal.z*surfaceGap),
   normal:hit.normal,fall:hit.timeOfImpact};
+}
+
+
+const edgeProbeDirections=[[1,0],[-1,0],[0,1],[0,-1],[Math.SQRT1_2,Math.SQRT1_2],[-Math.SQRT1_2,Math.SQRT1_2],
+ [Math.SQRT1_2,-Math.SQRT1_2],[-Math.SQRT1_2,-Math.SQRT1_2]];
+
+// A real decal has a footprint, not just a center point. Use short
+// local rays against the anticipated tangent plane; a lower step,
+// higher wall, or creek bed must not be used to fake continued support.
+export function fitBloodMark(lab:RagdollLab,surface:Surface,radius:number){
+ const {point:p,normal:n}=surface;
+ const half=arenaHalf(lab.arena)-.04;
+ const center=v(p.x-n.x*surfaceGap,p.y-n.y*surfaceGap,p.z-n.z*surfaceGap);
+ const ray=new RAPIER.Ray(v(0,0,0),v(0,-1,0));
+ for(const scale of [1,.60]){
+  let fits=true;
+  for(const [x,z] of edgeProbeDirections){
+   const dx=x*radius*scale,dz=z*radius*scale;
+   const y=center.y-(n.x*dx+n.z*dz)/n.y;
+   ray.origin.x=center.x+dx;ray.origin.y=y+.057;ray.origin.z=center.z+dz;
+   if(Math.max(Math.abs(ray.origin.x),Math.abs(ray.origin.z))>half){fits=false;break;}
+   const hit=lab.world.castRayAndGetNormal(ray,.083,true,undefined,undefined,undefined,undefined,quietGround);
+   if(!hit||Math.abs(hit.timeOfImpact-.057)>.023||hit.normal.y<.51
+     ||n.x*hit.normal.x+n.y*hit.normal.y+n.z*hit.normal.z<.78
+     ||(lab.arena==='timber'&&ray.origin.y-hit.timeOfImpact<=WATER_Y+.016)){fits=false;break;}
+  }
+  if(fits)return scale;
+ }
+ return 0;
 }
 
 function stampShape(){
@@ -95,9 +123,10 @@ export class BloodGroundMarks{
     const z=h.point.z+h.outward.z*.22-h.outward.x*.10*sign;
     const at=projectBloodMark(lab,v(x,h.point.y+.032,z));
     if(!at)continue;
+    const fit=fitBloodMark(lab,at,r);if(!fit)continue;
     if(this.marks.length>=max)this.marks.shift();
     this.marks.push({age:0,wait:clamp(Math.sqrt(2*at.fall/9.81),.09,.79),life:level==='standard'?12:8,
-     xScale:r*(i===0?1:.62),zScale:r*(i===0?.73:.97),turn:tick*.913+i*2.7,point:at.point,normal:at.normal});
+     xScale:r*fit*(i===0?1:.62),zScale:r*fit*(i===0?.73:.97),turn:tick*.913+i*2.7,point:at.point,normal:at.normal});
    }
   }
  }
@@ -108,8 +137,9 @@ export class BloodGroundMarks{
   const at=projectBloodMark(lab,point);
   if(!at||at.fall>1.68)return false;
   const radius=restrained?.044:.056;
+  const fit=fitBloodMark(lab,at,radius);if(!fit)return false;
   this.marks.push({trail:true,age:0,wait:.12,life:restrained?5:6.5,
-   xScale:radius,zScale:radius*.72,turn:tick*.913,
+   xScale:radius*fit,zScale:radius*fit*.72,turn:tick*.913,
    point:at.point,normal:at.normal});
   return true;
  }

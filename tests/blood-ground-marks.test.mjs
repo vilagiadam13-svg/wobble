@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {RagdollLab,v} from '../src/ragdoll.ts';
 import {creekCenter} from '../src/timber-terrain.ts';
-import {BloodGroundMarks,GROUND_BLOOD_CAP,projectBloodMark} from '../src/blood-ground-marks.ts';
+import {BloodGroundMarks,GROUND_BLOOD_CAP,fitBloodMark,projectBloodMark} from '../src/blood-ground-marks.ts';
 await RAPIER.init();
 test('a ground mark lands on actual floor, tilted ground and bridge deck, never water or props',()=>{
  const lab=new RagdollLab();
@@ -41,5 +41,30 @@ test('confirmed drops wait, age, reuse a fixed budget and never add bodies',()=>
   assert.equal(fx.queued,0);assert.equal(fx.active,0);assert.equal(fx.mesh.visible,false);
   assert.equal(lab.world.bodies.len(),bodies);assert.equal(lab.world.colliders.len(),colliders);
   fx.emitFrame(lab,60,frame,'low');fx.clear();assert.equal(fx.queued,0);
+ }finally{lab.dispose();}
+});
+
+test('full stamps fit stable terrain and a real deck, but shrink or reject at unsupported edges',()=>{
+ const lab=new RagdollLab();
+ try{
+  lab.reset('standing',42,true,'timber');lab.world.step();
+  const fit=(x,z,r=.14)=>{
+   const center=projectBloodMark(lab,v(x,1.9,z));
+   assert.ok(center,'record a valid center before checking its footprint');
+   return fitBloodMark(lab,center,r);
+  };
+  assert.equal(fit(-10,15),1,'main crossing remains stainable');
+  assert.equal(fit(7,-.5),1,'an ordinary uneven slope remains stainable');
+  assert.equal(fit(-8.42,15),.6,'near the side of the real deck, shrink the footprint');
+  assert.equal(fit(-8.38,15),0,'skip the narrow lip of the raised structure');
+  assert.equal(projectBloodMark(lab,v(-7,1.2,creekCenter(-7))),undefined,'no creek deposit');
+
+  lab.reset('standing',42,true,'grid');
+  const upper=lab.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(3,.8,0));
+  lab.world.createCollider(RAPIER.ColliderDesc.cuboid(.5,.05,.5),upper);lab.world.step();
+  assert.equal(fit(3,0,.1),1);
+  assert.equal(fit(3.42,0,.1),.6);
+  assert.equal(fit(3.48,0,.1),0,'lower floor must not count as support for an upper stamp');
+  assert.equal(fit(3.53,0,.1),1,'lower floor beside the step remains independently stainable');
  }finally{lab.dispose();}
 });

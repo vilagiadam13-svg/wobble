@@ -20,6 +20,22 @@ try{
    });
    await page.goto(new URL('/ragdoll.html?debug=1',u).href);
    await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
+   if(arena==='timber'){
+    const fits=await page.evaluate(async()=>{
+     const {projectBloodMark,fitBloodMark}=await import('/src/blood-ground-marks.ts');
+     const {lab}=window.__audit;lab.world.step();
+     const fits=[[-10,15],[-8.42,15],[-8.38,15],[7,-.5]].map(([x,z])=>{
+      const center=projectBloodMark(lab,{x,y:1.9,z});
+      return center?fitBloodMark(lab,center,.14):null;
+     });
+     return fits;
+    });
+    assert.deepEqual(fits,[1,.6,0,1]);
+    // The test intentionally advanced Rapier to populate its query
+    // pipeline. Reset through the UI before the deterministic battle.
+    await page.locator('#reset').click();
+    console.log('TIMBER_SURFACE_CLEARANCE',JSON.stringify({touch,fits}));
+   }
    await page.evaluate(()=>{window.__audit.clock.advance=()=>0;window.__audit.clock.setPaused(true);});
    await page.selectOption('#blood-level',detail);
    const action=s=>touch?page.locator(s).tap():page.locator(s).click();
