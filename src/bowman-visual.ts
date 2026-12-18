@@ -6,6 +6,7 @@ import {interpolateRotation} from './render-pose.ts';
 import type {Part,RagdollLab,Team} from './ragdoll.ts';
 import {MAX_BOW_ARROWS,type BowmanCombat} from './bowman.ts';
 import {markActiveInstances} from './active-instance-upload.ts';
+import {BowFlightStreaks} from './bow-flight-streaks.ts';
 
 const bodyNames=new Set(createKnight().pieces.filter(p=>p.kind==='body').map(p=>p.id));
 const cache=new Map<Team,ReturnType<typeof createBowman>>();
@@ -83,6 +84,7 @@ export class BowmanVisuals{
  readonly root=new THREE.Group();
  private units=new Map<number,ReturnType<typeof makeKit>>();
  private readonly flight=new THREE.Group();
+ readonly streaks=new BowFlightStreaks();
  private readonly flightBatches=[flightBatch('flying-arrow-shafts',shaft,wood),flightBatch('flying-arrow-tips',point,metal),flightBatch('flying-arrow-feathers',featherBatchGeometry,white)];
  private readonly flightPose=new THREE.Object3D();
  private readonly flightFrames=new Float64Array(MAX_BOW_ARROWS*6);
@@ -91,7 +93,7 @@ export class BowmanVisuals{
  private loose=new Map<number,{mesh:THREE.Group;part:Part}>();
  private state:BowmanCombat|null=null;
  sync(lab:RagdollLab,state:BowmanCombat|null,alpha:number){
-  if(this.state!==state){this.state=state;this.root.clear();this.units.clear();this.loose.clear();this.lastFlightCount=0;for(const batch of this.flightBatches)batch.count=0;}
+  if(this.state!==state){this.state=state;this.root.clear();this.units.clear();this.loose.clear();this.lastFlightCount=0;this.streaks.clear();for(const batch of this.flightBatches)batch.count=0;}
   if(!state)return;
   for(const [i,kit] of this.units)if(!state.units.has(i)){kit.root.removeFromParent();this.units.delete(i);}
   for(const [i,bow] of state.units){
@@ -126,6 +128,10 @@ export class BowmanVisuals{
   }
   // The world arrows share equipment geometry and materials. Keep the
   // solved flight/lodged pose per arrow but submit three draws total.
+  this.streaks.sync(state.arrows);
+  if(this.streaks.mesh.visible){
+   if(this.streaks.mesh.parent!==this.root)this.root.add(this.streaks.mesh);
+  }else if(this.streaks.mesh.parent)this.streaks.mesh.removeFromParent();
   const count=state.arrows.length;
   if(count>MAX_BOW_ARROWS)throw Error('Arrow visual pool exceeds the physics cap');
   if(count===0)this.flight.removeFromParent();

@@ -14,7 +14,7 @@ export const MAX_BOW_ARROWS=96;
 export const BOW_RANGE=12;
 export const bowDirection=(d:V)=>mul(d,1/Math.max(.00001,len(d)));
 export type BowState={rig:Map<string,Part>;ownColliders:ReadonlySet<number>;draw:number;cooldown:number;shots:number;aim:V;target:number|null;armed:boolean;down:number;blockedTarget:Part|null;blockedTime:number;laneUntil:number};
-export type Arrow={id:number;owner:number;ownColliders:ReadonlySet<number>;point:V;direction:V;velocity:V;age:number;wet:boolean;stuck:boolean;anchor:RAPIER.Collider|null;arenaAnchor:boolean;settledOnArena:boolean;local:V;localDir:V};
+export type Arrow={id:number;owner:number;ownColliders:ReadonlySet<number>;point:V;flightFrom?:V;direction:V;velocity:V;age:number;wet:boolean;stuck:boolean;anchor:RAPIER.Collider|null;arenaAnchor:boolean;settledOnArena:boolean;local:V;localDir:V};
 export type BowSurfaceEvent={cue:'metal'|'wood'|'stone';point:V;id:number;normal:V};
 export type BowEvent=BowSurfaceEvent|{cue:'draw'|'release'|'fly'|'flesh'|'water';point:V;id:number};
 export class BowmanCombat{
@@ -168,7 +168,8 @@ export class BowmanCombat{
     const wet=creekEntry(this.lab,a.point,point);
     if(wet){a.wet=true;this.events.push({cue:'water',point:wet,id:a.id});}
    }
-   if(!h){a.point=point;continue;}
+   if(!h){a.flightFrom=a.point;a.point=point;continue;}
+   a.flightFrom=undefined;
    const c=h.collider,part=this.bodyTarget(c);
    a.point=add(point,mul(a.direction,part ? .16 : .085));
    a.age=0;a.stuck=true;a.anchor=c;

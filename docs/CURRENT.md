@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.128
+Version: 0.9.129
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Read the Bowman’s arrow flight more clearly (v0.9.129 candidate)
+
+A fine glint traces the last unobstructed slice of real arrow travel. It is not a predicted route, ends the instant an arrow lodges, and adds one draw batch only while arrows are flying. Arrows, blocks, damage and pickup are unchanged.
 
 ## Give Powder a second lane when cover blocks the first (v0.9.128 candidate)
 
