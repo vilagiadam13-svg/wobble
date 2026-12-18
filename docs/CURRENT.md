@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.158
+Version: 0.9.159
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Keep empty dust and chip batches out of the renderer (v0.9.159 candidate)
+
+Actual impacts still create and update the same dust and chips, using only the active part of their buffers. Empty or expired effects submit no draw work, and later impacts reuse the same pools.
 
 ## Keep archer draw poses while submitting fewer pieces (v0.9.158 candidate)
 

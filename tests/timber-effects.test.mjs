@@ -83,3 +83,23 @@ test('arrow material chips stay on the struck face, reuse the pool, and never sh
  fx.update(.35);assert.equal(fx.dirt.count,0);
  fx.arrowContact(event,new THREE.Vector3(0,0,66.1));fx.update(.016);assert.equal(fx.dirt.count,0);
 });
+
+test('dust and chips never submit or upload an empty particle batch',()=>{
+ const fx=new TimberEffects(),cam=new THREE.Vector3(2,3,4),batches=[fx.dust,fx.dirt];
+ const versions=()=>batches.map(m=>m.instanceMatrix.version);
+ const before=versions();for(let i=0;i<15;i++)fx.update(1/60);
+ assert.deepEqual(versions(),before);
+ assert.ok(batches.every(m=>!m.visible&&m.count===0));
+ fx.emit({kind:'slam',point:v(0,0,0),strength:.85,velocity:v(0,-6,0)},cam);fx.update(1/60);
+ for(const m of batches){
+  assert.ok(m.visible&&m.count>0);
+  assert.deepEqual(m.instanceMatrix.updateRanges,[{start:0,count:m.count*16}]);
+  assert.deepEqual(m.instanceColor.updateRanges,[{start:0,count:m.count*3}]);
+ }
+ for(let i=0;i<75;i++)fx.update(1/60);
+ assert.ok(batches.every(m=>!m.visible&&m.count===0));
+ const expired=versions();fx.update(1/60);assert.deepEqual(versions(),expired);
+ fx.emit({kind:'slam',point:v(0,0,0),strength:.3,velocity:v(0,-3,0)},cam);fx.update(1/60);
+ assert.ok(batches.every(m=>m.visible));
+ fx.clear();assert.ok(batches.every(m=>!m.visible&&m.count===0));
+});

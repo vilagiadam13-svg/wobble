@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {markActiveInstances} from './active-instance-upload.ts';
 import type {BowSurfaceEvent} from './bowman.ts';
 import type {TimberEffect} from './arena-destruction.ts';
 import {LogTrapBlastFX,type TrapBlastEffect} from './log-trap-blast-fx.ts';
@@ -6,7 +7,7 @@ type Particle={p:THREE.Vector3;v:THREE.Vector3;spin:THREE.Vector3;age:number;lif
 export const DUST_CAP=96,DIRT_CAP=64;
 function batch(cap:number,geometry:THREE.BufferGeometry){
  const mesh=new THREE.InstancedMesh(geometry,new THREE.MeshStandardMaterial({roughness:1,flatShading:true}),cap);
- mesh.count=0;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.frustumCulled=false;return mesh;
+ mesh.count=0;mesh.visible=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.frustumCulled=false;return mesh;
 }
 // Cosmetic particles only: fixed capacity, two batched meshes, no rigid bodies.
 export class TimberEffects{
@@ -18,7 +19,7 @@ export class TimberEffects{
  private tmp=new THREE.Object3D();private seed=82773;private shake=0;private time=0;
  private rand(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296;}
  constructor(){this.group.add(this.dust,this.dirt);}
- clear(){this.puffs=[];this.chips=[];this.dust.count=0;this.dirt.count=0;this.shake=0;this.time=0;this.seed=82773;this.blast.clear();this.group.remove(this.blast.group);}
+ clear(){this.puffs=[];this.chips=[];this.dust.count=0;this.dirt.count=0;this.dust.visible=this.dirt.visible=false;this.shake=0;this.time=0;this.seed=82773;this.blast.clear();this.group.remove(this.blast.group);}
  get activeCount(){return this.puffs.length+this.chips.length+this.blast.activeCount;}
  emit(event:TimberEffect|TrapBlastEffect,camera:THREE.Vector3){
   if(event.kind==='blast'){
@@ -67,6 +68,7 @@ export class TimberEffects{
  update(dt:number){
   this.time+=dt;this.shake*=Math.exp(-dt*12);
   const draw=(arr:Particle[],mesh:THREE.InstancedMesh,chip:boolean)=>{
+   if(!arr.length)return;
    let n=0;
    for(let i=0;i<arr.length;i++){
     const p=arr[i];p.age+=dt;if(p.age>=p.life)continue;
@@ -77,7 +79,8 @@ export class TimberEffects{
     this.tmp.position.copy(p.p);this.tmp.rotation.set(p.phase+p.spin.x*p.age,p.spin.y*p.age,p.spin.z*p.age);
     this.tmp.scale.set(size*(chip?1:.95),size*(chip?.7:.68),size*(chip?.8:1.05));this.tmp.updateMatrix();mesh.setMatrixAt(n,this.tmp.matrix);mesh.setColorAt(n,p.color);arr[n++]=p;
    }
-   arr.length=n;mesh.count=n;mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+   arr.length=n;mesh.count=n;mesh.visible=n>0;
+   if(n){markActiveInstances(mesh.instanceMatrix,n);if(mesh.instanceColor)markActiveInstances(mesh.instanceColor,n);}
   };
   draw(this.puffs,this.dust,false);draw(this.chips,this.dirt,true);
   if(this.blast.activeCount){this.blast.update(dt);if(!this.blast.activeCount)this.group.remove(this.blast.group);}
