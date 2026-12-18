@@ -137,3 +137,6 @@
 
 #viewport canvas:focus-visible{outline:2px solid #b1d5cd;outline-offset:-2px}
 .keyboard-placement-reticle{position:absolute;z-index:1;pointer-events:none;width:12px;height:12px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #132a30,inset 0 0 0 1px #132a30}
+
+.arena-trap-control:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}.arena-trap-control #log-trap-status:empty{display:none}
+@media (pointer:coarse){.arena-trap-control button{min-height:44px}}

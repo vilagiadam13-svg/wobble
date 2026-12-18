@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.181
+Version: 0.9.182
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Make the existing Timber log trap easy to find (v0.9.182 candidate)
+
+Timber Fort has a Release log trap control next to Reset arena. It uses the original lashes, audio and physical release; hitting or tapping the logs still works. The control confirms a spent trap, rearms only on reset and is unavailable while placing or holding an item.
 
 ## Give real heavy punches a directional flash (v0.9.181 candidate)
 
