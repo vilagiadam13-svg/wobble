@@ -62,9 +62,12 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
   const isObject=!!held&&(held.body===heldBat?.body||held.body===heldFist?.body||!!heldFootman||held.def.name==='Armor debris');
   const heldPart=isObject?(heldFootman?.joint?heldFootman.hand:heldBat?.joint?heldBat.hand:heldFist?.joint?heldFist.hand:null):held;
   const aiStart=performance.now();
-  if(ai&&inp('active-balance').checked){match?.preparePickups(held);match?.prepareRoam(inp('idle-motion').checked,held);}
-  for(const c of controllers)if(c)c.step({enabled:inp('active-balance').checked&&(!match||match.alive(c.unit)),recoveryEnabled:inp('auto-recovery').checked,strength:Number(inp('muscle-strength').value)*(match?.power(c.unit)??1),grabbed:heldPart?.unit===c.unit,grabbedPart:heldPart?.unit===c.unit?heldPart:null,idle:inp('idle-motion').checked,combatTarget:ai?(match?.pickupTarget(c.unit)??match?.target(c.unit,true)):null,pickup:ai?match?.pickupReach(c.unit):null,brawlPose:ai?match?.stance(c.unit):null,defensiveLean:ai?match?.lean(c.unit):null,goal:ai&&match?match.goal(c.unit):goal?{x:goal.x+(c.unit&&goal.y<.45?((c.unit%2?1:-1)*Math.ceil(c.unit/2)*.65):0),y:goal.y,z:goal.z}:null});
-  if(ai&&inp('active-balance').checked)match?.beforeStep(controllers,Number(inp('muscle-strength').value),heldPart?.unit??null);else match?.manualStep();
+  const commands=()=>{
+   if(ai&&inp('active-balance').checked){match?.preparePickups(held);match?.prepareRoam(inp('idle-motion').checked,held);}
+   for(const c of controllers)if(c)c.step({enabled:inp('active-balance').checked&&(!match||match.alive(c.unit)),recoveryEnabled:inp('auto-recovery').checked,strength:Number(inp('muscle-strength').value)*(match?.power(c.unit)??1),grabbed:heldPart?.unit===c.unit,grabbedPart:heldPart?.unit===c.unit?heldPart:null,idle:inp('idle-motion').checked,combatTarget:ai?(match?.pickupTarget(c.unit)??match?.target(c.unit,true)):null,pickup:ai?match?.pickupReach(c.unit):null,brawlPose:ai?match?.stance(c.unit):null,defensiveLean:ai?match?.lean(c.unit):null,goal:ai&&match?match.goal(c.unit):goal?{x:goal.x+(c.unit&&goal.y<.45?((c.unit%2?1:-1)*Math.ceil(c.unit/2)*.65):0),y:goal.y,z:goal.z}:null});
+   if(ai&&inp('active-balance').checked)match?.beforeStep(controllers,Number(inp('muscle-strength').value),heldPart?.unit??null);else match?.manualStep();
+  };
+  if(match&&ai)match.withOpponentPosePhase(commands);else commands();
   sample(aiCosts,performance.now()-aiStart);
   const contactStart=performance.now();match?.capturePhysics(inp('physical-damage').checked);sample(contactCosts,performance.now()-contactStart);
   const worldStart=performance.now(),timber=lab.arena==='timber',sound=audio.active;

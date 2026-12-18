@@ -89,3 +89,34 @@ test('empty pickup scans skip targeting, then claim the exact grounded item and 
   assert.deepEqual(m.pickupTarget(0),w.body.translation(),'each new phase sees the current equipment position');
  }finally{l.dispose();}
 });
+
+test('one pre-solver opponent pose phase preserves ties, eligibility and later moved positions',()=>{
+ const l=new RagdollLab();try{
+  l.reset('standing',42,true);
+  l.addDummyAt(v(0,0,0),0,42,'red');
+  l.addDummyAt(v(-3,0,0),0,42,'blue');
+  l.addDummyAt(v(3,0,0),0,42,'blue');
+  const m=new BoxingMatch(l,true);
+  const a=l.get('pelvis',0).body,b=l.get('pelvis',1).body,c=l.get('pelvis',2).body;
+  b.setTranslation(v(-3,a.translation().y,0),true);c.setTranslation(v(3,a.translation().y,0),true);
+  const proto=Object.getPrototypeOf(a),old=proto.translation;
+  let reads=0;proto.translation=function(){reads++;return old.call(this);};
+  try{
+   assert.equal(m.opponent(0),1,'left index wins exact tie');reads=0;
+   m.withOpponentPosePhase(()=>{
+    for(let i=0;i<8;i++)assert.equal(m.opponent(0),1);
+    assert.equal(reads,3,'each actual pelvis read once, not once per candidate comparison');
+    m.fighters[1].hp=0;
+    assert.equal(m.opponent(0),2,'a previously sampled defeated fighter cannot be targeted');
+    m.fighters[1].hp=100;
+   });
+   c.setTranslation(v(1,a.translation().y,0),true);
+   assert.equal(m.opponent(0),2,'manual reposition is seen outside the phase');
+   m.withOpponentPosePhase(()=>{
+    assert.equal(m.opponent(0),2);
+    m.fighters[0].knightMove='slash';m.fighters[0].launchDir=v(-1,0,0);m.fighters[0].targetId=1;
+    assert.equal(m.opponent(0),1,'a committed live attack keeps its exact existing target');
+   });
+  }finally{proto.translation=old;}
+ }finally{l.dispose();}
+});

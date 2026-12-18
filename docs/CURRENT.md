@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.80
+Version: 0.9.81
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Skip pickup searches when nothing is available (v0.9.80 candidate)
+## Share exact opponent positions before each physics step (v0.9.81 candidate)
+- The AI reads a given pelvis once during the same synchronous pre-solver phase. Target selection still checks living enemies and real committed attacks; the snapshots are dropped before the world moves. Moving, rebuilding, or starting a new fight outside that phase gets fresh positions.
+- Four matched crowded replays preserve contact and pose traces. One 16-fighter case used 6,720 instead of 368,343 opponent-query position reads. This is measured work avoided, not measured FPS.
+
+## Skip pickup searches when nothing is available (v0.9.80)
 - The fighters no longer search for an enemy position just to rule out a pickup when every weapon is held, moving too fast, or unavailable. When there's loose equipment, the contender scan uses its single current position without changing priority or reach.
 - Four matched 16-fighter replays preserve claims, hits, and solver state exactly. A focused Chromium scenario still walks to the actual catalog bat, picks up the same body, and loses the loose entry without a repair.
 

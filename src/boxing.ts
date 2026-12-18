@@ -40,10 +40,12 @@ export class BoxingMatch{
  bows:BowmanCombat;arrowHits=0;
  private physical=new PhysicalContacts();private knightShoves:KnightShoveFrame[]=[];private knightGuardFrames:KnightParryFrame[]=[];knightGuardAttempts=0;knightParries=0;knightShoveHits=0;knightSteelHits=0;ramCharges=0;ramHits=0;ramBlocks=0;private physicalEnabled=false;private scored=new Set<number>();physicalHits=0;
  private continuous:boolean;eliminations=0;electricHits=0;batHits=0;fistHits=0;parries=0;splashHits=0;parryAttempts=0;impactSerial=0;launches=0;heavyHits=0;comboAttempts=0;staggerEvents=0;repositions=0;moveCounts:Record<Punch,number>={jab:0,hook:0,uppercut:0,haymaker:0};lastImpact:CombatImpact|null=null;private serialSeed=0;pickups=0;private pickupClaims=new Map<number,LooseWeapon>();private roamClock=0;private roamPlans=new Map<number,{goal:V|null;until:number}>();
+ private opponentPoseTick:number|null=null;
+ private readonly opponentPelves:V[]=[];
  private readonly enableKnightParry:boolean;
  private readonly parriedSwordClang=new WeakMap<FootmanItem,{shield:FootmanItem;serial:number}>();
  constructor(lab:RagdollLab,continuous=false,enableKnightParry=continuous){this.enableKnightParry=enableKnightParry;this.lab=lab;this.bows=new BowmanCombat(lab);this.powder=new PowderJugglerCombat(lab);this.corpseCleanup=new CorpseCleanup(lab.sceneSeed);this.continuous=continuous;for(let i=0;i<lab.units.length;i++)if(lab.units[i].size)this.addFighter(i);}
- addFighter(i:number){if(!this.lab.units[i]?.size)return;this.fighters[i]={hp:100,phase:i*.27,side:i%2,striking:false,hit:false,cooldown:0,action:'approach',defense:0,defenseCooldown:0,counterWindow:0,countering:false,dodgeSign:i%2?1:-1,seenThreat:-1,serial:0,deadAge:0,targetId:null,move:punches[(i+this.serialSeed++)%punches.length],aim:null,launchDir:null,launchAt:-1,lunge:false,stun:0,knightMove:null,knightStep:null,knightCycle:i%3};this.finished=false;this.winner=null;this.winningTeam=null;for(const f of this.fighters)if(f){f.targetId=null;f.seenThreat=-1;}}
+ addFighter(i:number){if(!this.lab.units[i]?.size)return;delete this.opponentPelves[i];this.fighters[i]={hp:100,phase:i*.27,side:i%2,striking:false,hit:false,cooldown:0,action:'approach',defense:0,defenseCooldown:0,counterWindow:0,countering:false,dodgeSign:i%2?1:-1,seenThreat:-1,serial:0,deadAge:0,targetId:null,move:punches[(i+this.serialSeed++)%punches.length],aim:null,launchDir:null,launchAt:-1,lunge:false,stun:0,knightMove:null,knightStep:null,knightCycle:i%3};this.finished=false;this.winner=null;this.winningTeam=null;for(const f of this.fighters)if(f){f.targetId=null;f.seenThreat=-1;}}
  equipFootmanWeapons(i:number,ram=false){if(!this.alive(i)||this.lab.weapons.has(i)||this.lab.fists.has(i)||this.lab.footmanWeapons.has(i))return null;const w=new FootmanWeapons(this.lab,i,ram);this.lab.footmanWeapons.set(i,w);return w;}
  returnReleasedBow(part:Part,controllers:readonly ActiveRagdollController[]){
   return this.bows.returnReleasedBow(part,i=>{
@@ -160,10 +162,22 @@ export class BoxingMatch{
  lean(i:number):V|null{const f=this.fighters[i],t=this.target(i);if(!f||!t||f.action!=='dodge'||f.defense<=0)return null;const dir=flat(sub(t,this.lab.get('torso',i).body.translation()));return v(dir.z*f.dodgeSign*.30,0,-dir.x*f.dodgeSign*.30);}
  get health(){return Array.from({length:this.lab.units.length},(_,i)=>this.lab.units[i]?.size?(this.fighters[i]?.hp??100):-1);}
  alive(i:number){return !!this.lab.units[i]?.size&&(this.fighters[i]?.hp??0)>0;}
+ // The editor's command phase runs synchronously before Rapier solves.
+ // Reuse only raw pelvis positions within it. Teams, health, committed
+ // attack locks and the exact nearest/tie logic still read live state.
+ withOpponentPosePhase(commands:()=>void){
+  if(this.opponentPoseTick!==null){commands();return;}
+  this.opponentPoseTick=this.lab.simulationTick;this.opponentPelves.length=0;
+  try{commands();}finally{this.opponentPoseTick=null;this.opponentPelves.length=0;}
+ }
+ private opponentPelvis(i:number){
+  if(this.opponentPoseTick!==this.lab.simulationTick)return this.lab.get('pelvis',i).body.translation();
+  return this.opponentPelves[i]??=this.lab.get('pelvis',i).body.translation();
+ }
  opponent(i:number){if((this.finished&&!this.continuous)||!this.alive(i))return null;
   const f=this.fighters[i],locked=f.targetId;
   if(f.knightMove&&f.launchDir&&locked!==null&&this.alive(locked)&&this.lab.enemies(i,locked))return locked;
-  let best=Infinity,other:number|null=null;const p=this.lab.get('pelvis',i).body.translation();for(let j=0;j<this.fighters.length;j++){if(!this.lab.enemies(i,j)||!this.alive(j))continue;const q=this.lab.get('pelvis',j).body.translation(),d=Math.hypot(q.x-p.x,q.z-p.z,(q.y-p.y)*1.5);if(d<best){best=d;other=j;}}return other;}
+  let best=Infinity,other:number|null=null;const p=this.opponentPelvis(i);for(let j=0;j<this.fighters.length;j++){if(!this.lab.enemies(i,j)||!this.alive(j))continue;const q=this.opponentPelvis(j),d=Math.hypot(q.x-p.x,q.z-p.z,(q.y-p.y)*1.5);if(d<best){best=d;other=j;}}return other;}
  target(i:number,faceCommitted=false){
   const f=this.fighters[i],kit=this.lab.footmanWeapons.get(i);
   if(faceCommitted&&kit?.ram&&kit.shield.joint&&f?.action==='strike'&&f.launchDir)return add(this.lab.get('torso',i).body.translation(),mul(f.launchDir,3));
