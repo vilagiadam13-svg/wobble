@@ -56,3 +56,22 @@ for(const arena of ['grid','timber'])test(arena+' local probe preserves actual m
   assert.ok(optimized<baseline*.15,'skip at least 85% of expensive remote queries in this mixed fixture');
  }finally{l.dispose();}
 });
+
+test('rig ownership is exact and retired collider handles do not survive slot reuse',()=>{
+ const lab=new RagdollLab();
+ try{
+  lab.reset('standing',42,true,'grid');
+  const first=lab.addDummyAt(v(0,0,0),0,42),second=lab.addDummyAt(v(4,0,0),0,77);
+  const former=lab.get('torso',first).collider.handle;
+  assert.equal(lab.rigOwnerOfCollider(former),first);
+  assert.equal(lab.rigOwnerOfCollider(lab.get('torso',second).collider.handle),second);
+  const crate=lab.spawnProp('crate',v(0,1,6));
+  assert.equal(lab.rigOwnerOfCollider(crate.collider.handle),undefined);
+  assert.ok(lab.removeDummy(first));
+  assert.equal(lab.rigOwnerOfCollider(former),undefined);
+  const replacement=lab.addDummyAt(v(-3,0,0),0,81);
+  assert.equal(replacement,first);
+  assert.equal(lab.rigOwnerOfCollider(lab.get('torso',replacement).collider.handle),replacement);
+  assert.equal(lab.rigOwnerOfCollider(former),undefined);
+ }finally{lab.dispose();}
+});

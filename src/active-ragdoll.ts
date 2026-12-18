@@ -72,15 +72,10 @@ export class ActiveRagdollController{
     // like a small movable obstacle. Do not treat other living rigs,
     // carried corpses, wall-side contacts or airborne feet as ground.
     if(!p.def.name.endsWith('foot')||!this.lab.limpUnits.size)return;
+    const owner=this.lab.rigOwnerOfCollider(other.handle);
+    if(owner===undefined||owner===this.unit||!this.lab.limpUnits.has(owner)||this.lab.sinkingUnits.has(owner))return;
     const pos=p.body.translation(),floor=this.lab.supportHeight(pos.x,pos.z,pos.y+.12);
     if(pos.y-floor>.80)return;
-    let corpse=false;
-    for(const id of this.lab.limpUnits){
-     if(id===this.unit||this.lab.sinkingUnits.has(id))continue;
-     for(const part of this.lab.units[id]?.values()??[])if(part.collider.handle===other.handle){corpse=true;break;}
-     if(corpse)break;
-    }
-    if(!corpse)return;
    }else if(this.lab.arena!=='timber')return;
    this.lab.world.contactPair(p.collider,other,(m,flip)=>{
     const normal=m.normal();if(normal.y*(flip?-1:1)>-.48)return;

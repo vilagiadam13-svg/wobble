@@ -75,6 +75,7 @@ export class RagdollLab{
   if(owner===null){this.protectedBowColliders.delete(c.handle);if(c.isValid())this.unregisterWeaponCollider(c);else this.weaponOwners.delete(c.handle);}
   else{this.protectedBowColliders.add(c.handle);this.registerWeaponCollider(c,owner);}
  }
+ rigOwnerOfCollider(handle:number){return this.rigOwners.get(handle);}
  team(unit:number){return this.teams.get(unit)??null;}
  enemies(a:number,b:number){if(a===b)return false;const t=this.team(a);return t===null||t!==this.team(b);}
  footmanWeapons=new Map<number,FootmanWeapons>();fists=new Map<number,SpringFist>();faces=new Map<number,Face>();weapons=new Map<number,ThunderBat>();limpUnits=new Set<number>();sinkingUnits=new Set<number>();private releasedRigs=new WeakSet<Map<string,Part>>();world:RAPIER.World;ground:RAPIER.Collider|null=null;terrain:RAPIER.Collider|null=null;parts:Part[]=[];props:Part[]=[];arena:ArenaId='grid';staticColliders:RAPIER.Collider[]=[];destruction=new ArenaDestruction();private propSerial=0;sceneSeed=0;joints:Connection[]=[];necks:Connection[]=[];units:Map<string,Part>[]=[];gravity=9.81;iterations=4;currentGap=0;peakGap=0;simulationTick=0;integrityRepairs=0;

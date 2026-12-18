@@ -1,10 +1,15 @@
 # Current checkpoint — start here
 
-Version: 0.9.43
+Version: 0.9.44
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Wet gear and lighter Powder targeting (v0.9.43 candidate)
+## Less corpse-support work in Timber battles (v0.9.44 candidate)
+- The stance controller checks the collider's exact rig owner before a high-cost terrain query. A live fighter, prop or remote corpse no longer triggers a speculative supporting-floor query. Settled local corpses still support feet; sinking corpses do not.
+- Eight active and eight limp bodies: 10,143 speculative/contact floor queries became 2,080 with byte-identical pelvis/health/grounded trace over 480 fixed ticks. This is query reduction, not a measured FPS improvement.
+- Owner lookup regression covers props and exact collider identity when a retired fighter slot is reused.
+
+## Wet gear and lighter Powder targeting (v0.9.43)
 - The loose bow and Powder toy play spatial recorded splashes when physically entering Timber's creek. A toy landing on the bridge stays dry, and submersion does not repeat the splash or suppress the existing bounce and landing sounds.
 - Reloading Powder Jugglers skip hand-pose reads and cover queries until a throw is possible. Teammates and cover still cancel a windup; a replacement fighter in a reused slot gets a fresh kit.
 - Four seeded mixed-team runs produced identical damage, hit, throw and pop results. In the six-Juggler case, hand-pose reads fell from 8,257 to 1,008 and path checks from 8,281 to 1,032. This is measured work avoided, not an FPS estimate.
