@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.183
+Version: 0.9.184
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Skip fighter bodies outside close views (v0.9.184 candidate)
+
+In close, crowded views with shadows off, the renderer draws only body parts that can appear in the camera. Full detail is retained at the edge, with shadows and in wide views. Grab and physics still use the original body meshes.
 
 ## Reuse the real head positions during controller updates (v0.9.183 candidate)
 
