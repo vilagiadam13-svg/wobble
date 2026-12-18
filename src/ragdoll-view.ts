@@ -49,6 +49,7 @@ export class RagdollView{
  renderer=new THREE.WebGLRenderer({antialias:!matchMedia('(pointer:coarse)').matches,powerPreference:'high-performance'});
  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(42,1,.05,100);controls:OrbitControls;
  private renderQuality:RenderQuality='100';private coarsePointer=matchMedia('(pointer:coarse)');
+ private readonly reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
  private sunlight=new THREE.DirectionalLight(0xffefd7,2.5);private shadowInvalidation=new ShadowInvalidation();
  private batches:Record<Form|'shoe',THREE.InstancedMesh>;private armJoints:THREE.InstancedMesh;
  private armSource:Connection[]|null=null;private armSourceCount=-1;
@@ -375,7 +376,7 @@ export class RagdollView{
  }
  render(now:number){this.refreshPixelRatio();if(this.streamSurface.visible)this.creekFinish.atTime(now);const dt=this.lastFrame?Math.min(.05,(now-this.lastFrame)/1000):0;this.lastFrame=now;this.fort.updateRopes(!!this.lab?.destruction.logsReleased,dt);if(this.held===null&&this.keys.size){const m=cameraMove(this.camera,this.controls.target,this.keys,dt);this.camera.position.add(m);this.controls.target.add(m);}if(this.held!==null)this.updateTarget();this.controls.update();this.refreshPlacement();for(const b of this.bursts)if(b.mesh.visible){b.age+=dt;const t=b.age/.24;b.mesh.visible=t<1;b.mesh.quaternion.copy(this.camera.quaternion);b.mesh.scale.setScalar(.35+t*(b.power>=18?2.5:1.5));b.mesh.material.opacity=Math.max(0,1-t);}
  for(const c of this.springComics)if(c.sprite.visible){c.age+=dt;const t=c.age/.56;c.sprite.visible=t<1;const pop=1.65*(.4+.6*Math.min(1,t*8))*(1+.10*Math.sin(t*Math.PI));c.sprite.scale.set(pop,pop*.50,1);c.sprite.position.y+=dt*.32;c.sprite.material.opacity=Math.min(1,Math.max(0,(1-t)*4));}
- this.bars.sync(this.camera.quaternion);this.thunderFX.sync(dt);this.knightParryFX.sync(dt);this.swordSweeps.sync(dt);this.spawnFX.update(dt);this.timberFX.update(dt);this.creekRipples.update(dt);const offset=this.timberFX.shakeOffset(this.shakeVector).applyQuaternion(this.camera.quaternion);if(this.held===null)this.camera.position.add(offset);
+ this.bars.sync(this.camera.quaternion);this.thunderFX.sync(dt);this.knightParryFX.sync(dt);this.swordSweeps.sync(dt);this.spawnFX.update(dt);this.timberFX.update(dt);this.creekRipples.update(dt);const offset=this.reducedMotion.matches?this.shakeVector.set(0,0,0):this.timberFX.shakeOffset(this.shakeVector).applyQuaternion(this.camera.quaternion);if(this.held===null)this.camera.position.add(offset);
  // Off-camera props can still cast an on-camera shadow. Cull individual
  // instance submissions only for the normal no-shadow render path.
  this.propBatches.finish(this.renderer.shadowMap.enabled?undefined:this.camera);

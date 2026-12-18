@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.141
+Version: 0.9.142
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Honor reduced motion for Timber camera shake (v0.9.142 candidate)
+
+Players whose system asks for reduced motion keep a steady view during real log blasts and slams. The trap still releases, launches logs, rattles the arena and shows its usual particles; only artificial camera movement is skipped. Updating the system setting applies immediately.
 
 ## Show the last real sweep of a committed sword (v0.9.141 candidate)
 
