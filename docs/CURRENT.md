@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.109
+Version: 0.9.110
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Reuse natural ground samples while choosing fight routes (v0.9.110 candidate)
+
+Each navigation decision samples natural ground once at the fighter and once at the target. It reuses those values when distinguishing elevated routes. Support surfaces, goals, pickup choices and physical combat stay unchanged.
 
 ## Avoid distant walkable casts while dragging on Timber (v0.9.109 candidate)
 

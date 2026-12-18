@@ -282,8 +282,7 @@ export class BoxingMatch{
   if(faceCommitted&&kit?.ram&&kit.shield.joint&&f?.action==='strike'&&f.launchDir)return add(this.lab.get('torso',i).body.translation(),mul(f.launchDir,3));
   const j=this.opponent(i);return j===null?null:this.lab.get('torso',j).body.translation();
  }
- private navigationFloor(p:V,clearance:number){
-  const y=this.lab.groundHeight(p.x,p.z);
+ private navigationFloor(p:V,clearance:number,y:number){
   return this.lab.arena==='timber'&&this.lab.staticColliders.length&&p.y-y>clearance+1.05?this.lab.supportHeight(p.x,p.z,p.y-clearance):y;
  }
  goal(i:number):V|null{if(this.batGrasps.has(i))return null;const pickup=this.pickupTarget(i);if(pickup){
@@ -295,8 +294,9 @@ export class BoxingMatch{
  }
  return v(pickup.x,0,pickup.z);
  }const t=this.target(i);if(!t)return this.roamGoal(i);const p=this.lab.get('pelvis',i).body.translation(),d=Math.hypot(t.x-p.x,t.z-p.z);
-  const ownFloor=this.navigationFloor(p,.45),targetFloor=this.navigationFloor(t,.80);
-  const elevated=ownFloor-this.lab.groundHeight(p.x,p.z)>.45||targetFloor-this.lab.groundHeight(t.x,t.z)>.45;
+  const ownGround=this.lab.groundHeight(p.x,p.z),targetGround=this.lab.groundHeight(t.x,t.z);
+  const ownFloor=this.navigationFloor(p,.45,ownGround),targetFloor=this.navigationFloor(t,.80,targetGround);
+  const elevated=ownFloor-ownGround>.45||targetFloor-targetGround>.45;
   const targetGoal=v(t.x,elevated?targetFloor:0,t.z);
   if(this.continuous&&this.fighters[i].stun>0)return null;
   if(elevated&&Math.abs(ownFloor-targetFloor)>.65)return targetGoal;
