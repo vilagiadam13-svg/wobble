@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {markActiveInstances} from './active-instance-upload.ts';
 import {faceExpression,type Face} from './personality.ts';
 const white=new THREE.MeshStandardMaterial({color:0xfff5dc,roughness:.8});
 const dark=new THREE.MeshStandardMaterial({color:0x343b3c,roughness:.75});
@@ -46,5 +47,43 @@ export class WobblerEyes{
    const [upper,lower]=lidGeometry(open);e.upper.geometry=upper;e.lower.geometry=lower;
    e.upper.visible=e.lower.visible=open<.985;
   }
+ }
+}
+
+// The solid whites share geometry and material; pupils and eyelids stay
+// separate to preserve gaze, curved poses and character skin shading.
+export class WobblerEyeWhiteBatch{
+ readonly mesh:THREE.InstancedMesh;
+ private readonly entries:WobblerEyes[]=[];
+ private readonly pv=new THREE.Matrix4();
+ private readonly frustum=new THREE.Frustum();
+ private readonly last:Float64Array;
+ constructor(maxEyes:number){
+  this.mesh=new THREE.InstancedMesh(globe,white,maxEyes);
+  this.mesh.name='wobbler-eye-white-batch';
+  this.mesh.count=0;this.mesh.visible=false;this.mesh.frustumCulled=false;
+  this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  this.last=new Float64Array(maxEyes*16).fill(NaN);
+ }
+ register(wobbler:WobblerEyes){
+  this.entries.push(wobbler);
+  for(const eye of wobbler.eyes)eye.globe.visible=false;
+ }
+ // Invoked after Three updated the object's world matrices, before it
+ // walks either render list. Match the old per-eye camera frustum tests.
+ sync(camera:THREE.Camera){
+  this.pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+  this.frustum.setFromProjectionMatrix(this.pv,camera.coordinateSystem);
+  let count=0,dirty=false;
+  for(const wobbler of this.entries)if(wobbler.root.visible)for(const {globe} of wobbler.eyes){
+   if(!globe.layers.test(camera.layers)||!this.frustum.intersectsObject(globe))continue;
+   const matrix=globe.matrixWorld,at=count*16;
+   let equal=true;
+   for(let j=0;j<16;j++)if(this.last[at+j]!==matrix.elements[j]){equal=false;break;}
+   if(!equal){this.last.set(matrix.elements,at);this.mesh.setMatrixAt(count,matrix);dirty=true;}
+   count++;
+  }
+  this.mesh.count=count;this.mesh.visible=count>0;
+  if(dirty)markActiveInstances(this.mesh.instanceMatrix,count);
  }
 }

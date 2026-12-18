@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {personality,beginDeathFace,faceExpression,deathEyePose} from '../src/personality.ts';
-import {WobblerEyes,lidGeometry} from '../src/wobbler-eyes.ts';
+import {WobblerEyes,WobblerEyeWhiteBatch,lidGeometry} from '../src/wobbler-eyes.ts';
 import {RagdollLab,v} from '../src/ragdoll.ts';
 import {BoxingMatch} from '../src/boxing.ts';
 await RAPIER.init();
@@ -24,6 +24,23 @@ test('eyelids cover a full-size eyeball without scaling the globe',()=>{
   }
  }
  assert.equal(lidGeometry(.4)[0],lidGeometry(.4)[0]);
+});
+test('eye whites batch only visible in-frustum eyes and retain exact transforms when crowded slots change',()=>{
+ const batch=new WobblerEyeWhiteBatch(6),a=new WobblerEyes(),b=new WobblerEyes(),c=new WobblerEyes();
+ const camera=new THREE.PerspectiveCamera(42,1,.05,30);camera.position.z=3;camera.updateMatrixWorld(true);
+ for(const w of [a,b,c]){batch.register(w);w.root.visible=true;}
+ a.root.position.set(-.35,0,0);b.root.position.set(.35,0,0);c.root.position.set(25,0,0);
+ a.root.rotateZ(.36);b.root.scale.setScalar(.78);
+ for(const w of [a,b,c])w.root.updateMatrixWorld(true);
+ const matrices=ws=>ws.flatMap(w=>w.eyes.map(e=>e.globe.matrixWorld.elements.map(Math.fround)));
+ const captured=()=>Array.from({length:batch.mesh.count},(_,i)=>{const m=new THREE.Matrix4();batch.mesh.getMatrixAt(i,m);return m.elements;});
+ batch.sync(camera);assert.equal(batch.mesh.count,4);
+ assert.deepEqual(captured(),matrices([a,b]));const v0=batch.mesh.instanceMatrix.version;
+ batch.sync(camera);assert.equal(batch.mesh.instanceMatrix.version,v0);
+ a.root.visible=false;batch.sync(camera);assert.equal(batch.mesh.count,2);assert.deepEqual(captured(),matrices([b]));
+ assert.ok(batch.mesh.instanceMatrix.version>v0);
+ for(const w of [a,b,c])for(const e of w.eyes){assert.equal(e.globe.visible,false);assert.equal(e.pupil.visible,true);}
+ b.root.visible=false;batch.sync(camera);assert.equal(batch.mesh.visible,false);assert.equal(batch.mesh.count,0);
 });
 test('death poses are seeded, predominantly closed or slightly open, and gaze stops',()=>{
  let closed=0,slight=0,half=0,open=0;

@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.119
+Version: 0.9.120
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Batch visible Wobbler eye whites (v0.9.120 candidate)
+
+Draw the visible eye whites together while keeping the existing gaze, lids, expression and camera culling. The same geometry and face poses need fewer draw calls in a crowd, including when a fighter is knocked out.
 
 ## Reuse pre-impact snapshot records (v0.9.119 candidate)
 
