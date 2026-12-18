@@ -1,14 +1,13 @@
 import {v,rotate,add,MAX_DUMMIES,MAX_PROPS,MAX_WEAPON_SLOTS,type V,type RagdollLab,type PropKind} from './ragdoll.ts';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {TIMBER} from './arena-layout.ts';
-export type CatalogKind='plain'|'thunder'|'fist'|'footman'|'ram'|'bowman'|'powder'|'crate'|'barrel'|'block'|'loose-bat'|'loose-fist';
+export type CatalogKind='plain'|'thunder'|'fist'|'footman'|'bowman'|'powder'|'crate'|'barrel'|'block'|'loose-bat'|'loose-fist';
 export type CatalogEntry={kind:CatalogKind;label:string;hint:string;category:'Wobblers'|'Weapons'|'Props';radius:number;height:number;offset:number;size:V;button:string};
 export const CATALOG:CatalogEntry[]=[
  {kind:'plain',label:'Wobbler',hint:'Closes the gap and fights with fists.',category:'Wobblers',radius:.76,height:0,offset:0,size:v(1.15,2.5,.65),button:'add-dummy'},
  {kind:'thunder',label:'Thunder Wobbler',hint:'A charged hit launches and stuns. Rush in while it recharges.',category:'Wobblers',radius:1.10,height:0,offset:0,size:v(1.15,2.5,.65),button:'add-thunder'},
  {kind:'fist',label:'Spring Wobbler',hint:'A spring-loaded punch reaches past normal fists. Close in between launches.',category:'Wobblers',radius:.88,height:0,offset:0,size:v(1.15,2.5,.65),button:'add-fist'},
  {kind:'footman',label:'Footman',hint:'Breakable armor. Sidestep with shield to parry and charge a follow-up. Return gear to the original hand.',category:'Wobblers',radius:1.28,height:0,offset:0,size:v(1.8,2.7,1.3),button:'add-footman'},
- {kind:'ram',label:'The Ram',hint:'Charges in a straight line. Sidestep or catch the rush on a shield.',category:'Wobblers',radius:1.28,height:0,offset:0,size:v(1.8,2.7,1.3),button:'add-ram'},
  {kind:'bowman',label:'Bowman',hint:'Arrows lodge on impact. To return a dropped bow, release it at its Bowman’s left hand.',category:'Wobblers',radius:1.04,height:0,offset:0,size:v(1.4,2.7,.95),button:'add-bowman'},
  {kind:'powder',label:'Powder Juggler',hint:'Bouncing toys pop after a short warning. Rush in or use cover.',category:'Wobblers',radius:1.04,height:0,offset:0,size:v(1.38,2.7,.95),button:'add-powder'},
  {kind:'loose-bat',label:'Thunder Bat',hint:'A Wobbler can pick it up. You can also release its handle by a free right hand.',category:'Weapons',radius:.76,height:.12,offset:-.50,size:v(.18,.18,1.37),button:'spawn-bat'},
@@ -18,7 +17,7 @@ export const CATALOG:CatalogEntry[]=[
  {kind:'block',label:'Heavy stone',hint:'Heavy and solid. Drop or shove it into the fight.',category:'Props',radius:.79,height:.405,offset:0,size:v(1.25,.78,.85),button:'spawn-block'},
 ];
 export const entry=(kind:CatalogKind)=>CATALOG.find(e=>e.kind===kind)!;
-export const isFighter=(k:CatalogKind):k is 'plain'|'thunder'|'fist'|'footman'|'ram'|'bowman'|'powder'=>k==='plain'||k==='thunder'||k==='fist'||k==='footman'||k==='ram'||k==='bowman'||k==='powder';
+export const isFighter=(k:CatalogKind):k is 'plain'|'thunder'|'fist'|'footman'|'bowman'|'powder'=>k==='plain'||k==='thunder'||k==='fist'||k==='footman'||k==='bowman'||k==='powder';
 export const isProp=(k:CatalogKind):k is PropKind=>k==='crate'||k==='barrel'||k==='block';
 export function yawRotation(yaw:number){return {x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)};}
 export function placementPosition(kind:CatalogKind,point:V,yaw:number){const e=entry(kind);return add(v(point.x,(point.y??0)+e.height,point.z),rotate(v(0,0,e.offset),yawRotation(yaw)));}

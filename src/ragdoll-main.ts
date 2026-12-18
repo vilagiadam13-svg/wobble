@@ -320,7 +320,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
    if(kind==='fist'){if(!match.equipFist(unit))throw Error('Spring equipment initialization failed');view.markSpringTrickster(lab,unit);}
    if(kind==='bowman'&&!match.bows.equip(unit))throw Error('Bowman equipment initialization failed');
    if(kind==='powder'&&!match.powder.equip(unit))throw Error('Powder equipment initialization failed');
-   if((kind==='footman'||kind==='ram')&&(!match.equipFootmanWeapons(unit,kind==='ram')||!footmanArmor(lab).equip(unit,kind==='ram')))throw Error('Footman equipment initialization failed');
+   if(kind==='footman'&&(!match.equipFootmanWeapons(unit)||!footmanArmor(lab).equip(unit)))throw Error('Footman equipment initialization failed');
    lab.spreadSpawn(unit);return unit;
   }catch(e){lab.removeDummy(unit);delete controllers[unit];throw e;}
  }

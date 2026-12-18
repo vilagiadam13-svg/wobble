@@ -12,7 +12,7 @@ function scenario(arena,action){
  const l=new RagdollLab(),gate=arena==='timber',m=new BoxingMatch(l,true);
  try{
   l.reset('standing',42,true,arena);
-  for(const [i,kind,z,yaw,team] of [[0,'ram',gate?-12.61:-1.07,gate?Math.PI:0,'red'],[1,'plain',gate?-14.47:1.04,gate?0:Math.PI,'blue']]){
+  for(const [i,kind,z,yaw,team] of [[0,'footman',gate?-12.61:-1.07,gate?Math.PI:0,'red'],[1,'plain',gate?-14.47:1.04,gate?0:Math.PI,'blue']]){
    const p=resolvePlacement(l,kind,v(0,l.groundHeight(0,z),z),yaw);
    assert.ok(p);assert.equal(l.addDummyAt(p,yaw,42+i*997,team),i);m.addFighter(i);
   }

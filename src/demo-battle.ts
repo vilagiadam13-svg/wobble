@@ -1,7 +1,7 @@
 import {evaluatePlacement} from './sandbox-catalog.ts';
 import {v,type RagdollLab,type Team,type V} from './ragdoll.ts';
 
-type DemoFighter='plain'|'footman'|'bowman'|'fist'|'powder'|'thunder'|'ram';
+type DemoFighter='plain'|'footman'|'bowman'|'fist'|'powder'|'thunder';
 export type DemoPlacement={kind:DemoFighter;team:Team;point:V;yaw:number;seed:number};
 const roster:readonly [DemoFighter,Team,number,number][]=[
  ['footman','red',0,-2.5],['bowman','red',-3.5,-4.7],['fist','red',3.5,-3.6],
@@ -25,7 +25,7 @@ export function planDemoBattle(lab:RagdollLab):DemoPlacement[]|null{
 
 // Fixed 8v8 positions chosen for both arenas, including the actual gaps
 // between Timber scenery. No nearest-free relocation or user reset.
-const crowdKinds:readonly DemoFighter[]=['footman','plain','thunder','fist','bowman','ram','powder','plain'];
+const crowdKinds:readonly DemoFighter[]=['footman','plain','thunder','fist','bowman','plain','powder','plain'];
 const timberColumns:readonly [number,number][]=[[-7,7],[-4,8],[-6,7],[-7,7],[-7,7],[-7,7],[-7,8],[-7,7]];
 export function planCrowdTrial(lab:RagdollLab):DemoPlacement[]|null{
  if(lab.dummyCount!==0)return null;

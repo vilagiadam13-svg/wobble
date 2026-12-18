@@ -37,7 +37,7 @@ test('empty arena supports exact placements, rotation and explicit overlap rejec
  }finally{l.dispose();}
 });
 test('all catalog previews can be built and hidden without physics bodies',()=>{
- const preview=new SandboxPreview();assert.equal(new Set(CATALOG.map(e=>e.kind)).size,CATALOG.length);assert.equal(CATALOG.filter(e=>e.kind==='footman').length,1);assert.equal(CATALOG.filter(e=>e.kind==='ram').length,1);assert.equal(CATALOG.filter(e=>e.kind==='bowman').length,1);assert.equal(CATALOG.filter(e=>e.kind==='powder').length,1);
+ const preview=new SandboxPreview();assert.equal(new Set(CATALOG.map(e=>e.kind)).size,CATALOG.length);assert.equal(CATALOG.filter(e=>e.kind==='footman').length,1);assert.equal(CATALOG.filter(e=>e.kind==='ram').length,0);assert.equal(CATALOG.filter(e=>e.kind==='bowman').length,1);assert.equal(CATALOG.filter(e=>e.kind==='powder').length,1);
  for(const e of CATALOG){preview.show(e.kind,v(2,0,3),Math.PI/2,true);assert.equal(preview.root.visible,true);assert.equal(preview.root.position.x,2);assert.equal(preview.root.rotation.y,Math.PI/2);}
  preview.show(null,null,0,false);assert.equal(preview.root.visible,false);
 });

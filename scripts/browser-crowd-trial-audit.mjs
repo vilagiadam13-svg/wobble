@@ -18,6 +18,7 @@ try{
   await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
   assert.equal(await page.locator('#crowd-trial').isVisible(),false);
   assert.equal(await page.locator('#quick-battle').isVisible(),true);
+  assert.equal(await page.locator('#add-ram').count(),0,'retired fighter has no public tile');
   await page.goto(new URL('/ragdoll.html?debug=1',origin).href);
   await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
   await page.selectOption('#arena',arena);await page.selectOption('#render-quality','50');
@@ -45,7 +46,7 @@ try{
     archers:m.bows.units.size,powder:m.powder.units.size,thunder:lab.weapons.size,springs:lab.fists.size,paused:clock.paused,props:lab.props.length,quality:document.querySelector('#render-quality').value,
     arena:lab.arena,auto:document.querySelector('#ffa').checked};
   });
-  assert.deepEqual(loaded,{...expected,props:expected.props-1,count:16,teams:{red:8,blue:8,neutral:0},knights:2,rams:2,archers:2,powder:2,thunder:2,springs:2,paused:true});
+  assert.deepEqual(loaded,{...expected,props:expected.props-1,count:16,teams:{red:8,blue:8,neutral:0},knights:2,rams:0,archers:2,powder:2,thunder:2,springs:2,paused:true});
   await click('#pause');
   await page.waitForFunction(()=>window.__crowdTrial.clock.ticks>=30&&Number(document.querySelector('#fps').textContent)>0,undefined,{timeout:45000});
   const visible=await page.evaluate(()=>({fps:document.querySelector('#fps').textContent,ticks:window.__crowdTrial.clock.ticks,stepMs:document.querySelector('#physics').textContent}));

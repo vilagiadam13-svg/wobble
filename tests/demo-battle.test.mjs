@@ -32,7 +32,7 @@ for(const arena of ['grid','timber'])test('8v8 crowd trial uses fixed clear anch
   assert.deepEqual(p,planCrowdTrial(l));
   assert.deepEqual(p.reduce((counts,e)=>({...counts,[e.team]:1+(counts[e.team]??0)}),{}),{red:8,blue:8});
   assert.equal(new Set(p.map(x=>x.seed)).size,16);
-  assert.equal(new Set(p.map(x=>x.kind)).size,7);
+  assert.deepEqual(new Set(p.map(x=>x.kind)),new Set(['footman','plain','thunder','fist','bowman','powder']));
   for(const [i,e] of p.entries())for(const w of p.slice(i+1))assert.ok(Math.hypot(w.point.x-e.point.x,w.point.z-e.point.z)>1.9);
   assert.equal(l.dummyCount,0);assert.deepEqual(l.props,props);
   const first=p[0].point,prop=l.spawnProp('crate',v(first.x,first.y+.4,first.z));

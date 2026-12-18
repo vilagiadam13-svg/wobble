@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.196
-State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
+Version: 0.9.197
+State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Retire the Ram from the roster (v0.9.197 candidate)
+
+The Ram is no longer available in the catalog or either playable preset. Its archived mechanics remain testable and the unrelated Timber scenery and physical trap are unchanged. The crowd trial still has eight fighters on each team. Historical browser fixtures requiring the old catalog tile apply to v0.9.196 and earlier.
 
 ## Keep the live bow upright while drawing (v0.9.196 candidate)
 
