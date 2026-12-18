@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,statSync} from 'node:fs';
+import RAPIER from '@dimforge/rapier3d-compat';
+import {RagdollLab,v,add,sub} from '../src/ragdoll.ts';
+import {BowmanCombat,bowDirection} from '../src/bowman.ts';
+import {BoxingMatch} from '../src/boxing.ts';
+import {footmanArmor} from '../src/footman-armor.ts';
+import {recordings} from '../src/recorded-audio.ts';
+await RAPIER.init();
+function labFixture(){
+ const lab=new RagdollLab();lab.reset('standing',42,true,'grid');lab.setGravity(0);return lab;
+}
+const sqDist=(a,b)=>{const d=sub(a,b);return d.x*d.x+d.y*d.y+d.z*d.z;};
+const init=lab=>{lab.world.propagateModifiedBodyPositionsToColliders();lab.step();};
+function shoot(bow,position,target){
+ const id=bow.launch(0,position,bowDirection(sub(target,position)));let hits=[],sound=[];
+ for(let i=0;i<32;i++){
+  bow.advance((...args)=>hits.push(args));
+  sound.push(...bow.takeEvents());
+ }
+ return {a:bow.arrows.find(a=>a.id===id),hits,sound};
+}
+test('first actual collider catches the arrow; a lodged arrow follows a moving prop and is removed with it',()=>{
+ const lab=labFixture(),bow=new BowmanCombat(lab);
+ const box=lab.spawnProp('crate',v(1,1.3,1),0);init(lab);
+ const {a,hits,sound}=shoot(bow,v(1,1.3,-4),v(1,1.3,1));
+ assert.equal(a.stuck,true);assert.equal(hits.length,0);assert.equal(sound.at(-1).cue,'wood');assert.ok(sqDist(a.point,box.body.translation())<.35);
+ const p=a.point;box.body.setTranslation(add(box.body.translation(),v(.8,0,0)),true);init(lab);bow.advance(()=>{});
+ assert.ok(sqDist(add(p,v(.8,0,0)),a.point)<.00003);
+ lab.world.removeRigidBody(box.body);bow.advance(()=>{});assert.equal(bow.arrows.length,0);
+});
+test('direct arrow embeds in unarmored target, awards one hit, and physical-damage toggle suppresses HP only',()=>{
+ for(const damage of [true,false]){
+  const lab=labFixture();lab.addDummyAt(v(0,0,4),0,241,'blue');lab.addDummyAt(v(0,0,0),0,151,'red');init(lab);
+  const match=new BoxingMatch(lab,true),p=lab.get('torso',1).body.translation();
+  match.bows.equip(0);match.bows.launch(0,add(p,v(0,0,-4)),v(0,0,1));
+  for(let i=0;i<60;i++){match.capturePhysics(damage);match.afterStep();}
+  assert.equal(match.arrowHits,damage?1:0);assert.equal(match.health[1]===100,!damage);
+  assert.equal(match.bows.arrows[0].stuck,true);assert.equal(match.bows.arrows[0].anchor.handle,lab.get('torso',1).collider.handle);
+ }
+});
+test('production Footman armor and shield catch first hit without passing through to health',()=>{
+ const lab=labFixture();const i=lab.addDummyAt(v(0,0,0),0,241,'blue');
+ const match=new BoxingMatch(lab,true),kit=match.equipFootmanWeapons(i),armor=footmanArmor(lab);assert.ok(armor.equip(i));init(lab);
+ const body=lab.get('torso',i).body.translation(),point=add(body,v(0,0,-.17)),back=shoot(match.bows,add(point,v(0,0,-3)),point);
+ assert.equal(back.a.stuck,true);assert.equal(back.hits.length,0);assert.equal(back.sound.at(-1).cue,'metal');
+ assert.ok(armor.attached(i).some(p=>p.colliders.some(c=>c.handle===back.a.anchor.handle)));
+ const c=kit.shield.collider,centre=c.translation(),side=v(centre.x,centre.y,centre.z+3);
+ const shield=shoot(match.bows,side,centre);assert.equal(shield.hits.length,0);assert.equal(shield.sound.at(-1).cue,'metal');
+ assert.ok(kit.shield.colliders.some(q=>q.handle===shield.a.anchor.handle));
+});
+test('fixed scenery can take arrows; pool and lifetime stay bounded even for missed arrows',()=>{
+ const lab=labFixture(),bow=new BowmanCombat(lab);
+ const scenery=lab.world.createCollider(RAPIER.ColliderDesc.cuboid(3,3,.035).setTranslation(0,3,3));init(lab);
+ const {a,hits,sound}=shoot(bow,v(0,2,0),v(0,2,4));
+ assert.equal(a.anchor.handle,scenery.handle);assert.equal(hits.length,0);assert.equal(sound.at(-1).cue,'stone');
+ for(let i=0;i<400;i++)bow.launch(0,v(0,14,0),v(0,1,0));
+ assert.ok(bow.arrows.length<=96);
+ for(let i=0;i<800;i++){bow.advance(()=>{});bow.takeEvents();}
+ assert.equal(bow.arrows.length,0);assert.equal(bow.takeEvents().length,0);
+});
+test('7 Bowman cues carry 24 independent measured CC0 Foley clips in a compact nonoverlapping bank',()=>{
+ const manifest=JSON.parse(readFileSync(new URL('../audio/BOWMAN-SOURCES.json',import.meta.url)));
+ const bank=Object.entries(recordings).filter(([k])=>k.startsWith('arrow-')).flatMap(([,takes])=>takes).sort((a,b)=>a.start-b.start);
+ assert.equal(bank.length,24);assert.equal(new Set(manifest.clips.map(c=>c.sha256)).size,24);
+ let end=0;
+ for(const take of bank){
+  assert.ok(take.start-end>.08);end=take.start+take.duration;
+  const clip=manifest.clips.find(c=>c.file===take.id+'.mp3');
+  assert.equal(clip.spriteStartSeconds,take.start);assert.equal(clip.spriteDurationSeconds,take.duration);
+  for(const layer of clip.layers)assert.match(JSON.stringify(layer),/publicdomain\/zero\/1.0/);
+ }
+ assert.ok(statSync(new URL('../audio/bowman.mp3',import.meta.url)).size<120000);
+});

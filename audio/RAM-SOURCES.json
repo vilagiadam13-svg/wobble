@@ -1,0 +1,681 @@
+{
+  "ram-launch-01": {
+    "file": "ram-launch-01.mp3",
+    "cue": "launch",
+    "description": "boot dig-in and shield grip",
+    "durationSeconds": 0.315,
+    "masterTrimStartSeconds": 0.045,
+    "firstAudibleSeconds": 0.01481,
+    "peakSeconds": 0.02069,
+    "lastAudibleSeconds": 0.25758,
+    "bytes": 5420,
+    "decodedPeakDbfs": -10.59,
+    "decodedRmsDbfs": -30.37,
+    "sha256": "8749f725e77196ca6884a4155596e5b76d2148b219fa09e99ed11b3a57765f2c",
+    "layers": [
+      {
+        "source": {
+          "id": 264469,
+          "title": "Freesound - Footsteps Dirt 01 by aglinder",
+          "creator": "aglinder",
+          "url": "https://freesound.org/people/aglinder/sounds/264469/",
+          "license": "CC0-1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+        },
+        "sourceBank": "wobble-surfaces-pack/steps",
+        "sourceBankFile": "footstep-dirt-02.ogg",
+        "sourceBankFileSha256": "2b3c05841df8f216f6a6fda4fcfe63ca65f365624003d4e8dd9c3101648f10fb",
+        "originalSourceTrimSeconds": [
+          13.09,
+          13.26
+        ],
+        "layerTrimSeconds": [
+          0,
+          0.162
+        ],
+        "offsetSeconds": 0.009,
+        "highpassHz": 80,
+        "lowpassHz": 5400,
+        "fadeInSeconds": 0.003,
+        "fadeOutSeconds": 0.055,
+        "relativePeakDb": 0
+      },
+      {
+        "source": {
+          "id": 829198,
+          "creator": "j1987",
+          "url": "https://freesound.org/people/j1987/sounds/829198/",
+          "license": "CC0-1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "title": "Freesound - leather_belt by j1987"
+        },
+        "sourceBank": "wobble-detail-pack",
+        "sourceBankFile": "gear-detail-09.mp3",
+        "sourceBankFileSha256": "dc0ede4c9aeddac3adc9314023a72c998871b589acb5a409de8f4cf4a9f7da41",
+        "originalSourceTrimSeconds": [
+          1.766,
+          2.115
+        ],
+        "layerTrimSeconds": [
+          0.01,
+          0.27
+        ],
+        "offsetSeconds": 0.027,
+        "highpassHz": 210,
+        "lowpassHz": 5400,
+        "fadeInSeconds": 0.012,
+        "fadeOutSeconds": 0.06,
+        "relativePeakDb": -5
+      },
+      {
+        "source": {
+          "id": 137711,
+          "creator": "dansotak",
+          "url": "https://freesound.org/people/dansotak/sounds/137711/",
+          "license": "CC0-1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "title": "Freesound - ROPE_GOES_TIGHT.WAV by dansotak"
+        },
+        "sourceBank": "wobble-detail-pack",
+        "sourceBankFile": "rope-04.mp3",
+        "sourceBankFileSha256": "fc02c4c1260afa232ddecaab49929365c4a10a9aa8a3dec2f5c0a3671fbdc53a",
+        "originalSourceTrimSeconds": [
+          1.56,
+          2.28
+        ],
+        "layerTrimSeconds": [
+          0.18,
+          0.45
+        ],
+        "offsetSeconds": 0.06,
+        "highpassHz": 240,
+        "lowpassHz": 4800,
+        "fadeInSeconds": 0.018,
+        "fadeOutSeconds": 0.065,
+        "relativePeakDb": -11
+      }
+    ]
+  },
+  "ram-launch-02": {
+    "file": "ram-launch-02.mp3",
+    "cue": "launch",
+    "description": "shorter dry push and buckle settle",
+    "durationSeconds": 0.337,
+    "masterTrimStartSeconds": 0.003,
+    "firstAudibleSeconds": 0.01452,
+    "peakSeconds": 0.08615,
+    "lastAudibleSeconds": 0.23744,
+    "bytes": 5756,
+    "decodedPeakDbfs": -10.44,
+    "decodedRmsDbfs": -33.87,
+    "sha256": "70215cb0f93169b2c2ffa1d1c75def075eeaa0e28a2ba114d94209f438df174d",
+    "layers": [
+      {
+        "source": {
+          "id": 264469,
+          "title": "Freesound - Footsteps Dirt 01 by aglinder",
+          "creator": "aglinder",
+          "url": "https://freesound.org/people/aglinder/sounds/264469/",
+          "license": "CC0-1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+        },
+        "sourceBank": "wobble-surfaces-pack/steps",
+        "sourceBankFile": "footstep-dirt-05.ogg",
+        "sourceBankFileSha256": "7aec9e5c9e4906d872ed65d6c9d5b5c17d60d56af003416b4bc85eacfbab9ad0",
+        "originalSourceTrimSeconds": [
+          8.56,
+          8.75
+        ],
+        "layerTrimSeconds": [
+          0,
+          0.18
+        ],
+        "offsetSeconds": 0.027,
+        "highpassHz": 95,
+        "lowpassHz": 5400,
+        "fadeInSeconds": 0.003,
+        "fadeOutSeconds": 0.05,
+        "relativePeakDb": 0
+      },
+      {
+        "source": {
+          "id": 734599,
+          "creator": "Vrymaa",
+          "url": "https://freesound.org/people/Vrymaa/sounds/734599/",
+          "license": "CC0-1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "title": "Freesound - Belt buckle - Leather jacket by Vrymaa"
+        },
+        "sourceBank": "wobble-detail-pack",
+        "sourceBankFile": "gear-detail-02.mp3",
+        "sourceBankFileSha256": "18829c3676314e93b329fdd6f93475c15de66b57e80132ecfef7ab360477433e",
+        "originalSourceTrimSeconds": [
+          0.066,
+          0.45
+        ],
+        "layerTrimSeconds": [
+          0.03,
+          0.25
+        ],
+        "offsetSeconds": 0.006,
+        "highpassHz": 285,
+        "lowpassHz": 5100,
+        "fadeInSeconds": 0.012,
+        "fadeOutSeconds": 0.06,
+        "relativePeakDb": -7
+      },
+      {
+        "source": {
+          "id": 637732,
+          "creator": "kyles",
+          "url": "https://freesound.org/people/kyles/sounds/637732/",
+          "license": "CC0-1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "title": "Freesound - nylon rope string fishing line handling tying tie tense friction (works at low level).flac by kyles"
+        },
+        "sourceBank": "wobble-detail-pack",
+        "sourceBankFile": "rope-07.mp3",
+        "sourceBankFileSha256": "81122ae4143b39d84dba432daeebe52c0f57b54ba0b1b7fe3007369d956b439b",
+        "originalSourceTrimSeconds": [
+          0.006,
+          1.22
+        ],
+        "layerTrimSeconds": [
+          0.2,
+          0.43
+        ],
+        "offsetSeconds": 0.06,
+        "highpassHz": 250,
+        "lowpassHz": 4700,
+        "fadeInSeconds": 0.012,
+        "fadeOutSeconds": 0.07,
+        "relativePeakDb": -13
+      }
+    ]
+  },
+  "ram-launch-03": {
+    "file": "ram-launch-03.mp3",
+    "cue": "launch",
+    "description": "weighted sole with quiet leather draw",
+    "durationSeconds": 0.303,
+    "masterTrimStartSeconds": 0.087,
+    "firstAudibleSeconds": 0.01444,
+    "peakSeconds": 0.01706,
+    "lastAudibleSeconds": 0.18377,
+    "bytes": 5084,
+    "decodedPeakDbfs": -10.43,
+    "decodedRmsDbfs": -32.13,
+    "sha256": "62c2a594d66f0637f3187e134fbc81ebc7b8b67f8ef3b19a827fc500f93ccdf2",
+    "layers": [
+      {
+        "source": {
+          "id": 264469,
+          "title": "Freesound - Footsteps Dirt 01 by aglinder",
+          "creator": "aglinder",
+          "url": "https://freesound.org/people/aglinder/sounds/264469/",
+          "license": "CC0-1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+        },
+        "sourceBank": "wobble-surfaces-pack/steps",
+        "sourceBankFile": "footstep-dirt-08.ogg",
+        "sourceBankFileSha256": "2d93ba1df6450d93957c6cdd24c37338c775cfcc743049797fcdb82558bffb64",
+        "originalSourceTrimSeconds": [
+          12.45,
+          12.64
+        ],
+        "layerTrimSeconds": [
+          0,
+          0.15
+        ],
+        "offsetSeconds": 0.042,
+        "highpassHz": 85,
+        "lowpassHz": 5100,
+        "fadeInSeconds": 0.003,
+        "fadeOutSeconds": 0.047,
+        "relativePeakDb": 0
+      },
+      {
+        "source": {
+          "id": 734599,
+          "creator": "Vrymaa",
+          "url": "https://freesound.org/people/Vrymaa/sounds/734599/",
+          "license": "CC0-1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "title": "Freesound - Belt buckle - Leather jacket by Vrymaa"
+        },
+        "sourceBank": "wobble-detail-pack",
+        "sourceBankFile": "gear-detail-03.mp3",
+        "sourceBankFileSha256": "2f7c8c816237cf6d1c4a47639b1b924457d882fdf3e5a159337b58927bd686e9",
+        "originalSourceTrimSeconds": [
+          8.856,
+          9.43
+        ],
+        "layerTrimSeconds": [
+          0.05,
+          0.34
+        ],
+        "offsetSeconds": 0.03,
+        "highpassHz": 230,
+        "lowpassHz": 5700,
+        "fadeInSeconds": 0.013,
+        "fadeOutSeconds": 0.065,
+        "relativePeakDb": -4
+      },
+      {
+        "source": {
+          "id": 624485,
+          "creator": "ValentinPetiteau",
+          "url": "https://freesound.org/people/ValentinPetiteau/sounds/624485/",
+          "license": "CC0-1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "title": "Freesound - Rope - leash - medium - stretched - tighten - whoosh.wav by ValentinPetiteau"
+        },
+        "sourceBank": "wobble-detail-pack",
+        "sourceBankFile": "rope-05.mp3",
+        "sourceBankFileSha256": "99a111f8ba164812109ad71e8e6e372444b7fe66e0ed656036cf129b6e569c3a",
+        "originalSourceTrimSeconds": [
+          2.006,
+          2.245
+        ],
+        "layerTrimSeconds": [
+          0.015,
+          0.185
+        ],
+        "offsetSeconds": 0.076,
+        "highpassHz": 200,
+        "lowpassHz": 4400,
+        "fadeInSeconds": 0.012,
+        "fadeOutSeconds": 0.055,
+        "relativePeakDb": -9
+      }
+    ]
+  },
+  "ram-hit-01": {
+    "file": "ram-hit-01.mp3",
+    "cue": "hit",
+    "description": "broad shield face and short body jolt",
+    "durationSeconds": 0.33,
+    "masterTrimStartSeconds": 0.0,
+    "firstAudibleSeconds": 0.00058,
+    "peakSeconds": 0.05046,
+    "lastAudibleSeconds": 0.22779,
+    "bytes": 5420,
+    "decodedPeakDbfs": -7.96,
+    "decodedRmsDbfs": -22.91,
+    "sha256": "b0358e984d12ef25a8240b26f6d3e3cc42e5b0543bee38fb66b94baa098e7b06",
+    "layers": [
+      {
+        "source": {
+          "id": 182112,
+          "title": "Shield / sword hits.wav by PixelsphereStudios",
+          "creator": "PixelsphereStudios",
+          "url": "https://freesound.org/people/PixelsphereStudios/sounds/182112/",
+          "license": "CC0 1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+        },
+        "sourceBank": "wobble-impacts-pack",
+        "sourceBankFile": "shield-09.mp3",
+        "sourceBankFileSha256": "51aebcbce54454e4f1bea499062c3e83bedb61e4790d5232837d0c165a6febaf",
+        "originalSourceTrimSeconds": [
+          3.154,
+          3.5163
+        ],
+        "layerTrimSeconds": [
+          0.012,
+          0.281
+        ],
+        "offsetSeconds": 0,
+        "highpassHz": 100,
+        "lowpassHz": 9000,
+        "fadeInSeconds": 0.002,
+        "fadeOutSeconds": 0.091,
+        "relativePeakDb": 0
+      },
+      {
+        "source": {
+          "id": 519262,
+          "title": "Fall Impacts by SeanPorio",
+          "creator": "SeanPorio",
+          "url": "https://freesound.org/people/SeanPorio/sounds/519262/",
+          "license": "CC0 1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+        },
+        "sourceBank": "wobble-impacts-pack",
+        "sourceBankFile": "body-02.mp3",
+        "sourceBankFileSha256": "c1a18d476421c7063a9a479db43296fe60544a2e3e05ded76b2f6b0c0f8174a3",
+        "originalSourceTrimSeconds": [
+          0.1497,
+          0.3084
+        ],
+        "layerTrimSeconds": [
+          0,
+          0.15
+        ],
+        "offsetSeconds": 0.013,
+        "highpassHz": 75,
+        "lowpassHz": 2600,
+        "fadeInSeconds": 0.002,
+        "fadeOutSeconds": 0.054,
+        "relativePeakDb": -2
+      },
+      {
+        "source": {
+          "id": 104002,
+          "title": "Wood_Knocks_Muffled_1.aif by RutgerMuller",
+          "creator": "RutgerMuller",
+          "url": "https://freesound.org/people/RutgerMuller/sounds/104002/",
+          "license": "CC0 1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+        },
+        "sourceBank": "wobble-impacts-pack",
+        "sourceBankFile": "barrel-04.mp3",
+        "sourceBankFileSha256": "377b5d95107a90625c6aaf1a4723da4b159b1725b059799c4c92c5904393a0e3",
+        "originalSourceTrimSeconds": [
+          0.0539,
+          0.37
+        ],
+        "layerTrimSeconds": [
+          0,
+          0.21
+        ],
+        "offsetSeconds": 0.013,
+        "highpassHz": 95,
+        "lowpassHz": 3300,
+        "fadeInSeconds": 0.002,
+        "fadeOutSeconds": 0.07,
+        "relativePeakDb": -8
+      }
+    ]
+  },
+  "ram-hit-02": {
+    "file": "ram-hit-02.mp3",
+    "cue": "hit",
+    "description": "rim slap and blunt low follow-through",
+    "durationSeconds": 0.3,
+    "masterTrimStartSeconds": 0.0,
+    "firstAudibleSeconds": 0.00073,
+    "peakSeconds": 0.00815,
+    "lastAudibleSeconds": 0.22231,
+    "bytes": 5084,
+    "decodedPeakDbfs": -7.88,
+    "decodedRmsDbfs": -24.26,
+    "sha256": "4f8c4862537c46f995dba3a81ff5d80a44d3f508e81d6d9cece93fc2a21f6dc0",
+    "layers": [
+      {
+        "source": {
+          "id": 636102,
+          "title": "SHIELDHIT2.wav by fonografico",
+          "creator": "fonografico",
+          "url": "https://freesound.org/people/fonografico/sounds/636102/",
+          "license": "CC0 1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+        },
+        "sourceBank": "wobble-impacts-pack",
+        "sourceBankFile": "shield-10.mp3",
+        "sourceBankFileSha256": "73c19052bdb1e914a3fdc28cf2edc8c6b9131df8f8a8b5d44c79966c8ccae076",
+        "originalSourceTrimSeconds": [
+          0.0,
+          0.3204
+        ],
+        "layerTrimSeconds": [
+          0.009,
+          0.285
+        ],
+        "offsetSeconds": 0,
+        "highpassHz": 115,
+        "lowpassHz": 9200,
+        "fadeInSeconds": 0.002,
+        "fadeOutSeconds": 0.083,
+        "relativePeakDb": 0
+      },
+      {
+        "source": {
+          "id": 519262,
+          "title": "Fall Impacts by SeanPorio",
+          "creator": "SeanPorio",
+          "url": "https://freesound.org/people/SeanPorio/sounds/519262/",
+          "license": "CC0 1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+        },
+        "sourceBank": "wobble-impacts-pack",
+        "sourceBankFile": "body-03.mp3",
+        "sourceBankFileSha256": "0f4604dba93c3e61b2fe6cbf260e7f65cc455e939391406def662c0c047058d3",
+        "originalSourceTrimSeconds": [
+          1.408,
+          1.6326
+        ],
+        "layerTrimSeconds": [
+          0,
+          0.21
+        ],
+        "offsetSeconds": 0.011,
+        "highpassHz": 65,
+        "lowpassHz": 2600,
+        "fadeInSeconds": 0.002,
+        "fadeOutSeconds": 0.065,
+        "relativePeakDb": -3
+      },
+      {
+        "source": {
+          "id": 815762,
+          "title": "Metal hits (high) by xkeril",
+          "creator": "xkeril",
+          "url": "https://freesound.org/people/xkeril/sounds/815762/",
+          "license": "CC0 1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+        },
+        "sourceBank": "wobble-impacts-pack",
+        "sourceBankFile": "steel-04.mp3",
+        "sourceBankFileSha256": "0ac0ca1dc0d7b2b72156f7bc376b9c51210ee0892f620212145745778074c925",
+        "originalSourceTrimSeconds": [
+          1.489,
+          1.6747
+        ],
+        "layerTrimSeconds": [
+          0,
+          0.155
+        ],
+        "offsetSeconds": 0.014,
+        "highpassHz": 760,
+        "lowpassHz": 7100,
+        "fadeInSeconds": 0.002,
+        "fadeOutSeconds": 0.054,
+        "relativePeakDb": -12
+      }
+    ]
+  },
+  "ram-hit-03": {
+    "file": "ram-hit-03.mp3",
+    "cue": "hit",
+    "description": "shorter solid face impact",
+    "durationSeconds": 0.275,
+    "masterTrimStartSeconds": 0.0,
+    "firstAudibleSeconds": 0.00946,
+    "peakSeconds": 0.03779,
+    "lastAudibleSeconds": 0.15088,
+    "bytes": 4748,
+    "decodedPeakDbfs": -7.82,
+    "decodedRmsDbfs": -26.41,
+    "sha256": "abba137dfb23999c59afcbe9490b645628712aef205ef9bbf5f7cf44ba172f56",
+    "layers": [
+      {
+        "source": {
+          "id": 588277,
+          "title": "Sword hitting a shield by marchelonia",
+          "creator": "marchelonia",
+          "url": "https://freesound.org/people/marchelonia/sounds/588277/",
+          "license": "CC0 1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+        },
+        "sourceBank": "wobble-impacts-pack",
+        "sourceBankFile": "shield-03.mp3",
+        "sourceBankFileSha256": "7a538fbb509733fe10a3286e3e875338d801bf2aff541710837a77408280ff16",
+        "originalSourceTrimSeconds": [
+          4.879,
+          5.0318
+        ],
+        "layerTrimSeconds": [
+          0,
+          0.143
+        ],
+        "offsetSeconds": 0,
+        "highpassHz": 110,
+        "lowpassHz": 9200,
+        "fadeInSeconds": 0.001,
+        "fadeOutSeconds": 0.056,
+        "relativePeakDb": 0
+      },
+      {
+        "source": {
+          "id": 519262,
+          "title": "Fall Impacts by SeanPorio",
+          "creator": "SeanPorio",
+          "url": "https://freesound.org/people/SeanPorio/sounds/519262/",
+          "license": "CC0 1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+        },
+        "sourceBank": "wobble-impacts-pack",
+        "sourceBankFile": "body-04.mp3",
+        "sourceBankFileSha256": "1279cc261e2713e71cc26c1d2786c0c87b5810c1bdab20b9488ff91afd8c3e6e",
+        "originalSourceTrimSeconds": [
+          2.7819,
+          2.8928
+        ],
+        "layerTrimSeconds": [
+          0,
+          0.106
+        ],
+        "offsetSeconds": 0.014,
+        "highpassHz": 70,
+        "lowpassHz": 2300,
+        "fadeInSeconds": 0.001,
+        "fadeOutSeconds": 0.04,
+        "relativePeakDb": -1
+      },
+      {
+        "source": {
+          "id": 520140,
+          "title": "Wooden-Barrel_One-Hit_4 by cwmcnutt",
+          "creator": "cwmcnutt",
+          "url": "https://freesound.org/people/cwmcnutt/sounds/520140/",
+          "license": "CC0 1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+        },
+        "sourceBank": "wobble-impacts-pack",
+        "sourceBankFile": "barrel-01.mp3",
+        "sourceBankFileSha256": "94b3313eb85820a023a4ff75ec1ede7af83048027de2559a9849e112c876dcc4",
+        "originalSourceTrimSeconds": [
+          0.0778,
+          0.3324
+        ],
+        "layerTrimSeconds": [
+          0,
+          0.195
+        ],
+        "offsetSeconds": 0.009,
+        "highpassHz": 115,
+        "lowpassHz": 3900,
+        "fadeInSeconds": 0.002,
+        "fadeOutSeconds": 0.068,
+        "relativePeakDb": -5
+      }
+    ]
+  },
+  "ram-hit-04": {
+    "file": "ram-hit-04.mp3",
+    "cue": "hit",
+    "description": "wide wood-backed face contact",
+    "durationSeconds": 0.335,
+    "masterTrimStartSeconds": 0.0,
+    "firstAudibleSeconds": 0.01146,
+    "peakSeconds": 0.06338,
+    "lastAudibleSeconds": 0.14106,
+    "bytes": 5420,
+    "decodedPeakDbfs": -7.89,
+    "decodedRmsDbfs": -27.06,
+    "sha256": "f7e77521f5897003e59754ed69bd69233f32822fdb4d3ffd95e6af3b617af0fe",
+    "layers": [
+      {
+        "source": {
+          "id": 588277,
+          "title": "Sword hitting a shield by marchelonia",
+          "creator": "marchelonia",
+          "url": "https://freesound.org/people/marchelonia/sounds/588277/",
+          "license": "CC0 1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+        },
+        "sourceBank": "wobble-impacts-pack",
+        "sourceBankFile": "shield-07.mp3",
+        "sourceBankFileSha256": "5cc7e290bc828ba55e2745ae8830fbd1a49df1923fcbb9548c43e7d2a08d7f58",
+        "originalSourceTrimSeconds": [
+          14.04,
+          14.2107
+        ],
+        "layerTrimSeconds": [
+          0,
+          0.16
+        ],
+        "offsetSeconds": 0,
+        "highpassHz": 130,
+        "lowpassHz": 8700,
+        "fadeInSeconds": 0.001,
+        "fadeOutSeconds": 0.057,
+        "relativePeakDb": -2
+      },
+      {
+        "source": {
+          "id": 455536,
+          "title": "bodyfall on carpet.wav by kooust",
+          "creator": "kooust",
+          "url": "https://freesound.org/people/kooust/sounds/455536/",
+          "license": "CC0 1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+        },
+        "sourceBank": "wobble-impacts-pack",
+        "sourceBankFile": "body-08.mp3",
+        "sourceBankFileSha256": "1ee63a7720dd06c45b900b55d10cb8dd9119f7108833411aa069ca643d19c5c3",
+        "originalSourceTrimSeconds": [
+          7.8166,
+          7.99
+        ],
+        "layerTrimSeconds": [
+          0,
+          0.162
+        ],
+        "offsetSeconds": 0.012,
+        "highpassHz": 65,
+        "lowpassHz": 2500,
+        "fadeInSeconds": 0.002,
+        "fadeOutSeconds": 0.055,
+        "relativePeakDb": -1
+      },
+      {
+        "source": {
+          "id": 104002,
+          "title": "Wood_Knocks_Muffled_1.aif by RutgerMuller",
+          "creator": "RutgerMuller",
+          "url": "https://freesound.org/people/RutgerMuller/sounds/104002/",
+          "license": "CC0 1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+        },
+        "sourceBank": "wobble-impacts-pack",
+        "sourceBankFile": "barrel-05.mp3",
+        "sourceBankFileSha256": "1dfc6bc4e2e509e77cf0aa94851c6a7af017d0ca4a25cbfb9e31424e27ccb3c3",
+        "originalSourceTrimSeconds": [
+          0.46,
+          0.88
+        ],
+        "layerTrimSeconds": [
+          0.016,
+          0.276
+        ],
+        "offsetSeconds": 0.018,
+        "highpassHz": 110,
+        "lowpassHz": 3900,
+        "fadeInSeconds": 0.003,
+        "fadeOutSeconds": 0.083,
+        "relativePeakDb": 0
+      }
+    ]
+  }
+}

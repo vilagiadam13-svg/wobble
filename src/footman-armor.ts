@@ -24,6 +24,14 @@ const cheek=(lo:number,hi:number):Proxy=>{
  const a:Point[]=[];for(let k=5;k<rings.length;k++)for(let i=lo;i<=hi;i++)a.push(shellPoint(k,i));
  return [...a,...a.map(([x,y,z])=>[x*.936,y,(z+.025)*.936-.025] as Point)];
 };
+// The Ram is open-faced: no visor and three shorter fitted shell
+// volumes, not a helmet-sized hidden collider across the eyes.
+const ramCap:Proxy=Array.from({length:3},(_,k)=>{
+ const [x,y,z]=[[.277,.102,.268],[.257,.205,.251],[.174,.282,.168]][k];
+ return Array.from({length:12},(_,i)=>[Math.cos(i*Math.PI/6)*x,y,Math.sin(i*Math.PI/6)*z-.021] as Point);
+}).flat();
+ramCap.push([0,.323,-.028]);
+const ramEar=(side:number):Proxy=>Array.from({length:8},(_,i)=>[side*.281,.137*Math.cos(i*Math.PI/4)-.012,.119*Math.sin(i*Math.PI/4)-.074] as Point).flatMap(([x,y,z])=>[[x-side*.067,y,z],[x+side*.038,y*.82,z]] as Point[]);
 function visor():Proxy{
  const rows=[[.013,1.04,.327,.065],[-.024,1.025,.364,.095],[-.091,1,.359,.094],[-.128,.985,.345,.083],[-.153,.966,.333,.075],[-.204,.91,.305,.059],[-.249,.84,.263,.042]];
  const p:Point[]=rows.flatMap(([y,w,z,d],k)=>[-.205,0,.205].map(x=>[x*w,y+(k===0?.013*Math.abs(x)/.205:k===6?.026*Math.abs(x)/.205:0),z-d*Math.abs(x)/.205] as Point));
@@ -61,8 +69,10 @@ export const ARMOR_SPECS:Record<ArmorId,Spec>={
  'left-tasset':{part:'pelvis',mass:.30,strength:20,proxies:[tasset(-1)]},
  'right-tasset':{part:'pelvis',mass:.30,strength:20,proxies:[tasset(1)]},
 };
+const RAM_CAP_SPEC={...ARMOR_SPECS['bucket-shell'],proxies:[ramCap,ramEar(-1),ramEar(1)]};
+const armorSpec=(id:ArmorId,ram=false)=>ram&&id==='bucket-shell'?RAM_CAP_SPEC:ARMOR_SPECS[id];
 export type ArmorMark={point:V;normal:V;impulse:number};
-export type ArmorPiece={id:ArmorId;unit:number;part:Part;scale:V;colliders:RAPIER.Collider[];damage:number;strength:number;marks:ArmorMark[];attached:boolean;lastWearTick:number};
+export type ArmorPiece={id:ArmorId;unit:number;part:Part;scale:V;colliders:RAPIER.Collider[];damage:number;strength:number;marks:ArmorMark[];ram?:boolean;attached:boolean;lastWearTick:number};
 export type ArmorDebris={unit:number;members:ArmorPiece[];body:RAPIER.RigidBody;colliders:RAPIER.Collider[];previous:Pose;current:Pose;born:number;graceUntil:number;serial:number};
 export type ArmorContact={unit:number;id:ArmorId;part:Part;source:RAPIER.Collider;sourceUnit:number|null;impulse:number;speed:number;point:V;normal:V;broken:boolean};
 type Motion={com:V;vel:V;omega:V};
@@ -106,11 +116,13 @@ export class FootmanArmor{
  private mountedGroups(unit:number){const bit=unit<12?rigCollisionBit(unit):0x8000;return ((bit<<16)|(unit<12?0xffff^bit:0xffff))>>>0;}
  private register(c:RAPIER.Collider,unit:number){this.lab.registerWeaponCollider(c,unit);}
  private unregister(c:RAPIER.Collider){this.lab.unregisterWeaponCollider(c);}
- equip(unit:number){
+ equip(unit:number,ram=false){
   this.syncWorld();const rig=this.lab.units[unit];if(!rig?.size||this.units.has(unit))return false;
   const equipped:ArmorPiece[]=[];
-  try{for(const id of ARMOR_IDS){const spec=ARMOR_SPECS[id],part=rig.get(spec.part)!;if(!part)throw new Error('Missing armor mount '+spec.part);
-   const scale=scaleFor(part),p:ArmorPiece={id,unit,part,scale,colliders:[],damage:0,strength:spec.strength,marks:[],attached:true,lastWearTick:-Infinity};
+  try{for(const id of ARMOR_IDS){
+   if(ram&&id==='faceplate')continue;
+   const spec=armorSpec(id,ram),part=rig.get(spec.part)!;if(!part)throw new Error('Missing armor mount '+spec.part);
+   const scale=scaleFor(part),p:ArmorPiece={id,unit,part,scale,colliders:[],damage:0,strength:spec.strength,marks:[],ram,attached:true,lastWearTick:-Infinity};
    equipped.push(p);
    for(const proxy of spec.proxies){const c=this.world.createCollider(desc(proxy,scale).setMass(spec.mass/spec.proxies.length).setFriction(.48).setRestitution(.08).setCollisionGroups(this.mountedGroups(unit)),part.body);p.colliders.push(c);this.register(c,unit);}
   }}catch(e){for(const p of equipped)for(const c of p.colliders){this.unregister(c);this.world.removeCollider(c,true);}for(const part of new Set(equipped.map(p=>p.part)))part.body.recomputeMassPropertiesFromColliders();throw e;}
@@ -194,7 +206,7 @@ export class FootmanArmor{
   while(this.debris.length>=MAX_DEBRIS)this.removeDebris(this.debris[0]);
   const b=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(origin.p.x,origin.p.y,origin.p.z).setRotation(origin.q).setLinearDamping(.12).setAngularDamping(.28).setCcdEnabled(true).setAdditionalSolverIterations(2));
   const colliders:RAPIER.Collider[]=[];
-  for(const m of members){const spec=ARMOR_SPECS[m.id];for(const proxy of spec.proxies){const c=this.world.createCollider(desc(proxy,m.scale).setMass(spec.mass/spec.proxies.length).setFriction(.66).setRestitution(.24).setCollisionGroups(this.mountedGroups(m.unit)),b);colliders.push(c);this.register(c,m.unit);}}
+  for(const m of members){const spec=armorSpec(m.id,m.ram);for(const proxy of spec.proxies){const c=this.world.createCollider(desc(proxy,m.scale).setMass(spec.mass/spec.proxies.length).setFriction(.66).setRestitution(.24).setCollisionGroups(this.mountedGroups(m.unit)),b);colliders.push(c);this.register(c,m.unit);}}
   b.recomputeMassPropertiesFromColliders();
   const inherited=cap(velocity(old,b.worldCom()),20);b.setLinvel(inherited,true);b.setAngvel(cap(old.omega,15),true);
   // Preserve the measured strike reaction and separation at break time.

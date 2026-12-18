@@ -1,0 +1,2 @@
+// Recorded Ram cues. See audio/RAM-SOURCES.json.
+export const RAM_RECORDINGS={"ram-launch":[{"id":"ram-launch-01","bank":"ram","start":0.075,"duration":0.315},{"id":"ram-launch-02","bank":"ram","start":0.54,"duration":0.337},{"id":"ram-launch-03","bank":"ram","start":1.027,"duration":0.303}],"ram-hit":[{"id":"ram-hit-01","bank":"ram","start":1.48,"duration":0.33},{"id":"ram-hit-02","bank":"ram","start":1.96,"duration":0.3},{"id":"ram-hit-03","bank":"ram","start":2.41,"duration":0.275},{"id":"ram-hit-04","bank":"ram","start":2.835,"duration":0.335}]} as const;

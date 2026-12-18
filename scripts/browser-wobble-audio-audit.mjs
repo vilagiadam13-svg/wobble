@@ -41,11 +41,11 @@ try{
   const {acousticDistance,limiterCurve}=await import('/src/sound-mix.ts');
   const a=window.__duelAudit;
   const stats=[1,8,22,45,90].map(r=>acousticDistance(r,'steel'));
-  return {stats,ceiling:Math.max(...limiterCurve()),beds:a.audio.loops.size,assets:a.audio.fixed.decoded.size};
+  return {stats,ceiling:Math.max(...limiterCurve()),beds:a.audio.loops.size,assets:[...a.audio.fixed.decoded.keys()].sort()};
  });
  assert.ok(distance.stats[0].gain>distance.stats[1].gain&&distance.stats[1].gain>distance.stats[2].gain);
  assert.equal(distance.stats[4].gain,0);
- assert.ok(distance.ceiling<.85&&distance.beds===3&&distance.assets===9);
+ assert.ok(distance.ceiling<.85&&distance.beds===3&&['voices','steps','impacts','contact-props','contact-details','thunder','ram','bowman','wind','stream','birds'].every(bank=>distance.assets.includes(bank)));
  await page.locator('#audio-volume').evaluate(e=>{e.value='43';e.dispatchEvent(new Event('input',{bubbles:true}));});
  const sprites=await page.evaluate(()=>{
   const {view}=window.__duelAudit,p={x:0,y:1,z:0},d={x:0,y:0,z:1};

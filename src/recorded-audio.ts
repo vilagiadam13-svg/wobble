@@ -1,9 +1,12 @@
+import {BOWMAN_RECORDINGS} from './recorded-bowman-index.ts';
 import {RECORDINGS} from './recorded-audio-index.ts';
 import {CONTACT_RECORDINGS} from './recorded-contact-index.ts';
 import {THUNDER_RECORDINGS} from './recorded-thunder-index.ts';
+import {RAM_RECORDINGS} from './recorded-ram-index.ts';
 export type AudioTake={id:string;bank:AudioBankName;start:number;duration:number;performer?:string};
-export type AudioBankName='voices'|'steps'|'impacts'|'birds'|'wind'|'stream'|'contact-props'|'contact-details'|'thunder';
+export type AudioBankName='voices'|'steps'|'impacts'|'birds'|'wind'|'stream'|'contact-props'|'contact-details'|'thunder'|'bowman'|'ram';
 const assets:Record<AudioBankName,URL>={
+ bowman:new URL('../audio/bowman.mp3',import.meta.url),
  voices:new URL('../audio/voices.mp3',import.meta.url),
  steps:new URL('../audio/steps.mp3',import.meta.url),
  impacts:new URL('../audio/impacts.mp3',import.meta.url),
@@ -11,10 +14,11 @@ const assets:Record<AudioBankName,URL>={
  wind:new URL('../audio/wind.mp3',import.meta.url),
  stream:new URL('../audio/stream.mp3',import.meta.url),
  'contact-props':new URL('../audio/contact-props.mp3',import.meta.url),
+ ram:new URL('../audio/ram.mp3',import.meta.url),
  thunder:new URL('../audio/thunder.mp3',import.meta.url),
  'contact-details':new URL('../audio/contact-details.mp3',import.meta.url),
 };
-const all:Record<string,readonly AudioTake[]>={...RECORDINGS,...THUNDER_RECORDINGS};
+const all:Record<string,readonly AudioTake[]>={...RECORDINGS,...THUNDER_RECORDINGS,...BOWMAN_RECORDINGS,...RAM_RECORDINGS};
 for(const [cue,takes] of Object.entries(CONTACT_RECORDINGS))all[cue]=[...(all[cue]??[]),...takes];
 export const recordings:Readonly<Record<string,readonly AudioTake[]>>=all;
 export class RecordedAudio{
@@ -35,7 +39,7 @@ export class RecordedAudio{
   })();
   this.inflight.set(name,work);return work;
  }
- async prime(ctx:AudioContext){const states=await Promise.all((['voices','steps','impacts','contact-props','contact-details','thunder'] as const).map(name=>this.load(ctx,name)));return states.every(Boolean);}
+ async prime(ctx:AudioContext){const states=await Promise.all((['voices','steps','impacts','contact-props','contact-details','thunder','bowman','ram'] as const).map(name=>this.load(ctx,name)));return states.every(Boolean);}
  take(id:string){
   const t=this.byId.get(id);if(!t)return null;
   const buffer=this.decoded.get(t.bank);

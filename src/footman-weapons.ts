@@ -23,11 +23,11 @@ export const FOOTMAN_SHIELD_BIND:Q={x:.6021342815,y:-.2109343384,z:-.1254645944,
 export type FootmanItemKind='sword'|'shield';
 export class FootmanItem{
  readonly body:RAPIER.RigidBody;readonly collider:RAPIER.Collider;readonly colliders:RAPIER.Collider[];
- readonly hand:Part;readonly kind:FootmanItemKind;readonly owner:number;readonly lab:RagdollLab;
+ readonly hand:Part;readonly kind:FootmanItemKind;readonly owner:number;readonly lab:RagdollLab;readonly ram:boolean;
  joint:RAPIER.ImpulseJoint|null;previous:Pose;current:Pose;committedEdge=false;
  private disposed=false;
- constructor(lab:RagdollLab,owner:number,kind:FootmanItemKind){
-  this.lab=lab;this.owner=owner;this.kind=kind;this.hand=lab.get(kind==='sword'?'right hand':'left hand',owner);
+ constructor(lab:RagdollLab,owner:number,kind:FootmanItemKind,ram=false){
+  this.ram=ram;this.lab=lab;this.owner=owner;this.kind=kind;this.hand=lab.get(kind==='sword'?'right hand':'left hand',owner);
   const bind=kind==='sword'?FOOTMAN_SWORD_BIND:FOOTMAN_SHIELD_BIND,p=this.hand.body.translation(),q=mulQ(this.hand.body.rotation(),bind);
   this.body=lab.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q).setGravityScale(1).setLinearDamping(.18).setAngularDamping(.8).setCcdEnabled(false).setSoftCcdPrediction(.18).setAdditionalSolverIterations(4));
   // Held fixed joints use solver-aware speculative CCD at every slot;
@@ -49,10 +49,11 @@ export class FootmanItem{
   }else{
    // Convex physical shield follows the outer approved shield profile,
    // including thickness; there is no invisible blocking volume.
-   const outline=[[0,-.46],[.25,-.28],[.35,-.06],[.39,.31],[.34,.46],[-.34,.46],[-.39,.31],[-.35,-.06],[-.25,-.28]],vertices:number[]=[];
-   for(const [x,y] of outline)vertices.push(x,y,.116,x,y,.166,x*.88,y*.89,.191);
+   const outline=ram?Array.from({length:12},(_,i)=>[Math.sin(i*Math.PI/6)*.425,Math.cos(i*Math.PI/6)*.425]):[[0,-.46],[.25,-.28],[.35,-.06],[.39,.31],[.34,.46],[-.34,.46],[-.39,.31],[-.35,-.06],[-.25,-.28]],vertices:number[]=[];
+   for(const [x,y] of outline)vertices.push(x,y,ram?.097:.116,x,y,ram?.174:.166,x*.88,y*.89,ram?.194:.191);
+   if(ram)vertices.push(0,0,.25);
    const plate=RAPIER.ColliderDesc.convexHull(new Float32Array(vertices));if(!plate)throw Error('invalid shield hull');
-   this.collider=create(plate,1.05);this.colliders=[this.collider,create(RAPIER.ColliderDesc.cuboid(.033,.125,.028),.15)];
+   this.collider=create(plate,ram?1.52:1.05);this.colliders=[this.collider,create(RAPIER.ColliderDesc.cuboid(.033,.125,.028),.15)];
   }
   for(const c of this.colliders)lab.registerWeaponCollider(c,owner);
   this.joint=lab.world.createImpulseJoint(RAPIER.JointData.fixed(v(0,0,0),bind,v(0,0,0),identity),this.hand.body,this.body,true);
@@ -109,12 +110,12 @@ export class FootmanItem{
  }
 }
 export class FootmanWeapons{
- readonly sword:FootmanItem;readonly shield:FootmanItem;readonly lab:RagdollLab;readonly unit:number;
+ readonly sword:FootmanItem;readonly shield:FootmanItem;readonly lab:RagdollLab;readonly ram:boolean;readonly unit:number;
  private disposed=false;
- private guardTarget:RAPIER.Collider|null=null;
- constructor(lab:RagdollLab,unit:number){
-  this.lab=lab;this.unit=unit;lab.enableWeaponWrist(unit);
-  this.sword=new FootmanItem(lab,unit,'sword');this.shield=new FootmanItem(lab,unit,'shield');
+ private guardTarget:RAPIER.Collider|null=null;ramLaunchTick=-1;
+ constructor(lab:RagdollLab,unit:number,ram=false){
+  this.ram=ram;this.lab=lab;this.unit=unit;lab.enableWeaponWrist(unit);
+  this.sword=new FootmanItem(lab,unit,'sword');this.shield=new FootmanItem(lab,unit,'shield',ram);
  }
  capture(){this.sword.capture();this.shield.capture();}
  sync(){this.sword.sync();this.shield.sync();}
@@ -157,7 +158,8 @@ export class FootmanWeapons{
    hand.applyImpulse(impulse,true);torso.body.applyImpulse(mul(impulse,-1),true);
   };
   if(move==='shove'){
-   pull(this.shield,add(p,local(knightShield(phase))),active?395:155);
+   const [f,r,u]=knightShield(this.ram&&active?Math.min(1,phase*1.35):phase);
+   pull(this.shield,add(p,local([f,this.ram?r+.10:r,u])),active?(this.ram?470:395):155);
    this.shield.steer(dir,strength,active);
    pull(this.sword,add(p,local([.14,.42,-.39])),100);
    this.sword.steer(local([.80,.24,.63]),strength);

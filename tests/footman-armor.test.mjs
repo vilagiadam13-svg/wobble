@@ -112,3 +112,17 @@ test('helmet proxy keeps the real eye opening and all eight other plate zones ca
   for(const r of results){assert.ok(r.hit.hits.some(h=>h.id===r.id&&h.broken),r.id+' actual solver contact breaks its own zone');assert.deepEqual(r.members,[r.id]);assert.equal(r.attached,9);}
  }finally{lab.dispose();}
 });
+
+test('actual frontal face contact bypasses the Ram open cap; a crown hit still removes the fitted helmet',()=>{
+ const lab=new RagdollLab();try{
+  const a=fixture(lab);assert.ok(a.equip(0,true));
+  const cap=a.attached(0).find(p=>p.id==='bucket-shell');
+  const face=shoot(lab,a,'head',v(0,-.12,.34),v(0,0,1),6);
+  assert.deepEqual(face,{hits:[],flesh:true});
+  const crown=shoot(lab,a,'head',v(0,.33,0),v(0,1,0),24,3);
+  assert.ok(crown.hits.some(h=>h.id==='bucket-shell'&&h.broken));
+  const debris=a.debris.find(d=>d.members[0]===cap);assert.ok(debris);
+  assert.deepEqual(debris.members.map(p=>p.id),['bucket-shell']);
+  assert.equal(debris.colliders.length,3);
+ }finally{lab.dispose();}
+});

@@ -1,0 +1,1644 @@
+{
+  "pack": "Wobble Archer Foley",
+  "encoding": "48 kHz mono 112 kbps MP3; no synth or pitch shift",
+  "sampleRate": 48000,
+  "license": "CC0-1.0",
+  "byCue": {
+    "draw": [
+      "arrow-draw-01.mp3",
+      "arrow-draw-02.mp3",
+      "arrow-draw-03.mp3",
+      "arrow-draw-04.mp3"
+    ],
+    "release": [
+      "arrow-release-01.mp3",
+      "arrow-release-02.mp3",
+      "arrow-release-03.mp3",
+      "arrow-release-04.mp3"
+    ],
+    "flyby": [
+      "arrow-flyby-01.mp3",
+      "arrow-flyby-02.mp3",
+      "arrow-flyby-03.mp3",
+      "arrow-flyby-04.mp3"
+    ],
+    "flesh": [
+      "arrow-flesh-01.mp3",
+      "arrow-flesh-02.mp3",
+      "arrow-flesh-03.mp3"
+    ],
+    "wood": [
+      "arrow-wood-01.mp3",
+      "arrow-wood-02.mp3",
+      "arrow-wood-03.mp3"
+    ],
+    "stone": [
+      "arrow-stone-01.mp3",
+      "arrow-stone-02.mp3",
+      "arrow-stone-03.mp3"
+    ],
+    "metal": [
+      "arrow-metal-01.mp3",
+      "arrow-metal-02.mp3",
+      "arrow-metal-03.mp3"
+    ]
+  },
+  "clips": [
+    {
+      "file": "arrow-draw-01.mp3",
+      "cue": "draw",
+      "description": "dry woven twine and short bow limb flex",
+      "durationSeconds": 0.53,
+      "firstAudibleSeconds": 0.02831,
+      "peakSeconds": 0.31388,
+      "lastAudibleSeconds": 0.49804,
+      "bytes": 8444,
+      "decodedPeakDbfs": -15.61,
+      "decodedRmsDbfs": -27.44,
+      "sha256": "91bd554610234300562677ca3d040a1f2a3c801945d9ababd41007164c8f06c7",
+      "layers": [
+        {
+          "source": {
+            "id": 137711,
+            "creator": "dansotak",
+            "url": "https://freesound.org/people/dansotak/sounds/137711/",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "title": "Freesound - ROPE_GOES_TIGHT.WAV by dansotak"
+          },
+          "sourceBank": "wobble-detail-pack",
+          "sourceBankFile": "rope-04.mp3",
+          "sourceBankFileSha256": "fc02c4c1260afa232ddecaab49929365c4a10a9aa8a3dec2f5c0a3671fbdc53a",
+          "originalSourceTrimSeconds": [
+            1.56,
+            2.28
+          ],
+          "layerTrimSeconds": [
+            0.005,
+            0.525
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 230,
+          "lowpassHz": 4700,
+          "fadeInSeconds": 0.025,
+          "fadeOutSeconds": 0.085,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 473863,
+            "creator": "Kragnour",
+            "url": "https://freesound.org/people/Kragnour/sounds/473863/",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "title": "Freesound - DoorCreak-01.wav by Kragnour"
+          },
+          "sourceBank": "wobble-detail-pack",
+          "sourceBankFile": "gate-07.mp3",
+          "sourceBankFileSha256": "c81cddd06203f0c4822268a481a0581d385a86cc0ebf0dd08b5021bfd9fb4055",
+          "originalSourceTrimSeconds": [
+            0.0,
+            0.46
+          ],
+          "layerTrimSeconds": [
+            0.04,
+            0.38
+          ],
+          "offsetSeconds": 0.14,
+          "highpassHz": 380,
+          "lowpassHz": 4800,
+          "fadeInSeconds": 0.028,
+          "fadeOutSeconds": 0.09,
+          "relativePeakDb": -11
+        }
+      ],
+      "spriteStartSeconds": 0.085,
+      "spriteDurationSeconds": 0.53
+    },
+    {
+      "file": "arrow-draw-02.mp3",
+      "cue": "draw",
+      "description": "soft string pull and leather movement",
+      "durationSeconds": 0.5,
+      "firstAudibleSeconds": 0.01754,
+      "peakSeconds": 0.26867,
+      "lastAudibleSeconds": 0.45667,
+      "bytes": 7772,
+      "decodedPeakDbfs": -12.24,
+      "decodedRmsDbfs": -34.67,
+      "sha256": "965e0e1d74528a073814445f23ed64fbbac8f9e388b0981aa17272da0440afda",
+      "layers": [
+        {
+          "source": {
+            "id": 637732,
+            "creator": "kyles",
+            "url": "https://freesound.org/people/kyles/sounds/637732/",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "title": "Freesound - nylon rope string fishing line handling tying tie tense friction (works at low level).flac by kyles"
+          },
+          "sourceBank": "wobble-detail-pack",
+          "sourceBankFile": "rope-07.mp3",
+          "sourceBankFileSha256": "81122ae4143b39d84dba432daeebe52c0f57b54ba0b1b7fe3007369d956b439b",
+          "originalSourceTrimSeconds": [
+            0.006,
+            1.22
+          ],
+          "layerTrimSeconds": [
+            0.27,
+            0.77
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 190,
+          "lowpassHz": 5500,
+          "fadeInSeconds": 0.023,
+          "fadeOutSeconds": 0.09,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 829198,
+            "creator": "j1987",
+            "url": "https://freesound.org/people/j1987/sounds/829198/",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "title": "Freesound - leather_belt by j1987"
+          },
+          "sourceBank": "wobble-detail-pack",
+          "sourceBankFile": "gear-detail-09.mp3",
+          "sourceBankFileSha256": "dc0ede4c9aeddac3adc9314023a72c998871b589acb5a409de8f4cf4a9f7da41",
+          "originalSourceTrimSeconds": [
+            1.766,
+            2.115
+          ],
+          "layerTrimSeconds": [
+            0.03,
+            0.3
+          ],
+          "offsetSeconds": 0.1,
+          "highpassHz": 270,
+          "lowpassHz": 4400,
+          "fadeInSeconds": 0.028,
+          "fadeOutSeconds": 0.046,
+          "relativePeakDb": -13
+        }
+      ],
+      "spriteStartSeconds": 0.7,
+      "spriteDurationSeconds": 0.5
+    },
+    {
+      "file": "arrow-draw-03.mp3",
+      "cue": "draw",
+      "description": "slightly quicker loaded fiber",
+      "durationSeconds": 0.37,
+      "firstAudibleSeconds": 0.02875,
+      "peakSeconds": 0.23792,
+      "lastAudibleSeconds": 0.29888,
+      "bytes": 6092,
+      "decodedPeakDbfs": -12.45,
+      "decodedRmsDbfs": -33.43,
+      "sha256": "b3562c947d0a1062ba0e94a50705be228043fa50e2bc5afbaf2b3971092f9dff",
+      "layers": [
+        {
+          "source": {
+            "id": 145786,
+            "creator": "bahaish",
+            "url": "https://freesound.org/people/bahaish/sounds/145786/",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "title": "Freesound - Rope Cracking by bahaish"
+          },
+          "sourceBank": "wobble-detail-pack",
+          "sourceBankFile": "rope-06.mp3",
+          "sourceBankFileSha256": "90253de46dd17529f96af0e5bd4a57bbe6ad427405fbe18df2b7ade807500828",
+          "originalSourceTrimSeconds": [
+            0.795,
+            1.89
+          ],
+          "layerTrimSeconds": [
+            0.26,
+            0.63
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 330,
+          "lowpassHz": 4500,
+          "fadeInSeconds": 0.022,
+          "fadeOutSeconds": 0.08,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 624485,
+            "creator": "ValentinPetiteau",
+            "url": "https://freesound.org/people/ValentinPetiteau/sounds/624485/",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "title": "Freesound - Rope - leash - medium - stretched - tighten - whoosh.wav by ValentinPetiteau"
+          },
+          "sourceBank": "wobble-detail-pack",
+          "sourceBankFile": "rope-05.mp3",
+          "sourceBankFileSha256": "99a111f8ba164812109ad71e8e6e372444b7fe66e0ed656036cf129b6e569c3a",
+          "originalSourceTrimSeconds": [
+            2.006,
+            2.245
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.213
+          ],
+          "offsetSeconds": 0.09,
+          "highpassHz": 180,
+          "lowpassHz": 5600,
+          "fadeInSeconds": 0.018,
+          "fadeOutSeconds": 0.065,
+          "relativePeakDb": -5
+        }
+      ],
+      "spriteStartSeconds": 1.285,
+      "spriteDurationSeconds": 0.37
+    },
+    {
+      "file": "arrow-draw-04.mp3",
+      "cue": "draw",
+      "description": "bow limb strain and arrow handling",
+      "durationSeconds": 0.58,
+      "firstAudibleSeconds": 0.017,
+      "peakSeconds": 0.40415,
+      "lastAudibleSeconds": 0.51946,
+      "bytes": 9116,
+      "decodedPeakDbfs": -12.43,
+      "decodedRmsDbfs": -28.14,
+      "sha256": "4ee014f7f4ac59407cf2211e7afc4569bef1d442821d442e766b0a9ff4a426b9",
+      "layers": [
+        {
+          "source": {
+            "id": 647646,
+            "creator": "soundofsong",
+            "url": "https://freesound.org/people/soundofsong/sounds/647646/",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "title": "Freesound - door creak 1.wav by soundofsong"
+          },
+          "sourceBank": "wobble-detail-pack",
+          "sourceBankFile": "gate-05.mp3",
+          "sourceBankFileSha256": "1ae41f456ceb8c9a33604e432d449e0e49c2e44b258563e845737fe85f91e831",
+          "originalSourceTrimSeconds": [
+            0.026,
+            0.81
+          ],
+          "layerTrimSeconds": [
+            0.02,
+            0.54
+          ],
+          "offsetSeconds": 0.03,
+          "highpassHz": 440,
+          "lowpassHz": 4400,
+          "fadeInSeconds": 0.048,
+          "fadeOutSeconds": 0.095,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 637732,
+            "creator": "kyles",
+            "url": "https://freesound.org/people/kyles/sounds/637732/",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "title": "Freesound - nylon rope string fishing line handling tying tie tense friction (works at low level).flac by kyles"
+          },
+          "sourceBank": "wobble-detail-pack",
+          "sourceBankFile": "rope-07.mp3",
+          "sourceBankFileSha256": "81122ae4143b39d84dba432daeebe52c0f57b54ba0b1b7fe3007369d956b439b",
+          "originalSourceTrimSeconds": [
+            0.006,
+            1.22
+          ],
+          "layerTrimSeconds": [
+            0.46,
+            1.02
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 230,
+          "lowpassHz": 6200,
+          "fadeInSeconds": 0.04,
+          "fadeOutSeconds": 0.1,
+          "relativePeakDb": -4
+        }
+      ],
+      "spriteStartSeconds": 1.74,
+      "spriteDurationSeconds": 0.58
+    },
+    {
+      "file": "arrow-release-01.mp3",
+      "cue": "release",
+      "description": "dry short string snap",
+      "durationSeconds": 0.162,
+      "firstAudibleSeconds": 0.0039,
+      "peakSeconds": 0.01663,
+      "lastAudibleSeconds": 0.1435,
+      "bytes": 3068,
+      "decodedPeakDbfs": -7.95,
+      "decodedRmsDbfs": -30.96,
+      "sha256": "fdf10262757e36195d6a52804779d96a102e146c80eedc273730fc1011c34d59",
+      "layers": [
+        {
+          "source": {
+            "id": 443833,
+            "creator": "checholio",
+            "url": "https://freesound.org/people/checholio/sounds/443833/",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "title": "Freesound - 43 Romper cuerda.wav by checholio"
+          },
+          "sourceBank": "wobble-detail-pack",
+          "sourceBankFile": "rope-01.mp3",
+          "sourceBankFileSha256": "20d0fa6aca10c690304131c3a052cb8ef3c6415d2b617dc60e3f80e8b5885d26",
+          "originalSourceTrimSeconds": [
+            0.0,
+            0.125
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.111
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 190,
+          "lowpassHz": 9000,
+          "fadeInSeconds": 0.002,
+          "fadeOutSeconds": 0.023,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 802697,
+            "creator": "Vrymaa",
+            "url": "https://freesound.org/people/Vrymaa/sounds/802697/",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "title": "Freesound - Rope - Quick snatch by Vrymaa"
+          },
+          "sourceBank": "wobble-detail-pack",
+          "sourceBankFile": "rope-02.mp3",
+          "sourceBankFileSha256": "6416be54bd1f8028073a36bfd0c3dba3043b4afb7fcbde51b6ebd56a257f4dcd",
+          "originalSourceTrimSeconds": [
+            0.322,
+            0.71
+          ],
+          "layerTrimSeconds": [
+            0.02,
+            0.17
+          ],
+          "offsetSeconds": 0.009,
+          "highpassHz": 470,
+          "lowpassHz": 8200,
+          "fadeInSeconds": 0.002,
+          "fadeOutSeconds": 0.054,
+          "relativePeakDb": -7
+        }
+      ],
+      "spriteStartSeconds": 2.405,
+      "spriteDurationSeconds": 0.162
+    },
+    {
+      "file": "arrow-release-02.mp3",
+      "cue": "release",
+      "description": "light limb resonance behind the snap",
+      "durationSeconds": 0.196,
+      "firstAudibleSeconds": 0.00485,
+      "peakSeconds": 0.11471,
+      "lastAudibleSeconds": 0.14056,
+      "bytes": 3740,
+      "decodedPeakDbfs": -7.97,
+      "decodedRmsDbfs": -28.46,
+      "sha256": "e094f7f3231b1bee619e8d208be51244fcaeffa9dc776803e8e0be0d641f3ad9",
+      "layers": [
+        {
+          "source": {
+            "id": 802697,
+            "creator": "Vrymaa",
+            "url": "https://freesound.org/people/Vrymaa/sounds/802697/",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "title": "Freesound - Rope - Quick snatch by Vrymaa"
+          },
+          "sourceBank": "wobble-detail-pack",
+          "sourceBankFile": "rope-03.mp3",
+          "sourceBankFileSha256": "85fabe6883d3dae44ad7c71f356f1315a8ddd82931f2c4af74b0f5b71b6cc8d1",
+          "originalSourceTrimSeconds": [
+            2.48,
+            2.89
+          ],
+          "layerTrimSeconds": [
+            0.015,
+            0.165
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 260,
+          "lowpassHz": 8500,
+          "fadeInSeconds": 0.002,
+          "fadeOutSeconds": 0.058,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 679988,
+            "title": "Unscrewed and Fixed Spring Doorstop by imnotdubMass",
+            "creator": "imnotdubMass",
+            "url": "https://freesound.org/people/imnotdubMass/sounds/679988/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "spring-03.mp3",
+          "sourceBankFileSha256": "ae7dc32809c1b8315a06e9b6d5e6f1ec511698bd57d60a775813e858f40be503",
+          "originalSourceTrimSeconds": [
+            8.748,
+            9.1492
+          ],
+          "layerTrimSeconds": [
+            0.005,
+            0.179
+          ],
+          "offsetSeconds": 0.014,
+          "highpassHz": 530,
+          "lowpassHz": 3900,
+          "fadeInSeconds": 0.002,
+          "fadeOutSeconds": 0.061,
+          "relativePeakDb": -12
+        }
+      ],
+      "spriteStartSeconds": 2.652,
+      "spriteDurationSeconds": 0.196
+    },
+    {
+      "file": "arrow-release-03.mp3",
+      "cue": "release",
+      "description": "quick fibrous loose with wood knock",
+      "durationSeconds": 0.149,
+      "firstAudibleSeconds": 0.0034,
+      "peakSeconds": 0.01063,
+      "lastAudibleSeconds": 0.05733,
+      "bytes": 3068,
+      "decodedPeakDbfs": -7.85,
+      "decodedRmsDbfs": -31.01,
+      "sha256": "94da4395cf0437faca8b7d553a64ba5557fac5c0b9ae5bd8189ecbb561db9a72",
+      "layers": [
+        {
+          "source": {
+            "id": 443833,
+            "creator": "checholio",
+            "url": "https://freesound.org/people/checholio/sounds/443833/",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "title": "Freesound - 43 Romper cuerda.wav by checholio"
+          },
+          "sourceBank": "wobble-detail-pack",
+          "sourceBankFile": "rope-01.mp3",
+          "sourceBankFileSha256": "20d0fa6aca10c690304131c3a052cb8ef3c6415d2b617dc60e3f80e8b5885d26",
+          "originalSourceTrimSeconds": [
+            0.0,
+            0.125
+          ],
+          "layerTrimSeconds": [
+            0.006,
+            0.101
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 250,
+          "lowpassHz": 10500,
+          "fadeInSeconds": 0.001,
+          "fadeOutSeconds": 0.025,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 103998,
+            "title": "Wood_Knocks.aif by RutgerMuller",
+            "creator": "RutgerMuller",
+            "url": "https://freesound.org/people/RutgerMuller/sounds/103998/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "barrel-02.mp3",
+          "sourceBankFileSha256": "a490cf02ec293f002da0c3c0cae1fa568c9d1b55bf206c213bc98ac2cd432291",
+          "originalSourceTrimSeconds": [
+            0.0868,
+            0.2007
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.099
+          ],
+          "offsetSeconds": 0.013,
+          "highpassHz": 460,
+          "lowpassHz": 4700,
+          "fadeInSeconds": 0.001,
+          "fadeOutSeconds": 0.04,
+          "relativePeakDb": -8
+        }
+      ],
+      "spriteStartSeconds": 2.933,
+      "spriteDurationSeconds": 0.149
+    },
+    {
+      "file": "arrow-release-04.mp3",
+      "cue": "release",
+      "description": "broader string vibration; no long cartoon ring",
+      "durationSeconds": 0.188,
+      "firstAudibleSeconds": 0.01758,
+      "peakSeconds": 0.05077,
+      "lastAudibleSeconds": 0.14279,
+      "bytes": 3404,
+      "decodedPeakDbfs": -8.04,
+      "decodedRmsDbfs": -28.4,
+      "sha256": "075a5e58f204dff16e8775a156cfd783a4a32bd0c8df005f8d50053db3eb217e",
+      "layers": [
+        {
+          "source": {
+            "id": 624485,
+            "creator": "ValentinPetiteau",
+            "url": "https://freesound.org/people/ValentinPetiteau/sounds/624485/",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "title": "Freesound - Rope - leash - medium - stretched - tighten - whoosh.wav by ValentinPetiteau"
+          },
+          "sourceBank": "wobble-detail-pack",
+          "sourceBankFile": "rope-05.mp3",
+          "sourceBankFileSha256": "99a111f8ba164812109ad71e8e6e372444b7fe66e0ed656036cf129b6e569c3a",
+          "originalSourceTrimSeconds": [
+            2.006,
+            2.245
+          ],
+          "layerTrimSeconds": [
+            0.015,
+            0.172
+          ],
+          "offsetSeconds": 0.004,
+          "highpassHz": 400,
+          "lowpassHz": 8700,
+          "fadeInSeconds": 0.003,
+          "fadeOutSeconds": 0.055,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 679988,
+            "title": "Unscrewed and Fixed Spring Doorstop by imnotdubMass",
+            "creator": "imnotdubMass",
+            "url": "https://freesound.org/people/imnotdubMass/sounds/679988/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "spring-06.mp3",
+          "sourceBankFileSha256": "56494ae8fb8169afe2bf0b65f72e79130a96f568fd898a91bbd6df40c5b4aeeb",
+          "originalSourceTrimSeconds": [
+            30.333,
+            30.75
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.159
+          ],
+          "offsetSeconds": 0.01,
+          "highpassHz": 740,
+          "lowpassHz": 4800,
+          "fadeInSeconds": 0.002,
+          "fadeOutSeconds": 0.072,
+          "relativePeakDb": -12
+        }
+      ],
+      "spriteStartSeconds": 3.167,
+      "spriteDurationSeconds": 0.188
+    },
+    {
+      "file": "arrow-flyby-01.mp3",
+      "cue": "flyby",
+      "description": "narrow bamboo air cutting, no string",
+      "durationSeconds": 0.145,
+      "firstAudibleSeconds": 0.0065,
+      "peakSeconds": 0.04006,
+      "lastAudibleSeconds": 0.11044,
+      "bytes": 3068,
+      "decodedPeakDbfs": -10.45,
+      "decodedRmsDbfs": -27.25,
+      "sha256": "fcf196c86a3389052cff8455ced0d0dfc47edfadf046b8d0cf065124d9b7e3c9",
+      "layers": [
+        {
+          "source": {
+            "id": 422508,
+            "title": "Swinging staff whoosh (strong) 03.wav by Nightflame",
+            "creator": "Nightflame",
+            "url": "https://freesound.org/people/Nightflame/sounds/422508/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "whoosh-01.mp3",
+          "sourceBankFileSha256": "3cc69122a9946aa680cf190799f47006de33bbf32ba8f9de98b2704dfc86bf94",
+          "originalSourceTrimSeconds": [
+            0.0389,
+            0.2067
+          ],
+          "layerTrimSeconds": [
+            0.01,
+            0.15
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 630,
+          "lowpassHz": 10300,
+          "fadeInSeconds": 0.018,
+          "fadeOutSeconds": 0.039,
+          "relativePeakDb": 0
+        }
+      ],
+      "spriteStartSeconds": 3.44,
+      "spriteDurationSeconds": 0.145
+    },
+    {
+      "file": "arrow-flyby-02.mp3",
+      "cue": "flyby",
+      "description": "short higher air brush",
+      "durationSeconds": 0.124,
+      "firstAudibleSeconds": 0.00248,
+      "peakSeconds": 0.01942,
+      "lastAudibleSeconds": 0.09865,
+      "bytes": 2732,
+      "decodedPeakDbfs": -10.74,
+      "decodedRmsDbfs": -26.46,
+      "sha256": "52787635444e8fc5602bcaad701ffc1f4c94125c1f365ad14414b97e2b5697f5",
+      "layers": [
+        {
+          "source": {
+            "id": 427979,
+            "title": "Short Whoosh, 13x by Kinoton",
+            "creator": "Kinoton",
+            "url": "https://freesound.org/people/Kinoton/sounds/427979/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "whoosh-05.mp3",
+          "sourceBankFileSha256": "348f1010a1741404e151c77047bfd2fdaa4763aee4724d5ecbfae202bd0d11c6",
+          "originalSourceTrimSeconds": [
+            0.2869,
+            0.4547
+          ],
+          "layerTrimSeconds": [
+            0.018,
+            0.138
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 900,
+          "lowpassHz": 9300,
+          "fadeInSeconds": 0.011,
+          "fadeOutSeconds": 0.033,
+          "relativePeakDb": 0
+        }
+      ],
+      "spriteStartSeconds": 3.67,
+      "spriteDurationSeconds": 0.124
+    },
+    {
+      "file": "arrow-flyby-03.mp3",
+      "cue": "flyby",
+      "description": "slightly wider air pass",
+      "durationSeconds": 0.182,
+      "firstAudibleSeconds": 0.00869,
+      "peakSeconds": 0.03637,
+      "lastAudibleSeconds": 0.1444,
+      "bytes": 3404,
+      "decodedPeakDbfs": -10.42,
+      "decodedRmsDbfs": -28.77,
+      "sha256": "7ace7c857b7d514a47637b05702b0869a0c9e02c1eefbb9e0e1e81461ac60f81",
+      "layers": [
+        {
+          "source": {
+            "id": 60001,
+            "title": "Air Cutting 14 by qubodup",
+            "creator": "qubodup",
+            "url": "https://freesound.org/people/qubodup/sounds/60001/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "whoosh-03.mp3",
+          "sourceBankFileSha256": "afbdd7c7bd7777c4b1d29a0301124f213f43508e67a5ad035f85b26cc7048aeb",
+          "originalSourceTrimSeconds": [
+            0.0449,
+            0.2366
+          ],
+          "layerTrimSeconds": [
+            0.003,
+            0.179
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 590,
+          "lowpassHz": 9500,
+          "fadeInSeconds": 0.019,
+          "fadeOutSeconds": 0.042,
+          "relativePeakDb": 0
+        }
+      ],
+      "spriteStartSeconds": 3.879,
+      "spriteDurationSeconds": 0.182
+    },
+    {
+      "file": "arrow-flyby-04.mp3",
+      "cue": "flyby",
+      "description": "breathy medium air pass",
+      "durationSeconds": 0.174,
+      "firstAudibleSeconds": 0.00525,
+      "peakSeconds": 0.02388,
+      "lastAudibleSeconds": 0.12619,
+      "bytes": 3404,
+      "decodedPeakDbfs": -10.09,
+      "decodedRmsDbfs": -28.4,
+      "sha256": "a3a84438befa0e5d1c76496c13e6a6d11eeb208abe50ddad60849e9bb38d90b4",
+      "layers": [
+        {
+          "source": {
+            "id": 427979,
+            "title": "Short Whoosh, 13x by Kinoton",
+            "creator": "Kinoton",
+            "url": "https://freesound.org/people/Kinoton/sounds/427979/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "whoosh-07.mp3",
+          "sourceBankFileSha256": "54ed23fd72d9fd0a3133bbf6999cca7759458d98cfe37d994f3b1e42d5b1823b",
+          "originalSourceTrimSeconds": [
+            3.4689,
+            3.6666
+          ],
+          "layerTrimSeconds": [
+            0.015,
+            0.177
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 760,
+          "lowpassHz": 10300,
+          "fadeInSeconds": 0.017,
+          "fadeOutSeconds": 0.041,
+          "relativePeakDb": 0
+        }
+      ],
+      "spriteStartSeconds": 4.146,
+      "spriteDurationSeconds": 0.174
+    },
+    {
+      "file": "arrow-flesh-01.mp3",
+      "cue": "flesh",
+      "description": "muted compact body bite",
+      "durationSeconds": 0.119,
+      "firstAudibleSeconds": 0.00104,
+      "peakSeconds": 0.01975,
+      "lastAudibleSeconds": 0.06473,
+      "bytes": 2396,
+      "decodedPeakDbfs": -7.92,
+      "decodedRmsDbfs": -27.39,
+      "sha256": "cb6d909d08cc996091e0f8eeb6fb34fb72cf08413dc94577c7db5a962f41bed5",
+      "layers": [
+        {
+          "source": {
+            "id": 483996,
+            "title": "Soft Punch 1_3 by Joao_Janz",
+            "creator": "Joao_Janz",
+            "url": "https://freesound.org/people/Joao_Janz/sounds/483996/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "body-01.mp3",
+          "sourceBankFileSha256": "cb12654ed8a56f01a7a0fbbbac3466e5112b1208f83b13d60ca312c1dae63ce9",
+          "originalSourceTrimSeconds": [
+            0.0629,
+            0.14
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.077
+          ],
+          "offsetSeconds": 0.008,
+          "highpassHz": 115,
+          "lowpassHz": 5100,
+          "fadeInSeconds": 0.001,
+          "fadeOutSeconds": 0.024,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 443833,
+            "creator": "checholio",
+            "url": "https://freesound.org/people/checholio/sounds/443833/",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "title": "Freesound - 43 Romper cuerda.wav by checholio"
+          },
+          "sourceBank": "wobble-detail-pack",
+          "sourceBankFile": "rope-01.mp3",
+          "sourceBankFileSha256": "20d0fa6aca10c690304131c3a052cb8ef3c6415d2b617dc60e3f80e8b5885d26",
+          "originalSourceTrimSeconds": [
+            0.0,
+            0.125
+          ],
+          "layerTrimSeconds": [
+            0.018,
+            0.099
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 920,
+          "lowpassHz": 7100,
+          "fadeInSeconds": 0.001,
+          "fadeOutSeconds": 0.024,
+          "relativePeakDb": -10
+        }
+      ],
+      "spriteStartSeconds": 4.405,
+      "spriteDurationSeconds": 0.119
+    },
+    {
+      "file": "arrow-flesh-02.mp3",
+      "cue": "flesh",
+      "description": "heavier cloth and body bite",
+      "durationSeconds": 0.147,
+      "firstAudibleSeconds": 0.01546,
+      "peakSeconds": 0.02035,
+      "lastAudibleSeconds": 0.12321,
+      "bytes": 3068,
+      "decodedPeakDbfs": -7.9,
+      "decodedRmsDbfs": -26.68,
+      "sha256": "01bc3e8d0201ffcab7dfad1a6a874a95a371ca26cce61dc42be0111563f37888",
+      "layers": [
+        {
+          "source": {
+            "id": 519262,
+            "title": "Fall Impacts by SeanPorio",
+            "creator": "SeanPorio",
+            "url": "https://freesound.org/people/SeanPorio/sounds/519262/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "body-04.mp3",
+          "sourceBankFileSha256": "1279cc261e2713e71cc26c1d2786c0c87b5810c1bdab20b9488ff91afd8c3e6e",
+          "originalSourceTrimSeconds": [
+            2.7819,
+            2.8928
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.105
+          ],
+          "offsetSeconds": 0.006,
+          "highpassHz": 115,
+          "lowpassHz": 5900,
+          "fadeInSeconds": 0.002,
+          "fadeOutSeconds": 0.035,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 829198,
+            "creator": "j1987",
+            "url": "https://freesound.org/people/j1987/sounds/829198/",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "title": "Freesound - leather_belt by j1987"
+          },
+          "sourceBank": "wobble-detail-pack",
+          "sourceBankFile": "gear-detail-09.mp3",
+          "sourceBankFileSha256": "dc0ede4c9aeddac3adc9314023a72c998871b589acb5a409de8f4cf4a9f7da41",
+          "originalSourceTrimSeconds": [
+            1.766,
+            2.115
+          ],
+          "layerTrimSeconds": [
+            0.065,
+            0.195
+          ],
+          "offsetSeconds": 0.009,
+          "highpassHz": 380,
+          "lowpassHz": 3700,
+          "fadeInSeconds": 0.006,
+          "fadeOutSeconds": 0.049,
+          "relativePeakDb": -13
+        }
+      ],
+      "spriteStartSeconds": 4.609,
+      "spriteDurationSeconds": 0.147
+    },
+    {
+      "file": "arrow-flesh-03.mp3",
+      "cue": "flesh",
+      "description": "short leather-backed body contact",
+      "durationSeconds": 0.168,
+      "firstAudibleSeconds": 0.01367,
+      "peakSeconds": 0.02383,
+      "lastAudibleSeconds": 0.08571,
+      "bytes": 3068,
+      "decodedPeakDbfs": -7.94,
+      "decodedRmsDbfs": -30.36,
+      "sha256": "ea87228feffe1b717fd8d9e76691ccde38536234cf2bcc7082e62ca62275a74a",
+      "layers": [
+        {
+          "source": {
+            "id": 519262,
+            "title": "Fall Impacts by SeanPorio",
+            "creator": "SeanPorio",
+            "url": "https://freesound.org/people/SeanPorio/sounds/519262/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "body-02.mp3",
+          "sourceBankFileSha256": "c1a18d476421c7063a9a479db43296fe60544a2e3e05ded76b2f6b0c0f8174a3",
+          "originalSourceTrimSeconds": [
+            0.1497,
+            0.3084
+          ],
+          "layerTrimSeconds": [
+            0.003,
+            0.151
+          ],
+          "offsetSeconds": 0.006,
+          "highpassHz": 125,
+          "lowpassHz": 4700,
+          "fadeInSeconds": 0.002,
+          "fadeOutSeconds": 0.054,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 624485,
+            "creator": "ValentinPetiteau",
+            "url": "https://freesound.org/people/ValentinPetiteau/sounds/624485/",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "title": "Freesound - Rope - leash - medium - stretched - tighten - whoosh.wav by ValentinPetiteau"
+          },
+          "sourceBank": "wobble-detail-pack",
+          "sourceBankFile": "rope-05.mp3",
+          "sourceBankFileSha256": "99a111f8ba164812109ad71e8e6e372444b7fe66e0ed656036cf129b6e569c3a",
+          "originalSourceTrimSeconds": [
+            2.006,
+            2.245
+          ],
+          "layerTrimSeconds": [
+            0.016,
+            0.136
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 830,
+          "lowpassHz": 6900,
+          "fadeInSeconds": 0.002,
+          "fadeOutSeconds": 0.046,
+          "relativePeakDb": -11
+        }
+      ],
+      "spriteStartSeconds": 4.841,
+      "spriteDurationSeconds": 0.168
+    },
+    {
+      "file": "arrow-wood-01.mp3",
+      "cue": "wood",
+      "description": "dry plank stick",
+      "durationSeconds": 0.153,
+      "firstAudibleSeconds": 0.0099,
+      "peakSeconds": 0.0319,
+      "lastAudibleSeconds": 0.10023,
+      "bytes": 3068,
+      "decodedPeakDbfs": -7.96,
+      "decodedRmsDbfs": -28.08,
+      "sha256": "5271cf0a966df0db380dc3d1e41345412127ba267a08a987b5c0ee3b4c223cb6",
+      "layers": [
+        {
+          "source": {
+            "id": 103998,
+            "title": "Wood_Knocks.aif by RutgerMuller",
+            "creator": "RutgerMuller",
+            "url": "https://freesound.org/people/RutgerMuller/sounds/103998/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "barrel-02.mp3",
+          "sourceBankFileSha256": "a490cf02ec293f002da0c3c0cae1fa568c9d1b55bf206c213bc98ac2cd432291",
+          "originalSourceTrimSeconds": [
+            0.0868,
+            0.2007
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.111
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 135,
+          "lowpassHz": 8900,
+          "fadeInSeconds": 0.001,
+          "fadeOutSeconds": 0.033,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 66777,
+            "title": "Crate Break 1.wav by kevinkace",
+            "creator": "kevinkace",
+            "url": "https://freesound.org/people/kevinkace/sounds/66777/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "crate-01.mp3",
+          "sourceBankFileSha256": "3dd7cc4601e5ea6c9b6100ca76170b7ac8d448d8c43321efc04f468c290d33c8",
+          "originalSourceTrimSeconds": [
+            0.003,
+            0.1678
+          ],
+          "layerTrimSeconds": [
+            0.012,
+            0.119
+          ],
+          "offsetSeconds": 0.017,
+          "highpassHz": 620,
+          "lowpassHz": 6400,
+          "fadeInSeconds": 0.001,
+          "fadeOutSeconds": 0.041,
+          "relativePeakDb": -9
+        }
+      ],
+      "spriteStartSeconds": 5.094,
+      "spriteDurationSeconds": 0.153
+    },
+    {
+      "file": "arrow-wood-02.mp3",
+      "cue": "wood",
+      "description": "slightly hollow shaft thunk",
+      "durationSeconds": 0.183,
+      "firstAudibleSeconds": 0.00985,
+      "peakSeconds": 0.03146,
+      "lastAudibleSeconds": 0.11521,
+      "bytes": 3404,
+      "decodedPeakDbfs": -7.9,
+      "decodedRmsDbfs": -27.5,
+      "sha256": "368a680bb7679dba650d1351c027b7a2640aa7f1f56f89bae85fa276f8651785",
+      "layers": [
+        {
+          "source": {
+            "id": 103998,
+            "title": "Wood_Knocks.aif by RutgerMuller",
+            "creator": "RutgerMuller",
+            "url": "https://freesound.org/people/RutgerMuller/sounds/103998/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "barrel-03.mp3",
+          "sourceBankFileSha256": "f27fa13df438d9837d8596a53e1f5308cd4a2996bfadf54a3fa3e51302f5aa87",
+          "originalSourceTrimSeconds": [
+            0.7634,
+            0.8803
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.113
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 125,
+          "lowpassHz": 9000,
+          "fadeInSeconds": 0.001,
+          "fadeOutSeconds": 0.035,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 104002,
+            "title": "Wood_Knocks_Muffled_1.aif by RutgerMuller",
+            "creator": "RutgerMuller",
+            "url": "https://freesound.org/people/RutgerMuller/sounds/104002/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "barrel-04.mp3",
+          "sourceBankFileSha256": "377b5d95107a90625c6aaf1a4723da4b159b1725b059799c4c92c5904393a0e3",
+          "originalSourceTrimSeconds": [
+            0.0539,
+            0.37
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.159
+          ],
+          "offsetSeconds": 0.015,
+          "highpassHz": 410,
+          "lowpassHz": 5900,
+          "fadeInSeconds": 0.002,
+          "fadeOutSeconds": 0.048,
+          "relativePeakDb": -8
+        }
+      ],
+      "spriteStartSeconds": 5.332,
+      "spriteDurationSeconds": 0.183
+    },
+    {
+      "file": "arrow-wood-03.mp3",
+      "cue": "wood",
+      "description": "dull thick timber bite",
+      "durationSeconds": 0.203,
+      "firstAudibleSeconds": 0.0069,
+      "peakSeconds": 0.0099,
+      "lastAudibleSeconds": 0.1431,
+      "bytes": 3740,
+      "decodedPeakDbfs": -8.66,
+      "decodedRmsDbfs": -25.46,
+      "sha256": "a41141cdd3f1590876d34d6ed612aee1541f5a5415c5e3adc13742bd76f667ed",
+      "layers": [
+        {
+          "source": {
+            "id": 520140,
+            "title": "Wooden-Barrel_One-Hit_4 by cwmcnutt",
+            "creator": "cwmcnutt",
+            "url": "https://freesound.org/people/cwmcnutt/sounds/520140/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "barrel-01.mp3",
+          "sourceBankFileSha256": "94b3313eb85820a023a4ff75ec1ede7af83048027de2559a9849e112c876dcc4",
+          "originalSourceTrimSeconds": [
+            0.0778,
+            0.3324
+          ],
+          "layerTrimSeconds": [
+            0.003,
+            0.188
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 180,
+          "lowpassHz": 7200,
+          "fadeInSeconds": 0.002,
+          "fadeOutSeconds": 0.064,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 443833,
+            "creator": "checholio",
+            "url": "https://freesound.org/people/checholio/sounds/443833/",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "title": "Freesound - 43 Romper cuerda.wav by checholio"
+          },
+          "sourceBank": "wobble-detail-pack",
+          "sourceBankFile": "rope-01.mp3",
+          "sourceBankFileSha256": "20d0fa6aca10c690304131c3a052cb8ef3c6415d2b617dc60e3f80e8b5885d26",
+          "originalSourceTrimSeconds": [
+            0.0,
+            0.125
+          ],
+          "layerTrimSeconds": [
+            0.005,
+            0.097
+          ],
+          "offsetSeconds": 0.003,
+          "highpassHz": 1400,
+          "lowpassHz": 8500,
+          "fadeInSeconds": 0.001,
+          "fadeOutSeconds": 0.03,
+          "relativePeakDb": -13
+        }
+      ],
+      "spriteStartSeconds": 5.6,
+      "spriteDurationSeconds": 0.203
+    },
+    {
+      "file": "arrow-stone-01.mp3",
+      "cue": "stone",
+      "description": "clean close masonry click",
+      "durationSeconds": 0.149,
+      "firstAudibleSeconds": 0.01119,
+      "peakSeconds": 0.01342,
+      "lastAudibleSeconds": 0.08294,
+      "bytes": 3068,
+      "decodedPeakDbfs": -7.74,
+      "decodedRmsDbfs": -26.71,
+      "sha256": "347393cea077582202c3b0511bec3da0360877b38e610bbba2cf29905cc0b74c",
+      "layers": [
+        {
+          "source": {
+            "id": 858891,
+            "title": "Stone on Stone Hit by xtra1",
+            "creator": "xtra1",
+            "url": "https://freesound.org/people/xtra1/sounds/858891/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "rock-11.mp3",
+          "sourceBankFileSha256": "59e287d937449d15174d38c637d1b90046ebe62832d8a099fb0ce0def9cfcad0",
+          "originalSourceTrimSeconds": [
+            2.506,
+            2.6169
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.11
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 160,
+          "lowpassHz": 10300,
+          "fadeInSeconds": 0.001,
+          "fadeOutSeconds": 0.033,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 369981,
+            "title": "Stone dropping to ground_northern87 by northern87",
+            "creator": "northern87",
+            "url": "https://freesound.org/people/northern87/sounds/369981/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "rock-10.mp3",
+          "sourceBankFileSha256": "e54a1ad80132c466eb20d6eeff7077be8f592b91acdced54dc4e152310292a8d",
+          "originalSourceTrimSeconds": [
+            13.154,
+            13.3157
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.12
+          ],
+          "offsetSeconds": 0.012,
+          "highpassHz": 450,
+          "lowpassHz": 8200,
+          "fadeInSeconds": 0.002,
+          "fadeOutSeconds": 0.042,
+          "relativePeakDb": -8
+        }
+      ],
+      "spriteStartSeconds": 5.888,
+      "spriteDurationSeconds": 0.149
+    },
+    {
+      "file": "arrow-stone-02.mp3",
+      "cue": "stone",
+      "description": "slight grit on a hard face",
+      "durationSeconds": 0.19,
+      "firstAudibleSeconds": 0.00748,
+      "peakSeconds": 0.01008,
+      "lastAudibleSeconds": 0.10069,
+      "bytes": 3404,
+      "decodedPeakDbfs": -7.6,
+      "decodedRmsDbfs": -26.08,
+      "sha256": "378a8db5c8fe08d60d69c0997a67440cfdb6b8fd79022accb8790d70269dda43",
+      "layers": [
+        {
+          "source": {
+            "id": 858891,
+            "title": "Stone on Stone Hit by xtra1",
+            "creator": "xtra1",
+            "url": "https://freesound.org/people/xtra1/sounds/858891/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "rock-12.mp3",
+          "sourceBankFileSha256": "016083ea61e5ec1b5d16c81d96af209231d332d5b2cdf2d0ed7725f461126324",
+          "originalSourceTrimSeconds": [
+            7.972,
+            8.1038
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.128
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 190,
+          "lowpassHz": 10000,
+          "fadeInSeconds": 0.001,
+          "fadeOutSeconds": 0.041,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 369981,
+            "title": "Stone dropping to ground_northern87 by northern87",
+            "creator": "northern87",
+            "url": "https://freesound.org/people/northern87/sounds/369981/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "rock-08.mp3",
+          "sourceBankFileSha256": "eb265d131b2bbcb8a9ef3cdfc888aa1a3550f27e8c10c9aa120a538d1e6a3529",
+          "originalSourceTrimSeconds": [
+            0.477,
+            0.6896
+          ],
+          "layerTrimSeconds": [
+            0.023,
+            0.164
+          ],
+          "offsetSeconds": 0.019,
+          "highpassHz": 600,
+          "lowpassHz": 8800,
+          "fadeInSeconds": 0.002,
+          "fadeOutSeconds": 0.045,
+          "relativePeakDb": -9
+        }
+      ],
+      "spriteStartSeconds": 6.122,
+      "spriteDurationSeconds": 0.19
+    },
+    {
+      "file": "arrow-stone-03.mp3",
+      "cue": "stone",
+      "description": "hard lighter stone chip",
+      "durationSeconds": 0.205,
+      "firstAudibleSeconds": 0.00952,
+      "peakSeconds": 0.02,
+      "lastAudibleSeconds": 0.12673,
+      "bytes": 3740,
+      "decodedPeakDbfs": -8.03,
+      "decodedRmsDbfs": -34.03,
+      "sha256": "42031d7a4759b59a0c65ba255c640f58ab68eb4312bdf7698d7f6741d44bb3d4",
+      "layers": [
+        {
+          "source": {
+            "id": 328926,
+            "title": "Rocks - hits by JoseDu",
+            "creator": "JoseDu",
+            "url": "https://freesound.org/people/JoseDu/sounds/328926/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "rock-01.mp3",
+          "sourceBankFileSha256": "0732da2551c6c5e4bc75680132fd621cd58740531c0e9c54cdf4a9597343d263",
+          "originalSourceTrimSeconds": [
+            2.129,
+            2.4644
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.18
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 190,
+          "lowpassHz": 9300,
+          "fadeInSeconds": 0.001,
+          "fadeOutSeconds": 0.064,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 815762,
+            "title": "Metal hits (high) by xkeril",
+            "creator": "xkeril",
+            "url": "https://freesound.org/people/xkeril/sounds/815762/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "steel-06.mp3",
+          "sourceBankFileSha256": "cadb6af49238ef988b1ebcd68c523aef38d91b5ee08433ab94baad2a0ecd4a42",
+          "originalSourceTrimSeconds": [
+            4.369,
+            4.5517
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.105
+          ],
+          "offsetSeconds": 0.009,
+          "highpassHz": 1600,
+          "lowpassHz": 7900,
+          "fadeInSeconds": 0.002,
+          "fadeOutSeconds": 0.045,
+          "relativePeakDb": -17
+        }
+      ],
+      "spriteStartSeconds": 6.397,
+      "spriteDurationSeconds": 0.205
+    },
+    {
+      "file": "arrow-metal-01.mp3",
+      "cue": "metal",
+      "description": "thin armor tip deflection",
+      "durationSeconds": 0.162,
+      "firstAudibleSeconds": 0.00825,
+      "peakSeconds": 0.03169,
+      "lastAudibleSeconds": 0.10833,
+      "bytes": 3068,
+      "decodedPeakDbfs": -9.28,
+      "decodedRmsDbfs": -25.44,
+      "sha256": "2a95eac7da7fb815132279125373373820f4cce27b16f3b1eec0d376b6d163f1",
+      "layers": [
+        {
+          "source": {
+            "id": 815762,
+            "title": "Metal hits (high) by xkeril",
+            "creator": "xkeril",
+            "url": "https://freesound.org/people/xkeril/sounds/815762/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "steel-03.mp3",
+          "sourceBankFileSha256": "9d577d01344841674760cb1e1eb74e35e393421cf35e9c30f09c30bc6449a0bb",
+          "originalSourceTrimSeconds": [
+            0.0629,
+            0.2276
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.147
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 510,
+          "lowpassHz": 10800,
+          "fadeInSeconds": 0.001,
+          "fadeOutSeconds": 0.053,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 443833,
+            "creator": "checholio",
+            "url": "https://freesound.org/people/checholio/sounds/443833/",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "title": "Freesound - 43 Romper cuerda.wav by checholio"
+          },
+          "sourceBank": "wobble-detail-pack",
+          "sourceBankFile": "rope-01.mp3",
+          "sourceBankFileSha256": "20d0fa6aca10c690304131c3a052cb8ef3c6415d2b617dc60e3f80e8b5885d26",
+          "originalSourceTrimSeconds": [
+            0.0,
+            0.125
+          ],
+          "layerTrimSeconds": [
+            0.003,
+            0.093
+          ],
+          "offsetSeconds": 0.009,
+          "highpassHz": 1100,
+          "lowpassHz": 8900,
+          "fadeInSeconds": 0.001,
+          "fadeOutSeconds": 0.037,
+          "relativePeakDb": -12
+        }
+      ],
+      "spriteStartSeconds": 6.687,
+      "spriteDurationSeconds": 0.162
+    },
+    {
+      "file": "arrow-metal-02.mp3",
+      "cue": "metal",
+      "description": "sharper plate tip deflection",
+      "durationSeconds": 0.179,
+      "firstAudibleSeconds": 0.0111,
+      "peakSeconds": 0.02496,
+      "lastAudibleSeconds": 0.10946,
+      "bytes": 3404,
+      "decodedPeakDbfs": -8.65,
+      "decodedRmsDbfs": -25.56,
+      "sha256": "a4ef55a57fb7658f12f7e987bfd26f8826b6e24d970fb1c7dd60cab95a6eed90",
+      "layers": [
+        {
+          "source": {
+            "id": 815762,
+            "title": "Metal hits (high) by xkeril",
+            "creator": "xkeril",
+            "url": "https://freesound.org/people/xkeril/sounds/815762/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "steel-05.mp3",
+          "sourceBankFileSha256": "9c143158c58cd92f98c9f30fde149d3785a7f752a0ad18cdda2becf756f9d84e",
+          "originalSourceTrimSeconds": [
+            2.89,
+            3.0488
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.15
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 440,
+          "lowpassHz": 10900,
+          "fadeInSeconds": 0.001,
+          "fadeOutSeconds": 0.06,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 858891,
+            "title": "Stone on Stone Hit by xtra1",
+            "creator": "xtra1",
+            "url": "https://freesound.org/people/xtra1/sounds/858891/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "rock-11.mp3",
+          "sourceBankFileSha256": "59e287d937449d15174d38c637d1b90046ebe62832d8a099fb0ce0def9cfcad0",
+          "originalSourceTrimSeconds": [
+            2.506,
+            2.6169
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.094
+          ],
+          "offsetSeconds": 0.008,
+          "highpassHz": 800,
+          "lowpassHz": 8600,
+          "fadeInSeconds": 0.001,
+          "fadeOutSeconds": 0.032,
+          "relativePeakDb": -14
+        }
+      ],
+      "spriteStartSeconds": 6.934,
+      "spriteDurationSeconds": 0.179
+    },
+    {
+      "file": "arrow-metal-03.mp3",
+      "cue": "metal",
+      "description": "short shield/armor ping",
+      "durationSeconds": 0.193,
+      "firstAudibleSeconds": 0.00825,
+      "peakSeconds": 0.01206,
+      "lastAudibleSeconds": 0.12535,
+      "bytes": 3740,
+      "decodedPeakDbfs": -7.7,
+      "decodedRmsDbfs": -25.45,
+      "sha256": "aaafa51d490ddb36090289f07bece437907da5fc6a01533fdff2d9c3df46f67c",
+      "layers": [
+        {
+          "source": {
+            "id": 815762,
+            "title": "Metal hits (high) by xkeril",
+            "creator": "xkeril",
+            "url": "https://freesound.org/people/xkeril/sounds/815762/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "steel-06.mp3",
+          "sourceBankFileSha256": "cadb6af49238ef988b1ebcd68c523aef38d91b5ee08433ab94baad2a0ecd4a42",
+          "originalSourceTrimSeconds": [
+            4.369,
+            4.5517
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.171
+          ],
+          "offsetSeconds": 0,
+          "highpassHz": 540,
+          "lowpassHz": 9900,
+          "fadeInSeconds": 0.001,
+          "fadeOutSeconds": 0.063,
+          "relativePeakDb": 0
+        },
+        {
+          "source": {
+            "id": 588277,
+            "title": "Sword hitting a shield by marchelonia",
+            "creator": "marchelonia",
+            "url": "https://freesound.org/people/marchelonia/sounds/588277/",
+            "license": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+          },
+          "sourceBank": "wobble-impacts-pack",
+          "sourceBankFile": "shield-05.mp3",
+          "sourceBankFileSha256": "5a0e2dcb5df854e4d41c54851739a05abfd9699c04c1a519aff446eef0cbec30",
+          "originalSourceTrimSeconds": [
+            9.08,
+            9.2388
+          ],
+          "layerTrimSeconds": [
+            0,
+            0.123
+          ],
+          "offsetSeconds": 0.01,
+          "highpassHz": 760,
+          "lowpassHz": 9100,
+          "fadeInSeconds": 0.001,
+          "fadeOutSeconds": 0.043,
+          "relativePeakDb": -12
+        }
+      ],
+      "spriteStartSeconds": 7.198,
+      "spriteDurationSeconds": 0.193
+    }
+  ]
+}

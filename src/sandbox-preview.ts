@@ -1,3 +1,4 @@
+import {makeBowmanGhost} from './bowman-visual.ts';
 import * as THREE from 'three';
 import {parts,type V} from './ragdoll.ts';
 import {entry,isFighter,isProp,type CatalogKind} from './sandbox-catalog.ts';
@@ -16,13 +17,14 @@ export class SandboxPreview{
   const existing=this.models.get(kind);if(existing)return existing;
   const g=new THREE.Group(),e=entry(kind);
   if(isFighter(kind)){
-   for(const p of parts){
+   if(kind==='bowman')g.add(makeBowmanGhost());
+   else for(const p of parts){
     const s=p.size,geo=p.form==='ball'?new THREE.SphereGeometry(s.x/2,12,8):p.form==='capsule'?new THREE.CapsuleGeometry(s.x/2,s.y-s.x,4,8):new THREE.BoxGeometry(s.x,s.y,s.z);
     const mesh=new THREE.Mesh(geo,this.fill);mesh.position.set(p.at.x,p.at.y+.01,p.at.z);g.add(mesh);
    }
    if(kind==='thunder'){const b=makeThunderBat().group;b.rotation.x=3*Math.PI/4;b.position.set(.39,.89,0);g.add(b);}
    if(kind==='fist'){const f=makeSpringFist();f.housing.position.set(.39,.89,0);f.glove.position.set(.39,.89,.33);g.add(f.housing,f.glove);}
-   if(kind==='footman'){const knight=makeFootmanGhost();knight.position.y=.01;g.add(knight);}
+   if(kind==='footman'||kind==='ram'){const knight=makeFootmanGhost(kind==='ram');knight.position.y=.01;g.add(knight);}
   }else if(isProp(kind)){const m=makeArenaProp(kind);m.scale.copy(e.size);m.position.y=e.height;g.add(m);}
   else if(kind==='loose-bat'){const b=makeThunderBat().group;b.rotation.x=Math.PI/2;b.position.set(0,e.height,e.offset);g.add(b);}
   else{const f=makeSpringFist();f.housing.position.set(0,e.height,e.offset);f.glove.position.set(0,e.height,e.offset+.33);g.add(f.housing,f.glove);}

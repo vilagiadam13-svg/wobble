@@ -1,0 +1,93 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import {add,sub,mul,rotate,inv,v,type V,type RagdollLab,type Part} from './ragdoll.ts';
+import {FIXED_DT} from './clock.ts';
+import {footmanArmor} from './footman-armor.ts';
+import {TIMBER} from './arena-layout.ts';
+import {mapMaterial} from './object-audio.ts';
+const len=(a:V)=>Math.hypot(a.x,a.y,a.z);
+
+const SPEED=22, MAX_ARROWS=96;
+export const BOW_RANGE=12;
+export const bowDirection=(d:V)=>mul(d,1/Math.max(.00001,len(d)));
+export type BowState={rig:Map<string,Part>;draw:number;cooldown:number;shots:number;aim:V;target:number|null};
+export type Arrow={id:number;owner:number;rig:Map<string,Part>|undefined;point:V;direction:V;velocity:V;age:number;stuck:boolean;anchor:RAPIER.Collider|null;local:V;localDir:V};
+export type BowEvent={cue:'draw'|'release'|'fly'|'flesh'|'metal'|'wood'|'stone';point:V;id:number};
+export class BowmanCombat{
+ units=new Map<number,BowState>();
+ arrows:Arrow[]=[];
+ events:BowEvent[]=[];
+ next=0;
+ readonly lab:RagdollLab;
+ constructor(lab:RagdollLab){this.lab=lab;}
+ equip(i:number){const rig=this.lab.units[i];if(!rig?.size||this.units.has(i))return false;this.units.set(i,{rig,draw:0,cooldown:.37+(i%5)*.11,shots:0,aim:v(0,0,1),target:null});return true;}
+ private ray(rig:Map<string,Part>|undefined,origin:V,direction:V,range:number){
+  const exclude=new Set([...rig?.values()??[]].filter(p=>p.collider.isValid()).map(p=>p.collider.handle));
+  return this.lab.world.castRayAndGetNormal(new RAPIER.Ray(origin,direction),range,true,undefined,undefined,undefined,undefined,c=>!c.isSensor()&&!exclude.has(c.handle));
+ }
+ private bodyTarget(c:RAPIER.Collider){ return this.lab.parts.find(p=>p.collider.handle===c.handle); }
+ private cue(c:RAPIER.Collider,part:Part|undefined):BowEvent['cue']{
+  if(part)return 'flesh';
+  for(const w of this.lab.footmanWeapons.values())if(w.shield.colliders.some(k=>k.handle===c.handle)||w.sword.colliders.some(k=>k.handle===c.handle))return 'metal';
+  const armor=footmanArmor(this.lab);
+  if(armor.debris.some(d=>d.colliders.some(k=>k.handle===c.handle))||[...this.lab.footmanWeapons.keys()].some(i=>armor.attached(i).some(p=>p.colliders.some(k=>k.handle===c.handle))))return 'metal';
+  const prop=this.lab.props.find(p=>p.collider.handle===c.handle||p.colliders?.some(k=>k.handle===c.handle));
+  if(prop)return /crate|barrel|wood|log/i.test(prop.def.name)?'wood':'stone';
+  const at=this.lab.staticColliders.findIndex(k=>k.handle===c.handle),block=this.lab.arena==='timber'&&at>=0?TIMBER.blocks[at]:null;
+  return block&&['wood','scrub'].includes(mapMaterial(block))?'wood':'stone';
+ }
+ step(i:number,target:Part|null,enabled:boolean,facing:number){
+  const bow=this.units.get(i);if(!bow)return;
+  bow.cooldown=Math.max(0,bow.cooldown-FIXED_DT);
+  const torso=this.lab.get('torso',i).body,grip=this.lab.get('left hand',i).body.translation();
+  if(!enabled||!target||facing<.72){bow.draw=0;bow.target=null;return;}
+  const p=torso.translation(),q=target.body.translation(),d=sub(q,p),range=len(d);
+  if(range<2||range>BOW_RANGE){bow.draw=0;bow.target=null;return;}
+  // Use current target motion, with bounded lead so a stumble cannot throw
+  // aim across the arena. Swept tests decide what the arrow actually hits.
+  const origin=add(grip,v(0,.055,0));
+  const lead=mul(target.body.linvel(),Math.min(.48,range/SPEED)*.72);
+  const dest=add(q,v(Math.max(-.55,Math.min(.55,lead.x)),.045+Math.max(-.22,Math.min(.22,lead.y)),Math.max(-.55,Math.min(.55,lead.z))));
+  const line=sub(dest,origin),los=this.ray(bow.rig,origin,bowDirection(line),len(line)-.18);
+  if(los){const part=this.bodyTarget(los.collider);const w=this.lab.footmanWeapons.get(target.unit);const armor=!!w&&[...w.shield.colliders,...w.sword.colliders].some(k=>k.handle===los.collider.handle)||footmanArmor(this.lab).attached(target.unit).some(p=>p.colliders.some(k=>k.handle===los.collider.handle));
+   if(!armor&&(!part||part.unit!==target.unit)){bow.draw=0;bow.target=null;return;}}
+  bow.aim=bowDirection(add(line,v(0,.5*this.lab.gravity*(len(line)/SPEED)**2,0)));
+  if(bow.cooldown>0)return;
+  if(bow.target!==target.unit){bow.target=target.unit;bow.draw=0;}
+  if(bow.draw===0)this.events.push({cue:'draw',point:origin,id:-1-i});
+  bow.draw=Math.min(1,bow.draw+FIXED_DT/.68);
+  if(bow.draw<1)return;
+  const id=this.launch(i,origin,bow.aim);
+  this.events.push({cue:'release',point:origin,id});
+  bow.shots++;bow.draw=0;bow.cooldown=.91+(i%6)*.07;bow.target=null;
+ }
+ launch(owner:number,point:V,aim:V){
+  if(this.arrows.length>=MAX_ARROWS)this.arrows.shift();
+  const id=++this.next;
+  this.arrows.push({id,owner,rig:this.lab.units[owner],point,direction:aim,velocity:mul(aim,SPEED),age:0,stuck:false,anchor:null,local:v(0,0,0),localDir:v(0,0,0)});
+  return id;
+ }
+ advance(apply:(owner:number,part:Part,point:V,direction:V,speed:number)=>void){
+  for(const [i,b] of this.units)if(this.lab.units[i]!==b.rig||!b.rig.size)this.units.delete(i);
+  for(let i=this.arrows.length-1;i>=0;i--){
+   const a=this.arrows[i];a.age+=FIXED_DT;
+   if(a.stuck){
+    if(a.age>12||!a.anchor?.isValid()){this.arrows.splice(i,1);continue;}
+    const p=a.anchor.translation(),q=a.anchor.rotation();a.point=add(p,rotate(a.local,q));a.direction=rotate(a.localDir,q);continue;
+   }
+   if(a.age>2.7){this.arrows.splice(i,1);continue;}
+   if(a.age>=.16&&a.age<.16+FIXED_DT)this.events.push({cue:'fly',point:a.point,id:a.id});
+   const accel=v(0,-this.lab.gravity*FIXED_DT,0),delta=mul(add(a.velocity,mul(accel,.5)),FIXED_DT);
+   a.velocity=add(a.velocity,accel);
+   a.direction=bowDirection(delta);
+   const h=this.ray(a.rig,a.point,a.direction,len(delta));
+   if(!h){a.point=add(a.point,delta);continue;}
+   const point=add(a.point,mul(a.direction,h.timeOfImpact)),c=h.collider,part=this.bodyTarget(c);
+   a.point=add(point,mul(a.direction,part ? .16 : .085));
+   a.age=0;a.stuck=true;a.anchor=c;
+   const inverse=inv(c.rotation());a.local=rotate(sub(a.point,c.translation()),inverse);a.localDir=rotate(a.direction,inverse);
+   this.events.push({cue:this.cue(c,part),point,id:a.id});
+   if(part)apply(a.owner,part,point,a.direction,len(a.velocity));
+  }
+ }
+ takeEvents(){return this.events.splice(0);}
+}

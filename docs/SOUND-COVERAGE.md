@@ -12,9 +12,12 @@ Sound follows real events and real terrain, not merely a model being visible. Ad
 | Trap ropes, normal logs and enchanted log | Release/tension snap, actual rolls and scrapes; only the marked log emits the one-shot blast | `browser-object-audio-audit.mjs` |
 | Spring Fist | Fire distinct from contact, capped on crowds; no comic treatment on other items | Spring physics tests, check decoded bank in a fight |
 | Thunder Bat | A committed charged contact independently queues a dedicated electrical impulse, even when another impact occurs in the tick; recharge is quieter and distinct. | `browser-thunder-audio-audit.mjs`, Thunder and passive physical contact tests |
+| Bowman | Grounded draw, release, travel and material-specific sticking on flesh/wood/stone/metal; arrow pool bounded; real shielding blocks HP | `browser-playable-bowman-audit.mjs`, `bowman.test.mjs` |
+| The Ram | Launch, committed shield-face hit and ordinary armored deflection are distinct; disabled damage and whiffs cannot score | `browser-ram-audit.mjs` |
 | Sword, shield, armor | Contact strength/material, break, landing and scrape; review simultaneous hits and shield shoves in the mix | Knight integration and browser object tests |
 
 ## Remaining checks
 - Record which distinctive cue was decoded in a real match for every catalog unit and weapon, not just for isolated prop drops.
-- New archer/projectile and future units need their own phase/contact rows before playtest publication. Audit all announced states (held, fired, blocked, misses, drops, fall/settle, pool reuse).
+- Every future unit needs its own phase/contact rows before playtest publication. Audit all announced states (held, fired, blocked, misses, drops, fall/settle, pool reuse).
+- `browser-audio-crowd-audit.mjs` stresses the real limiter with an extreme overlapping cue pile; the real-fight audits separately check authored cue timing.
 - Human listening on speakers, headphones and a real mobile device remains separate from browser event/level verification.

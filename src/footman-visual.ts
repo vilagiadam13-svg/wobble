@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import {createKnight,RIG,type KnightPiece} from '../prototypes/equipment/knight-geometry.mjs';
 import {footmanArmor,type ArmorPiece,type ArmorMark,type ArmorDebris} from './footman-armor.ts';
 import {FOOTMAN_SWORD_BIND,FOOTMAN_SHIELD_BIND,type FootmanItem} from './footman-weapons.ts';
+import {ramKitGeometry} from './ram-kit-model.ts';
+import {ramShieldGeometry} from './ram-shield-model.ts';
 import {v,type Part,type Pose,type RagdollLab,type Team,type V} from './ragdoll.ts';
 
 // Exact approved armor and equipment art. Bare Wobbler bodies and animated
@@ -16,6 +18,12 @@ function geometry(piece:KnightPiece){
  const positions:number[]=[],colors:number[]=[];
  piece.faces.forEach((face,i)=>{const c=new THREE.Color(piece.colors[i]);for(const idx of face){positions.push(...piece.vertices[idx]);colors.push(c.r,c.g,c.b);}});
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();return g;
+}
+function makeRamShield(team:Team){const mesh=new THREE.Mesh(ramShieldGeometry(team),metal);mesh.name='ram-shield';mesh.castShadow=mesh.receiveShadow=true;return mesh;}
+function makeArmorPiece(team:Team,id:string,ram=false){
+ const model=ram?ramKitGeometry(team,id):null;
+ if(!model)return makeFootmanPiece(team,id);
+ const mesh=new THREE.Mesh(model,trim);mesh.name='ram-kit-'+id;mesh.castShadow=mesh.receiveShadow=true;return mesh;
 }
 function model(team:Team,id:string){
  let list=models.get(team);if(!list){list=new Map();for(const p of createKnight(team).pieces)if(p.kind!=='body')list.set(p.id,{data:p,geometry:geometry(p)});models.set(team,list);}
@@ -98,7 +106,7 @@ export class FootmanVisuals{
   const team=(unit:number):Team=>lab.team(unit)==='red'?'red':'blue';
   const display=(p:ArmorPiece,a:Pose,b:Pose,debris?:ArmorDebris)=>{
    seen.add(p);let visual=this.armor.get(p);
-   if(!visual){const t=team(p.unit),mesh=makeFootmanPiece(t,p.id);visual={mesh,wear:newWear(mesh),team:t};this.armor.set(p,visual);this.root.add(mesh);}
+   if(!visual){const t=team(p.unit),mesh=makeArmorPiece(t,p.id,p.ram);visual={mesh,wear:newWear(mesh),team:t};this.armor.set(p,visual);this.root.add(mesh);}
    const {mesh,wear}=visual;mesh.scale.copy(p.scale);pose(mesh,a,b,alpha);updateFootmanWear(mesh,wear,p.marks);mesh.updateMatrixWorld(true);
    const part=debris?synthetic(debris.body,debris.colliders[0],-1000000-debris.serial,'Armor debris',bounds(mesh),a,b):p.part;
    this.pickables.push({mesh,part,label:debris?'Detached '+label(p.id):'Footman '+label(p.id)});
@@ -110,11 +118,11 @@ export class FootmanVisuals{
   }
   for(const d of manager.debris)for(const p of d.members)display(p,d.previous,d.current,d);
   for(const [unit,equipment] of lab.footmanWeapons)for(const item of [equipment.sword,equipment.shield]){
-   seenWeapons.add(item);let mesh=this.weapons.get(item);if(!mesh){mesh=makeFootmanPiece(team(unit),item.kind==='sword'?'footman-sword':'heraldic-shield');this.weapons.set(item,mesh);this.root.add(mesh);}
+   seenWeapons.add(item);let mesh=this.weapons.get(item);if(!mesh){mesh=item.ram?makeRamShield(team(unit)):makeFootmanPiece(team(unit),item.kind==='sword'?'footman-sword':'heraldic-shield');this.weapons.set(item,mesh);this.root.add(mesh);}
    // B's actual physical weapon body origin is the palm-local bind. Do
    // not double-apply the bind or freeze released items onto the hand.
    pose(mesh,item.previous,item.current,alpha);mesh.updateMatrixWorld(true);
-   const name=item.kind==='sword'?'Footman Sword':'Footman Shield';
+   const name=item.kind==='sword'?'Footman Sword':item.ram?'Ram Shield':'Footman Shield';
    this.pickables.push({mesh,part:synthetic(item.body,item.collider,unit,name,bounds(mesh),item.previous,item.current),label:name});
   }
   for(const [p,visual] of this.armor)if(!seen.has(p)){disposeArmor(visual);this.armor.delete(p);}
@@ -125,6 +133,6 @@ export class FootmanVisuals{
 }
 // Placement ghost uses the exact approved surfaces and physical bind
 // orientation, but is purely visual and shares cached geometry.
-export function makeFootmanGhost(){
- const g=new THREE.Group();for(const p of createKnight('blue').pieces){if(p.kind==='body')continue;const mount=RIG.find(r=>r[0]===p.part);if(!mount)continue;const mesh=makeFootmanPiece('blue',p.id);mesh.position.set(...mount[2]);if(p.id==='footman-sword')mesh.quaternion.copy(FOOTMAN_SWORD_BIND);if(p.id==='heraldic-shield')mesh.quaternion.copy(FOOTMAN_SHIELD_BIND);g.add(mesh);}return g;
+export function makeFootmanGhost(ram=false){
+ const g=new THREE.Group();for(const p of createKnight('blue').pieces){if(p.kind==='body'||ram&&p.id==='faceplate')continue;const mount=RIG.find(r=>r[0]===p.part);if(!mount)continue;const mesh=ram&&p.id==='heraldic-shield'?makeRamShield('blue'):makeArmorPiece('blue',p.id,ram);mesh.position.set(...mount[2]);if(p.id==='footman-sword')mesh.quaternion.copy(FOOTMAN_SWORD_BIND);if(p.id==='heraldic-shield')mesh.quaternion.copy(FOOTMAN_SHIELD_BIND);g.add(mesh);}return g;
 }

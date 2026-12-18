@@ -1,0 +1,94 @@
+import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {createBowman,BOW_TIPS} from '../prototypes/equipment/bowman-geometry.mjs';
+import {createKnight} from '../prototypes/equipment/knight-geometry.mjs';
+import {interpolateRotation} from './render-pose.ts';
+import type {RagdollLab,Team} from './ragdoll.ts';
+import type {BowmanCombat} from './bowman.ts';
+
+const bodyNames=new Set(createKnight().pieces.filter(p=>p.kind==='body').map(p=>p.id));
+const cache=new Map<Team,ReturnType<typeof createBowman>>();
+const shaft=new THREE.CylinderGeometry(.010,.012,.82,6).rotateX(Math.PI/2).translate(0,0,-.50);
+const point=new THREE.ConeGeometry(.026,.11,4).rotateX(Math.PI/2).translate(0,0,-.055);
+const feather=new THREE.BoxGeometry(.061,.007,.13).translate(0,0,-.80);
+const wood=new THREE.MeshStandardMaterial({color:0xc1965d,roughness:.88}),metal=new THREE.MeshStandardMaterial({color:0xbac1bc,roughness:.47,metalness:.27}),white=new THREE.MeshStandardMaterial({color:0xf0dfb9,roughness:.91}),cord=new THREE.CylinderGeometry(.0055,.0055,1,5);
+const forward=new THREE.Vector3(0,0,1),up=new THREE.Vector3(0,1,0),rev=new THREE.Quaternion(),a=new THREE.Vector3(),b=new THREE.Vector3(),delta=new THREE.Vector3();
+function makeArrow(){
+ const g=new THREE.Group();g.add(new THREE.Mesh(shaft,wood),new THREE.Mesh(point,metal));
+ for(let k=0;k<3;k++){const f=new THREE.Mesh(feather,white);f.rotation.z=Math.PI*k/3;g.add(f);}
+ return g;
+}
+const baked=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.88,flatShading:true});
+function bakeGroup(group:THREE.Group,preserve:THREE.Object3D|null,name:string){
+ const bindInv=group.matrixWorld.clone().invert(),geometries:THREE.BufferGeometry[]=[];
+ for(const root of [...group.children]){
+  if(root===preserve)continue;
+  root.traverse(o=>{
+   if(!(o instanceof THREE.Mesh))return;
+   const source=o.geometry as THREE.BufferGeometry,g=source.index?source.toNonIndexed():source.clone(),n=g.getAttribute('position').count;
+   const m=o.material as THREE.MeshStandardMaterial,c=new Float32Array(n*3);
+   for(let i=0;i<n;i++)c.set([m.color.r,m.color.g,m.color.b],i*3);
+   g.deleteAttribute('uv');g.setAttribute('color',new THREE.BufferAttribute(c,3));
+   g.applyMatrix4(bindInv.clone().multiply(o.matrixWorld));geometries.push(g);source.dispose();m.dispose();
+  });
+  group.remove(root);
+ }
+ if(geometries.length){
+  const merged=mergeGeometries(geometries);for(const g of geometries)g.dispose();
+  const mesh=new THREE.Mesh(merged,baked);mesh.name=name;group.add(mesh);
+ }
+}
+function makeKit(team:Team){
+ let template=cache.get(team);
+ if(!template){
+  template=createBowman(team);cache.set(team,template);
+  for(const mount of template.mounts.values())for(const object of [...mount.children])if(bodyNames.has(object.name)){const mesh=object as THREE.Mesh<THREE.BufferGeometry,THREE.Material>;mount.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();}
+  template.root.updateMatrixWorld(true);
+  const old=template.weapon.getObjectByName('bow-string-and-nocked-arrow');if(old){old.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();o.material.dispose();}});old.removeFromParent();}
+  for(const [name,mount] of template.mounts)bakeGroup(mount,template.weapon,name==='head'?'hood-crown':'bowman-kit:'+name);
+  bakeGroup(template.weapon,null,'bow-woodwork');
+ }
+ const root=template.root.clone(),mounts=new Map<string,THREE.Group>();
+ for(const name of template.mounts.keys())mounts.set(name,root.getObjectByName('mount:'+name) as THREE.Group);
+ const weapon=root.getObjectByName('bow') as THREE.Group,strings=[new THREE.Mesh(cord,white),new THREE.Mesh(cord,white)],arrow=makeArrow();
+ weapon.add(...strings,arrow);root.traverse(o=>{if(o instanceof THREE.Mesh)o.receiveShadow=true;});
+ return {root,mounts,weapon,strings,arrow};
+}
+export function makeBowmanGhost(){return createBowman('blue').root;}
+export class BowmanVisuals{
+ readonly root=new THREE.Group();
+ private units=new Map<number,ReturnType<typeof makeKit>>();
+ private arrows=new Map<number,THREE.Group>();
+ private state:BowmanCombat|null=null;
+ sync(lab:RagdollLab,state:BowmanCombat|null,alpha:number){
+  if(this.state!==state){this.state=state;this.root.clear();this.arrows.clear();this.units.clear();}
+  if(!state)return;
+  for(const [i,kit] of this.units)if(!state.units.has(i)){kit.root.removeFromParent();this.units.delete(i);}
+  for(const [i,bow] of state.units){
+   let kit=this.units.get(i);if(!kit){kit=makeKit(lab.team(i)??'blue');this.units.set(i,kit);this.root.add(kit.root);}
+   for(const [name,mesh] of kit.mounts){const part=bow.rig.get(name);if(!part)continue;
+    mesh.position.copy(part.previous.p).lerp(part.current.p,alpha);
+    interpolateRotation(mesh.quaternion,part.previous.q,part.current.q,alpha,rev);
+   }
+   const lhs=kit.mounts.get('left hand')!,rhs=kit.mounts.get('right hand')!;
+   const aiming=bow.draw>0;
+   kit.weapon.position.set(0,.055,0).applyQuaternion(rev.copy(lhs.quaternion).invert());
+   if(aiming){
+    const q=kit.weapon.quaternion.setFromUnitVectors(forward,a.copy(bow.aim));
+    q.premultiply(rev.copy(lhs.quaternion).invert());
+   }else kit.weapon.quaternion.identity();
+   kit.root.updateMatrixWorld(true);
+   const notch=b.set(0,0,-.19);
+   if(aiming){kit.weapon.worldToLocal(rhs.getWorldPosition(notch));notch.z=Math.min(-.20,notch.z);}
+   for(let j=0;j<2;j++){a.set(...BOW_TIPS[j]);delta.subVectors(notch,a);const string=kit.strings[j];string.position.copy(a).lerp(notch,.5);string.scale.y=delta.length();string.quaternion.setFromUnitVectors(up,delta.normalize());}
+   kit.arrow.visible=aiming;
+   if(aiming){kit.arrow.position.copy(notch).add(a.set(0,0,.91));kit.arrow.position.y+=.034;}
+  }
+  const live=new Set(state.arrows.map(a=>a.id));
+  for(const [id,obj] of this.arrows)if(!live.has(id)){obj.removeFromParent();this.arrows.delete(id);}
+  for(const arrow of state.arrows){
+   let mesh=this.arrows.get(arrow.id);if(!mesh){mesh=makeArrow();this.arrows.set(arrow.id,mesh);this.root.add(mesh);}
+   mesh.position.copy(arrow.point);mesh.quaternion.setFromUnitVectors(forward,a.copy(arrow.direction));
+  }
+ }
+}

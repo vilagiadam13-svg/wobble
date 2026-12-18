@@ -10,15 +10,15 @@ type FighterAudio={mask:number;air:[number,number];step:number;voice:number;seri
 export const AUDIO_PREFERENCE='wobble.sound.enabled.v1';
 export const AUDIO_VOLUME='wobble.sound.volume.v1';
 export const AUDIO_AMBIENCE='wobble.sound.ambience.v1';
-export type WobbleImpactSound='body'|'steel'|'shield'|'spring'|'electric'|'plate'|'fall';
+export type WobbleImpactSound='body'|'steel'|'shield'|'spring'|'electric'|'plate'|'fall'|'ram-hit'|'arrow';
 export type StepSurface='dirt'|'grass'|'gravel'|'stone'|'wood'|'water'|'body';
 const hash=(n:number)=>{let x=Math.imul(n^0x9e3779b9,0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);return (x^(x>>>16))>>>0;};
 const dueIdle=(i:number,t:number)=>t+1000+hash(i+t)%1440;
 const busFor=(cue:string):SoundBus=>{
- if(cue.startsWith('footstep-')||/^(gear|gear-detail|foliage|whoosh|pickup|drop|grip|release|thunder-ready)$/.test(cue))return 'foley';
+ if(cue.startsWith('footstep-')||/^(gear|gear-detail|foliage|whoosh|pickup|drop|grip|release|thunder-ready|ram-launch|arrow-draw|arrow-flyby)$/.test(cue))return 'foley';
  if(/^(idle|effort|hurt|cry)$/.test(cue))return 'voice';
- if(/^(bird|wind|stream|wheel|fallwater)$/.test(cue))return 'ambience';
- if(/^(steel|shield|plate|body|fall|electric|thunder-strike|spring|bodycontact|swing|springfire)$/.test(cue))return 'steel';
+ if(/^(bird|wind|stream|fallwater)$/.test(cue))return 'ambience';
+ if(/^(steel|shield|plate|body|fall|electric|thunder-strike|ram-hit|spring|bodycontact|swing|springfire|arrow-release|arrow-flesh|arrow-metal)$/.test(cue))return 'steel';
  return 'prop';
 };
 const allVoices=['idle','effort','hurt','cry'];
@@ -268,7 +268,7 @@ export class WobbleAudio{
  }
  impact(point:V,power:number,kind:WobbleImpactSound,victim?:number,tick=0){
   if(!this.active)return;const t=this.ctx!.currentTime;
-  if(kind!=='electric'&&t>=this.nextImpact){
+  if(kind!=='electric'&&kind!=='arrow'&&t>=this.nextImpact){
    const cue=recordings[kind]?.length?kind:kind==='plate'?'steel':'body';
    if(this.play(cue,clamp(.44+power*.010,.44,.91),3,point))this.nextImpact=t+.057;
   }
@@ -291,7 +291,7 @@ export class WobbleAudio{
   const previous=this.perPropCue.get(nowKey)??-10;
   if(t-previous<(kind==='blast'?.14:kind.endsWith('roll')||kind.endsWith('slide')?.14:.042))return false;
   const cue=recordings[kind]?.length?kind:kind==='log'||kind==='logroll'||kind==='crateslide'||kind==='cratebreak'?'crate':kind==='blast'||kind==='rockslide'?'rock':kind==='barrelbreak'?'barrel':kind==='pickup'||kind==='drop'||kind==='metalcontact'?'gear':kind;
-  const delivered=this.play(cue,kind==='thunder-ready'?.36:clamp(.34+energy*.50,.34,.92),kind==='thunder-ready'?0:kind==='blast'?5:kind.endsWith('break')?4:2,point);
+  const delivered=this.play(cue,kind==='thunder-ready'?.36:clamp(.34+energy*.50,.34,.92),kind==='thunder-ready'?0:kind==='blast'?5:kind==='ram-launch'||kind.endsWith('break')?4:2,point);
   if(delivered){
    this.perPropCue.set(nowKey,t);
    if(this.perPropCue.size>256)for(const [k,seen] of this.perPropCue)if(t-seen>4)this.perPropCue.delete(k);
