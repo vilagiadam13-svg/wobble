@@ -20,6 +20,10 @@ if(!debugMode){set('place-cancel','Cancel');if(touchInput()){set('place-left','R
 let failed=false;function fail(e:unknown){failed=true;console.error(e);set('status','Error');el('loading').hidden=false;el('loading').textContent=String(e);document.querySelectorAll<HTMLButtonElement|HTMLInputElement|HTMLSelectElement>('button,input,select').forEach(e=>e.disabled=true);}
 const sample=(a:number[],n:number)=>{a.push(n);if(a.length>90)a.shift();};const mean=(a:number[])=>a.length?a.reduce((s,n)=>s+n,0)/a.length:0;
 async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new FixedClock(),grab=new MouseGrab();clock.setPaused(true);let seed=42,spawnSerial=0,dirty=true,last:number|null=null,lastMetrics=0;const frames:number[]=[],costs:number[]=[],aiCosts:number[]=[],contactCosts:number[]=[],worldCosts:number[]=[],postCosts:number[]=[],syncCosts:number[]=[],renderCosts:number[]=[];const controllers:ActiveRagdollController[]=[];const preset=el<HTMLSelectElement>('preset'),speeds=Array.from(document.querySelectorAll<HTMLButtonElement>('[data-speed]'));
+ // These inputs are never replaced. Read their current values once at the
+ // beginning of a fixed step so every controller sees the same settings.
+ const balanceInput=inp('active-balance'),recoveryInput=inp('auto-recovery'),strengthInput=inp('muscle-strength'),
+  idleInput=inp('idle-motion'),fightInput=inp('ffa'),damageInput=inp('physical-damage'),corpsesInput=inp('remove-corpses');
  const savedKey=CONFIG_KEY;
  const ids=['arena','spawn-team','preset','randomize','seed','gravity','solver','active-balance','auto-recovery','muscle-strength','idle-motion','ffa','physical-damage','remove-corpses','colliders','anchors','shadows','render-quality'];
  const preferences=()=>{const p:Record<string,string|boolean|number>={speed:clock.speed,advanced:el<HTMLDetailsElement>('advanced').open};for(const id of ids){const x=inp(id);p[id]=x.type==='checkbox'?x.checked:x.value;}return p;};
@@ -57,19 +61,21 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
  function releaseMissingArmorGrab(){const held=grab.part;if(held&&!held.body.isValid()){view.release();return;}if(held?.def.name!=='Armor debris')return;const manager=footmanArmor(lab);manager.has(0);if(!manager.debris.some(d=>d.body===held.body))view.release();}
  function step(){
   const tickStart=performance.now();releaseMissingArmorGrab();grab.step();
-  const ai=inp('ffa').checked,held=grab.part,heldBat=held?lab.weapons.get(held.unit):null,heldFist=held?lab.fists.get(held.unit):null;
+  const ai=fightInput.checked,active=balanceInput.checked,recoveryEnabled=recoveryInput.checked,idle=idleInput.checked,
+   strength=Number(strengthInput.value),physical=damageInput.checked,removeCorpses=corpsesInput.checked;
+  const held=grab.part,heldBat=held?lab.weapons.get(held.unit):null,heldFist=held?lab.fists.get(held.unit):null;
   const footman=held?lab.footmanWeapons.get(held.unit):null,heldFootman=held&&footman?(held.body===footman.sword.body?footman.sword:held.body===footman.shield.body?footman.shield:null):null;
   const isObject=!!held&&(held.body===heldBat?.body||held.body===heldFist?.body||held.body===heldFist?.glove||!!heldFootman||held.def.name==='Armor debris');
   const heldPart=isObject?(heldFootman?.joint?heldFootman.hand:heldBat?.joint?heldBat.hand:heldFist?.joint?heldFist.hand:null):held;
   const aiStart=performance.now();
   const commands=()=>{
-   if(ai&&inp('active-balance').checked){match?.preparePickups(held);match?.prepareRoam(inp('idle-motion').checked,held);}
-   for(const c of controllers)if(c)c.step({enabled:inp('active-balance').checked&&(!match||match.alive(c.unit)),recoveryEnabled:inp('auto-recovery').checked,strength:Number(inp('muscle-strength').value)*(match?.power(c.unit)??1),grabbed:heldPart?.unit===c.unit,grabbedPart:heldPart?.unit===c.unit?heldPart:null,idle:inp('idle-motion').checked,combatTarget:ai?(match?.pickupTarget(c.unit)??match?.target(c.unit,true)):null,pickup:ai?match?.pickupReach(c.unit):null,brawlPose:ai?match?.stance(c.unit):null,defensiveLean:ai?match?.lean(c.unit):null,goal:ai&&match?match.goal(c.unit):goal?{x:goal.x+(c.unit&&goal.y<.45?((c.unit%2?1:-1)*Math.ceil(c.unit/2)*.65):0),y:goal.y,z:goal.z}:null});
-   if(ai&&inp('active-balance').checked)match?.beforeStep(controllers,Number(inp('muscle-strength').value),heldPart?.unit??null);else match?.manualStep();
+   if(ai&&active){match?.preparePickups(held);match?.prepareRoam(idle,held);}
+   for(const c of controllers)if(c)c.step({enabled:active&&(!match||match.alive(c.unit)),recoveryEnabled,strength:strength*(match?.power(c.unit)??1),grabbed:heldPart?.unit===c.unit,grabbedPart:heldPart?.unit===c.unit?heldPart:null,idle,combatTarget:ai?(match?.pickupTarget(c.unit)??match?.target(c.unit,true)):null,pickup:ai?match?.pickupReach(c.unit):null,brawlPose:ai?match?.stance(c.unit):null,defensiveLean:ai?match?.lean(c.unit):null,goal:ai&&match?match.goal(c.unit):goal?{x:goal.x+(c.unit&&goal.y<.45?((c.unit%2?1:-1)*Math.ceil(c.unit/2)*.65):0),y:goal.y,z:goal.z}:null});
+   if(ai&&active)match?.beforeStep(controllers,strength,heldPart?.unit??null);else match?.manualStep();
   };
   if(match&&ai)match.withOpponentPosePhase(commands);else commands();
   sample(aiCosts,performance.now()-aiStart);
-  const contactStart=performance.now();match?.capturePhysics(inp('physical-damage').checked);sample(contactCosts,performance.now()-contactStart);
+  const contactStart=performance.now();match?.capturePhysics(physical);sample(contactCosts,performance.now()-contactStart);
   const worldStart=performance.now(),timber=lab.arena==='timber',sound=audio.active;
   const nearby=sound?soundNear:visualWetNear;
   if(sound)objectAudio.capture(lab,nearby);
@@ -122,7 +128,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
 
    }
   }
-  if(match){const lostEquipment=match.retireLostEquipment(grab.part),removed=match.removeDefeated(grab.part?.unit??null,inp('remove-corpses').checked);for(const i of removed){audio.forget(i);delete controllers[i];}if(lostEquipment||removed.length)controls();}
+  if(match){const lostEquipment=match.retireLostEquipment(grab.part),removed=match.removeDefeated(grab.part?.unit??null,removeCorpses);for(const i of removed){audio.forget(i);delete controllers[i];}if(lostEquipment||removed.length)controls();}
   sample(postCosts,performance.now()-postStart);sample(costs,performance.now()-tickStart);dirty=true;
  }
  function seedMode(){inp('seed').disabled=inp('randomize').checked;set('seed-note',inp('randomize').checked?'New seed on reset.':'Fixed seed: edit, then reset.');}

@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.96
+Version: 0.9.97
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Read the current controller settings once per fixed step (v0.9.97 candidate)
+
+The whole roster uses one snapshot of balance, recovery, muscle strength, idle motion, damage and cleanup settings for each physics tick. Changes still apply on the next tick. No defaults, frame scheduling or simulation logic change.
 
 ## Give grounded Thunder Bats a physical pickup (v0.9.96 candidate)
 
