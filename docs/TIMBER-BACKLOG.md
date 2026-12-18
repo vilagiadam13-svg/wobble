@@ -21,6 +21,9 @@ Status: [x] verified for the stated scope; [ ] open; BLOCKED = approval or unava
 - [ ] TF-12 — Final performance gate: sequential benchmark and browser telemetry, compare matched conditions; preserve simulation quality; investigate material regressions. In progress: b9d5096 skips contacts below existing impulse threshold, deduplicates welded ground/terrain impact effects. Matched-host 10-fighter sample 7.368→7.117 ms/tick; cleanup 1.011→.606. Browser software render 1 FPS, not representative of device. Full 200/200 and performance gate pass.
 - [ ] TF-13 — Final acceptance and deployment: all unblocked tasks closed, explicit decision on TF-08, final same-camera render compared with reference, full build green, documented known limitations, merge tested PR to develop and assign review alias. Owner reviews the complete milestone. Never claim mathematical 1:1 unseen geometry from a single image.
 
+
+Repeatable crowd reset coverage: `scripts/browser-battle-reset-cycle-audit.mjs` now exercises the current build through twelve native 8v8 loads, runs and resets (six desktop, six touch). All twelve preserved the exact empty arena body/collider counts and control settings; both browser profiles reached stable warmed geometry/texture counts. Retain the representative-device FPS gate and exact richer full-match lifecycle checks.
+
 ## Workflow for future owner prompts
 1. Translate the prompt into numbered tasks, dependencies, scope and measurable acceptance criteria. Owner approves the plan; already approved small corrections can proceed without repeated confirmations.
 2. Execute in order on a feature/fix branch. Reproduce defects first, write regression tests, then fix and rerun. Use actual browser renders where relevant.

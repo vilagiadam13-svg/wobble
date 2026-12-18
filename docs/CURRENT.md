@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.143
+Version: 0.9.144
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Reuse the same browser gate for repeated crowd battle resets (v0.9.144 candidate)
+
+The new acceptance audit runs six actual 8v8 starts and resets in each desktop and touch browser, alternating Grid and Timber. It checks battle hits, rig integrity, cleanup of every fighter and equipped render state, settings, and warmed renderer memory. This is not a real-device FPS measurement.
 
 ## Keep the audio mixer from repeating unchanged targets (v0.9.143 candidate)
 
