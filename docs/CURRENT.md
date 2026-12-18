@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.144
+Version: 0.9.145
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Let a nearby Timber gallery fighter collect a resting Thunder Bat (v0.9.145 candidate)
+
+Before going down to a lower fight, a Wobbler can retrieve a bat resting close by on the same broad, level boards. A bat below, above, through a gap, or forward along the descent cannot claim that detour. The same physical reach, clearance, grip and recorded pickup are required. Ordinary ground pickup remains unchanged.
 
 ## Reuse the same browser gate for repeated crowd battle resets (v0.9.144 candidate)
 

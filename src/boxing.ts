@@ -42,6 +42,7 @@ export class BoxingMatch{
  powder:PowderJugglerCombat;powderHits=0;
  bows:BowmanCombat;arrowHits=0;
  private physical=new PhysicalContacts();private knightShoves:KnightShoveFrame[]=[];private knightGuardFrames:KnightParryFrame[]=[];knightGuardAttempts=0;knightParries=0;knightRiposteGrants=0;knightRiposteHits=0;knightShoveHits=0;knightSteelHits=0;ramCharges=0;ramHits=0;ramBlocks=0;private physicalEnabled=false;private scored=new Set<number>();physicalHits=0;
+ private readonly elevatedPickupFloors=new Map<number,number>();
  private continuous:boolean;eliminations=0;electricHits=0;batHits=0;fistHits=0;parries=0;splashHits=0;parryAttempts=0;impactSerial=0;launches=0;heavyHits=0;comboAttempts=0;staggerEvents=0;repositions=0;moveCounts:Record<Punch,number>={jab:0,hook:0,uppercut:0,haymaker:0};lastImpact:CombatImpact|null=null;private serialSeed=0;pickups=0;private pickupClaims=new Map<number,LooseWeapon>();private roamClock=0;private roamPlans=new Map<number,{goal:V|null;until:number}>();
  private readonly batGrasps=new Map<number,BatGrasp>();
  private opponentPoseTick:number|null=null;
@@ -167,7 +168,7 @@ export class BoxingMatch{
  // Reserve real grips first; all other claims are still recomputed from
  // current loose bodies and can never displace a player grab.
  preparePickups(held?:Part|null){
-  this.pickupClaims.clear();if(!this.continuous||this.finished){this.endBatGrasps(true);return;}
+  this.pickupClaims.clear();this.elevatedPickupFloors.clear();if(!this.continuous||this.finished){this.endBatGrasps(true);return;}
   const taken=this.batGrasps.size?new Set<ThunderBat>():null;
   for(const [i,g] of this.batGrasps){
    if(g.manual){taken!.add(g.weapon);this.pickupClaims.set(i,g.weapon);continue;}
@@ -179,29 +180,60 @@ export class BoxingMatch{
    if(!t||Math.hypot(t.x-q.x,t.z-q.z)<2.5||len(sub(hand,anchor))>.49||!this.clearBatGraspRay(i,g.weapon,hand,anchor)){this.endBatGrasp(i);continue;}
    taken!.add(g.weapon);this.pickupClaims.set(i,g.weapon);
   }
-  const items:{w:LooseWeapon;q:V}[]=[];
+  const items:{w:LooseWeapon;q:V;deck?:number}[]=[];
   const consider=(w:LooseWeapon)=>{
    if((w instanceof ThunderBat&&taken?.has(w))||w.joint||w.body===held?.body||w instanceof SpringFist&&w.glove===held?.body||!(len(w.body.linvel())<1.6))return;
+   if(w instanceof SpringFist&&!(w.age<=0&&w.extension<.12))return;
    const q=w.body.translation();
-   if(q.y<1.2&&(!(w instanceof SpringFist)||w.age<=0&&w.extension<.12))items.push({w,q});
+   if(q.y<1.2){items.push({w,q});return;}
+   // A resting prop on an elevated walkable board is low relative to the
+   // same physical support, not to the arena's zero plane. No airborne
+   // or roof pickup, and this exception is only for a loose Thunder Bat.
+   if(this.lab.arena!=='timber'||!(w instanceof ThunderBat))return;
+   const deck=this.lab.supportHeight(q.x,q.z,q.y+.12);
+   if(deck-this.lab.groundHeight(q.x,q.z)>.55&&q.y>=deck-.035&&q.y-deck<.24)items.push({w,q,deck});
   };
   for(const w of this.lab.weapons.values())consider(w);
   for(const w of this.lab.fists.values())consider(w);
   // No free equipment means no candidate can produce a claim. With
   // actual loose gear, all fighters see the same pre-solver positions.
   if(!items.length)return;
-  const options:{i:number;w:LooseWeapon;cost:number}[]=[];
+  const options:{i:number;w:LooseWeapon;cost:number;deck?:number}[]=[];
   for(let i=0;i<this.fighters.length;i++){
    const f=this.fighters[i];if(!this.alive(i)||f.stun>0||held?.unit===i)continue;
    const own=this.lab.weapons.get(i)??this.lab.fists.get(i);if(own?.joint||this.lab.footmanWeapons.get(i)?.sword.joint||this.bows.hasBow(i)||this.powder.units.has(i))continue;
    const p=this.lab.get('pelvis',i).body.translation(),t=this.target(i);if(!t||Math.hypot(t.x-p.x,t.z-p.z)<3.0)continue;
-   for(const {w,q} of items){if(own&&own!==w)continue;const d=Math.hypot(q.x-p.x,q.z-p.z);
+   let currentDeck:number|undefined,foeDeck:number|undefined;
+   for(const {w,q,deck} of items){if(own&&own!==w)continue;const d=Math.hypot(q.x-p.x,q.z-p.z);
     if(d>4||Math.hypot(t.x-q.x,t.z-q.z)<2.5||d>Math.hypot(t.x-p.x,t.z-p.z)*.85)continue;
-    options.push({i,w,cost:d});
+    // Do not lure a fighter under a deck toward a handle it cannot reach.
+    if(deck!==undefined){
+     if(d>1.35)continue;
+     currentDeck??=this.lab.supportHeight(p.x,p.z,p.y-.45);
+     if(Math.abs(deck-currentDeck)>.23||Math.abs(p.y-deck-1.10)>.45)continue;
+     // A short preparation step before descending is not a detour in a
+     // same-level fight. Leave the established route in place when the
+     // bat is ahead in the line of descent rather than to the side/back.
+     foeDeck??=this.lab.supportHeight(t.x,t.z,t.y-.80);
+     if(deck-foeDeck<.45||((q.x-p.x)*(t.x-p.x)+(q.z-p.z)*(t.z-p.z))>.02)continue;
+     if(!this.hasDeckPickupCorridor(p,q,deck))continue;
+    }
+    options.push({i,w,cost:d,deck});
    }
   }
   options.sort((a,b)=>a.cost-b.cost||a.i-b.i);const claimed=new Set<LooseWeapon>();
-  for(const a of options)if(!claimed.has(a.w)&&!this.pickupClaims.has(a.i)){this.pickupClaims.set(a.i,a.w);claimed.add(a.w);}
+  for(const a of options)if(!claimed.has(a.w)&&!this.pickupClaims.has(a.i)){this.pickupClaims.set(a.i,a.w);claimed.add(a.w);if(a.deck!==undefined)this.elevatedPickupFloors.set(a.i,a.deck);}
+ }
+ private hasDeckPickupCorridor(from:V,to:V,deck:number){
+  const dx=to.x-from.x,dz=to.z-from.z,n=Math.hypot(dx,dz);
+  // Leave footroom along the actual nearby platform, not just under the
+  // center point. A raised prop beyond an edge or slope is still ignored.
+  const rx=n>.01?dz/n*.40:.40,rz=n>.01?-dx/n*.40:0;
+  for(const t of [0,.5,1])for(const side of [-1,1]){
+   const h=this.lab.supportHeight(from.x+dx*t+rx*side,from.z+dz*t+rz*side,deck+.14);
+   if(Math.abs(h-deck)>.11)return false;
+  }
+  return true;
  }
  prepareRoam(enabled:boolean,held?:Part|null){
   this.roamClock+=FIXED_DT;
@@ -424,6 +456,8 @@ export class BoxingMatch{
  if(d<.48)return null;
  if(this.lab.arena==='timber'&&this.pickupClaims.get(i) instanceof ThunderBat){
   const approach=flat(sub(pickup,p)),side=Math.min(.40,Math.max(0,d-.45));
+  const deck=this.elevatedPickupFloors.get(i);
+  if(deck!==undefined)return v(pickup.x,deck,pickup.z);
   return v(pickup.x-approach.z*side,0,pickup.z+approach.x*side);
  }
  return v(pickup.x,0,pickup.z);
