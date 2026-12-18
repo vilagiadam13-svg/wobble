@@ -212,6 +212,16 @@ export class RagdollLab{
   if(!c.def.limits){this.world.removeImpulseJoint(c.joint,true);c.joint=this.world.createImpulseJoint(RAPIER.JointData.revolute(c.la,c.lb,v(1,0,0)),c.a.body,c.b.body,true);c.joint.setContactsEnabled(false);}
   c.def={...c.def,limits};(c.joint as RAPIER.RevoluteImpulseJoint).setLimits(...limits);
  }
+ private readonly predictiveTimberRigs=new WeakMap<Map<string,Part>,boolean>();
+ timberCombatFeet(unit:number,active:boolean){
+  if(this.arena!=='timber')return;
+  const rig=this.units[unit];if(!rig?.size||this.limpUnits.has(unit)||(this.predictiveTimberRigs.get(rig)??false)===active)return;
+  this.predictiveTimberRigs.set(rig,active);
+  for(const name of ['left foot','right foot','left shin','right shin']){
+   const leg=rig.get(name)?.body;if(!leg?.isValid())continue;
+   leg.enableCcd(!active);leg.setSoftCcdPrediction(active?.18:0);
+  }
+ }
  // A dead rig uses fresh anatomical joints without any motor axes or
  // warm-started motor impulses. Keep every body, anchor, pose and velocity.
  makeLimp(unit:number){

@@ -130,6 +130,15 @@ export class BoxingMatch{
   }
  }
  roamGoal(i:number){return this.roamPlans.get(i)?.goal??null;}
+ // Start with ordinary ground fights. An equipped roster, pickup,
+ // gallery traversal and special fighter roles retain their proven path.
+ usePlainTimberContacts(i:number){
+  if(this.lab.arena!=='timber'||!this.continuous||this.finished||this.lab.footmanWeapons.size||this.lab.weapons.size||
+   this.lab.fists.size||this.bows.units.size||this.powder.units.size)return false;
+  const j=this.opponent(i);if(j===null)return false;
+  const a=this.opponentPelvis(i),b=this.opponentPelvis(j);
+  return a.y-this.lab.groundHeight(a.x,a.z)<1.65&&b.y-this.lab.groundHeight(b.x,b.z)<1.65;
+ }
  pickupTarget(i:number):V|null{return this.pickupClaims.get(i)?.body.translation()??null;}
  pickupReach(i:number):V|null{if(this.batGrasps.has(i))return null;const q=this.pickupTarget(i);if(!q)return null;const p=this.lab.get('pelvis',i).body.translation();return Math.hypot(q.x-p.x,q.z-p.z)<.66?q:null;}
  private clearBatGraspRay(i:number,w:ThunderBat,hand:V,grip:V){

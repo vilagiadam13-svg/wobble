@@ -98,7 +98,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
   const aiStart=performance.now();
   const commands=()=>{
    if(ai&&active){match?.preparePickups(held);match?.prepareRoam(idle,held);}
-   for(const c of controllers)if(c)c.step({enabled:active&&(!match||match.alive(c.unit)),recoveryEnabled,strength:strength*(match?.power(c.unit)??1),grabbed:heldPart?.unit===c.unit,grabbedPart:heldPart?.unit===c.unit?heldPart:null,idle,combatTarget:ai?(match?.pickupTarget(c.unit)??match?.target(c.unit,true)):null,pickup:ai?match?.pickupReach(c.unit):null,brawlPose:ai?match?.stance(c.unit):null,defensiveLean:ai?match?.lean(c.unit):null,goal:ai&&match?match.goal(c.unit):goal?{x:goal.x+(c.unit&&goal.y<.45?((c.unit%2?1:-1)*Math.ceil(c.unit/2)*.65):0),y:goal.y,z:goal.z}:null});
+   for(const c of controllers)if(c)c.step({combatFootSupport:ai&&match?.usePlainTimberContacts(c.unit),enabled:active&&(!match||match.alive(c.unit)),recoveryEnabled,strength:strength*(match?.power(c.unit)??1),grabbed:heldPart?.unit===c.unit,grabbedPart:heldPart?.unit===c.unit?heldPart:null,idle,combatTarget:ai?(match?.pickupTarget(c.unit)??match?.target(c.unit,true)):null,pickup:ai?match?.pickupReach(c.unit):null,brawlPose:ai?match?.stance(c.unit):null,defensiveLean:ai?match?.lean(c.unit):null,goal:ai&&match?match.goal(c.unit):goal?{x:goal.x+(c.unit&&goal.y<.45?((c.unit%2?1:-1)*Math.ceil(c.unit/2)*.65):0),y:goal.y,z:goal.z}:null});
    if(ai&&active)match?.beforeStep(controllers,strength,heldPart?.unit??null);else match?.manualStep();
   };
   if(match&&ai)match.withOpponentPosePhase(commands);else commands();

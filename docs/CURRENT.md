@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.100
+Version: 0.9.101
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Give ordinary ground fights steadier footing on Timber (v0.9.101 candidate)
+
+The same predictive contact now applies to feet and shins during living, unarmed ground fights on Timber. This avoids launching the body when the old solver stopped one foot mid-step. Elevated fights, gear, manual movement, grabbed characters and Grid retain their own paths.
 
 ## Keep defeated Timber legs together on hard impacts (v0.9.100 candidate)
 
