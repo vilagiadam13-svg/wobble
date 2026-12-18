@@ -170,7 +170,10 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
    for(const {part} of match.bows.drops.loose)objectAudio.captureWaterOnly(lab,part.body,part.colliders??[part.collider],nearby);
    for(const t of match.powder.toys)objectAudio.captureWaterOnly(lab,t.body,[t.collider],nearby);
   }
-  lab.step();releaseMissingArmorGrab();sample(worldCosts,performance.now()-worldStart);
+  // The solvers have not run. The intervening audio, motor impulses and
+  // velocity-clamp passes do not move colliders. Share only exact poses,
+  // never body velocities (the impact trackers use different phases).
+  lab.step(match?.contactColliderGeometry());releaseMissingArmorGrab();sample(worldCosts,performance.now()-worldStart);
   const postStart=performance.now();match?.afterStep(controllers,held);releaseMissingArmorGrab();
   if(ai)for(const [unit,gear] of lab.footmanWeapons){
    const sword=gear.sword;

@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.153
+Version: 0.9.154
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Reuse same-tick collider poses before Timber impacts (v0.9.154 candidate)
+
+The destruction pass can reuse the exact collider position and rotation already sampled for physical contacts. It still reads freshly updated velocities, newly seen colliders, and all poses when physical contact damage is disabled. Blast and destruction rules are unchanged.
 
 ## Keep a stalled loaded Knight moving through the right gallery landing (v0.9.153 candidate)
 

@@ -1,3 +1,4 @@
+import type {CapturedColliderGeometry} from './physical-contacts.ts';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {add,sub,mul,rotate,v,type Part,type RagdollLab,type V,type Q} from './ragdoll.ts';
 import {LOG_TRAP,logCentres,logTrapRotation} from './arena-layout.ts';
@@ -47,7 +48,7 @@ export class ArenaDestruction{
   for(const p of this.logs){const a=sub(p.body.translation(),ground.translation());this.bindings.push(lab.world.createImpulseJoint(RAPIER.JointData.fixed(a,q,v(0,0,0),identity),ground,p.body,true));}
  }
  needsMotion(lab:RagdollLab){return this.logs.length>0||lab.props.some(p=>p.def.name==='Crate'||p.def.name==='Barrel'||p.def.name==='Heavy block');}
- capture(lab:RagdollLab,checked?:ReadonlyMap<number,CheckedRigVelocity>){
+ capture(lab:RagdollLab,checked?:ReadonlyMap<number,CheckedRigVelocity>,geometry?:ReadonlyMap<number,CapturedColliderGeometry>){
   this.motion.clear();this.colliderPose.clear();
   if(!checked&&!this.needsMotion(lab))return;
   // Body orientation is never consumed; body position is used only by the
@@ -68,10 +69,11 @@ export class ArenaDestruction{
    else this.motionRecords[bodyIndex]=motion={p,com,vel,omega};
    this.motion.set(b.handle,motion);bodyIndex++;
    for(let i=0;i<b.numColliders();i++){
-    const c=b.collider(i),p=c.translation(),q=c.rotation();
+    const c=b.collider(i),handle=c.handle,sample=geometry?.get(handle),prior=sample?.collider===c?sample:undefined;
+    const p=prior?.pos??c.translation(),q=prior?.rot??c.rotation();
     let pose=this.poseRecords[colliderIndex];
     if(pose){pose.p=p;pose.q=q;}else this.poseRecords[colliderIndex]=pose={p,q};
-    this.colliderPose.set(c.handle,pose);colliderIndex++;
+    this.colliderPose.set(handle,pose);colliderIndex++;
    }
   });
  }

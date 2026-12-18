@@ -1,3 +1,4 @@
+import type {CapturedColliderGeometry} from './physical-contacts.ts';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {FIXED_DT} from './clock.ts';
 import {StaticSupportIndex} from './static-support-index.ts';
@@ -364,7 +365,7 @@ export class RagdollLab{
   // The repair may have replaced some of the positions used in the scan.
   this.measure();
  }
- step(){
+ step(contactGeometry?:ReadonlyMap<number,CapturedColliderGeometry>){
   const armor=footmanArmor(this);
   for(const w of this.footmanWeapons.values())w.capture();
   for(const w of this.fists.values()){w.previous=w.current;w.glovePrevious=w.gloveCurrent;w.drive();}
@@ -377,7 +378,7 @@ export class RagdollLab{
   // immediately adjacent impact capture. Sleeping/sinking/non-rig bodies
   // and clamped components keep their normal fresh reads.
   this.capRigVelocity(sampleImpactMotion);
-  try{this.destruction.capture(this,sampleImpactMotion?this.checkedVelocities:undefined);}
+  try{this.destruction.capture(this,sampleImpactMotion?this.checkedVelocities:undefined,contactGeometry);}
   finally{this.checkedVelocities.clear();}
   armor.capture(this.destruction);
   // Rapier's JS pipeline only forwards custom hooks through stepWithEvents.

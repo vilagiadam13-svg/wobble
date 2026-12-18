@@ -11,6 +11,7 @@ function inverseMassAt(body:RAPIER.RigidBody|null,offset:V,normal:V){
  const frame=mulQ(body.rotation(),body.principalInertiaLocalFrame()),r=rotate(cross(offset,normal),inv(frame)),I=body.principalInertia();
  return 1/body.mass()+(I.x>1e-8?r.x*r.x/I.x:0)+(I.y>1e-8?r.y*r.y/I.y:0)+(I.z>1e-8?r.z*r.z/I.z:0);
 }
+export type CapturedColliderGeometry=Readonly<Pick<ObjectInfo,'collider'|'pos'|'rot'>>;
 type ObjectInfo={collider:RAPIER.Collider;body:RAPIER.RigidBody|null;part?:Part;bat?:ThunderBat;fist?:SpringFist;barrel?:boolean;glove?:boolean;footmanItem?:FootmanItem;blade?:boolean;pos:V;com:V;vel:V;omega:V;rot:{x:number;y:number;z:number;w:number}};
 export type PhysicalImpact={part:Part;impulse:number;speed:number;direction:V;damage:number;bat?:ThunderBat;fist?:SpringFist;knightStrike?:FootmanItem;floor?:boolean;key:string};
 // E = 1/2 mu v_n²; also cap by actual solver work J*v_n/2.
@@ -36,10 +37,15 @@ export function heavyImpactDamage(impulse:number,speed:number,zone:string,source
 }
 export class PhysicalContacts{
  private entries=new Map<number,ObjectInfo>();
+ private geometryWorld:RagdollLab['world']|null=null;private geometryTick=-1;
+ colliderGeometry(lab:RagdollLab):ReadonlyMap<number,CapturedColliderGeometry>|undefined{
+  return this.geometryWorld===lab.world&&this.geometryTick===lab.simulationTick?this.entries:undefined;
+ }
  private fixedEntries=new Map<number,ObjectInfo>();private fixedWorld:RagdollLab['world']|null=null;private fixedList:RagdollLab['staticColliders']|null=null;private fixedCount=-1;private fixedGround:RAPIER.Collider|null=null;private fixedTerrain:RAPIER.Collider|null=null;
  private cooling=new Map<string,number>();private tick=0;
  private groundMotion=new Map<number,{down:number;torsoDown:number;upright:number;velocity:V;torsoVelocity:V}>();
  capture(lab:RagdollLab){
+  this.geometryWorld=lab.world;this.geometryTick=lab.simulationTick;
   this.tick++;for(const [k,t] of this.cooling)if(t<=this.tick)this.cooling.delete(k);
   this.entries.clear();this.groundMotion.clear();
   for(const [i,parts] of lab.units.entries()){

@@ -538,6 +538,7 @@ export class BoxingMatch{
   const torque=bound(sub(mul(axis,.14*strength),mul(b.body.angvel(),.008)),.11);
   b.body.applyTorqueImpulse(torque,true);torso.body.applyTorqueImpulse(mul(torque,-1),true);
  }
+ contactColliderGeometry(){return this.physicalEnabled?this.physical.colliderGeometry(this.lab):undefined;}
  capturePhysics(enabled=true){
   this.physicalEnabled=enabled;this.scored.clear();this.knightShoves.length=0;this.knightGuardFrames.length=0;if(!enabled)return;
   this.physical.capture(this.lab);
