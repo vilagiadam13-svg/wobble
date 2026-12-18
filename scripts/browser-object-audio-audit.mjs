@@ -78,7 +78,20 @@ try {
  assert.ok(result.takes.some(x=>x.cue==='crate'||x.cue==='cratebreak'),'crate should actually sound: '+JSON.stringify(result));
  assert.ok(result.takes.some(x=>x.cue==='barrel'||x.cue==='barrelbreak'||x.cue==='barrelroll'),'barrel should actually sound: '+JSON.stringify(result));
  const blast=result.takes.find(x=>x.cue==='blast');assert.equal(blast.bank,'contact-props');
+ const splash=await page.evaluate(async()=>{
+  const {lab,clock,step,view,audio}=window.__soundWorld,{creekCenter}=await import('/src/timber-terrain.ts');
+  clock.setPaused(true);
+  const x=-4,z=creekCenter(x);
+  view.camera.position.set(x,5,z+5);view.controls.target.set(x,0,z);view.controls.update();audio.listener(view.camera.position,view.controls.target);
+  const before=window.__played.length;
+  const rock=lab.spawnProp('block',{x,y:1.55,z});if(!rock)throw new Error('test stone placement failed');
+  rock.body.setLinvel({x:0,y:-2.5,z:0},true);
+  for(let i=0;i<60;i++){step();if(i%10===9)await new Promise(r=>setTimeout(r,25));}
+  return window.__played.slice(before).filter(x=>x.cue==='footstep-water');
+ });
+ assert.equal(splash.length,1,JSON.stringify(splash));
+ assert.ok(splash[0].id.startsWith('footstep-water-'),JSON.stringify(splash));
  const errorsFound=[...errors];
  assert.deepEqual(errorsFound,[]);
- console.log('FIGHTER_FIRST_OBJECT_AUDIO_OK',JSON.stringify({overview,far,close,cues:result.cues,blast,actualBlasts:result.actualBlasts}));
+ console.log('FIGHTER_FIRST_OBJECT_AUDIO_OK',JSON.stringify({overview,far,close,cues:result.cues,blast,splash,actualBlasts:result.actualBlasts}));
 } finally {await browser.close();}

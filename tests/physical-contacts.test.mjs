@@ -31,7 +31,12 @@ test('detached Thunder Bat discharges on a physical impact without AI',()=>{
  l.reset('standing');l.addDummy('standing',true);l.setGravity(0);const m=new BoxingMatch(l,true),w=m.equipThunder(0);
  w.drop();const p=l.get('torso',1).body.translation();
  w.body.setTranslation(v(p.x-.85,p.y-.75,p.z),true);w.body.setRotation({x:0,y:0,z:0,w:1},true);w.body.setLinvel(v(4,0,0),true);
- for(let k=0;k<35;k++)tick(l,m);
+ const sounds=[];
+ for(let k=0;k<35;k++){
+  tick(l,m);m.forEachThunderDischarge((point,power)=>sounds.push({point,power}));
+  assert.equal(sounds.length,m.electricHits,'manual physics triggers exactly one simultaneous sound per actual discharge');
+ }
+ assert.equal(sounds.length,1);assert.ok(sounds[0].power>0);
  console.log('MANUAL_BAT',JSON.stringify({health:m.health,electric:m.electricHits,discharges:w.discharges}));
  assert.equal(w.discharges,1);assert.equal(m.electricHits,1);assert.ok(m.health[1]<100);
  }finally{l.dispose();}

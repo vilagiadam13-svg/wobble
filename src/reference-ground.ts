@@ -5,11 +5,23 @@ import {makeReferenceGrass} from './reference-grass.ts';
 // These are layout colours, not final grass or terrain materials.
 import {pathDistance} from './reference-paths.ts';
 export function paintGround(g:THREE.BufferGeometry){
- const p=g.getAttribute('position'),colors=new Float32Array(p.count*3),grass=new THREE.Color(0x8fa74e),dirt=new THREE.Color(0xc9a078),bed=new THREE.Color(0x817e65);
+ const p=g.getAttribute('position'),colors=new Float32Array(p.count*3);
+ const grass=new THREE.Color(0x899f50),moss=new THREE.Color(0x657d46),dirt=new THREE.Color(0xb78d62),
+  wear=new THREE.Color(0xd0ae81),shoulder=new THREE.Color(0x9e8659),bed=new THREE.Color(0x7b795e),c=new THREE.Color();
  for(let i=0;i<p.count;i++){
-  const x=p.getX(i),z=p.getZ(i),y=p.getY(i),noise=.25*Math.sin(x*1.73+z*.81)+.17*Math.cos(z*2.7-x*.93);
-  const t=THREE.MathUtils.smoothstep(pathDistance(x,z)+noise,1.15,2.1);
-  const c=dirt.clone().lerp(grass,t);if(z>8&&y<-.03)c.lerp(bed,Math.min(1,-y*1.7));c.multiplyScalar(1+noise*.09);
+  const x=p.getX(i),z=p.getZ(i),y=p.getY(i),dist=pathDistance(x,z);
+  // Feet wear the center of the paths. Broken shoulders mingle into the
+  // meadow, while broad moss/earth variation breaks up the uniform lawn.
+  // Bake into existing vertex colors: no new material, texture or draw.
+  const broad=.5+.5*Math.sin(x*.45+z*.28)*Math.cos(z*.49-x*.21);
+  const grain=.25*Math.sin(x*1.73+z*.81)+.17*Math.cos(z*2.7-x*.93);
+  const edge=dist+grain*.65;
+  const turf=THREE.MathUtils.smoothstep(edge,1.08,2.18);
+  const verge=THREE.MathUtils.smoothstep(edge,.78,1.60);
+  c.copy(wear).lerp(dirt,verge).lerp(shoulder,verge*.38);
+  c.lerp(grass,turf).lerp(moss,turf*broad*.47);
+  if(z>8&&y<-.03)c.lerp(bed,THREE.MathUtils.smoothstep(-y,.025,.52));
+  c.multiplyScalar(1+grain*.12);
   colors.set([c.r,c.g,c.b],i*3);
  }g.setAttribute('color',new THREE.BufferAttribute(colors,3));return g;
 }

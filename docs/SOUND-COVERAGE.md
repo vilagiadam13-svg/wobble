@@ -1,0 +1,20 @@
+# Wobble Warfare sound coverage
+Sound follows real events and real terrain, not merely a model being visible. Add a row and a positive/negative runtime check for new interactive content. Don't add persistent loops to static decoration. All new sample sources need verified rights and reproducible edit metadata; retain foreground voices, distance falloff and mix limits.
+
+| In playtest | Trigger and negative check | Re-run |
+|---|---|---|
+| Voice / effort / hurt / cries | Fighting and character events; do not loop grunts on a settled corpse | `browser-wobble-audio-audit.mjs` |
+| Boots, armor, foliage | Real grounded step transitions, scenery support beats terrain; no water footsteps on the bridge | `object-audio.test.mjs`, `browser-wobble-audio-audit.mjs` |
+| Wind, creek, falls, bird calls | Background only on Timber; local water must go silent away from bank | `browser-object-audio-audit.mjs` |
+| Loose bodies/equipment, wood crates and barrels, stone | Actual moving solver contacts, including before a crate breaks; settled bodies remain quiet | `object-audio.test.mjs`, `browser-object-audio-audit.mjs` |
+| Creek entry | Moving prop or loose equipment crosses water surface in actual creek; no repeated splash while submerged or on dry ground or above the water on a bridge | Same tests |
+| Gate and waterwheel | Wooden contacts, not continuous fictional hinge or motor movement | `object-audio.test.mjs` profile and contact checks |
+| Trap ropes, normal logs and enchanted log | Release/tension snap, actual rolls and scrapes; only the marked log emits the one-shot blast | `browser-object-audio-audit.mjs` |
+| Spring Fist | Fire distinct from contact, capped on crowds; no comic treatment on other items | Spring physics tests, check decoded bank in a fight |
+| Thunder Bat | A committed charged contact independently queues a dedicated electrical impulse, even when another impact occurs in the tick; recharge is quieter and distinct. | `browser-thunder-audio-audit.mjs`, Thunder and passive physical contact tests |
+| Sword, shield, armor | Contact strength/material, break, landing and scrape; review simultaneous hits and shield shoves in the mix | Knight integration and browser object tests |
+
+## Remaining checks
+- Record which distinctive cue was decoded in a real match for every catalog unit and weapon, not just for isolated prop drops.
+- New archer/projectile and future units need their own phase/contact rows before playtest publication. Audit all announced states (held, fired, blocked, misses, drops, fall/settle, pool reuse).
+- Human listening on speakers, headphones and a real mobile device remains separate from browser event/level verification.

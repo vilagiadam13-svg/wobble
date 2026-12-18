@@ -1,0 +1,172 @@
+{
+  "thunder-strike-01": [
+    {
+      "by": "Sclolex",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/Sclolex/sounds/210878/",
+      "sourceTake": "electric-01.mp3",
+      "sourceTrimSeconds": [
+        0.16,
+        0.43
+      ]
+    },
+    {
+      "by": "SeanPorio",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/SeanPorio/sounds/519262/",
+      "sourceTake": "body-02.mp3",
+      "sourceTrimSeconds": [
+        0.1497,
+        0.3084
+      ]
+    }
+  ],
+  "thunder-strike-02": [
+    {
+      "by": "Sclolex",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/Sclolex/sounds/210878/",
+      "sourceTake": "electric-02.mp3",
+      "sourceTrimSeconds": [
+        1.53,
+        1.85
+      ]
+    },
+    {
+      "by": "SeanPorio",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/SeanPorio/sounds/519262/",
+      "sourceTake": "body-03.mp3",
+      "sourceTrimSeconds": [
+        1.408,
+        1.6326
+      ]
+    }
+  ],
+  "thunder-strike-03": [
+    {
+      "by": "Sclolex",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/Sclolex/sounds/210878/",
+      "sourceTake": "electric-03.mp3",
+      "sourceTrimSeconds": [
+        2.69,
+        2.97
+      ]
+    },
+    {
+      "by": "kooust",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/kooust/sounds/455536/",
+      "sourceTake": "body-07.mp3",
+      "sourceTrimSeconds": [
+        6.092,
+        6.44
+      ]
+    }
+  ],
+  "thunder-strike-04": [
+    {
+      "by": "Sclolex",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/Sclolex/sounds/210878/",
+      "sourceTake": "electric-04.mp3",
+      "sourceTrimSeconds": [
+        3.78,
+        4.09
+      ]
+    },
+    {
+      "by": "SeanPorio",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/SeanPorio/sounds/519262/",
+      "sourceTake": "body-04.mp3",
+      "sourceTrimSeconds": [
+        2.7819,
+        2.8928
+      ]
+    }
+  ],
+  "thunder-strike-05": [
+    {
+      "by": "Sclolex",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/Sclolex/sounds/210878/",
+      "sourceTake": "electric-05.mp3",
+      "sourceTrimSeconds": [
+        4.78,
+        5.09
+      ]
+    },
+    {
+      "by": "kooust",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/kooust/sounds/455536/",
+      "sourceTake": "body-06.mp3",
+      "sourceTrimSeconds": [
+        4.7619,
+        5.0764
+      ]
+    }
+  ],
+  "thunder-ready-01": [
+    {
+      "by": "Sclolex",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/Sclolex/sounds/210878/",
+      "sourceTake": "electric-01.mp3",
+      "sourceTrimSeconds": [
+        0.16,
+        0.43
+      ]
+    }
+  ],
+  "thunder-ready-02": [
+    {
+      "by": "Sclolex",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/Sclolex/sounds/210878/",
+      "sourceTake": "electric-02.mp3",
+      "sourceTrimSeconds": [
+        1.53,
+        1.85
+      ]
+    }
+  ],
+  "thunder-ready-03": [
+    {
+      "by": "Sclolex",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/Sclolex/sounds/210878/",
+      "sourceTake": "electric-03.mp3",
+      "sourceTrimSeconds": [
+        2.69,
+        2.97
+      ]
+    }
+  ],
+  "thunder-ready-04": [
+    {
+      "by": "Sclolex",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/Sclolex/sounds/210878/",
+      "sourceTake": "electric-04.mp3",
+      "sourceTrimSeconds": [
+        3.78,
+        4.09
+      ]
+    }
+  ],
+  "thunder-ready-05": [
+    {
+      "by": "Sclolex",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://freesound.org/people/Sclolex/sounds/210878/",
+      "sourceTake": "electric-05.mp3",
+      "sourceTrimSeconds": [
+        4.78,
+        5.09
+      ]
+    }
+  ]
+}

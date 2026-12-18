@@ -1,8 +1,18 @@
 # Current checkpoint — start here
 
-Version: 0.9.37
+Version: 0.9.38
 State: Director playtest candidate — cumulative live UI, mobile placement, persistent graphics, mobility, free grab, reusable marked impact log with moderated cartoon recoil and compact VFX, exact shadow caching, dormant visual pool matrix traversal optimization, exact static support query acceleration, exact cursor placement, local corpse probe optimization, bounded real-contact punch recoil, adaptive obstacle segment index, face query locality and active-prefix GPU uploads, occupied weapon visual slots, route-grid reuse and destruction capture locality, synchronous navigation pose locality and shared fist bandage geometry, shared static bat palette and corrected body instance color invalidation; playable armored Footman with physical sword/shield and breakable armor; Bowman visual-only model workshop accessible from the sandbox (not playable), debris cleanup; staircase log clearance corrected; Knight stance/guard, held CCD, overhead attack and stronger breakable armor candidate; HP/Royal Riposte pending
-Updated: 2026-12-17
+Updated: 2026-12-18
+
+## Thunder Bat sound follow-up (unreleased)
+- The held AI or detached/manual Thunder Bat now gets one dedicated snap and body-weight transient only when charge actually discharges into a fighter. A same-frame shield hit or shatter cannot overwrite or rate-limit that event. Full recharge has a much quieter, short fizz instead of reusing the impact cue. No new damage, recoil, parry or visuals.
+- Five nonrepeating takes per cue in a 60 kB mono bank, routed through the existing distance, crowd and limiter mix. CC0 sources/edits: `audio/THUNDER-SOURCES.json` and `scripts/build-thunder-audio.py`.
+- Verified a play-mode catalog Thunder versus Wobbler fight: the bat scored three physical hits before the audit ended; there was one audible discharge at tick 198 and one quiet ready event at 439. This headless check validates Web Audio scheduling, not speaker listening.
+
+## Timber surfaces and contact follow-up (v0.9.38)
+- Fast props and loose equipment crossing the actual creek surface play a spatial recorded splash. Bridge decks, dry land, and steady submerged props stay quiet.
+- Timber paths have worn centers, patchy turf shoulders and silty creek banks. Uses the existing vertex colors with no new textures, collision changes, or draw calls.
+- See `docs/SOUND-COVERAGE.md` for current gameplay coverage and remaining audits.
 
 ## Fighter-first mix and physical model contact pass (v0.9.37)
 - Timber's overview no longer puts the fight at a 60 m virtual microphone. Action uses a view-projected listener with zoom attenuation and quieter/farther contacts; river and waterfall still follow the real camera's proximity to the water. Wind is quieter, the creek is silent past its local range, and audible fight/prop sounds duck ambience. **Audio → Environment** adjusts the quieter bed independently of master volume.

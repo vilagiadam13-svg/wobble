@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {paintGround,makeReferenceGround} from '../src/reference-ground.ts';
+import {pathDistance} from '../src/reference-paths.ts';
+
+test('Timber worn tracks, green meadow and silty banks are baked into existing vertex colors',()=>{
+ const points=[];
+ for(let z=-17;z<=19;z+=.5)for(let x=-18;x<=18;x+=.5)points.push(x,z>12?-.55:.1,z);
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+ paintGround(geometry);
+ const data=geometry.getAttribute('color'),snapshot=[...data.array];
+ assert.ok(snapshot.every(c=>Number.isFinite(c)&&c>=0&&c<=1));
+ assert.equal(geometry.getAttribute('position').count,data.count);
+ assert.deepEqual([...geometry.getAttribute('position').array],Array.from(new Float32Array(points)));
+ paintGround(geometry);assert.deepEqual([...geometry.getAttribute('color').array],snapshot);
+ const pick=predicate=>Array.from({length:data.count},(_,i)=>i).filter(i=>predicate(points[i*3],points[i*3+1],points[i*3+2]));
+ const average=(indexes,channel)=>indexes.reduce((sum,i)=>sum+data.array[i*3+channel],0)/indexes.length;
+ const track=pick((x,y,z)=>y>0&&pathDistance(x,z)<.7);
+ const meadow=pick((x,y,z)=>y>0&&pathDistance(x,z)>2.5);
+ const bed=pick((x,y,z)=>y<-.5);
+ assert.ok(track.length>20&&meadow.length>20&&bed.length>20);
+ assert.ok(average(track,0)>average(meadow,0)*1.6);
+ assert.ok(average(meadow,1)>average(meadow,0));
+ assert.ok(average(bed,0)<average(track,0)*.62);
+ const group=makeReferenceGround();
+ assert.equal(group.children.length,3,'no extra draw objects');
+ assert.ok(group.getObjectByName('physical-yard-surface').geometry.index,'keep indexed yard mesh');
+});

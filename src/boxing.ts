@@ -31,7 +31,7 @@ type KnightShoveFrame={i:number;j:number;serial:number;weapon:FootmanWeapons;tar
 type LooseWeapon=ThunderBat|SpringFist;
 type Candidate={attacker:number;victim:number;hand:Part;part:Part;speed:number;direction:V;weapon?:ThunderBat;fist?:SpringFist};
 export class BoxingMatch{
- fighters:Fighter[]=[];hits=0;blocks=0;dodgeAttempts=0;blockAttempts=0;counters=0;defensiveReactions=0;lastDamage=0;lastImpulse=0;lastSpeed=0;lastZone='';winner:number|null=null;winningTeam:Team|null=null;finished=false;private pending:Candidate[]=[];private lab:RagdollLab;private corpseCleanup:CorpseCleanup;
+ fighters:Fighter[]=[];hits=0;blocks=0;dodgeAttempts=0;blockAttempts=0;counters=0;defensiveReactions=0;lastDamage=0;lastImpulse=0;lastSpeed=0;lastZone='';winner:number|null=null;winningTeam:Team|null=null;finished=false;private pending:Candidate[]=[];private thunderDischarges:{point:V;power:number}[]=[];private lab:RagdollLab;private corpseCleanup:CorpseCleanup;
  private physical=new PhysicalContacts();private knightShoves:KnightShoveFrame[]=[];knightShoveHits=0;knightSteelHits=0;private physicalEnabled=false;private scored=new Set<number>();physicalHits=0;
  private continuous:boolean;eliminations=0;electricHits=0;batHits=0;fistHits=0;parries=0;splashHits=0;parryAttempts=0;impactSerial=0;launches=0;heavyHits=0;comboAttempts=0;staggerEvents=0;repositions=0;moveCounts:Record<Punch,number>={jab:0,hook:0,uppercut:0,haymaker:0};lastImpact:{point:V;direction:V;power:number;electric?:boolean;springFx?:boolean;sound:WobbleImpactSound;victim?:number;parry?:boolean}|null=null;private serialSeed=0;pickups=0;private pickupClaims=new Map<number,LooseWeapon>();private roamClock=0;private roamPlans=new Map<number,{goal:V|null;until:number}>();
  constructor(lab:RagdollLab,continuous=false){this.lab=lab;this.corpseCleanup=new CorpseCleanup(lab.sceneSeed);this.continuous=continuous;for(let i=0;i<lab.units.length;i++)if(lab.units[i].size)this.addFighter(i);}
@@ -585,7 +585,7 @@ export class BoxingMatch{
    this.physicalHits++;this.hits++;this.impactSerial++;this.lastDamage=damage;this.lastImpulse=h.impulse;this.lastSpeed=h.speed;this.lastZone=h.part.def.name;
    const point=h.part.body.translation();this.lastImpact={point,direction:h.direction,power:damage,electric,springFx:spring,sound:electric?'electric':spring?'spring':h.floor?'fall':'body',victim:i};
    if(electric||spring){
-    if(electric){this.electricHits++;this.batHits++;}
+    if(electric){this.electricHits++;this.batHits++;this.thunderDischarges.push({point,power:damage});}
     if(spring&&h.fist){h.fist.finishHit();this.fistHits++;}
     const direction=bound(add(mul(flat(h.direction),.9),v(0,.35,0)),1);
     const impulse=mul(direction,spring?fistKnockback(h.impulse):electricKnockback(h.impulse));
@@ -606,9 +606,15 @@ export class BoxingMatch{
   }
  }
  afterStep(controllers?:ActiveRagdollController[]){
+  this.thunderDischarges.length=0;
   this.resolveCombat(controllers);this.resolveKnightSteel();this.resolvePhysical(controllers);
   if(this.continuous)this.updateWinner();
   this.pending=[];
+ }
+ // A frame can score multiple simultaneous contacts. Unlike lastImpact,
+ // committed battery discharges cannot be overwritten by later contacts.
+ forEachThunderDischarge(emit:(point:V,power:number)=>void){
+  for(const hit of this.thunderDischarges)emit(hit.point,hit.power);
  }
  private resolveCombat(controllers?:ActiveRagdollController[]){
   if(this.continuous){for(let i=0;i<this.fighters.length;i++){const f=this.fighters[i];if(!f||!this.lab.units[i]?.size)continue;if(f.hp>0&&this.lab.get('pelvis',i).body.translation().y< -3){f.hp=0;f.action='down';this.eliminations++;this.lab.makeLimp(i);controllers?.[i]?.goLimp();this.lab.weapons.get(i)?.drop();this.lab.fists.get(i)?.drop();}if(f.hp<=0)f.deadAge+=FIXED_DT;}}
@@ -633,7 +639,7 @@ export class BoxingMatch{
   for(const [i,h] of best){
    if(!this.alive(h.victim))continue;
    const f=this.fighters[i],victim=this.fighters[h.victim];
-   const electric=!!h.weapon?.discharge();if(h.weapon)this.batHits++;if(electric)this.electricHits++;if(h.fist){h.fist.finishHit();this.fistHits++;}
+   const electric=!!h.weapon?.discharge();if(h.weapon)this.batHits++;if(electric){this.electricHits++;this.thunderDischarges.push({point:h.part.body.translation(),power:h.damage});}if(h.fist){h.fist.finishHit();this.fistHits++;}
    if(victim.action==='block'&&/hand|forearm|upper arm/.test(h.zone))this.blocks++;
    this.scored.add(h.victim);const previousHp=victim.hp;victim.hp=Math.max(0,victim.hp-h.damage);if(previousHp>0&&victim.hp===0){this.eliminations++;victim.action='down';victim.deadAge=0;}f.hit=true;f.cooldown=.25;this.hits++;this.impactSerial++;
    this.lastDamage=h.damage;this.lastImpulse=h.impulse;this.lastSpeed=h.speed;this.lastZone=h.zone;

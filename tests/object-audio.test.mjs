@@ -109,3 +109,20 @@ test('default Timber view brings attacks into hearing range, but suppresses wind
  assert.ok(localWater(2,24).gain<.03&&near.lowpass>far.lowpass);
  assert.ok(environmentDucking(true)<.75*environmentDucking(false));
 });
+
+test('actual creek entry splashes once; dry impacts, bridges and settled props do not',()=>{
+ const lab=new RagdollLab();
+ try{
+  lab.reset('standing',42,true,'timber');const sound=new ObjectAudio();
+  // Clear a test lane; keep both map crossings and the full terrain.
+  const wet=lab.spawnProp('block',v(-4,1.42,15.7));
+  const dry=lab.spawnProp('block',v(-4,1.42,5));
+  const bridge=lab.spawnProp('block',v(-10,1.42,15));
+  assert.ok(wet&&dry&&bridge);
+  for(const p of [wet,dry,bridge])p.body.setLinvel(v(0,-2.5,0),true);
+  const hits=tick(lab,sound,100).filter(e=>e.cue==='footstep-water');
+  assert.equal(hits.filter(e=>e.object===wet.body.handle).length,1,JSON.stringify(hits));
+  assert.ok(hits.every(e=>e.object!==dry.body.handle&&e.object!==bridge.body.handle),JSON.stringify(hits));
+  assert.ok(tick(lab,sound,60).every(e=>e.cue!=='footstep-water'));
+ }finally{lab.dispose();}
+});

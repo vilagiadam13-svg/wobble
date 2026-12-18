@@ -20,10 +20,12 @@ test('armed fighter makes real bat contacts and electrical stun in autonomous FF
  const l=new RagdollLab();try{
  l.reset('standing');l.addDummy('standing',true);
  const cs=l.units.map((_,i)=>new ActiveRagdollController(l,i)),m=new BoxingMatch(l,true),w=m.equipThunder(0);
- let electric=0,stun=0,peakGap=0,previousHit=0,swings=0,minTip=Infinity,maxOmega=0;
+ let routed=0,electric=0,stun=0,peakGap=0,previousHit=0,swings=0,minTip=Infinity,maxOmega=0;
  for(let k=0;k<4800&&!m.finished;k++){
   for(const c of cs)c.step({enabled:m.alive(c.unit),brawlPose:m.stance(c.unit),strength:m.power(c.unit),goal:m.goal(c.unit),combatTarget:m.target(c.unit),defensiveLean:m.lean(c.unit)});
   m.beforeStep(cs);if(m.fighters[0].striking){swings++;const p=l.get('torso',1).body.translation(),q=w.tip;minTip=Math.min(minTip,Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z));const a=w.body.angvel();maxOmega=Math.max(maxOmega,Math.hypot(a.x,a.y,a.z));}l.step();m.afterStep(cs);
+  m.forEachThunderDischarge((point,power)=>{assert.ok([point.x,point.y,point.z,power].every(Number.isFinite));routed++;});
+  assert.equal(routed,m.electricHits,'each committed discharge emits one same-tick event, including while other impacts land');
   if(m.electricHits>electric){electric=m.electricHits;stun=Math.max(stun,m.fighters[1].stun);}
   peakGap=Math.max(peakGap,l.currentGap);
   if(m.batHits>previousHit){previousHit=m.batHits;}

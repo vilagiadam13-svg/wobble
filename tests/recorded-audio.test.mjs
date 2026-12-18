@@ -10,20 +10,22 @@ import {pathDistance} from '../src/reference-paths.ts';
 test('banks contain independent recorded variants with CC0 provenance and disjoint time bounds',()=>{
  const sources=JSON.parse(readFileSync(new URL('../audio/SOURCES.json',import.meta.url)));
  const more=JSON.parse(readFileSync(new URL('../audio/CONTACT-SOURCES.json',import.meta.url)));
+ const thunder=JSON.parse(readFileSync(new URL('../audio/THUNDER-SOURCES.json',import.meta.url)));
  const all=Object.values(recordings).flat();
  assert.ok(all.length>=425);
  assert.equal(new Set(all.map(t=>t.id)).size,all.length);
  for(const cue of ['grass','dirt','stone','gravel','wood','water'])assert.ok(recordings['footstep-'+cue].length>=9);
  for(const cue of ['idle','effort','hurt','cry','steel','shield','plate','body','fall','break','gear','crate','barrel','rock','whoosh','bird'])assert.ok(recordings[cue]?.length>=5,cue);
+ assert.equal(recordings['thunder-ready'].length,5);assert.equal(recordings['thunder-strike'].length,5);
  assert.equal(recordings.wind.length,2);assert.equal(recordings.stream.length,2);
- for(const name of ['birds','wind','stream','steps','voices','impacts','contact-props','contact-details']){
+ for(const name of ['birds','wind','stream','steps','voices','impacts','contact-props','contact-details','thunder']){
   const bank=all.filter(t=>t.bank===name).sort((a,b)=>a.start-b.start);
   assert.ok(statSync(new URL('../audio/'+name+'.mp3',import.meta.url)).size>5000);
   let edge=0;
   for(const t of bank){
    assert.ok(t.start>=edge+.059,t.id+' must not read any neighboring take');
    assert.ok(t.duration>.035,t.id);edge=t.start+t.duration;
-   const layers=more[t.id]??[sources[t.id]];assert.ok(layers.length>0,t.id);
+   const layers=thunder[t.id]??more[t.id]??[sources[t.id]];assert.ok(layers.length>0,t.id);
    for(const base of layers){assert.equal(base.license,'https://creativecommons.org/publicdomain/zero/1.0/');assert.match(base.source,/^https:\/\/freesound\.org\//);}
 
   }

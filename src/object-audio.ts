@@ -1,5 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import {TIMBER} from './arena-layout.ts';
+import {creekCenter,creekWidthScale,WATER_Y} from './timber-terrain.ts';
 import {footmanArmor} from './footman-armor.ts';
 import {add,sub,mul,rotate,v,type RagdollLab,type V} from './ragdoll.ts';
 
@@ -22,9 +23,29 @@ export const modelAudioProfiles:Readonly<Record<string,CueProfile>>={
  torso:{hit:'bodycontact',slide:'foliage',threshold:1.55},
 };
 type Model=keyof typeof modelAudioProfiles;
-type Motion={model:Model;body:Body;colliders:readonly Collider[];p:V;vel:V;omega:V};
+type Motion={model:Model;body:Body;colliders:readonly Collider[];p:V;vel:V;omega:V;waterProbe?:V};
 type GameEvent={cue:string;point:V;strength:number;object:number;surface:Material};
-type Status={hit:number;move:number;ground:number};
+type Status={hit:number;move:number;ground:number;splash:number};
+const CREEK_AUDIO_REACH=2.1;
+function waterProbe(lab:RagdollLab,body:Body,cols:readonly Collider[]):V|undefined{
+ if(lab.arena!=='timber')return;
+ const p=body.worldCom();
+ if(p.x<-20.2||p.x>20.2||Math.abs(p.z-creekCenter(p.x))>3.7||Math.abs(p.y-WATER_Y)>1.65)return;
+ const from={x:p.x,y:WATER_Y-12,z:p.z};
+ let best:V|undefined;
+ for(const c of cols)if(c.isValid()){
+  const q=c.projectPoint(from,false).point;
+  if(!best||q.y<best.y)best=q;
+ }
+ return best;
+}
+function crossing(lab:RagdollLab,before:V,after:V):V|undefined{
+ if(before.y<=WATER_Y||after.y>WATER_Y||before.y-after.y<.010)return;
+ const t=(before.y-WATER_Y)/(before.y-after.y);
+ const x=before.x+t*(after.x-before.x),z=before.z+t*(after.z-before.z);
+ if(x<-20||x>20||Math.abs(z-creekCenter(x))>CREEK_AUDIO_REACH*creekWidthScale(x)||lab.groundHeight(x,z)>=WATER_Y-.035)return;
+ return {x,y:WATER_Y,z};
+}
 const dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z;
 const cross=(a:V,b:V)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
 const magnitude=(a:V)=>Math.hypot(a.x,a.y,a.z);
@@ -73,7 +94,7 @@ export class ObjectAudio{
    if(body.isSleeping()||!body.isDynamic())return;
    const vel=body.linvel(),omega=body.angvel(),p=body.worldCom();
    if(magnitude(vel)<.21&&magnitude(omega)<.62||!audible(p,model==='rock'||model==='log'?45:36))return;
-   this.before.set(body.handle,{model,body,colliders:cols,p,vel,omega});
+   this.before.set(body.handle,{model,body,colliders:cols,p,vel,omega,waterProbe:waterProbe(lab,body,cols)});
   };
   const equip=(model:Model,b:Body,cols:readonly Collider[],held:boolean)=>{
    const was=this.mounts.get(b);this.mounts.set(b,held);
@@ -88,7 +109,7 @@ export class ObjectAudio{
   for(const w of lab.weapons.values()){
    equip('bat',w.body,[w.collider,w.handleCollider],!!w.joint);
    const previous=this.charge.get(w.body);this.charge.set(w.body,w.charged);
-   if(previous===false&&w.charged&&w.joint&&audible(w.body.translation(),25))this.pendingEquipment.push({cue:'electric',point:w.body.translation(),strength:.22,object:w.body.handle,surface:'stone'});
+   if(previous===false&&w.charged&&w.joint&&audible(w.body.translation(),25))this.pendingEquipment.push({cue:'thunder-ready',point:w.body.translation(),strength:.22,object:w.body.handle,surface:'stone'});
   }
   for(const w of lab.fists.values()){
    equip('spring',w.body,[w.housingCollider],!!w.joint);
@@ -111,7 +132,18 @@ export class ObjectAudio{
    if(!m.body.isValid())continue;
    const p=m.body.translation(),profile=modelAudioProfiles[m.model];
    let state=this.status.get(m.body);
-   if(!state){state={hit:-100,move:-100,ground:-100};this.status.set(m.body,state);}
+   if(!state){state={hit:-100,move:-100,ground:-100,splash:-100};this.status.set(m.body,state);}
+   if(m.waterProbe&&tick-state.splash>=19){
+    const after=waterProbe(lab,m.body,m.colliders),point=after&&crossing(lab,m.waterProbe,after);
+    if(after&&point){
+     state.splash=tick;
+     const speed=(m.waterProbe.y-after.y)*60;
+     const energy=Math.min(.91,.18+Math.sqrt(Math.min(110,m.body.mass())*speed)*.038);
+     // Same real splash takes as feet, selected separately from gait.
+     // Surface entry does not replace the physical creek-bed impact.
+     emit({cue:'footstep-water',point,strength:energy,object:m.body.handle,surface:'earth'});
+    }
+   }
    const hit={energy:0,point:p,surface:'earth' as Material,tag:''};
    let grounded=false, floor:'stone'|'wood'|'scrub'|'earth'='earth';
    for(const c of m.colliders)if(c.isValid())lab.world.contactPairsWith(c,other=>{
