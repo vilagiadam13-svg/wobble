@@ -122,8 +122,12 @@ export class WobbleAudio{
   const ear=actual?this.camera:this.ear;const x=point.x-ear.x,y=point.y-ear.y,z=point.z-ear.z,dist=Math.hypot(x,y,z);
   return {dist,pan:clamp((x*this.right.x+z*this.right.z)/Math.max(4,dist),-.85,.85)};
  }
+ private readonly listenerFrame=new Float64Array(6).fill(NaN);
  listener(camera:V,focus:V){
-  this.camera=camera;const {point,zoomGain}=actionListener(camera,focus);this.ear=point;this.zoomGain=zoomGain;const x=focus.x-camera.x,z=focus.z-camera.z,n=Math.hypot(x,z);
+  this.camera=camera;const frame=this.listenerFrame;
+  if(frame[0]===camera.x&&frame[1]===camera.y&&frame[2]===camera.z&&frame[3]===focus.x&&frame[4]===focus.y&&frame[5]===focus.z)return;
+  frame[0]=camera.x;frame[1]=camera.y;frame[2]=camera.z;frame[3]=focus.x;frame[4]=focus.y;frame[5]=focus.z;
+  const {point,zoomGain}=actionListener(camera,focus);this.ear=point;this.zoomGain=zoomGain;const x=focus.x-camera.x,z=focus.z-camera.z,n=Math.hypot(x,z);
   if(n>.01)this.right={x:-z/n,y:0,z:x/n};
  }
  private retire(v:Voice,t=.026){
@@ -225,16 +229,23 @@ export class WobbleAudio{
   }
   return s;
  }
+ private creekX=NaN;private creekZ=NaN;private creekStation=creekFallback;
+ private nearestCreek(){
+  const {x,z}=this.camera;
+  if(this.creekX===x&&this.creekZ===z)return this.creekStation;
+  let p=creekFallback,d=Infinity;
+  for(const q of creekStations){
+   const n=Math.hypot(q.x-x,q.z-z);
+   if(n<d){d=n;p=q;}
+  }
+  this.creekX=x;this.creekZ=z;this.creekStation=p;return p;
+ }
  private ambienceGains(){
   const t=this.ctx?.currentTime??0;if(!this.active||this.arena!=='timber')return;
   const wind=this.loops.get('wind');if(wind)this.mixTarget(wind.gain.gain,windLevel(this.ambient),t,.20);
-  // The same nearest sampled part of the actual creek. Terrain does not
-  // move, so compute the station positions once, not every rendered frame.
-  let p=creekFallback,d=Infinity;
-  for(const q of creekStations){
-   const n=Math.hypot(q.x-this.camera.x,q.z-this.camera.z);
-   if(n<d){d=n;p=q;}
-  }
+  // Stations are static. Only the exact horizontal camera position
+  // selects one; height, heading and volume still update the mix.
+  const p=this.nearestCreek();
   for(const [name,q,scale] of [['stream',p,1],['fallwater',waterfallStation,.75]] as const){
    const run=this.loops.get(name);if(!run)continue;
    const distance=Math.hypot(q.x-this.camera.x,q.z-this.camera.z),water=localWater(distance,this.camera.y-q.y);

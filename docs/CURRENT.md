@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.159
+Version: 0.9.160
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Avoid recomputing a still audio listener and creek location (v0.9.160 candidate)
+
+The ambience remembers only exact camera coordinates and selects a fresh creek point when the camera moves horizontally. Turning, elevation, volume and gameplay sounds still respond immediately using the same mix.
 
 ## Keep empty dust and chip batches out of the renderer (v0.9.159 candidate)
 
