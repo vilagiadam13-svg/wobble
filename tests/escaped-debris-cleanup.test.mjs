@@ -42,14 +42,14 @@ test('retirement is limited to deep descending unheld debris, and reopens actual
  const l=new RagdollLab();try{
   l.reset('standing',42,true,'grid');
   const wood=fragment(l,'Wood fragment',v(25,-25,0)),barrel=fragment(l,'Barrel fragment',v(-25,-26,0)),held=fragment(l,'Wood fragment',v(26,-25,0)),up=fragment(l,'Barrel fragment',v(27,-25,0)),reachable=fragment(l,'Wood fragment',v(0,3,0)),nearPlane=fragment(l,'Wood fragment',v(28,-19,0));
-  const intact=l.spawnProp('block',v(30,-25,0));assert.ok(intact);
+  const intact=l.spawnProp('block',v(30,-19,0));assert.ok(intact);
   for(const p of [wood,barrel,held,nearPlane,intact])p.body.setLinvel(v(0,-1,0),true);up.body.setLinvel(v(0,8,0),true);
   while(l.props.length<MAX_PROPS)assert.ok(l.spawnProp('block',v(0,50+3*l.props.length,0)));
   const before=counts(l),handles=[wood,barrel].map(p=>p.body.handle);assert.equal(capacity(l,'crate'),false);
   l.setGravity(0);tick(l,1,held);assert.ok([wood,barrel].every(p=>l.props.includes(p)),'zero gravity disables retirement');
   l.setGravity(9.81);tick(l,1,held);
   assert.ok([wood,barrel].every(p=>!l.props.includes(p)));assert.ok(handles.every(h=>!l.world.getRigidBody(h)));
-  assert.ok([held,up,reachable,nearPlane,intact].every(p=>l.props.includes(p)),'held, upward, reachable, shallow and intact controls preserved');
+  assert.ok([held,up,reachable,nearPlane,intact].every(p=>l.props.includes(p)),'held, upward, reachable, and both shallow controls preserved');
   assert.equal(capacity(l,'crate'),true);assert.equal(counts(l).bodies,before.bodies-2);assert.equal(counts(l).colliders,before.colliders-2);
   tick(l,1);assert.ok(!l.props.includes(held),'released escaped fragment is reclaimed on next tick');
   assert.ok([up,reachable,nearPlane,intact].every(p=>l.props.includes(p)));

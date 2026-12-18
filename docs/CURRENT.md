@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.87
+Version: 0.9.88
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-## Less repeated setup in the fixed physics step (v0.9.87 candidate)
+## Reclaim intact props after they fall out of the arena (v0.9.88 candidate)
+- Ordinary crates, barrels and heavy stones that fall far below the floor now free their physics bodies and catalog slots instead of falling forever. Reachable props, player grabs, rising objects, and the trap logs stay unchanged.
+- In Chromium the same three actual throws used to leave three bodies and eight colliders in the void; they now retire, while the crate on the floor stays physically intact. Neither version counted an escape as breakage.
+
+## Less repeated setup in the fixed physics step (v0.9.87)
 - The neck spring reuses one torso rotation, and the world advances rig and prop interpolation without copying their lists into a temporary array. Physics order and all force formulas remain unchanged.
 - Four matched crowded replays preserved the exact solver trace and scored contacts. A 16-fighter Grid test used 13,440 instead of 20,160 torso rotation reads inside the world step. This isn't a device FPS measurement.
 

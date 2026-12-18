@@ -231,25 +231,25 @@ export class ArenaDestruction{
   this.impactEffect(lab,held);
   if(this.effects.length>20)this.effects.splice(0,this.effects.length-20);
  }
- private retireEscapedFragments(lab:RagdollLab,held?:Part|null){
-  // No age limit: reachable debris remains physical indefinitely. This
-  // plane is well below the lowest playable ground in both current arenas.
-  // Never retire a fragment during a grab, in zero/upward gravity, or
-  // while it is moving upward toward the playable space.
+ private retireEscapedProps(lab:RagdollLab,held?:Part|null){
+  // Reachable props remain physical indefinitely. Loose cargo and debris
+  // below both maps cannot come back under ordinary gravity. Trap logs
+  // keep their separate mechanism lifecycle.
   if(!(lab.gravity>0))return;
   for(const p of [...lab.props]){
-   if(p===held||(p.def.name!=='Wood fragment'&&p.def.name!=='Barrel fragment')||!p.body.isDynamic())continue;
+   const kind=p.def.name;
+   if(p.body===held?.body||(kind!=='Wood fragment'&&kind!=='Barrel fragment'&&kind!=='Crate'&&kind!=='Barrel'&&kind!=='Heavy block')||!p.body.isDynamic())continue;
    if(p.body.translation().y>=-20||p.body.linvel().y>0)continue;
    this.motion.delete(p.body.handle);
    for(const c of p.colliders??[p.collider])this.colliderPose.delete(c.handle);
-   this.stress.delete(p);
+   this.stress.delete(p);this.lastSlam.delete(p);this.lastRoll.delete(p);this.lastPropAudio.delete(p);
    lab.removeProp(p);
   }
  }
  resolve(lab:RagdollLab,held?:Part|null,recordAudio=false){
   this.propAudio.length=0;
   this.groundEffects(lab,held);
-  this.retireEscapedFragments(lab,held);
+  this.retireEscapedProps(lab,held);
   for(const p of [...lab.props]){
    const barrel=p.def.name==='Barrel';if(!barrel&&(p.def.name!=='Crate'||!p.shell))continue;
    const soundReady=recordAudio&&this.effectTick-(this.lastPropAudio.get(p)??-100)>=11;
