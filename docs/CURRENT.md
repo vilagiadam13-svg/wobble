@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.126
+Version: 0.9.127
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Make the Powder toy warning readable with sound muted (v0.9.127 candidate)
+
+The amber countdown ring follows the toy and shrinks over its already-existing final 22 ticks. It uses the same one warning draw, disappears on pop and never shows during ordinary flight. The fuse, range, damage and recorded phases are unchanged.
 
 ## Show every real Thunder Bat discharge (v0.9.126 candidate)
 

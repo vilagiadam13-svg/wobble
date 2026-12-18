@@ -10,7 +10,26 @@ const bodyNames=new Set(createKnight().pieces.filter(p=>p.kind==='body').map(p=>
 const kits=new Map<Team,THREE.Group>(),toyTemplate=makeCartoonProp();
 const quat=new THREE.Quaternion();
 const puffTexture=new THREE.SphereGeometry(1,8,6);
-const warningMaterial=new THREE.MeshBasicMaterial({color:0xffae51,opacity:.18,transparent:true,depthWrite:false});
+// A compact camera-facing countdown, not a projected impact radius.
+// The ring stays legible on a phone without filling the toy's center.
+export function makePowderWarningTexture(){
+ const size=48,data=new Uint8Array(size*size*4);
+ const edge=(x:number,lo:number,hi:number)=>Math.max(0,Math.min(1,(x-lo)/(hi-lo)));
+ for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+  const x=(i+.5-size*.5)/(size*.5),y=(j+.5-size*.5)/(size*.5),r=Math.hypot(x,y);
+  const a=edge(r,.63,.70)*(1-edge(r,.79,.86))*.94;
+  const notch=edge(r,.82,.86)*(1-edge(r,.92,.97))*(1-edge(Math.min(Math.abs(x),Math.abs(y)),.067,.105))*.53;
+  const k=(i+j*size)*4;
+  data[k]=data[k+1]=data[k+2]=255;data[k+3]=Math.round(255*Math.max(a,notch));
+ }
+ const map=new THREE.DataTexture(data,size,size);map.magFilter=map.minFilter=THREE.LinearFilter;map.needsUpdate=true;
+ return map;
+}
+const warningMaterial=new THREE.SpriteMaterial({map:makePowderWarningTexture(),color:0xffb95c,transparent:true,depthWrite:false,toneMapped:false});
+export function powderWarningDiameter(age:number,fuse:number,alpha:number){
+ const remaining=Math.max(0,Math.min(1,(fuse-age+1-alpha)/22));
+ return .43+.27*remaining;
+}
 type Puff={age:number;mesh:THREE.Mesh<THREE.SphereGeometry,THREE.MeshBasicMaterial>};
 function makeFlightBatches(){
  return toyTemplate.children.flatMap(source=>{
@@ -75,14 +94,14 @@ export class PowderVisuals{
   const count=state.toys.length;
   if(count>TOY_CAP)throw Error('Powder visual pool exceeds the physics cap');
   for(const [index,t] of state.toys.entries()){
-   // Keep transparent warning spheres individually sortable (and identical
+   // Keep transparent warning sprites individually sortable (and identical
    // through reset) while the four opaque parts share draw calls.
-   let mesh=this.toys.get(t.id);if(!mesh){mesh=new THREE.Group();mesh.add(new THREE.Mesh(puffTexture,warningMaterial));this.toys.set(t.id,mesh);this.projectiles.add(mesh);}
+   let mesh=this.toys.get(t.id);if(!mesh){mesh=new THREE.Group();mesh.add(new THREE.Sprite(warningMaterial));this.toys.set(t.id,mesh);this.projectiles.add(mesh);}
    mesh.position.copy(t.previous.p).lerp(t.current.p,alpha);interpolateRotation(mesh.quaternion,t.previous.q,t.current.q,alpha,quat);
    mesh.updateMatrix();
    for(const {mesh:batch,local} of this.batches)batch.setMatrixAt(index,this.instance.multiplyMatrices(mesh.matrix,local));
-   const halo=mesh.children.at(-1)! as THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
-   halo.visible=t.warned;halo.scale.setScalar(.19+(t.age%11)*.006);
+   const halo=mesh.children.at(-1)! as THREE.Sprite;
+   halo.visible=t.warned;halo.scale.setScalar(powderWarningDiameter(t.age,t.fuse,alpha));
   }
   for(const {mesh} of this.batches){
    mesh.count=count;
