@@ -45,3 +45,13 @@ draws instead of 54; scene triangle count stayed at 4,188 and before/after
 pixels matched. Warning halos retain individual ordering. Normal browser
 combat separately exercises the same cue timing, visible explosion puff,
 and damage as before. No device FPS claim.
+
+## Fight through eight actual knockouts
+
+Run `scripts/browser-crowd-corpses-audit.mjs` against a local Vite server for
+the native mouse and touch stress cases. Four real 8v8 matches on Grid and
+Timber continue until at least eight physical corpses coexist with living
+fighters. Optional sinking is disabled in this audit, but genuine void
+retirement stays enabled. The output shows actual physical contacts,
+integrity repairs, and scene draw counts. It does not report FPS on any
+laptop or phone, and the fixture never fabricates a knockout.

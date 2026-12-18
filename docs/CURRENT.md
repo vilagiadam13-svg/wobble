@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.193
+Version: 0.9.194
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Reproduce the crowded corpse stress case in a real browser (v0.9.194 candidate)
+
+The optional test runs the normal native 8v8 fixture until eight genuine defeated bodies coexist with living fighters. It checks the original bodies, contacts, and joint repairs with optional cleanup disabled. This is a fixed-step correctness audit, not a device FPS benchmark.
 
 ## Let the moving sword make the swish (v0.9.193 candidate)
 
