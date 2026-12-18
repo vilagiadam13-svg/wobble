@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.228
+Version: 0.9.229
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
 Active work continues from the exact v0.9.222 audio audit checkpoint ([2102906d](https://github.com/vilagiadam13-svg/wobble/commit/2102906d2cfeecf623c7a336a6866bb688f719a7)). The existing [playtest](https://wobble-warfare-foundation.vercel.app/ragdoll.html) remains v0.9.222; the new candidate is not deployed. The [Timber alpha roadmap](TIMBER-ALPHA-ROADMAP.md) supersedes older release and priority notes below.
+
+## Tailor the Powder Juggler's workwear (v0.9.229 candidate)
+
+Keep the mustache, eye-only face and soft cap; add a shaped work shirt, folded kerchief, stitched apron and pocket, rolled cuffs, and low-poly work boots. The gear follows existing ragdoll mounts without changing mass or collision. The live outfit bakes by rig part rather than submitting each seam separately.
 
 ## Separate heavy cuts, arrow hits and blunt impacts visually (v0.9.228 candidate)
 

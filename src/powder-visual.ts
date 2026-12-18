@@ -1,6 +1,6 @@
 import {mountClothingSurfaces} from './blood-clothing.ts';
 import * as THREE from 'three';
-import {createPowderJuggler,makeCartoonProp,makeCartoonStem} from '../prototypes/equipment/powder-juggler-geometry.mjs';
+import {createPowderJuggler,makeCartoonProp,makeCartoonStem,bakePowderGarments} from '../prototypes/equipment/powder-juggler-geometry.mjs';
 import {createKnight} from '../prototypes/equipment/knight-geometry.mjs';
 import {interpolateRotation} from './render-pose.ts';
 import type {Part,RagdollLab,Team,V} from './ragdoll.ts';
@@ -41,7 +41,7 @@ function getKit(team:Team){
  if(!template){
   const {root,mounts,socket,prop}=createPowderJuggler(team);
   for(const mount of mounts.values())for(const ch of [...mount.children])if(bodyNames.has(ch.name)){const mesh=ch as THREE.Mesh<THREE.BufferGeometry,THREE.Material>;mount.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();}
-  socket.removeFromParent();prop.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();o.material.dispose();}});kits.set(team,root);template=root;
+  socket.removeFromParent();prop.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();o.material.dispose();}});bakePowderGarments(mounts);kits.set(team,root);template=root;
  }
  const root=template.clone(),toy=toyTemplate.clone();
  toy.visible=false;root.add(toy);

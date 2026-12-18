@@ -1,7 +1,8 @@
 // Actual Three.js visual fitting study only; no physics or projectile behavior.
 import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createKnight,RIG} from './knight-geometry.mjs';
-const color={hide:0x976d48,dark:0x634936,edge:0xc2a47e,linen:0xd9cbb0,ink:0x373a38,brass:0xb49b61,clay:0x58596b,slate:0x444655};
+const color={hide:0x705543,dark:0x473b32,edge:0xb29369,linen:0xd9cbb0,ink:0x343936,brass:0xba9d59,clay:0x58596b,slate:0x444655};
 const v=a=>new THREE.Vector3(...a);
 const mat=(c,extra={})=>new THREE.MeshStandardMaterial({color:c,roughness:.9,flatShading:true,...extra});
 function solid(g,n,geo,c,p=[0,0,0],s=[1,1,1],r=[0,0,0],extra={}){
@@ -31,8 +32,10 @@ function cap(head,accent){
  // Full soft sculpted crown above the eyes, broad folded band, slumped point at rear.
  const geo=new THREE.LatheGeometry([[0,0],[.245,0],[.289,.055],[.277,.135],[.214,.215],[.11,.26],[0,.275]].map(([r,y])=>new THREE.Vector2(r,y)),12);
  const pos=geo.attributes.position;for(let i=0;i<pos.count;i++){const y=pos.getY(i);pos.setZ(i,pos.getZ(i)-.12*(y/.275)**2);pos.setX(i,pos.getX(i)+.055*(y/.275)**2);}geo.computeVertexNormals();
- solid(head,'soft-cap-crown',geo,0x927c60,[0,.13,-.005],[1,1,1.04],[0,0,0],{side:THREE.DoubleSide});
- cuff(head,'soft-cap-band',[0,.144,-.006],.075,.273,.255,color.dark,[1,1,1.06]);
+ solid(head,'soft-cap-crown',geo,0x837456,[0,.13,-.005],[1,1,1.04],[0,0,0],{side:THREE.DoubleSide});
+ cuff(head,'soft-cap-band',[0,.144,-.006],.085,.282,.258,color.dark,[1,1,1.055]);
+ solid(head,'cap-wrapped-binding',new THREE.TorusGeometry(.290,.007,4,12),color.edge,[0,.171,-.006],[1,1.045,1],[Math.PI/2,0,0]);
+ patch(head,'cap-band-fold',[[-.244,.14,.112],[-.182,.103,.188],[-.124,.126,.242],[-.143,.174,.255],[-.23,.177,.155]],0x62523e);
  patch(head,'cap-team-tab',[[.245,.121,-.070],[.272,.142,-.052],[.270,.216,-.047],[.231,.213,-.064]],accent);
  // A real faceted black mustache sits against the head surface; no
  // mouth or eyebrows. The eyes keep their original expressive rig.
@@ -40,32 +43,104 @@ function cap(head,accent){
  const wing=[[-.004,-.055,.248],[.040,-.036,.249],[.081,-.052,.243],[.125,-.072,.226],[.152,-.056,.210],[.148,-.098,.213],[.105,-.111,.226],[.056,-.108,.239],[.007,-.082,.246]];
  for(const sign of [-1,1])patch(head,'mustache-'+(sign<0?'left':'right'),wing.map(([x,y,z])=>[x*sign,y,z]),shade);
 }
+function workShirt(t,cloth){
+ // Closed cloth silhouette. Rows bow out over the back/waist rather
+ // than treating the entire upper body as a naked team-color box.
+ const ring=(y,x,z)=>[[-x*.79,y,z],[x*.79,y,z],[x,y,z*.57],[x,y,-z*.62],[x*.75,y,-z],[-x*.75,y,-z],[-x,y,-z*.62],[-x,y,z*.57]];
+ const rows=[ring(-.276,.287,.178),ring(-.18,.306,.192),ring(.09,.305,.178),ring(.226,.289,.173),ring(.275,.258,.151),ring(.284,.172,.12)];
+ const positions=[],colors=[];
+ const shades=[1.01,.92,.97,.85],colorTmp=new THREE.Color();
+ const emit=(a,b,c,k)=>{colorTmp.setHex(cloth).multiplyScalar(shades[k%shades.length]);for(const x of [a,b,c]){positions.push(...x);colors.push(colorTmp.r,colorTmp.g,colorTmp.b);}};
+ for(let r=0;r<rows.length-1;r++)for(let i=0;i<8;i++){const j=(i+1)%8;emit(rows[r][i],rows[r][j],rows[r+1][i],i+r);emit(rows[r][j],rows[r+1][j],rows[r+1][i],i+r);}
+ for(const r of [0,rows.length-1])for(let i=0;i<8;i++)emit([0,rows[r][0][1],0],rows[r][i],rows[r][(i+1)%8],r+i);
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();
+ return solid(t,'cut-workshirt',g,0xffffff,[0,0,0],[1,1,1],[0,0,0],{side:THREE.DoubleSide,vertexColors:true});
+}
+function shopBoot(m,s){
+ const outline=(y,x,z)=>[[-x*.65,y,z],[x*.65,y,z],[x,y,z-.053],[x,y,-.145],[x*.57,y,-.182],[-x*.57,y,-.182],[-x,y,-.145],[-x,y,z-.053]];
+ const sole=outline(-.10,.119,.205),welt=outline(-.057,.122,.206),upper=outline(.061,.108,.163),rim=outline(.099,.093,.106);
+ const rows=[sole,welt,upper,rim],positions=[],tints=[],c=new THREE.Color();
+ const colors=[0x302c28,0x3e3931,0x58483c,0x483e35];
+ const tri=(a,b,d,color)=>{c.setHex(color);for(const v of [a,b,d]){positions.push(...v);tints.push(c.r,c.g,c.b);}};
+ for(let r=0;r<3;r++)for(let i=0;i<8;i++){const j=(i+1)%8;colorPick(r,i,rows[r][i],rows[r][j],rows[r+1][i]);colorPick(r,i+1,rows[r][j],rows[r+1][j],rows[r+1][i]);}
+ function colorPick(r,i,a,b,d){tri(a,b,d,r===0?colors[0]:colors[1+(i%3)]);}
+ for(const r of [0,3])for(let i=0;i<8;i++)tri([0,rows[r][0][1],0],rows[r][i],rows[r][(i+1)%8],r===0?colors[0]:colors[1]);
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('color',new THREE.Float32BufferAttribute(tints,3));g.computeVertexNormals();
+ solid(m,'work-boot-'+s,g,0xffffff,[0,0,0],[1,1,1],[0,0,0],{side:THREE.DoubleSide,vertexColors:true});
+ box(m,'work-boot-lace-'+s,[0,.065,.078],[.10,.017,.024],color.edge,[.05,0,-.04*s]);
+}
 function outfit(m,accent){
  const t=m.get('torso'),p=m.get('pelvis');cap(m.get('head'),accent);
+ const cloth=new THREE.Color(accent).lerp(new THREE.Color(0x34262d),.27).getHex();
+ workShirt(t,cloth);
+ // The same faceted kind of cloth folds the Bowman uses, in a separate
+ // silhouette: apron and neck wrap rather than another armored hood.
+ patch(t,'neck-kerchief',[[-.21,.246,.182],[-.133,.293,.200],[.132,.293,.200],[.205,.245,.189],[.126,.202,.228],[-.059,.155,.245],[-.158,.187,.219]],0xd7c9ae);
+ patch(t,'kerchief-fold',[[-.149,.186,.230],[-.060,.155,.250],[.056,.181,.239],[.114,.212,.231],[-.034,.201,.234]],0xb29f80);
  // Sculpted apron wraps the front and both sides of the existing block torso.
  patch(t,'apron-bib',[[-.20,.232,.17],[.20,.232,.17],[.255,-.125,.189],[.21,-.255,.204],[-.21,-.255,.204],[-.255,-.125,.189]],color.hide);
  for(const s of [-1,1]){
   box(t,'apron-strap-'+s,[s*.165,.224,.16],[.056,.13,.04],color.dark,[.48,0,s*.14]);
-  box(t,'apron-back-strap-'+s,[s*.178,.027,-.17],[.056,.49,.038],color.dark,[0,0,s*.38]);
+  box(t,'apron-back-strap-'+s,[s*.145,.024,-.173],[.060,.51,.035],color.edge,[0,0,s*.58]);
   box(t,'strap-button-'+s,[s*.165,.19,.201],[.038,.036,.016],color.brass);
   patch(t,'apron-side-'+s,[[s*.21,.18,.174],[s*.288,.13,.09],[s*.29,-.21,.09],[s*.24,-.25,.19]],color.hide);
-  cuff(m.get((s<0?'left':'right')+' forearm'),'rolled-cuff-'+s,[0,-.05,0],.17,.094,.084,color.linen);
+  const arm=m.get((s<0?'left':'right')+' upper arm'),forearm=m.get((s<0?'left':'right')+' forearm');
+  const sleeve=new THREE.LatheGeometry([[0,-.17],[.082,-.17],[.100,-.135],[.111,-.053],[.103,.082],[.092,.157],[.069,.191],[0,.209]].map(([r,y])=>new THREE.Vector2(r,y)),10);
+  solid(arm,'gathered-work-sleeve-'+s,sleeve,cloth,[0,0,0],[1,1,1.05],[0,0,0],{side:THREE.DoubleSide});
+  cuff(forearm,'rolled-cuff-'+s,[0,-.038,0],.174,.105,.094,color.linen,[1,1,1.02]);
+  cuff(forearm,'cuff-binding-'+s,[0,.026,0],.026,.108,.103,color.edge);
+  shopBoot(m.get((s<0?'left':'right')+' foot'),s);
+  cuff(m.get((s<0?'left':'right')+' shin'),'ankle-seam-'+s,[0,-.104,0],.026,.108,.106,color.edge,[1,1,1.1]);
   cuff(m.get((s<0?'left':'right')+' shin'),'ankle-wrap-'+s,[0,-.126,0],.12,.104,.102,color.dark,[1,1,1.1]);
  }
  box(p,'utility-belt',[0,.088,0],[.56,.075,.348],color.dark);
- box(p,'belt-buckle',[0,.09,.19],[.078,.063,.029],color.brass);
+ box(p,'belt-buckle',[0,.09,.19],[.090,.070,.034],color.brass);
+ box(p,'buckle-recess',[.008,.09,.210],[.054,.031,.011],color.dark);
  patch(p,'apron-skirt',[[-.25,.052,.18],[.25,.052,.18],[.238,-.25,.218],[.055,-.29,.232],[-.22,-.25,.218]],color.hide);
+ patch(p,'apron-fold',[[.031,.02,.203],[.105,.008,.214],[.215,-.225,.224],[.13,-.264,.238],[.092,-.251,.240]],0x826550);
  patch(p,'apron-repair-patch',[[-.19,-.10,.23],[-.065,-.105,.231],[-.05,-.21,.242],[-.18,-.21,.239]],accent);
  for(let i=0;i<3;i++)box(p,'repair-stitch-'+i,[-.177+i*.048,-.113,.244],[.022,.008,.01],color.linen,[0,0,-.3]);
- box(t,'bib-team-patch',[.102,.088,.202],[.092,.07,.018],accent,[0,0,-.10]);
+ // Pocket top is thick enough to read past the strap and scarf at a distance.
+ patch(t,'canvas-bib-pocket',[[-.143,.097,.225],[.105,.097,.226],[.144,-.013,.216],[.09,-.102,.216],[-.105,-.095,.217],[-.139,-.043,.219]],0x9a7a5a);
+ box(t,'pocket-rolled-seam',[-.018,.083,.237],[.263,.030,.023],color.edge,[0,0,-.03]);
  // Bulky padded storage satchel at hip, not a working mechanism.
  const satchel=new THREE.Group();satchel.name='cartoon-prop-pouch';satchel.position.set(-.31,-.02,-.075);satchel.rotation.z=-.13;p.add(satchel);
  solid(satchel,'pouch-bag',new THREE.IcosahedronGeometry(1,1),color.dark,[0,0,0],[.153,.183,.14]);
  cuff(satchel,'pouch-rim',[0,.108,0],.07,.145,.127,color.edge,[1,1,.95]);
  patch(satchel,'pouch-flap',[[-.132,.12,.112],[.132,.12,.112],[.102,-.017,.148],[-.102,-.017,.148]],color.hide);
  box(satchel,'pouch-clasp',[0,-.01,.158],[.056,.045,.02],color.brass);
+ for(const sign of [-1,1])box(satchel,'bound-pouch-seam-'+sign,[sign*.108,-.052,.101],[.019,.13,.026],color.edge,[.05,0,-sign*.16]);
+ const propSleeve=new THREE.Group();propSleeve.name='spare-jar-loop';propSleeve.position.set(.30,.017,-.094);propSleeve.rotation.z=.21;p.add(propSleeve);
+ cuff(propSleeve,'spare-jar-sleeve',[0,-.053,0],.168,.112,.083,color.dark,[1,1,.96]);
+ solid(propSleeve,'spare-jar-cap',new THREE.CylinderGeometry(.062,.073,.059,8),color.clay,[0,.065,0],[1,1,1]);
+ cuff(propSleeve,'spare-jar-band',[0,.004,0],.037,.117,.112,color.edge,[1,1,.97]);
 }
 // A deliberately exaggerated cartoon fuse path, shared with the flight art.
+// Preserve authoring meshes in the workshop. In battle, only one
+// vertex-colored garment shell follows each existing ragdoll part.
+const bakedMaterial=mat(0xffffff,{vertexColors:true,side:THREE.DoubleSide});
+export function bakePowderGarments(mounts){
+ for(const [name,mount] of mounts){
+  mount.updateWorldMatrix(true,true);
+  const inverse=mount.matrixWorld.clone().invert(),geometries=[];
+  for(const root of [...mount.children]){
+   root.traverse(o=>{
+    if(!o.isMesh)return;
+    const source=o.geometry,g=source.index?source.toNonIndexed():source.clone(),n=g.attributes.position.count;
+    const tint=o.material.color,old=o.material.vertexColors?g.getAttribute('color'):null,colors=new Float32Array(n*3);
+    for(let i=0;i<n;i++){colors[i*3]=tint.r*(old?.getX(i)??1);colors[i*3+1]=tint.g*(old?.getY(i)??1);colors[i*3+2]=tint.b*(old?.getZ(i)??1);}
+    g.deleteAttribute('uv');g.setAttribute('color',new THREE.BufferAttribute(colors,3));g.applyMatrix4(inverse.clone().multiply(o.matrixWorld));
+    geometries.push(g);source.dispose();o.material.dispose();
+   });
+   mount.remove(root);
+  }
+  if(geometries.length){
+   const merged=mergeGeometries(geometries);for(const g of geometries)g.dispose();
+   if(!merged)throw Error('Powder garment mesh attributes did not match');
+   const visual=new THREE.Mesh(merged,bakedMaterial);visual.name='powder-garment:'+name;mount.add(visual);
+  }
+ }
+}
 export function makeCartoonStem(){
  return new THREE.CatmullRomCurve3([[0,.191,0],[.041,.239,0],[.109,.247,.006],[.138,.300,.014]].map(v));
 }
@@ -98,6 +173,10 @@ export function createPowderJuggler(team='red'){
  for(const [name,,at] of RIG){const mount=new THREE.Group();mount.name='mount:'+name;mount.position.set(...at);root.add(mount);mounts.set(name,mount);}
  for(const p of createKnight(team).pieces.filter(p=>p.kind==='body'))mounts.get(p.part).add(body(p,team));
  outfit(mounts,accent);
+ const shirt=mounts.get('torso').getObjectByName('body-torso');if(shirt)shirt.scale.setScalar(.78);
+ for(const side of ['left','right']){
+  const base=mounts.get(side+' foot').getObjectByName('body-'+side+' foot');if(base)base.scale.setScalar(.75);
+ }
  const hand=mounts.get('right hand'),prop=makeCartoonProp();
  // Palm-relative prop center, oriented above the hand; shell touches palm, not wrist.
  const socket=new THREE.Group();socket.name='prop-socket';hand.add(socket);socket.add(prop);prop.position.set(0,.235,0);

@@ -440,6 +440,9 @@ export class RagdollView{
    // The Bowman has a fully sculpted jerkin. Keep its generic body proxy
    // inside the cloth instead of drawing blue/red box corners through it.
    if(d.name==='torso'&&this.bowmanCombat?.units.get(p.unit)?.rig.get('torso')===p)this.tmp.scale.multiplyScalar(.77);
+   if(d.name==='torso'||d.name.endsWith('foot')){
+    if(this.powderCombat?.units.get(p.unit)?.rig.get(d.name)===p)this.tmp.scale.multiplyScalar(d.name==='torso'?.78:.75);
+   }
 
    this.tmp.updateMatrix();
   }

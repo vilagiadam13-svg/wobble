@@ -1,20 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {createPowderJuggler,modelStats,makeCartoonProp} from '../prototypes/equipment/powder-juggler-geometry.mjs';
+import {createPowderJuggler,modelStats,makeCartoonProp,bakePowderGarments} from '../prototypes/equipment/powder-juggler-geometry.mjs';
 import {createKnight,RIG} from '../prototypes/equipment/knight-geometry.mjs';
 test('Powder Juggler is nominal-rig fitting with visible face and physically reachable static poses',()=>{
  const knight=createKnight('red'),budget=knight.pieces.reduce((sum,p)=>sum+p.faces.length,0);
  for(const team of ['red','blue']){
   const model=createPowderJuggler(team);
   assert.deepEqual([...model.mounts.keys()],RIG.map(([n])=>n));
-  for(const name of ['soft-cap-crown','apron-bib','apron-repair-patch','cartoon-prop-pouch','mustache-left','mustache-right','round-shell'])assert.ok(model.root.getObjectByName(name));
+  for(const name of ['soft-cap-crown','apron-bib','apron-repair-patch','cartoon-prop-pouch','mustache-left','mustache-right','round-shell','cut-workshirt','neck-kerchief','pocket-rolled-seam','spare-jar-loop','cap-wrapped-binding'])assert.ok(model.root.getObjectByName(name));
   for(const name of ['small-o-mouth','worried-brow-left','worried-brow-right'])assert.equal(model.root.getObjectByName(name),undefined);
+  assert.ok(!model.root.getObjectByName('round-shell').material.emissive.getHex());
   assert.equal(model.root.getObjectByName('mustache-left').material.color.getHex(),0x161719);
   for(const pose of ['ready','throw']){
    model.setPose(pose);const s=model.stats();assert.ok(s.finite&&s.eyeVisible&&s.gripError<1e-6);
    for(const a of Object.values(s.fit)){assert.ok(Math.abs(a[0]-.45)<1e-6);assert.ok(Math.abs(a[1]-.47)<1e-6);}
-   assert.ok(s.triangles<budget,'fewer triangles than nominal armored Footman');assert.ok(s.meshes<=65);
+   assert.ok(s.triangles<budget,'fewer triangles than nominal armored Footman');assert.ok(s.meshes<=74);
    assert.ok(Math.abs(s.bounds.min[1])<.001&&s.bounds.max[1]<3.2);
    assert.ok(Math.abs(s.propOffset-.235)<1e-8);assert.ok(s.wristAlignment>.98);assert.equal(model.socket.parent,model.mounts.get('right hand'));
    const hp=model.mounts.get('right hand').position;
@@ -28,4 +29,20 @@ test('cartoon prop is finite, modest and a standalone visual asset',()=>{
  assert.ok(s.finite&&s.meshes===4&&s.triangles<600);assert.ok(s.bounds.min[1]>-.18&&s.bounds.max[1]<.35);
  assert.ok(s.bounds.max[0]-s.bounds.min[0]<.36);
  assert.ok(new THREE.Box3().setFromObject(a).containsPoint(new THREE.Vector3(0,0,0)));
+});
+
+test('the tailored outfit bakes by rig mount with at most eleven live garment draws',()=>{
+ const {root,mounts,socket,prop}=createPowderJuggler('red');
+ const bodyNames=new Set(createKnight().pieces.filter(p=>p.kind==='body').map(p=>p.id));
+ for(const mount of mounts.values())for(const o of mount.children.slice())if(bodyNames.has(o.name))o.removeFromParent();
+ socket.removeFromParent();
+ const before=modelStats(root);assert.ok(before.meshes>=40);
+ bakePowderGarments(mounts);
+ const result=modelStats(root);
+ assert.ok(result.meshes<=11&&result.finite);
+ assert.equal(result.triangles,before.triangles);
+ assert.ok(result.meshes<before.meshes/4);
+ const torso=root.getObjectByName('powder-garment:torso');
+ assert.ok(torso.geometry.attributes.color.count>40&&torso.material.vertexColors);
+ assert.ok(!torso.material.transparent);
 });
