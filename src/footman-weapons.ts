@@ -130,21 +130,34 @@ export class FootmanItem{
  get tip(){return add(this.body.translation(),mul(this.axis,.955));}
  // Inertia-aware bounded angular assist. The torso receives the opposite
  // angular impulse. No teleportation or kinematic strike trajectory.
- steer(want:V,strength:number,attack=false){
+ steer(want:V,strength:number,attack=false,edge?:V){
   if(!this.joint)return;
   const axis=rotate(this.kind==='sword'?v(0,1,0):v(0,0,1),this.body.rotation()),desired=unit(want);
   const angle=Math.acos(Math.max(-1,Math.min(1,dot(axis,desired))));
   let e=cross(axis,desired);if(norm(e)<.001&&angle>2)e=cross(axis,Math.abs(axis.y)<.8?v(0,1,0):v(1,0,0));
   // Shield normal alone leaves the plate free to roll sideways. Align
   // its local +Y with world-up projected onto the desired plate plane.
-  let angular=mul(unit(e),angle*(attack?12:7));
+  const swordDrive=!!edge&&attack&&this.kind==='sword';
+  let angular=mul(unit(e),angle*(swordDrive?15:attack?12:7));
   if(this.kind==='shield'){
    const plateUp=rotate(v(0,1,0),this.body.rotation()),wantedUp=unit(sub(v(0,1,0),mul(desired,desired.y)));
    const roll=Math.atan2(dot(cross(plateUp,wantedUp),axis),dot(plateUp,wantedUp));
    angular=add(angular,mul(axis,roll*7));
+  }else if(edge&&norm(edge)>.001){
+   // The blade points along local +Y, but its cutting edge is local
+   // ±X. Steering only the first axis left the wrist free to twist the
+   // broad flat of the blade into a slash. Align the nearer cutting
+   // edge in the actual perpendicular plane, keeping the fixed grip.
+   const projected=sub(edge,mul(axis,dot(edge,axis)));
+   if(norm(projected)>.08){
+    const bladeEdge=rotate(v(1,0,0),this.body.rotation()),reference=unit(projected);
+    const directed=dot(bladeEdge,reference)<0?mul(reference,-1):reference;
+    const roll=Math.atan2(dot(cross(bladeEdge,directed),axis),dot(bladeEdge,directed));
+    angular=add(angular,mul(axis,roll*(attack?6:3)));
+   }
   }
-  const target=bound(angular,attack?14:7);
-  const dw=bound(mul(sub(target,this.body.angvel()),.55),(attack?5:3)*strength);
+  const target=bound(angular,swordDrive?16:attack?14:7);
+  const dw=bound(mul(sub(target,this.body.angvel()),.55),(swordDrive?6:attack?5:3)*strength);
   const inertiaImpulse=(body:RAPIER.RigidBody)=>{
    const frame=mulQ(body.rotation(),body.principalInertiaLocalFrame()),local=rotate(dw,inv(frame)),I=body.principalInertia();
    return rotate(v(local.x*I.x,local.y*I.y,local.z*I.z),frame);
@@ -152,7 +165,7 @@ export class FootmanItem{
   if(attack&&this.kind==='sword'){
    // Drive the grip and its attached sword together, not through a
    // large torque on the long blade alone. Share one capped budget.
-   const blade=inertiaImpulse(this.body),palm=inertiaImpulse(this.hand.body),total=norm(blade)+norm(palm),scale=Math.min(1,.70*strength/Math.max(total,1e-8));
+   const blade=inertiaImpulse(this.body),palm=inertiaImpulse(this.hand.body),total=norm(blade)+norm(palm),scale=Math.min(1,(swordDrive?.82:.70)*strength/Math.max(total,1e-8));
    this.body.applyTorqueImpulse(mul(blade,scale),true);this.hand.body.applyTorqueImpulse(mul(palm,scale),true);
    this.lab.get('torso',this.owner).body.applyTorqueImpulse(mul(add(blade,palm),-scale),true);
   }else{
@@ -251,7 +264,8 @@ export class FootmanWeapons{
     body.applyImpulse(impulse,true);torso.body.applyImpulseAtPoint(mul(impulse,-1),at,true);
    }
   }
-  this.sword.steer(local(pose.axis),strength,active||phase<0);
+  const cuttingEdge=move==='thrust'?right:move==='overhead'?v(0,-1,0):local([0,-1,diagonal?.65:-.21]);
+  this.sword.steer(local(pose.axis),strength,active||phase<0,cuttingEdge);
   // One arm commits while the other retracts. No simultaneous forward
   // bracing that wedges the two shield faces together between swings.
   const tuck=phase<=1?1:Math.max(0,2-phase);

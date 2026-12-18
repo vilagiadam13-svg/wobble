@@ -12,22 +12,22 @@ type Pose={grip:Point;axis:Point};
 const paths:Record<Exclude<KnightMove,'shove'>,readonly [Pose,Pose,Pose,Pose]>={
  // Outside shoulder -> edge leads across the front -> follow through at opposite hip.
  slash:[
-  {grip:[.08,.64,.26], axis:[.20,1,.28]},
-  {grip:[.49,.47,.21], axis:[1,.62,.03]},
-  {grip:[.59,.18,.12], axis:[1,-.28,-.12]},
+  {grip:[.14,.55,.26], axis:[.69,.75,.30]},
+  {grip:[.51,.35,.18], axis:[1,.38,.03]},
+  {grip:[.62,.12,.12], axis:[1,-.26,-.12]},
   {grip:[.43,-.21,-.10],axis:[.42,-1,-.27]},
  ],
  // Point stays near the center line while the elbow chambers and extends.
  thrust:[
   {grip:[.03,.41,-.24],axis:[1,.04,.16]},
-  {grip:[.37,.32,-.13],axis:[1,.02,.15]},
-  {grip:[.74,.19,-.02],axis:[1,-.06,.10]},
+  {grip:[.41,.26,-.12],axis:[1,.02,.13]},
+  {grip:[.74,.13,-.02],axis:[1,-.06,.10]},
   {grip:[.58,.22,-.04],axis:[1,-.04,.10]},
  ],
  overhead:[
   {grip:[.07,.42,.65],axis:[.13,.18,1]},
   {grip:[.30,.35,.55],axis:[.68,.11,.73]},
-  {grip:[.60,.28,.24],axis:[1,.07,-.10]},
+  {grip:[.63,.19,.24],axis:[1,.03,-.10]},
   {grip:[.50,.25,-.16],axis:[.65,.05,-.75]},
  ],
 };

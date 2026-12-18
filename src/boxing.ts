@@ -507,6 +507,8 @@ export class BoxingMatch{
    if(f.knightMove==='shove'&&f.action==='strike'&&d>.60){
     const toward=flat(sub(t,p));return v(p.x+toward.x*.85,ownFloor,p.z+toward.z*.85);
    }
+   // Finish one fixed, grounded attack step, not a homing run.
+   if(f.knightMove!=='shove'&&f.action==='strike'&&!f.hit&&f.knightStep)return f.knightStep;
    if(f.knightMove&&f.action!=='approach')return null;
    // Slow down near blade range; move through the usual grounded gait.
    const move=knightCycle[f.knightCycle%knightCycle.length];
@@ -776,7 +778,7 @@ export class BoxingMatch{
    if(f.cooldown>0||dy>1.05||d>knightReach[choice]+.10||facing<.34){
     f.action=f.cooldown>0?'guard':'approach';weapon.drive(target,strength);return;
    }
-   f.knightMove=choice;f.knightCycle++;f.serial++;f.phase=0;f.launchDir=null;f.hit=false;
+   f.knightMove=choice;f.knightCycle++;f.serial++;f.phase=0;f.launchDir=null;f.knightStep=null;f.hit=false;
   }
   const move=f.knightMove,[wind,strike,recover]=knightTiming[move];
   if(move==='shove'&&!weapon.shield.joint){f.knightMove=null;f.launchDir=null;f.action='recover';f.cooldown=.13;return;}
@@ -790,10 +792,20 @@ export class BoxingMatch{
   else if(f.phase<wind+strike){
    f.action='strike';f.striking=true;weapon.sword.committedEdge=move!=='shove';
    if(!f.launchDir){
-    // Keep a small open-side offset on a committed thrust. Lock it once
-    // at launch; the blade does not track a moving hurtbox mid-attack.
-    f.launchDir=move==='thrust'?flat(add(dir,v(-dir.z*.15,0,dir.x*.15))):dir;
-    if(move==='shove'&&controller.supportCount>0&&d>.61&&d<1.44&&this.lab.gravity>.1)this.knightWeightShift(i,dir,.38*strength);
+    // Put the blade on the opponent's line at launch, then keep it
+    // locked when they dodge. A planted fighter follows the sword with
+    // one bounded weight transfer, not an airborne pull toward a target.
+    f.launchDir=dir;
+    if(controller.supportCount>0&&controller.state==='balancing'&&this.lab.gravity>.1&&d>.73&&dy<.55&&facing>.58&&d<knightReach[move]+.17){
+     const push=move==='shove'?.56:move==='thrust'?.78:move==='slash'?.55:.39;
+     this.knightWeightShift(i,dir,push*strength);
+     if(move!=='shove'&&d>1.10){
+      const hip=this.lab.get('pelvis',i).body.translation(),ahead=add(hip,mul(dir,move==='thrust'?1.04:.90));
+      const here=this.lab.supportHeight(hip.x,hip.z,hip.y-.50),there=this.lab.supportHeight(ahead.x,ahead.z,hip.y-.50);
+      const limit=arenaHalf(this.lab.arena)-1;
+      if(Math.abs(there-here)<.19&&Math.abs(ahead.x)<limit&&Math.abs(ahead.z)<limit)f.knightStep=v(ahead.x,there,ahead.z);
+     }
+    }else if(move==='shove'&&controller.supportCount>0&&d>.61&&d<1.44&&this.lab.gravity>.1)this.knightWeightShift(i,dir,.38*strength);
    }
    phase=(f.phase-wind)/strike;
   }

@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.187
+Version: 0.9.188
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Let the Knight step into the cut (v0.9.188 candidate)
+
+The held sword guides both its point and its cutting edge. A planted Knight can make one fixed, short step into a committed sword attack, while an airborne Knight cannot. Real collisions still decide whether the blade hits, misses or is blocked.
 
 ## Make real Knight armor wear read like brushed steel (v0.9.187 candidate)
 
