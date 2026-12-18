@@ -42,6 +42,7 @@ function partScale(part:Part):V{const s=nominal.get(part.def.name);return s?v(pa
 const MAX_WEAR_MARKS=6;
 type WearUniforms={
  armorWearCenter:{value:THREE.Vector4[]};armorWearNormal:{value:THREE.Vector4[]};armorWearGrain:{value:THREE.Vector3[]};
+ armorWearShape:{value:THREE.Vector4[]};
 };
 type Wear={base:THREE.BufferGeometry;owned:boolean;material:THREE.MeshStandardMaterial|null;uniforms:WearUniforms|null;seen:WeakSet<ArmorMark>;marks:ArmorMark[];maxDent:number;maxDarkening:number};
 type ArmorVisual={mesh:THREE.Mesh;wear:Wear;team:Team};
@@ -56,9 +57,10 @@ function brushedPlate(mesh:THREE.Mesh,wear:Wear){
   armorWearCenter:{value:Array.from({length:MAX_WEAR_MARKS},()=>new THREE.Vector4())},
   armorWearNormal:{value:Array.from({length:MAX_WEAR_MARKS},()=>new THREE.Vector4())},
   armorWearGrain:{value:Array.from({length:MAX_WEAR_MARKS},()=>new THREE.Vector3())},
+  armorWearShape:{value:Array.from({length:MAX_WEAR_MARKS},()=>new THREE.Vector4())},
  };
  const material=(mesh.material as THREE.MeshStandardMaterial).clone();
- material.customProgramCacheKey=()=> 'wobble-brushed-armor-wear-v1';
+ material.customProgramCacheKey=()=> 'wobble-brushed-armor-wear-v2';
  material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,uniforms);
   shader.vertexShader=shader.vertexShader
@@ -71,29 +73,47 @@ varying vec3 vArmorWearNormal;
 uniform vec4 armorWearCenter[${MAX_WEAR_MARKS}];
 uniform vec4 armorWearNormal[${MAX_WEAR_MARKS}];
 uniform vec3 armorWearGrain[${MAX_WEAR_MARKS}];
+uniform vec4 armorWearShape[${MAX_WEAR_MARKS}];
 `)
    .replace('#include <color_fragment>',`#include <color_fragment>
-float armorBurnish=0.0, armorBruise=0.0;
+float armorSilver=0.0, armorLuster=0.0, armorDull=0.0;
 vec3 surfaceNormal=normalize(vArmorWearNormal);
 for(int i=0;i<${MAX_WEAR_MARKS};i++){
- vec4 mark=armorWearCenter[i], plane=armorWearNormal[i];
+ vec4 mark=armorWearCenter[i], plane=armorWearNormal[i], style=armorWearShape[i];
  if(mark.w<=0.0)continue;
  vec3 along=armorWearGrain[i], offset=vArmorWearPosition-mark.xyz;
  vec3 across=cross(plane.xyz,along);
- float x=dot(offset,along), y=dot(offset,across), depth=abs(dot(offset,plane.xyz));
- // Keep long soft tapers and a slight dogleg, not regular parallel lines.
- y-=x*(0.14+plane.w*0.28);
- float shape=length(vec2(x/(0.104+0.052*plane.w),y/(0.037+0.017*plane.w)));
- float aa=clamp(fwidth(shape)*0.75,0.07,0.52);
- float facing=smoothstep(0.10,0.75,abs(dot(surfaceNormal,plane.xyz)));
- float surface=(1.0-smoothstep(0.052,0.112,depth))*facing*mark.w;
- float brush=1.0-smoothstep(0.63-aa,0.92+aa,shape);
- // Central polish is wider than a thin etched line and fades smoothly.
- armorBurnish=max(armorBurnish,brush*surface);
- armorBruise=max(armorBruise,(1.0-smoothstep(0.57,1.52,shape))*surface);
+ float x=dot(offset,along)/style.x, y=dot(offset,across)/style.y;
+ float depth=abs(dot(offset,plane.xyz));
+ float facing=smoothstep(0.06,0.65,dot(surfaceNormal,plane.xyz));
+ float surface=(1.0-smoothstep(0.037,0.092,depth))*facing*mark.w;
+ float aa=clamp(fwidth(x)+fwidth(y),0.065,0.80);
+ // Lose the finest highlight when even the full stroke is too small
+ // to resolve. Its soft matte shoulder survives at battle distance.
+ float resolve=1.0-smoothstep(0.48,1.48,max(fwidth(x),fwidth(y)));
+ if(style.z<0.5){
+  float r=length(vec2(x,y));
+  float lip=(1.0-smoothstep(0.11,0.31+aa,abs(r-0.77)));
+  float direction=smoothstep(-0.25,0.72,y-x*0.52);
+  armorSilver=max(armorSilver,lip*direction*surface*0.46*resolve);
+  armorDull=max(armorDull,(1.0-smoothstep(0.35,1.25+aa,r))*surface*0.85);
+  armorLuster=max(armorLuster,lip*surface*0.35);
+ }else{
+  // Taper along the measured slide, with a subdued surrounding scuff
+  // and a thin silver catch on only one edge of the raised metal.
+  float bend=0.17*x*x-0.13*x;
+  float taper=clamp(1.13-abs(x),0.05,1.0);
+  float core=(1.0-smoothstep(taper*0.19,taper*0.64+aa,abs(y-bend+0.12)))*
+      (1.0-smoothstep(0.79,1.05+aa,abs(x)));
+  float haze=1.0-smoothstep(0.38,1.20+aa,length(vec2(x,y*0.65)));
+  armorSilver=max(armorSilver,core*surface*style.w*resolve);
+  armorLuster=max(armorLuster,haze*surface*0.54);
+  armorDull=max(armorDull,haze*surface*0.33);
+ }
 }
-diffuseColor.rgb*=1.0-0.18*armorBruise;
-diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.73,0.80,0.86),armorBurnish*0.82);
+diffuseColor.rgb*=1.0-0.10*armorDull;
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.50,0.56,0.61),armorLuster*0.33);
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.80,0.84,0.87),armorSilver*0.83);
 `);
  };
  wear.material=material;wear.uniforms=uniforms;mesh.material=material;
@@ -104,13 +124,19 @@ function brushMarks(mesh:THREE.Mesh,wear:Wear){
  for(let i=0;i<MAX_WEAR_MARKS;i++){
   const m=wear.marks[i];
   if(!m){u.armorWearCenter.value[i].set(0,0,0,0);continue;}
-  const n=vec(m.normal).normalize(),side=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),n);
-  if(side.lengthSq()<.001)side.crossVectors(new THREE.Vector3(1,0,0),n);
-  side.normalize();
-  const turn=(m.point.x<0?-1:1)*(.35+Math.min(.33,m.impulse*.025));
-  u.armorWearGrain.value[i].copy(side).addScaledVector(n.clone().cross(side),turn).normalize();
-  u.armorWearCenter.value[i].set(m.point.x,m.point.y,m.point.z,Math.min(.92,.44+m.impulse*.075));
-  u.armorWearNormal.value[i].set(n.x,n.y,n.z,Math.min(1,m.impulse*.078));
+  const n=vec(m.normal).normalize(),side=m.grain?vec(m.grain):new THREE.Vector3();
+  side.addScaledVector(n,-side.dot(n));
+  if(side.lengthSq()<.001){
+   side.crossVectors(new THREE.Vector3(0,1,0),n);
+   if(side.lengthSq()<.001)side.crossVectors(new THREE.Vector3(1,0,0),n);
+   side.normalize().addScaledVector(n.clone().cross(side),(m.point.x<0?-1:1)*.38);
+  }
+  u.armorWearGrain.value[i].copy(side).normalize();
+  const dent=!m.kind||m.kind==='dent',cut=m.kind==='cut',power=Math.min(1,m.impulse*.09);
+  u.armorWearShape.value[i].set(dent?.056+power*.047:cut?.125+power*.074:.089+power*.056,
+   dent?.048+power*.031:cut?.021+power*.014:.033+power*.013,dent?0:1,cut?.95:.76);
+  u.armorWearCenter.value[i].set(m.point.x,m.point.y,m.point.z,Math.min(.92,.40+m.impulse*.079));
+  u.armorWearNormal.value[i].set(n.x,n.y,n.z,power);
  }
 }
 // Called only when the actual armor manager supplies a new contact mark.
@@ -122,10 +148,16 @@ export function updateFootmanWear(mesh:THREE.Mesh,wear:Wear,marks:ArmorMark[]){
  if(!wear.owned){mesh.geometry=wear.base.clone();wear.owned=true;}
  const g=mesh.geometry,p=g.getAttribute('position'),c=g.getAttribute('color'),original=wear.base.getAttribute('position'),originalColors=wear.base.getAttribute('color'),a=new THREE.Vector3(),delta=new THREE.Vector3();
  wear.maxDent=wear.maxDarkening=0;
- const prepared=wear.marks.map(m=>({point:vec(m.point),normal:vec(m.normal).normalize(),impulse:m.impulse}));
+ const prepared=wear.marks.map(m=>({point:vec(m.point),normal:vec(m.normal).normalize(),impulse:m.impulse,dent:!m.kind||m.kind==='dent'}));
  for(let i=0;i<p.count;i++){
   a.fromBufferAttribute(original,i);delta.set(0,0,0);let darkening=0;
-  for(const m of prepared){const d=a.distanceTo(m.point),weight=Math.max(0,1-d/.25)**2;delta.addScaledVector(m.normal,-Math.min(.032,.009+m.impulse*.003)*weight);darkening=Math.max(darkening,Math.min(.34,.20+m.impulse*.017)*Math.max(0,1-d/.25));}
+  for(const m of prepared){
+   const radius=m.dent?.205:.158,d=a.distanceTo(m.point)/radius;
+   const bowl=Math.max(0,1-d)**2,lip=m.dent?Math.max(0,1-Math.abs(d-.60)/.27)*Math.min(.008,m.impulse*.0011):0;
+   const depth=m.dent?Math.min(.032,.008+m.impulse*.003):Math.min(.009,.002+m.impulse*.0011);
+   delta.addScaledVector(m.normal,lip-depth*bowl);
+   darkening=Math.max(darkening,Math.min(m.dent?.14:.064,.038+m.impulse*.008)*Math.max(0,1-d));
+  }
   if(delta.length()>.040)delta.setLength(.040);wear.maxDent=Math.max(wear.maxDent,delta.length());wear.maxDarkening=Math.max(wear.maxDarkening,darkening);a.add(delta);p.setXYZ(i,a.x,a.y,a.z);c.setXYZ(i,originalColors.getX(i)*(1-darkening),originalColors.getY(i)*(1-darkening),originalColors.getZ(i)*(1-darkening));
  }
  p.needsUpdate=c.needsUpdate=true;g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();brushMarks(mesh,wear);return true;

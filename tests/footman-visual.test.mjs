@@ -39,6 +39,22 @@ test('contact marks clone only the worn plate, stay bounded, and do not damage a
  assert.ok(wear.uniforms.armorWearGrain.value.every(u=>Math.abs(u.length()-1)<1e-8&&Math.abs(u.dot(n))<1e-8));
  a.geometry.dispose();a.material.dispose();
 });
+test('a solver-aligned blade score catches light along its stroke while a bump deforms the plate',()=>{
+ const bump=makeFootmanPiece('blue','breastplate'),cut=makeFootmanPiece('blue','breastplate');
+ const bw=makeFootmanWear(bump),cw=makeFootmanWear(cut);
+ const p=new THREE.Vector3().fromBufferAttribute(bw.base.attributes.position,0);
+ const n=new THREE.Vector3().fromBufferAttribute(bw.base.attributes.normal,0).normalize();
+ const tangent=new THREE.Vector3(0,1,0).cross(n).normalize();
+ assert.ok(updateFootmanWear(bump,bw,[{point:p,normal:n,impulse:9,kind:'dent'}]));
+ assert.ok(updateFootmanWear(cut,cw,[{point:p,normal:n,impulse:9,kind:'cut',grain:tangent}]));
+ const b=bw.uniforms.armorWearShape.value[0],c=cw.uniforms.armorWearShape.value[0];
+ assert.equal(b.z,0);assert.equal(c.z,1);
+ assert.ok(c.x>b.x&&c.y<b.y&&bw.maxDent>cw.maxDent*2);
+ assert.ok(bw.maxDarkening<=.14&&cw.maxDarkening<=.064);
+ assert.ok(cw.uniforms.armorWearGrain.value[0].dot(tangent)>.9999);
+ assert.equal(bump.children.length+cut.children.length,0);
+ for(const mesh of [bump,cut]){mesh.geometry.dispose();mesh.material.dispose();}
+});
 test('actual armor contacts and compound release keep the same rendered pieces; reset clears visuals',()=>{
  const lab=new RagdollLab(),visuals=new FootmanVisuals();try{
   lab.reset('standing',42,false,'grid');lab.setGravity(0);const a=footmanArmor(lab);assert.ok(a.equip(0));const match=new BoxingMatch(lab);const equipment=match.equipFootmanWeapons(0);assert.ok(equipment);
@@ -59,7 +75,7 @@ test('actual armor contacts and compound release keep the same rendered pieces; 
    lab.world.removeRigidBody(b);return hits;
   }
   const light=shoot(v(0,-.12*visor.scale.y,.36*visor.scale.z),v(0,0,1),3.8,.85);
-  assert.ok(light.some(h=>h.id==='faceplate'&&h.impulse>0));assert.ok(visor.attached);assert.ok(visuals.armor.get(visor).wear.maxDent>0);assert.equal(visuals.armor.get(visor).mesh,face);
+  assert.ok(light.some(h=>h.id==='faceplate'&&h.impulse>0));assert.ok(visor.attached);assert.equal(visor.marks.at(-1).kind,'dent');assert.ok(visuals.armor.get(visor).wear.maxDent>0);assert.equal(visuals.armor.get(visor).mesh,face);
   const worn=face.geometry;
   const heavy=shoot(v(0,.36*shell.scale.y,0),v(0,1,0),24,3);
   assert.ok(heavy.some(h=>h.id==='bucket-shell'&&h.broken));const d=a.debris.find(x=>x.members.includes(shell));assert.ok(d);assert.ok(d.members.includes(visor));

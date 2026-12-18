@@ -72,10 +72,11 @@ export const ARMOR_SPECS:Record<ArmorId,Spec>={
 };
 const RAM_CAP_SPEC={...ARMOR_SPECS['bucket-shell'],proxies:[ramCap,ramEar(-1),ramEar(1)]};
 const armorSpec=(id:ArmorId,ram=false)=>ram&&id==='bucket-shell'?RAM_CAP_SPEC:ARMOR_SPECS[id];
-export type ArmorMark={point:V;normal:V;impulse:number};
+export type ArmorMarkKind='dent'|'scrape'|'cut';
+export type ArmorMark={point:V;normal:V;impulse:number;kind?:ArmorMarkKind;grain?:V};
 export type ArmorPiece={id:ArmorId;unit:number;part:Part;scale:V;colliders:RAPIER.Collider[];damage:number;strength:number;marks:ArmorMark[];ram?:boolean;attached:boolean;lastWearTick:number};
 export type ArmorDebris={unit:number;members:ArmorPiece[];body:RAPIER.RigidBody;colliders:RAPIER.Collider[];previous:Pose;current:Pose;born:number;graceUntil:number;serial:number};
-export type ArmorContact={unit:number;id:ArmorId;part:Part;source:RAPIER.Collider;sourceUnit:number|null;impulse:number;speed:number;point:V;normal:V;broken:boolean};
+export type ArmorContact={unit:number;id:ArmorId;part:Part;source:RAPIER.Collider;sourceUnit:number|null;impulse:number;speed:number;point:V;normal:V;slide:V;broken:boolean};
 type Motion={com:V;vel:V;omega:V};
 type ColliderPose={p:V;q:Q};
 const MAX_DEBRIS=40,DEBRIS_TICKS=1800,GRACE_TICKS=10;
@@ -188,18 +189,22 @@ export class FootmanArmor{
  private contact(p:ArmorPiece,c:RAPIER.Collider,other:RAPIER.Collider):ArmorContact|null{
   const b=other.parent();if(!b||b.handle===p.part.body.handle||this.owners.get(b.handle)===p.unit)return null;
   const aMotion=this.motions.get(p.part.body.handle)??stationary,bMotion=this.motions.get(b.handle)??stationary,pose=this.poses.get(c.handle);
-  if(!pose)return null;let impulse=0,speed=0,point=c.translation(),normal=unit(sub(other.translation(),point)),strongest=-1;
+  if(!pose)return null;let impulse=0,speed=0,point=c.translation(),normal=unit(sub(other.translation(),point)),strongest=-1,slide=v(0,0,0);
   this.world.contactPair(c,other,(m,flipped)=>{
    const n=flipped?mul(m.normal(),-1):m.normal();
    for(let i=0;i<m.numContacts();i++){
     const j=Math.max(0,m.contactImpulse(i));if(j<=0||!Number.isFinite(j))continue;impulse+=j;
     const loc=flipped?m.localContactPoint2(i):m.localContactPoint1(i);
     const before=loc?add(pose.p,rotate(loc,pose.q)):pose.p;
-    const closing=Math.max(0,dot(sub(velocity(aMotion,before),velocity(bMotion,before)),n));speed=Math.max(speed,closing);
-    if(j>strongest){strongest=j;normal=n;point=loc?add(c.translation(),rotate(loc,c.rotation())):c.translation();}
+    const relative=sub(velocity(aMotion,before),velocity(bMotion,before)),normalSpeed=dot(relative,n);
+    const closing=Math.max(0,normalSpeed);speed=Math.max(speed,closing);
+    if(j>strongest){
+     strongest=j;normal=n;point=loc?add(c.translation(),rotate(loc,c.rotation())):c.translation();
+     slide=sub(relative,mul(n,normalSpeed));
+    }
    }
   });
-  return impulse>.12&&finite(point)&&finite(normal)?{unit:p.unit,id:p.id,part:p.part,source:other,sourceUnit:this.owners.get(b.handle)??null,impulse,speed,point,normal,broken:false}:null;
+  return impulse>.12&&finite(point)&&finite(normal)?{unit:p.unit,id:p.id,part:p.part,source:other,sourceUnit:this.owners.get(b.handle)??null,impulse,speed,point,normal,slide,broken:false}:null;
  }
  private release(p:ArmorPiece,hit:ArmorContact){
   const members=[p],visor=this.units.get(p.unit)?.find(x=>x.id==='faceplate'&&x.attached);
@@ -242,7 +247,15 @@ export class FootmanArmor{
    const committed=blade?.committedEdge&&blade.collider===h.source&&h.sourceUnit!==null&&this.lab.enemies(h.sourceUnit,p.unit);
    const concentrated=committed?1+Math.min(1.5,Math.max(0,h.speed-2.0)*.24+Math.max(0,h.impulse-1.6)*.12):1;
    p.damage=Math.min(p.strength,p.damage+h.impulse*Math.min(1.7,.65+h.speed*.12)*concentrated);
-   p.marks.push({point:localPoint(p,h.point),normal:unit(rotate(h.normal,inv(p.part.body.rotation()))),impulse:h.impulse});if(p.marks.length>3)p.marks.shift();
+   const inverse=inv(p.part.body.rotation()),n=rotate(h.normal,inverse),s=rotate(h.slide,inverse);
+   // Positions and tangents use inverse model scale; normals use the
+   // transpose. This is purely a render receipt, not a wear/damage change.
+   const normal=unit(v(n.x*p.scale.x,n.y*p.scale.y,n.z*p.scale.z));
+   const tangent=v(s.x/p.scale.x,s.y/p.scale.y,s.z/p.scale.z);
+   const along=sub(tangent,mul(normal,dot(tangent,normal))),travel=len(h.slide);
+   const kind:ArmorMarkKind=committed?'cut':travel>=1.1&&travel>h.speed*.64?'scrape':'dent';
+   const grain=finite(along)&&len(along)>.22?unit(along):undefined;
+   p.marks.push({point:localPoint(p,h.point),normal,impulse:h.impulse,kind,grain});if(p.marks.length>3)p.marks.shift();
    if(p.damage>=p.strength)this.release(p,h);
   }
   for(const d of [...this.debris]){if(d.graceUntil>0&&tick>=d.graceUntil){

@@ -1,10 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.220
+Version: 0.9.221
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
 
-Active work continues from the exact v0.9.219 checkpoint ([fd3d12e2](https://github.com/vilagiadam13-svg/wobble/commit/fd3d12e273dbee7dbddc65154d10f12d5ef576aa)). The existing [playtest](https://wobble-warfare-foundation.vercel.app/ragdoll.html) remains v0.9.212; the new candidate is not deployed. The [Timber alpha roadmap](TIMBER-ALPHA-ROADMAP.md) supersedes older release and priority notes below.
+Active work continues from the exact v0.9.220 checkpoint ([84aefd8b](https://github.com/vilagiadam13-svg/wobble/commit/84aefd8b6d87e698c07ead1516d8605c75098bee)). The existing [playtest](https://wobble-warfare-foundation.vercel.app/ragdoll.html) remains v0.9.212; the new candidate is not deployed. The [Timber alpha roadmap](TIMBER-ALPHA-ROADMAP.md) supersedes older release and priority notes below.
+
+## Distinguish worn steel from a dent (v0.9.221 candidate)
+
+Real glancing contacts use their measured sliding direction to leave short silver marks in the original plate surface. Blunt impacts get a shallow depression and raised lip rather than a dark score. Fine highlights fade at battle distance, and detached armor keeps its own wear. Damage, coverage, debris, and draw count do not change.
 
 ## Fit ground marks to real support (v0.9.220 candidate)
 
