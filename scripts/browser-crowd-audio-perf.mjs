@@ -13,7 +13,7 @@ try {
  await page.route('**/src/ragdoll-main.ts*',async route=>{
   const response=await route.fetch(),source=await response.text(),anchor='function controls()';
   assert.ok(source.includes(anchor));
-  await route.fulfill({response,body:source.replace(anchor,'window.__crowd={view,lab,clock,step,audio,objectAudio,worldAudio,match:()=>match,place,selectKind,controllers}; '+anchor)});
+  await route.fulfill({response,body:source.replace(anchor,'window.__crowd={view,lab,clock,step,audio,objectAudio,worldAudio,match:()=>match,place,selectKind,controllers,armor:()=>footmanArmor(lab)}; '+anchor)});
  });
  await page.goto(new URL('/ragdoll.html',base).href,{waitUntil:'networkidle'});
  await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
@@ -48,7 +48,8 @@ try {
  },count);
  assert.equal(initial.count,count,'all positions must spawn through the actual editor placement validation');
  assert.equal(initial.arena,'timber');assert.equal(initial.active,true);
- await page.evaluate(on=>{window.__countCaptureRecords=on;},process.env.CROWD_CAPTURE_RECORDS==='1');
+ await page.evaluate(options=>{window.__countCaptureRecords=options.records;window.__countArmorReads=options.armor;},
+  {records:process.env.CROWD_CAPTURE_RECORDS==='1',armor:process.env.CROWD_ARMOR_CAPTURE_READS==='1'});
  await page.evaluate(()=>{
   const a=window.__crowd,m=a.match();
   window.__samples={};window.__cues={};
@@ -61,6 +62,18 @@ try {
     for(const entries of [d.motion,d.colliderPose])for(const x of entries.values())if(!cold.has(x)){cold.add(x);counts.newRecords++;}
     return value;
    };
+  }
+  if(window.__countArmorReads){
+   const armor=a.armor(),capture=armor.capture;let sampling=false;
+   const body=Object.getPrototypeOf(a.lab.parts[0].body),collider=Object.getPrototypeOf(a.lab.parts[0].collider);
+   window.__armorCaptureReads={ticks:0,worldCom:0,linvel:0,angvel:0,translation:0,rotation:0};
+   armor.capture=function(...args){
+    sampling=true;window.__armorCaptureReads.ticks++;
+    try{return capture.apply(this,args);}finally{sampling=false;}
+   };
+   for(const [object,methods] of [[body,['worldCom','linvel','angvel']],[collider,['translation','rotation']]])for(const key of methods){
+    const read=object[key];object[key]=function(...args){if(sampling)window.__armorCaptureReads[key]++;return read.apply(this,args);};
+   }
   }
   const wrap=(o,k,label)=>{
    const old=o[k];o[k]=function(...args){const t=performance.now();try{return old.apply(this,args);}finally{window.__samples[label]=(window.__samples[label]??0)+performance.now()-t;}};
@@ -79,7 +92,7 @@ try {
    for(let j=0;j<n;j++){const t=performance.now();a.clock.singleStep(a.step);steps.push(performance.now()-t);}
    let t=performance.now();a.view.setHealth(m.health);a.view.sync(a.lab,1,null);sync.push(performance.now()-t);
    t=performance.now();a.view.render(t);draw.push(performance.now()-t);
-   return {timing:window.__samples,steps,draw,sync,hash:[a.lab.simulationTick,m.health,m.hits,m.electricHits,m.blocks,m.physicalHits,a.lab.limpUnits.size,a.lab.props.length,a.lab.parts.map(p=>{const t=p.body.translation();return [t.x,t.y,t.z]})],stats:{alive:m.living,parts:a.lab.parts.length,joints:a.lab.joints.length,props:a.lab.props.length,awake:a.lab.parts.filter(p=>!p.body.isSleeping()).length,repairs:a.lab.integrityRepairs,transients:a.audio.playing.length,cues:window.__cues,captureRecords:window.__captureRecords??undefined}};
+   return {timing:window.__samples,steps,draw,sync,hash:[a.lab.simulationTick,m.health,m.hits,m.electricHits,m.blocks,m.physicalHits,a.lab.limpUnits.size,a.lab.props.length,a.lab.parts.map(p=>{const t=p.body.translation();return [t.x,t.y,t.z]})],stats:{alive:m.living,parts:a.lab.parts.length,joints:a.lab.joints.length,props:a.lab.props.length,awake:a.lab.parts.filter(p=>!p.body.isSleeping()).length,repairs:a.lab.integrityRepairs,transients:a.audio.playing.length,cues:window.__cues,captureRecords:window.__captureRecords??undefined,armorCaptureReads:window.__armorCaptureReads??undefined}};
   },Math.min(12,sampleTicks-i));
   trace.push(out.hash);results.push(out);
  }

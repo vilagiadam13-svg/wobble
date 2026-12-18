@@ -72,6 +72,10 @@ export class ArenaDestruction{
    }
   });
  }
+ // Read-only samples for another pass immediately following capture.
+ // Their records are reusable and never held beyond this solver step.
+ capturedBodyMotion(handle:number):Readonly<Motion>|undefined{return this.motion.get(handle);}
+ capturedColliderPose(handle:number):Readonly<{p:V;q:Q}>|undefined{return this.colliderPose.get(handle);}
  private velocity(b:RAPIER.RigidBody|null,point:V){const m=b?this.motion.get(b.handle):null;return m?add(m.vel,cross(m.omega,sub(point,m.com))):v(0,0,0);}
  private work(lab:RagdollLab,p:Part,ignore:Part[]=[],hear?:(energy:number,point:V)=>void){
   let total=0;if(!this.motion.has(p.body.handle))return 0;

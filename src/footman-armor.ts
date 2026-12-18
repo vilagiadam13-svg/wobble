@@ -1,3 +1,4 @@
+import type {ArenaDestruction} from './arena-destruction.ts';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {add,sub,mul,v,rotate,inv,snapshot,parts,rigCollisionBit,type V,type Q,type Pose,type Part,type RagdollLab} from './ragdoll.ts';
 
@@ -159,7 +160,7 @@ export class FootmanArmor{
   return true;
  }
  private removeDebris(d:ArmorDebris){this.endGrace(d);this.world.removeRigidBody(d.body);const i=this.debris.indexOf(d);if(i>=0)this.debris.splice(i,1);}
- capture(){
+ capture(shared?:Pick<ArenaDestruction,'capturedBodyMotion'|'capturedColliderPose'>){
   this.syncWorld();this.contacts.length=0;this.captureTick=this.lab.simulationTick;this.motions.clear();this.poses.clear();this.owners.clear();
   if(!this.units.size&&!this.debris.length)return;
   // Stale unit maps must be removed by the lifecycle hook before deletion.
@@ -176,8 +177,13 @@ export class FootmanArmor{
   if(medieval)for(const [i,w] of medieval)for(const item of [w.sword,w.shield])if(item.joint)this.owners.set(item.body.handle,i);
   for(const d of this.debris){d.previous=d.current;if(d.graceUntil>0)this.owners.set(d.body.handle,d.unit);}
   if(!this.units.size)return;
-  this.world.forEachRigidBody(b=>{if(!b.isFixed())this.motions.set(b.handle,motion(b));});
-  for(const ps of this.units.values())for(const p of ps)if(p.attached)for(const c of p.colliders)this.poses.set(c.handle,{p:c.translation(),q:c.rotation()});
+  // The preceding destruction capture samples the same pre-solver
+  // dynamic bodies. It intentionally omits kinematics and empty arenas;
+  // keep exact standalone reads whenever a sample isn't present.
+  this.world.forEachRigidBody(b=>{if(!b.isFixed())this.motions.set(b.handle,shared?.capturedBodyMotion(b.handle)??motion(b));});
+  for(const ps of this.units.values())for(const p of ps)if(p.attached)for(const c of p.colliders){
+   this.poses.set(c.handle,shared?.capturedColliderPose(c.handle)??{p:c.translation(),q:c.rotation()});
+  }
  }
  private contact(p:ArmorPiece,c:RAPIER.Collider,other:RAPIER.Collider):ArmorContact|null{
   const b=other.parent();if(!b||b.handle===p.part.body.handle||this.owners.get(b.handle)===p.unit)return null;

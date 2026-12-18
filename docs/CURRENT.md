@@ -1,8 +1,12 @@
 # Current checkpoint — start here
 
-Version: 0.9.121
+Version: 0.9.122
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Share exact pre-impact samples with armor (v0.9.122 candidate)
+
+Armor and breakable props now share body velocities and collider poses captured at the same instant before the solver. Kinematics and other missing samples still use the original reads. Armor damage, debris and fighter results are unchanged.
 
 ## Load a fixed 8v8 crowd trial in debug (v0.9.121 candidate)
 

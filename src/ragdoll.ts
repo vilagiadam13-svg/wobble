@@ -360,7 +360,7 @@ export class RagdollLab{
   for(const p of this.parts)p.previous=p.current;
   for(const p of this.props)p.previous=p.current;
   for(const n of this.necks)if(!this.limpUnits.has(n.a.unit))neckElasticity(n.b,n.a);
-  this.capRigVelocity();this.destruction.capture(this);armor.capture();
+  this.capRigVelocity();this.destruction.capture(this);armor.capture(this.destruction);
   // Rapier's JS pipeline only forwards custom hooks through stepWithEvents.
   // Allocate a queue lazily for equipment scenes; bare scenes retain the
   // exact original path and deterministic solver order.
