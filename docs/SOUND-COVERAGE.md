@@ -13,6 +13,7 @@ Sound follows real events and real terrain, not merely a model being visible. Ad
 | Spring Fist | Fire distinct from contact, capped on crowds; no comic treatment on other items | Spring physics tests, check decoded bank in a fight |
 | Thunder Bat | A committed charged contact independently queues a dedicated electrical impulse, even when another impact occurs in the tick; recharge is quieter and distinct. | `browser-thunder-audio-audit.mjs`, Thunder and passive physical contact tests |
 | Bowman | Grounded draw, release, travel and material-specific sticking on flesh/wood/stone/metal; arrow pool bounded; real shielding blocks HP | `browser-playable-bowman-audit.mjs`, `bowman.test.mjs` |
+| Loose bow | Solver contacts play light wood and string recordings; settled bows are silent | `bow-drop.test.mjs`, `browser-playable-bowman-audit.mjs` |
 | The Ram | Launch, committed shield-face hit and ordinary armored deflection are distinct; disabled damage and whiffs cannot score | `browser-ram-audit.mjs` |
 | Powder Juggler | Distinct toy prep, lob, interrupted drop, actual bounce, warning and quiet pop; no log blast reused | `browser-powder-juggler-audit.mjs`, `powder-juggler.test.mjs` |
 | Sword, shield, armor | Contact strength/material, break, landing and scrape; review simultaneous hits and shield shoves in the mix | Knight integration and browser object tests |

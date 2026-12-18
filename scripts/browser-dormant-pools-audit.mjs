@@ -19,7 +19,7 @@ try{
  await page.evaluate(async()=>{
   const a=window.__poolAudit,{view}=a,r=view.renderer,gl=r.getContext();
   const {setPooledMatrixGuard}=await import('/src/pooled-matrix.ts');
-  a.roots=[...view.eyes.map(e=>e.root),...view.bars.map(b=>b.group),...view.bats.map(b=>b.group),...view.fists.flatMap(f=>[f.housing,f.glove,f.spring])];
+  a.roots=[...view.eyes.map(e=>e.root),...view.bats.map(b=>b.group),...view.fists.flatMap(f=>[f.housing,f.glove,f.spring])];
   a.set=enabled=>{for(const root of a.roots)setPooledMatrixGuard(root,enabled);};
   a.render=view.render.bind(view);view.render=()=>{};a.now=performance.now();a.draw=()=>a.render(a.now);
   a.sync=()=>{a.lab.collapse();view.setHealth(a.match().health);view.sync(a.lab,1,null);};

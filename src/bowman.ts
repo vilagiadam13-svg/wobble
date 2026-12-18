@@ -1,3 +1,4 @@
+import {BowDrops} from './bow-drop.ts';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {add,sub,mul,rotate,inv,v,type V,type RagdollLab,type Part} from './ragdoll.ts';
 import {FIXED_DT} from './clock.ts';
@@ -9,7 +10,7 @@ const len=(a:V)=>Math.hypot(a.x,a.y,a.z);
 const SPEED=22, MAX_ARROWS=96;
 export const BOW_RANGE=12;
 export const bowDirection=(d:V)=>mul(d,1/Math.max(.00001,len(d)));
-export type BowState={rig:Map<string,Part>;ownColliders:ReadonlySet<number>;draw:number;cooldown:number;shots:number;aim:V;target:number|null};
+export type BowState={rig:Map<string,Part>;ownColliders:ReadonlySet<number>;draw:number;cooldown:number;shots:number;aim:V;target:number|null;armed:boolean;down:number};
 export type Arrow={id:number;owner:number;ownColliders:ReadonlySet<number>;point:V;direction:V;velocity:V;age:number;stuck:boolean;anchor:RAPIER.Collider|null;local:V;localDir:V};
 export type BowEvent={cue:'draw'|'release'|'fly'|'flesh'|'metal'|'wood'|'stone';point:V;id:number};
 export class BowmanCombat{
@@ -19,15 +20,29 @@ export class BowmanCombat{
  next=0;
  private static readonly EMPTY:ReadonlySet<number>=new Set();
  readonly lab:RagdollLab;
- constructor(lab:RagdollLab){this.lab=lab;}
+ readonly drops:BowDrops;
+ constructor(lab:RagdollLab){this.lab=lab;this.drops=new BowDrops(lab);}
  private handles(rig:Map<string,Part>|undefined):ReadonlySet<number>{
   if(!rig?.size)return BowmanCombat.EMPTY;
   return new Set([...rig.values()].filter(p=>p.collider.isValid()).map(p=>p.collider.handle));
  }
  equip(i:number){
   const rig=this.lab.units[i];if(!rig?.size||this.units.get(i)?.rig===rig)return false;
-  this.units.set(i,{rig,ownColliders:this.handles(rig),draw:0,cooldown:.37+(i%5)*.11,shots:0,aim:v(0,0,1),target:null});
+  this.units.set(i,{rig,ownColliders:this.handles(rig),draw:0,cooldown:.37+(i%5)*.11,shots:0,aim:v(0,0,1),target:null,armed:true,down:0});
   return true;
+ }
+ hasBow(i:number){return this.units.get(i)?.armed===true;}
+ drop(i:number,held?:Part|null){
+  const bow=this.units.get(i),hand=bow?.rig.get('left hand');
+  if(!bow?.armed||!hand?.body.isValid())return null;
+  const item=this.drops.release(hand,bow.draw>0?bow.aim:null,held);
+  bow.draw=0;bow.target=null;bow.armed=false;bow.down=0;
+  return item;
+ }
+ updateDrop(i:number,down:boolean,held?:Part|null){
+  const b=this.units.get(i);if(!b?.armed)return;
+  b.down=down?b.down+FIXED_DT:0;
+  if(b.down>=.72)this.drop(i,held);
  }
  private ray(ownColliders:ReadonlySet<number>,origin:V,direction:V,range:number){
   return this.lab.world.castRayAndGetNormal(new RAPIER.Ray(origin,direction),range,true,undefined,undefined,undefined,undefined,c=>!c.isSensor()&&!ownColliders.has(c.handle));
@@ -35,6 +50,7 @@ export class BowmanCombat{
  private bodyTarget(c:RAPIER.Collider){ return this.lab.parts.find(p=>p.collider.handle===c.handle); }
  private cue(c:RAPIER.Collider,part:Part|undefined):BowEvent['cue']{
   if(part)return 'flesh';
+  if(this.drops.loose.some(w=>w.part.colliders?.some(k=>k.handle===c.handle)))return 'wood';
   for(const w of this.lab.footmanWeapons.values())if(w.shield.colliders.some(k=>k.handle===c.handle)||w.sword.colliders.some(k=>k.handle===c.handle))return 'metal';
   const armor=footmanArmor(this.lab);
   if(armor.debris.some(d=>d.colliders.some(k=>k.handle===c.handle))||[...this.lab.footmanWeapons.keys()].some(i=>armor.attached(i).some(p=>p.colliders.some(k=>k.handle===c.handle))))return 'metal';
@@ -44,7 +60,7 @@ export class BowmanCombat{
   return block&&['wood','scrub'].includes(mapMaterial(block))?'wood':'stone';
  }
  step(i:number,target:Part|null,enabled:boolean,facing:number){
-  const bow=this.units.get(i);if(!bow)return;
+  const bow=this.units.get(i);if(!bow?.armed)return;
   bow.cooldown=Math.max(0,bow.cooldown-FIXED_DT);
   const torso=this.lab.get('torso',i).body,grip=this.lab.get('left hand',i).body.translation();
   if(!enabled||!target||facing<.72){bow.draw=0;bow.target=null;return;}

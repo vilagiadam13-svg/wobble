@@ -309,7 +309,7 @@ export class WobbleAudio{
   // A small carnival prop, not an explosion: the pop and short warning
   // get modest priority without borrowing the blast bus level or range.
   const powder=kind.startsWith('powder-');
-  const level=kind==='thunder-ready'?.36:powder?(kind==='powder-pop'?.50:kind==='powder-warning'?.45:.38):clamp(.34+energy*.50,.34,.92);
+  const level=kind==='thunder-ready'?.36:kind==='bow-string'?.17:kind==='bow-wood'?clamp(.24+energy*.32,.24,.46):powder?(kind==='powder-pop'?.50:kind==='powder-warning'?.45:.38):clamp(.34+energy*.50,.34,.92);
   const rank=kind==='thunder-ready'?0:kind==='blast'?5:kind==='powder-pop'||kind==='ram-launch'||kind.endsWith('break')?4:kind==='powder-warning'?3:powder?1:2;
   const delivered=this.play(cue,level,rank,point);
   if(delivered){

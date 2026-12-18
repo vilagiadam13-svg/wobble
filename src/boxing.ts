@@ -58,7 +58,7 @@ export class BoxingMatch{
   const options:{i:number;w:LooseWeapon;cost:number}[]=[];
   for(let i=0;i<this.fighters.length;i++){
    const f=this.fighters[i];if(!this.alive(i)||f.stun>0||held?.unit===i)continue;
-   const own=this.lab.weapons.get(i)??this.lab.fists.get(i);if(own?.joint||this.lab.footmanWeapons.get(i)?.sword.joint||this.bows.units.has(i)||this.powder.units.has(i))continue;
+   const own=this.lab.weapons.get(i)??this.lab.fists.get(i);if(own?.joint||this.lab.footmanWeapons.get(i)?.sword.joint||this.bows.hasBow(i)||this.powder.units.has(i))continue;
    const p=this.lab.get('pelvis',i).body.translation(),t=this.target(i);if(!t||Math.hypot(t.x-p.x,t.z-p.z)<3.0)continue;
    for(const w of items){if(own&&own!==w)continue;const q=w.body.translation(),d=Math.hypot(q.x-p.x,q.z-p.z);
     if(d>4||Math.hypot(t.x-q.x,t.z-q.z)<2.5||d>Math.hypot(t.x-p.x,t.z-p.z)*.85)continue;
@@ -103,7 +103,7 @@ export class BoxingMatch{
   this.pickupClaims.delete(i);this.pickups++;const f=this.fighters[i];f.phase=0;f.hit=false;f.launchDir=null;f.aim=null;f.action='guard';return true;
  }
  power(i:number){const f=this.fighters[i];return this.continuous&&f&&f.stun>0?clamp(.24+(1-f.stun/.65)*.32,.24,.56):1;}
- stance(i:number):'ready'|'engaged'|'stagger'|null{const f=this.fighters[i];if(!this.continuous||!f||!this.alive(i))return null;if(f.stun>0)return 'stagger';if(this.powder.units.has(i))return this.powder.units.get(i)!.wind>0?'engaged':null;if(this.bows.units.has(i))return this.bows.units.get(i)!.draw>0?'engaged':null;if(this.pickupClaims.has(i))return 'ready';const target=this.target(i);if(!target)return this.lab.weapons.get(i)?.joint||this.lab.fists.get(i)?.joint||this.lab.footmanWeapons.get(i)?.sword.joint?'ready':null;const torso=this.lab.get('torso',i),p=torso.body.translation(),delta=sub(target,p),facing=flat(rotate(v(0,0,1),torso.body.rotation()));if(Math.hypot(delta.x,delta.z)>(this.lab.weapons.get(i)?.joint?2.16:this.lab.fists.get(i)?.joint?2.70:1.72)||dot(flat(delta),facing)<.45)return 'ready';return f.action==='approach'||f.action==='guard'||f.action==='down'?'ready':'engaged';}
+ stance(i:number):'ready'|'engaged'|'stagger'|null{const f=this.fighters[i];if(!this.continuous||!f||!this.alive(i))return null;if(f.stun>0)return 'stagger';if(this.powder.units.has(i))return this.powder.units.get(i)!.wind>0?'engaged':null;if(this.bows.hasBow(i))return this.bows.units.get(i)!.draw>0?'engaged':null;if(this.pickupClaims.has(i))return 'ready';const target=this.target(i);if(!target)return this.lab.weapons.get(i)?.joint||this.lab.fists.get(i)?.joint||this.lab.footmanWeapons.get(i)?.sword.joint?'ready':null;const torso=this.lab.get('torso',i),p=torso.body.translation(),delta=sub(target,p),facing=flat(rotate(v(0,0,1),torso.body.rotation()));if(Math.hypot(delta.x,delta.z)>(this.lab.weapons.get(i)?.joint?2.16:this.lab.fists.get(i)?.joint?2.70:1.72)||dot(flat(delta),facing)<.45)return 'ready';return f.action==='approach'||f.action==='guard'||f.action==='down'?'ready':'engaged';}
  get teamCounts(){const counts={red:0,blue:0,neutral:0};for(let i=0;i<this.fighters.length;i++)if(this.alive(i))counts[this.lab.team(i)??'neutral']++;return counts;}
  private updateWinner(){const survivors=this.fighters.map((f,i)=>f&&this.alive(i)?i:-1).filter(i=>i>=0);const first=survivors[0],team=first===undefined?null:this.lab.team(first);const oneSide=survivors.length<=1||team!==null&&survivors.every(i=>this.lab.team(i)===team);this.finished=this.fighters.length>=2&&oneSide;this.winner=this.finished&&survivors.length===1?first:null;this.winningTeam=this.finished?team:null;}
  get living(){return this.fighters.reduce((n,f,i)=>n+(f&&this.alive(i)?1:0),0);}
@@ -148,7 +148,7 @@ export class BoxingMatch{
    if(d<TOY_MIN&&d>=1.15&&!elevated){const away=flat(sub(p,t)),dest=add(p,mul(away,.85));return v(clamp(dest.x,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),ownFloor,clamp(dest.z,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}
    return d>TOY_RANGE-.55?targetGoal:null;
   }
-  if(this.bows.units.has(i)){
+  if(this.bows.hasBow(i)){
    const bow=this.bows.units.get(i)!;
    if(d<2.1&&!elevated){const away=flat(sub(p,t)),dest=add(p,mul(away,1.42));return v(clamp(dest.x,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2),ownFloor,clamp(dest.z,-(arenaHalf(this.lab.arena)-2),arenaHalf(this.lab.arena)-2));}
    return d>BOW_RANGE-.65||d>4.5&&bow.draw===0&&bow.cooldown===0?targetGoal:null;
@@ -251,7 +251,7 @@ export class BoxingMatch{
     f.action=f.striking?'strike':powder.wind>0?'windup':canAim?'guard':'down';continue;
    }
    const bow=this.bows.units.get(i);
-   if(bow){
+   if(bow?.armed){
     const torso=this.lab.get('torso',i),target=j===null?null:this.lab.get('torso',j),ahead=flat(rotate(v(0,0,1),torso.body.rotation()));
     const canAim=f.stun<=0&&!!c&&c.state==='balancing'&&c.tiltDegrees<38&&c.footGroundMask!==0&&held!==i;
     const shots=bow.shots;
@@ -634,7 +634,8 @@ export class BoxingMatch{
  }
  private defeat(i:number,controllers?:ActiveRagdollController[]){
   this.powder.interrupt(i);
-  const f=this.fighters[i],bow=this.bows.units.get(i);if(bow){bow.draw=0;bow.target=null;}f.action='down';f.deadAge=0;this.lab.makeLimp(i);controllers?.[i]?.goLimp();this.lab.weapons.get(i)?.drop();this.lab.fists.get(i)?.drop();
+  this.bows.drop(i);
+  const f=this.fighters[i];f.action='down';f.deadAge=0;this.lab.makeLimp(i);controllers?.[i]?.goLimp();this.lab.weapons.get(i)?.drop();this.lab.fists.get(i)?.drop();
  }
  private splash(attacker:number,victim:number,point:V,controllers?:ActiveRagdollController[]){
   // One bounded radial pulse, never chained by secondary victims.
@@ -711,7 +712,7 @@ export class BoxingMatch{
    if(victim.hp===0){this.eliminations++;this.defeat(i,controllers);}
   }
  }
- afterStep(controllers?:ActiveRagdollController[]){
+ afterStep(controllers?:ActiveRagdollController[],held?:Part|null){
   this.thunderDischarges.length=0;this.impactAudio.length=0;
   const powderHealth=[...this.powder.units.keys()].map(i=>[i,this.fighters[i]?.hp] as const);
   this.resolveCombat(controllers);this.resolveKnightSteel(controllers);this.resolvePhysical(controllers);
@@ -737,6 +738,12 @@ export class BoxingMatch{
    if(damage>3)this.powder.interrupt(i);
    if(f.hp===0){this.eliminations++;this.defeat(i,controllers);}
   });
+  for(const [i] of this.bows.units){
+   const state=controllers?.[i]?.state;
+   if(!this.alive(i))this.bows.drop(i,held);
+   else this.bows.updateDrop(i,state==='fallen'||state==='recovering',held);
+  }
+  this.bows.drops.step(held);
   if(this.continuous)this.updateWinner();
   this.pending=[];
  }
@@ -748,7 +755,7 @@ export class BoxingMatch{
   for(const hit of this.thunderDischarges)emit(hit.point,hit.power);
  }
  private resolveCombat(controllers?:ActiveRagdollController[]){
-  if(this.continuous){for(let i=0;i<this.fighters.length;i++){const f=this.fighters[i];if(!f||!this.lab.units[i]?.size)continue;if(f.hp>0&&this.lab.get('pelvis',i).body.translation().y< -3){f.hp=0;f.action='down';this.eliminations++;this.lab.makeLimp(i);controllers?.[i]?.goLimp();this.lab.weapons.get(i)?.drop();this.lab.fists.get(i)?.drop();}if(f.hp<=0)f.deadAge+=FIXED_DT;}}
+  if(this.continuous){for(let i=0;i<this.fighters.length;i++){const f=this.fighters[i];if(!f||!this.lab.units[i]?.size)continue;if(f.hp>0&&this.lab.get('pelvis',i).body.translation().y< -3){f.hp=0;this.eliminations++;this.defeat(i,controllers);}if(f.hp<=0)f.deadAge+=FIXED_DT;}}
   if(this.finished)return;
   const parried=this.resolveParries();
   const best=new Map<number,{victim:number;damage:number;impulse:number;speed:number;zone:string;part:Part;direction:V;contact:V|null;weapon?:ThunderBat;fist?:SpringFist}>();

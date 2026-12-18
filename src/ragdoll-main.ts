@@ -51,7 +51,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
  function metrics(){teamControls();set('fight-status',match?(!inp('ffa').checked?'Sandbox · '+match.physicalHits+' collision hits · '+match.eliminations+' KO':match.winningTeam&&match.eliminations>0?match.winningTeam.toUpperCase()+' wins · '+match.living+' survivors':match.teamCounts.red===0||match.teamCounts.blue===0?'Add the opposing team · '+match.eliminations+' KO':match.living+' alive · '+match.eliminations+' KO · '+match.hits+' hits · '+match.heavyHits+' heavy · '+match.blocks+' blocks'+(match.electricHits?' · '+match.electricHits+' ⚡':'')):'Sandbox');set('balance-state',controllers.some(c=>c?.walking)?'Walking':controllers[0]?.label??'—');set('balance-tilt',controllers[0]?'Body tilt: '+controllers[0].tiltDegrees.toFixed(0)+'°':'Body tilt: —');const fps=mean(frames)?(1000/mean(frames)).toFixed(0):'—';set('fps',fps);set('play-fps',fps);set('physics',costs.length?mean(costs).toFixed(2):'—');set('ai-cost',aiCosts.length?mean(aiCosts).toFixed(2):'—');set('contact-cost',contactCosts.length?mean(contactCosts).toFixed(2):'—');set('world-cost',worldCosts.length?mean(worldCosts).toFixed(2):'—');set('post-cost',postCosts.length?mean(postCosts).toFixed(2):'—');set('sync-cost',syncCosts.length?mean(syncCosts).toFixed(2):'—');set('render-cost',renderCosts.length?mean(renderCosts).toFixed(2):'—');set('bodies',String(lab.parts.length+lab.props.length+lab.weapons.size+lab.fists.size*2+lab.footmanWeapons.size*2+footmanArmor(lab).debris.length));set('joints',String(lab.joints.length+[...lab.weapons.values()].filter(w=>w.joint).length+lab.fists.size+[...lab.fists.values()].filter(w=>w.joint).length+[...lab.footmanWeapons.values()].reduce((n,w)=>n+Number(!!w.sword.joint)+Number(!!w.shield.joint),0)));set('awake',lab.parts.filter(p=>!p.body.isSleeping()).length+' awake');set('dummy-count',lab.dummyCount+' / '+MAX_DUMMIES+' dummies · '+lab.limpUnits.size+' down · '+lab.props.length+' props');set('arena-status',lab.arena==='timber'?'Crates broken: '+lab.destruction.cratesBroken+' · Barrels: '+lab.destruction.barrelsBroken+' · Logs: '+(lab.destruction.logsReleased?'released':'lashed'):'Flat physics test arena');set('gap',(lab.currentGap*1000).toFixed(1)+' mm');set('peak','Peak '+(lab.peakGap*1000).toFixed(1)+' mm');set('simtime',clock.seconds.toFixed(2)+' s');set('ticks',clock.ticks+' ticks · '+clock.droppedSeconds.toFixed(3)+' s lost');}
  // Debris may expire or be evicted by the armor manager while grabbed.
  // Release the UI pointer without dereferencing any removed Rapier body.
- function releaseMissingArmorGrab(){const held=grab.part;if(held?.def.name!=='Armor debris')return;const manager=footmanArmor(lab);manager.has(0);if(!manager.debris.some(d=>d.body===held.body))view.release();}
+ function releaseMissingArmorGrab(){const held=grab.part;if(held&&!held.body.isValid()){view.release();return;}if(held?.def.name!=='Armor debris')return;const manager=footmanArmor(lab);manager.has(0);if(!manager.debris.some(d=>d.body===held.body))view.release();}
  function step(){
   const tickStart=performance.now();releaseMissingArmorGrab();grab.step();
   const ai=inp('ffa').checked,held=grab.part,heldBat=held?lab.weapons.get(held.unit):null,heldFist=held?lab.fists.get(held.unit):null;
@@ -65,7 +65,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
   sample(aiCosts,performance.now()-aiStart);
   const contactStart=performance.now();match?.capturePhysics(inp('physical-damage').checked);sample(contactCosts,performance.now()-contactStart);
   const worldStart=performance.now();if(audio.active)objectAudio.capture(lab,(point,range)=>audio.nearby(point,range));lab.step();releaseMissingArmorGrab();sample(worldCosts,performance.now()-worldStart);
-  const postStart=performance.now();match?.afterStep(controllers);
+  const postStart=performance.now();match?.afterStep(controllers,held);releaseMissingArmorGrab();
   const broken=lab.destruction.cratesBroken,barrels=lab.destruction.barrelsBroken,released=lab.destruction.logsReleased,propCount=lab.props.length;lab.resolveDestruction(held,audio.active);
   for(const fx of lab.destruction.drainEffects()){
    view.timberImpact(fx);
@@ -89,6 +89,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
    const cue='arrow-'+(e.cue==='fly'?'flyby':e.cue);
    audio.prop(cue,e.point,e.cue==='release'?.26:e.cue==='draw'?.10:.17,e.id);
   }
+  for(const e of match?.bows.drops.takeEvents()??[])audio.prop(e.cue,e.point,e.strength,e.id);
   if(audio.active)objectAudio.collect(lab,e=>audio.prop(e.cue,e.point,e.strength,e.object));
   if(audio.active&&match){
    for(const gear of lab.footmanWeapons.values())if(gear.ramLaunchTick===lab.simulationTick)audio.prop('ram-launch',gear.shield.body.translation(),.23,gear.shield.body.handle);
@@ -98,7 +99,7 @@ async function boot(){await RAPIER.init();const lab=new RagdollLab(),clock=new F
    for(const c of controllers)if(c&&match.alive(c.unit)){
     const kit=lab.footmanWeapons.get(c.unit),armored=!!(kit?.sword.joint||kit?.shield.joint),ram=!!(kit?.ram&&kit.shield.joint);
     audio.gait(c.unit,tick,c.footGroundMask,c.walking,foot=>worldAudio.foot(lab,lab.get(foot===0?'left foot':'right foot',c.unit)),armored);
-    if((tick+c.unit)%3===0){const f=match.fighters[c.unit];audio.fighter(c.unit,tick,engaged,f.action==='windup',f.serial,lab.get('torso',c.unit).body.translation(),f.striking&&!match.bows.units.has(c.unit)&&!match.powder.units.has(c.unit),!ram&&(armored||!!lab.weapons.get(c.unit)?.joint));}
+    if((tick+c.unit)%3===0){const f=match.fighters[c.unit];audio.fighter(c.unit,tick,engaged,f.action==='windup',f.serial,lab.get('torso',c.unit).body.translation(),f.striking&&!match.bows.hasBow(c.unit)&&!match.powder.units.has(c.unit),!ram&&(armored||!!lab.weapons.get(c.unit)?.joint));}
 
    }
   }

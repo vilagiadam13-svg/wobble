@@ -18,7 +18,7 @@ try {
  await page.route('**/src/ragdoll-main.ts*',async route=>{
   const response=await route.fetch(),source=await response.text(),anchor='function controls()';
   assert.ok(source.includes(anchor));
-  await route.fulfill({response,body:source.replace(anchor,'window.__bowAudit={view,lab,clock,step,controllers,match:()=>match}; '+anchor)});
+  await route.fulfill({response,body:source.replace(anchor,'window.__bowAudit={view,lab,clock,step,controllers,grab,audio,match:()=>match}; '+anchor)});
  });
  await page.goto(new URL('/ragdoll.html',base).href,{waitUntil:'networkidle'});
  await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
@@ -26,7 +26,7 @@ try {
  await page.locator('#reset').click();
  await page.evaluate(()=>window.__bowAudit.clock.setPaused(true));
  await page.locator('#audio-toggle').click();
- await page.waitForFunction(()=>document.querySelector('#audio-toggle').getAttribute('aria-pressed')==='true');
+ await page.waitForFunction(()=>document.querySelector('#audio-toggle').getAttribute('aria-pressed')==='true'&&window.__bowAudit.audio.fixed.ready('bowman'));
  async function spawn(team,z,yaw,count,button){
   await page.locator('#team-'+team).click();await page.locator('#'+button).click();
   await page.locator('#viewport canvas').scrollIntoViewIfNeeded();
@@ -65,6 +65,32 @@ try {
  assert.ok(starts.includes('arrow-draw')&&starts.includes('arrow-release'),'dedicated recorded bow takes reach AudioBufferSource.start');
  assert.ok(res.wristSamples>15&&res.down/res.wristSamples>=.85,'drawing wrist faces down across the held draw');
  assert.ok(res.kit&&res.draws>0&&res.drawShown&&res.grounded>15&&res.arrowStuck>0&&res.maxDraw>.9);assert.equal(res.repairs,0);
+ await page.locator('#mode-grab').click();
+ const loose=await page.evaluate(async()=>{
+  const a=window.__bowAudit,m=a.match(),events=[];
+  a.clock.advance=()=>0;
+  a.view.camera.position.set(6,4,8);a.view.controls.target.set(3,.8,0);a.view.controls.update();
+  a.audio.listener(a.view.camera.position,a.view.controls.target);
+  const old=a.audio.prop.bind(a.audio);
+  a.audio.prop=(cue,...args)=>{const played=old(cue,...args);if(cue.startsWith('bow-')&&played)events.push(cue);return played;};
+  const item=m.bows.drop(0),part=item.part;
+  part.body.setTranslation({x:3,y:2,z:0},true);part.body.setLinvel({x:0,y:-2,z:0},true);
+  part.body.setRotation({x:0,y:0,z:0,w:1},true);part.body.setAngvel({x:0,y:0,z:0},true);
+  for(let i=0;i<110;i++){a.step();if(i%16===15)await new Promise(r=>setTimeout(r,45));}
+  a.view.sync(a.lab,1,null);a.view.render(performance.now());
+  const shown=a.view.bowmen.loose.get(item.id)?.mesh;
+  const r=a.view.renderer.domElement.getBoundingClientRect();
+  const p=a.view.camera.position.clone().setFromMatrixPosition(shown.matrixWorld).project(a.view.camera);
+  return {x:r.left+(p.x+1)*r.width/2,y:r.top+(1-p.y)*r.height/2,shown:!!shown,armed:m.bows.hasBow(0),events};
+ });
+ assert.ok(loose.shown&&!loose.armed&&loose.events.includes('bow-wood'),JSON.stringify(loose));
+ await page.mouse.move(loose.x,loose.y);await page.mouse.down();
+ assert.equal(await page.evaluate(()=>window.__bowAudit.grab.part?.def.name),'Loose Bow');
+ await page.mouse.move(loose.x+75,loose.y-90);
+ const lifted=await page.evaluate(()=>{const a=window.__bowAudit,body=a.grab.part.body,y=body.translation().y;for(let i=0;i<60;i++)a.step();return body.translation().y-y;});
+ assert.ok(lifted>.15,'the ray-selected bow lifts with the existing physical grab');
+ await page.mouse.up();
+ console.log('LOOSE_BOW_BROWSER',JSON.stringify({events:loose.events,lifted}));
  await page.locator('#reset').click();await page.waitForFunction(()=>window.__bowAudit.lab.dummyCount===0&&window.__bowAudit.match().bows.arrows.length===0&&window.__bowAudit.view.bowmen.root.children.length===0);
  const mobile=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1});
  mobile.on('pageerror',e=>errors.push(String(e)));

@@ -1,8 +1,14 @@
 # Current checkpoint — start here
 
-Version: 0.9.41
+Version: 0.9.42
 State: Director playtest candidate. Playable Knight, Thunder, Spring, Bowman, the Ram and Powder Juggler in the battle sandbox. Recorded cues, persistent graphics/audio preferences, mobile placement, loose gear, destructible props and Timber traps remain cumulative.
 Updated: 2026-12-18
+
+## Loose Bowman bows and crowd rendering (v0.9.42 candidate)
+- The Bowman holds onto the bow through brief stumbles, but releases it after a sustained fall or knockout. The bow keeps hand momentum, has six lightweight colliders, and can be grabbed and rotated like a loose prop. It remains after corpse removal. The unarmed Bowman switches to ordinary melee; weapon pickup is not required for recovery.
+- Contact plays recorded wood and restrained string cues; a stationary bow remains silent. Brief owner-only collision grace prevents snagging the bow in the releasing hand, while other contacts still resolve. One bounded loose pool with expiry preserves active mouse grabs.
+- Batched existing health bars into two draws without changing their size, contrast, or visibility. In a 16-unit Timber browser frame, bars cost 2 draws instead of 32; triangles and physics counts stayed the same.
+- Existing Bowman and loose bow regression/browser audits cover draw direction, arrow lodging, release, contact audio, and grabbing. No real-device or human listening claim.
 
 ## Powder Juggler and real Timber falls (v0.9.41)
 - The **Powder Juggler** has its own workshop model, grounded wind-up and physical toy lob. The ball bounces, gives one readable warning, then pops; near figures and light props react, while cover, armor and shield angle offer counterplay. Interrupt the winding arm and it can drop its own toy. Low active cap, reload and ally avoidance keep the unit from dominating through spam.
@@ -26,7 +32,7 @@ Updated: 2026-12-18
 - See `docs/SOUND-COVERAGE.md` for current gameplay coverage and remaining audits.
 
 ## Combined arms and bespoke Foley (v0.9.39)
-- **Bowman** is playable, not only a workshop model. Builds a grounded, hand-down draw before releasing; bounded flight uses swept collider tests and sticks into bodies, shields, armor, scenery or moving props. Shield/armor interpose as real colliders rather than letting arrows score health through them. The bow is a kit visual, not a droppable item; projectile tuning versus the Footman needs more matchup play.
+- **Bowman** is playable, not only a workshop model. Builds a grounded, hand-down draw before releasing; bounded flight uses swept collider tests and sticks into bodies, shields, armor, scenery or moving props. Shield/armor interpose as real colliders rather than letting arrows score health through them. Projectile tuning versus the Footman needs more matchup play.
 - **The Ram** winds up behind a brass-horn buckler, drives along one committed line, and must recover. The padded kit leaves his face exposed but the fitted crown still breaks and detaches. Only real, forward shield-face contact can score; no ranged launch or instant defeat. Opposition shields can blunt the hit. No generic sword whoosh substitutes for the launch or clean recorded Ram hit.
 - **Spring** gets an original trickster outfit with a gold wrap and mismatched sleeves, without mechanical changes or expanding the comic style to other units.
 - **Thunder** wears a light charcoal suit, with different team accent colors and visible head/hands. It adds one shared cosmetic draw when present. It stays on after the bat drops; no extra armor or physics objects.

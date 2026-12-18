@@ -3,7 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createBowman,BOW_TIPS} from '../prototypes/equipment/bowman-geometry.mjs';
 import {createKnight} from '../prototypes/equipment/knight-geometry.mjs';
 import {interpolateRotation} from './render-pose.ts';
-import type {RagdollLab,Team} from './ragdoll.ts';
+import type {Part,RagdollLab,Team} from './ragdoll.ts';
 import type {BowmanCombat} from './bowman.ts';
 
 const bodyNames=new Set(createKnight().pieces.filter(p=>p.kind==='body').map(p=>p.id));
@@ -54,14 +54,25 @@ function makeKit(team:Team){
  weapon.add(...strings,arrow);root.traverse(o=>{if(o instanceof THREE.Mesh)o.receiveShadow=true;});
  return {root,mounts,weapon,strings,arrow};
 }
+function restString(string:THREE.Mesh,index:number){
+ a.set(...BOW_TIPS[index]);const notch=b.set(0,0,-.19);
+ delta.subVectors(notch,a);string.position.copy(a).lerp(notch,.5);string.scale.y=delta.length();
+ string.quaternion.setFromUnitVectors(up,delta.normalize());
+}
+function makeLooseBowModel(){
+ const kit=makeKit('blue');kit.weapon.removeFromParent();kit.weapon.remove(kit.arrow);
+ for(const [i,string] of kit.strings.entries())restString(string,i);
+ return kit.weapon;
+}
 export function makeBowmanGhost(){return createBowman('blue').root;}
 export class BowmanVisuals{
  readonly root=new THREE.Group();
  private units=new Map<number,ReturnType<typeof makeKit>>();
  private arrows=new Map<number,THREE.Group>();
+ private loose=new Map<number,{mesh:THREE.Group;part:Part}>();
  private state:BowmanCombat|null=null;
  sync(lab:RagdollLab,state:BowmanCombat|null,alpha:number){
-  if(this.state!==state){this.state=state;this.root.clear();this.arrows.clear();this.units.clear();}
+  if(this.state!==state){this.state=state;this.root.clear();this.arrows.clear();this.units.clear();this.loose.clear();}
   if(!state)return;
   for(const [i,kit] of this.units)if(!state.units.has(i)){kit.root.removeFromParent();this.units.delete(i);}
   for(const [i,bow] of state.units){
@@ -70,6 +81,7 @@ export class BowmanVisuals{
     mesh.position.copy(part.previous.p).lerp(part.current.p,alpha);
     interpolateRotation(mesh.quaternion,part.previous.q,part.current.q,alpha,rev);
    }
+   kit.weapon.visible=bow.armed;if(!bow.armed)continue;
    const lhs=kit.mounts.get('left hand')!,rhs=kit.mounts.get('right hand')!;
    const aiming=bow.draw>0;
    kit.weapon.position.set(0,.055,0).applyQuaternion(rev.copy(lhs.quaternion).invert());
@@ -84,11 +96,30 @@ export class BowmanVisuals{
    kit.arrow.visible=aiming;
    if(aiming){kit.arrow.position.copy(notch).add(a.set(0,0,.91));kit.arrow.position.y+=.034;}
   }
+  const looseIds=new Set(state.drops.loose.map(w=>w.id));
+  for(const [id,{mesh}] of this.loose)if(!looseIds.has(id)){mesh.removeFromParent();this.loose.delete(id);}
+  for(const {id,part} of state.drops.loose){
+   let entry=this.loose.get(id);
+   if(!entry){entry={mesh:makeLooseBowModel(),part};this.loose.set(id,entry);this.root.add(entry.mesh);}
+   const {mesh}=entry;
+   mesh.position.copy(part.previous.p).lerp(part.current.p,alpha);
+   interpolateRotation(mesh.quaternion,part.previous.q,part.current.q,alpha,rev);
+  }
   const live=new Set(state.arrows.map(a=>a.id));
   for(const [id,obj] of this.arrows)if(!live.has(id)){obj.removeFromParent();this.arrows.delete(id);}
   for(const arrow of state.arrows){
    let mesh=this.arrows.get(arrow.id);if(!mesh){mesh=makeArrow();this.arrows.set(arrow.id,mesh);this.root.add(mesh);}
    mesh.position.copy(arrow.point);mesh.quaternion.setFromUnitVectors(forward,a.copy(arrow.direction));
   }
+ }
+ pick(rays:THREE.Raycaster){
+  let nearest:{pick:{part:Part;point:THREE.Vector3;label:string};distance:number}|null=null;
+  for(const {mesh,part} of this.loose.values()){
+   if(!part.body.isValid())continue;
+   mesh.updateMatrixWorld(true);
+   const hit=rays.intersectObject(mesh,true)[0];
+   if(hit&&(!nearest||hit.distance<nearest.distance))nearest={pick:{part,point:hit.point.clone(),label:'Loose Bow'},distance:hit.distance};
+  }
+  return nearest;
  }
 }
